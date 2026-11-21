@@ -116,6 +116,7 @@ These override the inventory documents. Trust this list over the inventory when 
 - (`mac/release`) `01b §5.7` / `03 §6.4` ask for `Compression.*` and `Extraction.*` to be readable by the Finder extension. Windows' shell extension reads only `CContextMenuInfo` (`ContextMenu.cpp:632-640`), so only the `Options.*` context-menu values have to travel, and they do; 7zG (here: the app) reads the rest.
 - (`mac/release`) `IDS_SET_FOLDER 6007` has no string in the Windows resources, but the reference template `Lang/en.ttt` has one, "Select destination folder.", which is the port's English fallback.
 - (`mac/release`) The `-m tm/tc/ta` pre-parse of `UpdateGUI.cpp:92-94` (PROGRESS 8.x dialog rules) has no visible effect on Windows: `CCompressDialog::OnOK` overwrites `Info.MTime/CTime/ATime` from the format options (`CompressDialog.cpp:1201-1205`). What survives is the command line's `-m` list itself, ahead of the dialog's properties.
+- (`mac/finder-volumes`) `03 §6.3` says adding `/Volumes` to `directoryURLs` covers network volumes. It does not: Finder asks a Finder Sync extension about items on an SMB/AFP/NFS volume only when that volume's mount point is itself registered. The extension registers every mounted volume (hidden network mounts included, hidden local ones and `/Volumes/.timemachine` left out) and refreshes the set on `EVFILT_FS` mount events and NSWorkspace mount/unmount/rename notifications (`FinderSyncDirectories.swift`, `VolumeWatcher.swift`).
 
 ## Wave status
 

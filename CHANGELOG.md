@@ -5,6 +5,14 @@ All notable changes to 7-Zip for macOS are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for its own version; the engine version
 is upstream 7-Zip's (for example *7-Zip 26.03 for macOS 1.0.0*).
 
+## [Unreleased]
+
+### Fixed
+
+- The Finder menu also appears on network shares that macOS mounts on its own (automounted shares
+  under `/net` or `/Network/Servers`, which Finder hides), and on a share connected after Finder
+  started, which a mount event from the system now picks up as well as the workspace notice.
+
 ## [1.3.2] — 2026-11-19
 
 7-Zip 26.06 for macOS 1.3.2: the Finder menu on network volumes.

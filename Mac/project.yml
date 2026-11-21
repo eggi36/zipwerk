@@ -703,6 +703,7 @@ targets:
       - path: App/Integration/ArgumentGrammar.swift
       - path: App/Integration/CommandURL.swift
       - path: App/Integration/FinderMenuModel.swift
+      - path: App/Integration/FinderSyncDirectories.swift
       - path: App/Integration/IntegrationSettings.swift
       # sec113: the URL secret's format and the command policy (IntegrationSettings reads the secret).
       - path: App/Integration/URLCommandPolicy.swift
@@ -905,6 +906,7 @@ targets:
       - path: App/Integration/ArgumentGrammar.swift
       - path: App/Integration/CommandURL.swift
       - path: App/Integration/FinderMenuModel.swift
+      - path: App/Integration/FinderSyncDirectories.swift
       - path: App/Integration/IntegrationSettings.swift
       # sec113: the URL secret's format and the command policy (IntegrationSettings reads the secret).
       - path: App/Integration/URLCommandPolicy.swift
