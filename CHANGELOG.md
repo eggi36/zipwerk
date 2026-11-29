@@ -5,7 +5,7 @@ All notable changes to Zipwerk (called 7-Zip for macOS up to 1.3.2) are recorded
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for its own version; the engine version
 is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
-## [2.0.0] — unreleased
+## [2.0.0] — 2026-11-29
 
 Zipwerk 2.0.0, based on 7-Zip 26.06: 7-Zip for macOS is now **Zipwerk**, a native archive manager
 for macOS, powered by 7-Zip.
