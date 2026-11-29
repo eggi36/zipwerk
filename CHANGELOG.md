@@ -5,6 +5,24 @@ All notable changes to Zipwerk (called 7-Zip for macOS up to 1.3.2) are recorded
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for its own version; the engine version
 is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
+## [Unreleased]
+
+### Added
+
+- `.mdf` (the Alcohol 120% data file) is one of the file types Zipwerk can open by default and
+  preview in Quick Look: a raw image opens as one data track, a 2048-byte one as ISO. Open the
+  `.mds` for the full track list.
+
+### Changed
+
+- Options > System lists the file types alphabetically.
+
+### Fixed
+
+- A text file from an archive in a non-UTF-8 encoding (GBK, Shift-JIS, Windows-1252, ...) showed
+  as garbled characters in Quick Look and TextEdit. Zipwerk now records the detected encoding on
+  the temporary copy (`com.apple.TextEncoding`).
+
 ## [2.0.0] — 2026-11-29
 
 Zipwerk 2.0.0, based on 7-Zip 26.06: 7-Zip for macOS is now **Zipwerk**, a native archive manager
