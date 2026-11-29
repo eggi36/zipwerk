@@ -79,6 +79,17 @@ final class OptGapsTests: AppHostTestCase {
 
     // MARK: - Options > System (01b section 4.21, parity.md B 13 / D 12)
 
+    /// The extensions are listed alphabetically (not in 7z.dll resource order), .mdf included.
+    func testSystemPageListsTheExtensionsAlphabetically() throws {
+        let page = try optionsPage(OptionsSystemPage.self)
+        let table = try XCTUnwrap(firstTable(in: page.view) as? OptionsAssociationTableView)
+        let types = (0..<table.numberOfRows).map { cellText(table, column: "type", row: $0) }
+        XCTAssertEqual(types.count, FileTypes.all.count)
+        XCTAssertEqual(types, types.sorted())
+        XCTAssertEqual(types.first, "001")
+        XCTAssertTrue(types.contains("mdf"))
+    }
+
     /// NM_CLICK on the state column toggles that row; Return toggles the selection (NM_RETURN).
     func testSystemPageClickAndReturnToggleRows() throws {
         let page = try optionsPage(OptionsSystemPage.self)

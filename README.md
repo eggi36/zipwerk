@@ -50,7 +50,7 @@ Current version: **Zipwerk 2.0.0**, based on 7-Zip 26.06.
 - **Test**, **checksums** (CRC32, CRC64, SHA-1, SHA-256, SHA-512, BLAKE2sp, XXH64 and more),
   **Benchmark**, **Split**, **Combine**, **Link**, Properties and comments.
 - **Finder integration** — a Zipwerk submenu on Finder's right-click menu, Quick Actions, Services,
-  and document icons for 53 archive and disc-image types.
+  and document icons for 54 archive and disc-image types.
 - **Quick Look preview in Finder** — select an archive (or a one-file disc image) in Finder or
   press Space to see its summary and contents as 7-Zip lists them, without opening the app.
 - **93 languages** — the official 7-Zip translations, switchable while the app runs.
