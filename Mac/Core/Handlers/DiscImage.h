@@ -1,8 +1,9 @@
 // DiscImage.h -- the shared part of the optical-disc image handlers (a macOS addition, modelled
 // on TC4Shell's Iso7z plugin for 7-Zip): a disc as a list of tracks, each shown as a file --
 // a data track as "TrackNN.iso" (the 2048-byte user data of its sectors, which 7-Zip opens as
-// ISO 9660 / UDF in turn), an audio track as "TrackNN.wav" (its 2352-byte frames behind a WAV
-// header), a data track whose sectors cannot be read as user data as "TrackNN.bin" (raw).
+// ISO 9660 / UDF in turn; a disc's only data track goes by the image's name, "Game.iso"), an
+// audio track as "TrackNN.wav" (its 2352-byte frames behind a WAV header), a data track whose
+// sectors cannot be read as user data as "TrackNN.bin" (raw).
 //
 // A format handler (CUE/BIN, CCD/IMG, GDI, MDS/MDF, NRG, CDI, CHD) only fills `Tracks` and
 // `Sources`; this base serves the items, their streams and their extraction.
@@ -99,6 +100,13 @@ protected:
   bool Unsupported;
   AString MissingFile;   // a referenced data file that could not be opened
   UStringVector _volumeNames;   // parallel to Sources
+  // The one data track of a disc is named after the image ("Game.cue" -> "Game.iso") instead of
+  // "Track01.iso"; with several data tracks (a GDI, a multisession disc) they keep TrackNN.
+  int _namedTrack;
+  UString _namedTrackName;
+  UString _namedTrackBase;      // the name without ".iso": the track's CD-ROM XA folder
+  AString _namedTrackPrefix;    // "TrackNN", the name it replaces
+  void NameDataTrack(const UString &archiveName);
 
   // Reads the descriptor from `stream` (the opened file) and fills Tracks / Sources.
   virtual HRESULT ParseImage(IInStream *stream, IArchiveOpenCallback *callback) = 0;
@@ -129,7 +137,7 @@ protected:
   friend HRESULT CreateExtraStream(CDiscHandler *handler, const CItem &item, ISequentialInStream **stream);
 
 public:
-  CDiscHandler(): PhySize(0), IsArc(false), Unsupported(false) {}
+  CDiscHandler(): PhySize(0), IsArc(false), Unsupported(false), _namedTrack(-1) {}
   virtual ~CDiscHandler() {}
 };
 
