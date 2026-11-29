@@ -236,10 +236,10 @@ FOREIGN_BEFORE=""
 require_no_foreign_sevenzip() {
   FOREIGN_BEFORE="$(foreign_sevenzip)"
   [ -z "$FOREIGN_BEFORE" ] && return 0
-  echo "test.sh: a 7-Zip that is not the build under test is running:" >&2
+  echo "test.sh: a Zipwerk that is not the build under test is running:" >&2
   printf '            %s\n' "$FOREIGN_BEFORE" >&2
   echo "         The input shard drives the same bundle id and preferences domain, so it will not run" >&2
-  echo "         next to it (it never quits your app). Quit 7-Zip and run again." >&2
+  echo "         next to it (it never quits your app). Quit Zipwerk and run again." >&2
   return 5
 }
 
@@ -249,10 +249,10 @@ check_no_foreign_started() {
   now="$(foreign_sevenzip)"
   started="$(printf '%s\n' "$now" | grep -vxF -e "${FOREIGN_BEFORE:-@@none@@}" | grep . || true)"
   [ -z "$started" ] && return 0
-  echo "TESTS FAILED: the run started a 7-Zip that is not the build under test (left running):" >&2
+  echo "TESTS FAILED: the run started a Zipwerk that is not the build under test (left running):" >&2
   printf '            %s\n' "$started" >&2
   SUMMARY="$SUMMARY
-  FAIL  a test reached a foreign 7-Zip: $(printf '%s' "$started" | tr '\n' ' ')"
+  FAIL  a test reached a foreign Zipwerk: $(printf '%s' "$started" | tr '\n' ' ')"
   [ "$FAILED" -ne 0 ] || FAILED=6
 }
 

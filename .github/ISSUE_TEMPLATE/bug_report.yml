@@ -12,7 +12,7 @@ body:
     id: app-version
     attributes:
       label: App version
-      description: 7-Zip ▸ About 7-Zip, e.g. "7-Zip 26.03 for macOS 1.0.0"
+      description: Zipwerk ▸ About Zipwerk, e.g. "Zipwerk 2.0.0"
     validations:
       required: true
   - type: input
@@ -54,4 +54,4 @@ body:
     id: extra
     attributes:
       label: Screenshots, crash report, anything else
-      description: Crash reports are in Console ▸ Crash Reports (7-Zip-*.ips).
+      description: Crash reports are in Console ▸ Crash Reports (Zipwerk-*.ips).

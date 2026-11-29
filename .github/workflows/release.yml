@@ -3,7 +3,7 @@
 # docs/releasing.md.
 #
 #   build    verify the tag against Mac/VERSION, unit tests on arm64 and x86_64 (Rosetta),
-#            universal Release, package.sh -> 7-Zip-<upstream>-macOS-<port>.dmg + .sha256.
+#            universal Release, package.sh -> Zipwerk-<port>.dmg + .sha256.
 #            Signs with a Developer ID, notarizes and staples only when those secrets exist;
 #            otherwise the image is ad-hoc signed, as every release is until then.
 #   release  create the GitHub Release (or refresh the assets of an existing one).

@@ -2,7 +2,7 @@
 # package.sh -- build a distributable disk image of Zipwerk.app. Works from any directory.
 #
 # Produces a read-only compressed (UDZO) .dmg holding the universal (arm64 + x86_64) Release app,
-# named after Mac/VERSION (7-Zip-26.03-macOS-1.0.0.dmg, volume "7-Zip 26.03 for macOS 1.0.0"), with both Finder
+# named after Mac/VERSION (Zipwerk-2.0.0.dmg, volume "Zipwerk 2.0.0"), with both Finder
 # extensions and the SevenZipKit framework embedded and signed, plus a symlink to /Applications
 # so the user can drag one onto the other. Prints the SHA-256 of the image at the end.
 #
@@ -12,7 +12,7 @@
 #   -n, --notarize          submit the image to Apple and staple the ticket (needs credentials)
 #   -p, --notary-profile <N>  notarytool keychain profile (xcrun notarytool store-credentials)
 #       --apple-id <EMAIL>  notarytool Apple ID; needs --team and NOTARY_PASSWORD as well
-#   -o, --out <PATH>        image to write (default Mac/build/7-Zip-<upstream>-macOS-<port>.dmg)
+#   -o, --out <PATH>        image to write (default Mac/build/Zipwerk-<port>.dmg)
 #   -s, --skip-build        package the Release app already in Mac/build
 #   -N, --no-verify         skip the codesign / spctl checks on the finished image
 #   -q, --quiet             print only the verdict lines

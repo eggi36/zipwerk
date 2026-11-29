@@ -16,7 +16,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 . "$ROOT/Mac/scripts/version.sh"
 VERSION="$PORT_VERSION"
 # The repository the release is published in (GitHub Actions sets it), else this fork.
-REPO="${GITHUB_REPOSITORY:-eggi36/7zip-macos}"
+REPO="${GITHUB_REPOSITORY:-eggi36/zipwerk}"
 SHA=""
 NOTARIZED=0
 while [ $# -gt 0 ]; do
@@ -29,7 +29,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-DMG="7-Zip-$UPSTREAM_VERSION-macOS-$VERSION.dmg"
+DMG="Zipwerk-$VERSION.dmg"
 if [ -z "$SHA" ] && [ -f "$ROOT/Mac/build/$DMG" ]; then
   SHA="$(shasum -a 256 "$ROOT/Mac/build/$DMG" | cut -d' ' -f1)"
 fi
@@ -57,7 +57,7 @@ cat <<MD
 
 Requires macOS 14 (Sonoma) or newer; one universal app for Apple silicon and Intel.
 
-- **Disk image:** download \`$DMG\` below, open it and drag **7-Zip** onto **Applications**.
+- **Disk image:** download \`$DMG\` below, open it and drag **Zipwerk** onto **Applications**.
 MD
 if [ "$NOTARIZED" = 1 ]; then
   cat <<'MD'
@@ -68,14 +68,14 @@ else
   cat <<MD
 
 **Gatekeeper:** this build is ad-hoc signed, not notarized. macOS blocks the first launch after
-every install and every update: open 7-Zip once and dismiss the warning, then click **Open
+every install and every update: open Zipwerk once and dismiss the warning, then click **Open
 Anyway** in **System Settings ▸ Privacy & Security** and confirm. Details:
 [First launch: Gatekeeper](https://github.com/$REPO#first-launch-gatekeeper).
 MD
 fi
 cat <<'MD'
 
-To get the Finder menu, switch the extension on once: **Options ▸ 7-Zip ▸ Integrate 7-Zip to shell
+To get the Finder menu, switch the extension on once: **Options ▸ Zipwerk ▸ Integrate Zipwerk to shell
 context menu**, or **System Settings ▸ General ▸ Login Items & Extensions**.
 MD
 if [ -n "$SHA" ]; then

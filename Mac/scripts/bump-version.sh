@@ -65,7 +65,7 @@ UPSTREAM="${NEW_UPSTREAM:-$UPSTREAM_VERSION}"
 
 echo "PORT_VERSION      $CURRENT -> $NEW"
 [ "$UPSTREAM" = "$UPSTREAM_VERSION" ] || echo "UPSTREAM_VERSION  $UPSTREAM_VERSION -> $UPSTREAM"
-echo "name              7-Zip $UPSTREAM for macOS $NEW   (tag v$NEW, 7-Zip-$UPSTREAM-macOS-$NEW.dmg)"
+echo "name              Zipwerk $NEW, 7-Zip $UPSTREAM   (tag v$NEW, Zipwerk-$NEW.dmg)"
 if grep -q "^## \[$NEW\]" "$CHANGELOG"; then
   echo "CHANGELOG.md      already has a [$NEW] section"
   ADD_SECTION=0
@@ -87,11 +87,11 @@ import re, sys
 path, new, upstream = sys.argv[1], sys.argv[2], sys.argv[3]
 text = open(path, encoding="utf-8").read()
 section = (f"## [{new}] — unreleased\n\n"
-           f"7-Zip {upstream} for macOS {new}.\n\n"
+           f"Zipwerk {new}, based on 7-Zip {upstream}.\n\n"
            "### Added\n\n-\n\n### Changed\n\n-\n\n### Fixed\n\n-\n\n")
 m = re.search(r"^## \[", text, re.M)
 text = text[:m.start()] + section + text[m.start():] if m else text.rstrip("\n") + "\n\n" + section
-link = f"[{new}]: https://github.com/yrambler2001/7zip-macos/releases/tag/v{new}\n"
+link = f"[{new}]: https://github.com/eggi36/zipwerk/releases/tag/v{new}\n"
 m = re.search(r"^\[[^\]]+\]: ", text, re.M)
 text = text[:m.start()] + link + text[m.start():] if m else text.rstrip("\n") + "\n\n" + link
 open(path, "w", encoding="utf-8").write(text)

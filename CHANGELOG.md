@@ -1,11 +1,34 @@
 # Changelog
 
-All notable changes to 7-Zip for macOS are recorded here. The format follows
+All notable changes to Zipwerk (called 7-Zip for macOS up to 1.3.2) are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the port uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for its own version; the engine version
-is upstream 7-Zip's (for example *7-Zip 26.03 for macOS 1.0.0*).
+is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
-## [Unreleased]
+## [2.0.0] — unreleased
+
+Zipwerk 2.0.0, based on 7-Zip 26.06: 7-Zip for macOS is now **Zipwerk**, a native archive manager
+for macOS, powered by 7-Zip.
+
+### Changed
+
+- The app is called **Zipwerk** (`Zipwerk.app`, bundle identifier `io.github.eggi36.zipwerk`).
+  Menus, window and dialog titles, the Finder menu, the Quick Actions ("Extract with Zipwerk",
+  "Compress with Zipwerk") and the Services say Zipwerk; where a text means the engine it still
+  says 7-Zip. About shows "Zipwerk 2.0.0" and "Based on 7-Zip 26.06 by Igor Pavlov".
+- The command URL scheme is `zipwerk://` (was `sevenzip://`).
+- The disk image is `Zipwerk-2.0.0.dmg`; the project lives at
+  [github.com/eggi36/zipwerk](https://github.com/eggi36/zipwerk).
+
+### Moving from 7-Zip for macOS 1.x
+
+macOS treats Zipwerk as a new app. On its first launch Zipwerk:
+
+- takes over your settings from 7-Zip for macOS (the old ones are left untouched);
+- switches on its own Finder menu, Quick Actions and Quick Look preview, unless you had switched
+  them off in 7-Zip for macOS, and switches the old app's extensions off, so Finder shows one menu;
+- opens the archive types that 7-Zip for macOS opened by default;
+- offers to move the old app to the Trash.
 
 ### Fixed
 
@@ -397,6 +420,7 @@ First public release: a native macOS port of the 7-Zip File Manager on the 7-Zip
   behaves correctly on macOS; Windows behaviour is unchanged. See
   [Mac/docs/upstream-patches.md](Mac/docs/upstream-patches.md).
 
+[2.0.0]: https://github.com/eggi36/zipwerk/releases/tag/v2.0.0
 [1.3.2]: https://github.com/yrambler2001/7zip-macos/releases/tag/v1.3.2
 [1.3.1]: https://github.com/yrambler2001/7zip-macos/releases/tag/v1.3.1
 [1.3.0]: https://github.com/yrambler2001/7zip-macos/releases/tag/v1.3.0

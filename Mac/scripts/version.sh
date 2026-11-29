@@ -5,8 +5,8 @@
 #   port       1.0.0                         (PORT_VERSION)
 #   upstream   26.03                         (UPSTREAM_VERSION)
 #   build      the build number: $BUILD_NUMBER, else the commit count of HEAD, else 1
-#   name       7-Zip 26.03 for macOS 1.0.0   (the user-visible name, the DMG volume name)
-#   dmg        7-Zip-26.03-macOS-1.0.0.dmg   (the disk image's file name)
+#   name       Zipwerk 2.0.0                 (the user-visible name, release title, DMG volume name)
+#   dmg        Zipwerk-2.0.0.dmg             (the disk image's file name)
 #   xcconfig   write Mac/build/BuildNumber.xcconfig (CURRENT_PROJECT_VERSION = <build>)
 #   (none)     all of the above as KEY=value lines
 #
@@ -22,8 +22,8 @@ UPSTREAM_VERSION="$(_sz_version_read UPSTREAM_VERSION)"
 if [ -z "${BUILD_NUMBER:-}" ]; then
   BUILD_NUMBER="$(git -C "$_sz_version_root" rev-list --count HEAD 2>/dev/null || echo 1)"
 fi
-VERSION_NAME="7-Zip $UPSTREAM_VERSION for macOS $PORT_VERSION"
-DMG_NAME="7-Zip-$UPSTREAM_VERSION-macOS-$PORT_VERSION.dmg"
+VERSION_NAME="Zipwerk $PORT_VERSION"
+DMG_NAME="Zipwerk-$PORT_VERSION.dmg"
 
 # Xcode reads the build number from here (Mac/Version.xcconfig: #include? "build/BuildNumber.xcconfig").
 # Rewritten only when it changes, so an unchanged number does not touch every Info.plist.
