@@ -9,13 +9,16 @@
 //     own. Left out: the URL secret (each app makes its own), the one-time integration markers (so
 //     Zipwerk's first launch elects its own extensions) and AppKit's own window state. The old
 //     domain is read only, never changed: the way back stays open.
-//  2. **After launch** (`finishAfterLaunch`, only when step 1 copied something):
+//  2. **After launch** (`finishAfterLaunch`), once step 1 copied something, on the first launch from
+//     `/Applications` or `~/Applications` (a launch from the disk image leaves it pending, as
+//     `FirstLaunchIntegration` defers):
 //     * a Finder integration or Quick Look preview the user had switched off in 1.x stays off;
 //     * the old copy's four extensions are elected "ignore", so Finder shows one menu, not two;
 //     * every archive type whose default app was the old copy now opens in Zipwerk;
 //     * when the old app is still installed, one question offers to move it to the Trash.
 //
-// The marker `Migration.FromLegacy` makes all of it happen once. Never in a test instance.
+// The marker `Migration.FromLegacy` makes step 1 happen once, `Migration.FromLegacy.Pending` keeps
+// step 2 until an installed launch has done it. Never in a test instance.
 
 import AppKit
 
@@ -24,8 +27,12 @@ enum LegacyMigration {
     /// Present once the migration ran (whether or not there was anything to copy).
     static let markerKey = "Migration.FromLegacy"
 
-    /// Set by `copySettingsIfNeeded` when it copied the old settings in this launch.
-    private(set) static var migratedThisLaunch = false
+    /// Present while step 2 still has to run (the settings were copied, no installed launch yet).
+    static let pendingKey = "Migration.FromLegacy.Pending"
+
+    /// Set by `finishAfterLaunch` when it ran in this launch: Zipwerk's own extensions are elected
+    /// even though the copied settings define CascadedMenu (`FirstLaunchIntegration.decide`).
+    private(set) static var finishedThisLaunch = false
 
     // MARK: - Pure decisions (tested)
 
@@ -33,7 +40,7 @@ enum LegacyMigration {
     static func isExcluded(_ key: String) -> Bool {
         if key == URLCommandToken.settingsKey { return true }
         if key == FirstLaunchIntegration.markerKey || key == QuickLookExtensionControl.firstLaunchMarkerKey { return true }
-        if key == markerKey { return true }
+        if key == markerKey || key == pendingKey { return true }
         // AppKit's and the system's own state (window frames, NSNavPanel..., Apple...).
         return key.hasPrefix("NS") || key.hasPrefix("Apple") || key.hasPrefix("com.apple.")
     }
@@ -67,9 +74,12 @@ enum LegacyMigration {
         }
         CFPreferencesSetValue(markerKey as CFString, true as CFPropertyList, domain as CFString,
                               kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+        if !values.isEmpty {
+            CFPreferencesSetValue(pendingKey as CFString, true as CFPropertyList, domain as CFString,
+                                  kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+        }
         CFPreferencesSynchronize(domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
-        migratedThisLaunch = !values.isEmpty
-        if migratedThisLaunch {
+        if !values.isEmpty {
             NSLog("Zipwerk: took over %ld settings from %@", values.count, SevenZipBundle.Legacy.app)
         }
     }
@@ -84,9 +94,20 @@ enum LegacyMigration {
 
     // MARK: - Step 2: after launch
 
+    /// Whether step 2 runs now: settings were copied and not yet followed up, from an installed copy.
+    static func shouldFinish(realApp: Bool, pending: Bool, bundlePath: String, home: String) -> Bool {
+        realApp && pending && FirstLaunchIntegration.isInstalledLocation(bundlePath, home: home)
+    }
+
     /// In the didFinishLaunching block, before `FirstLaunchIntegration.runIfNeeded()`.
     static func finishAfterLaunch() {
-        guard migratedThisLaunch else { return }
+        let realApp = isRealApp(testSupport: TestSupport.isEnabled,
+                                xctestLoaded: NSClassFromString("XCTestCase") != nil,
+                                bundleIdentifier: Bundle.main.bundleIdentifier)
+        guard shouldFinish(realApp: realApp, pending: Settings.hasKey(pendingKey),
+                           bundlePath: Bundle.main.bundlePath, home: NSHomeDirectory()) else { return }
+        Settings.removeKey(pendingKey)
+        finishedThisLaunch = true
 
         // A Finder integration / preview the user had switched off stays off: its marker says
         // "already decided", so the first-launch election leaves it alone.

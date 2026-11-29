@@ -96,7 +96,7 @@ enum FirstLaunchIntegration {
                     hasEmbeddedAppex: FinderExtensionControl.embeddedAppexPath != nil,
                     markerSet: Settings.hasKey(markerKey),
                     cascadedDefined: Settings.cascadedMenu != nil,
-                    migratedFromLegacy: LegacyMigration.migratedThisLaunch)
+                    migratedFromLegacy: LegacyMigration.finishedThisLaunch)
     }
 
     /// The settings half, synchronous (so `FinderSettingsBridge.push()` right after it carries the

@@ -86,6 +86,27 @@ final class LegacyMigrationTests: XCTestCase {
                        "the integration was off in 1.x: the migration set the marker, nothing is elected")
     }
 
+    func testTheFollowUpWaitsForAnInstalledCopy() {
+        let home = "/Users/x"
+        XCTAssertTrue(LegacyMigration.shouldFinish(realApp: true, pending: true,
+                                                   bundlePath: "/Applications/Zipwerk.app", home: home))
+        XCTAssertTrue(LegacyMigration.shouldFinish(realApp: true, pending: true,
+                                                   bundlePath: "/Users/x/Applications/Zipwerk.app", home: home))
+        XCTAssertFalse(LegacyMigration.shouldFinish(realApp: true, pending: true,
+                                                    bundlePath: "/Volumes/Zipwerk 2.0.0/Zipwerk.app", home: home),
+                       "a launch from the disk image leaves it pending")
+        XCTAssertFalse(LegacyMigration.shouldFinish(realApp: true, pending: false,
+                                                    bundlePath: "/Applications/Zipwerk.app", home: home))
+        XCTAssertFalse(LegacyMigration.shouldFinish(realApp: false, pending: true,
+                                                    bundlePath: "/Applications/Zipwerk.app", home: home))
+    }
+
+    func testThePendingFlagIsNeverCopied() throws {
+        let plan = try XCTUnwrap(LegacyMigration.plan(legacy: [LegacyMigration.pendingKey: true, "Lang": "de"],
+                                                      current: [:]))
+        XCTAssertEqual(Set(plan.keys), ["Lang"])
+    }
+
     func testTheOldIdentifiersAreTheOnes1xUsed() {
         XCTAssertEqual(SevenZipBundle.Legacy.app, "com.yrambler2001.7zip")
         XCTAssertEqual(SevenZipBundle.Legacy.extensions,
