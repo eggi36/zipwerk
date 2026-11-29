@@ -305,6 +305,9 @@ enum FinderIntegration {
             LaunchServicesRegistration.registerIfNeeded()
             // The copy the user runs is the one whose Finder extension Finder uses (appfeel).
             FinderExtensionControl.claimAtLaunchIfNeeded()
+            // zipwerk: after a settings migration, keep switched-off integrations off, switch the
+            // old copy's extensions off, take its file types over, offer to trash it.
+            LegacyMigration.finishAfterLaunch()
             // theme: the first launch of an installed copy turns the Finder integration on, once
             // (FirstLaunchIntegration.swift); before the push so the snapshot has the cascaded value.
             FirstLaunchIntegration.runIfNeeded()

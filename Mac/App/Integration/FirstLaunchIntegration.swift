@@ -48,6 +48,9 @@ enum FirstLaunchIntegration {
         var hasEmbeddedAppex: Bool
         var markerSet: Bool
         var cascadedDefined: Bool
+        /// zipwerk: this launch copied the settings of "7-Zip for macOS" 1.x (LegacyMigration), so a
+        /// defined CascadedMenu came from there and Zipwerk's own extensions still need electing.
+        var migratedFromLegacy = false
     }
 
     enum Decision: Equatable {
@@ -80,7 +83,7 @@ enum FirstLaunchIntegration {
         guard isInstalledLocation(env.bundlePath, home: env.homeDirectory) else {
             return .deferred("not in /Applications or ~/Applications: \(env.bundlePath)")
         }
-        if env.cascadedDefined { return .alreadyDone }
+        if env.cascadedDefined && !env.migratedFromLegacy { return .alreadyDone }
         return .enable
     }
 
@@ -92,7 +95,8 @@ enum FirstLaunchIntegration {
                     homeDirectory: NSHomeDirectory(),
                     hasEmbeddedAppex: FinderExtensionControl.embeddedAppexPath != nil,
                     markerSet: Settings.hasKey(markerKey),
-                    cascadedDefined: Settings.cascadedMenu != nil)
+                    cascadedDefined: Settings.cascadedMenu != nil,
+                    migratedFromLegacy: LegacyMigration.migratedThisLaunch)
     }
 
     /// The settings half, synchronous (so `FinderSettingsBridge.push()` right after it carries the
@@ -142,6 +146,6 @@ enum FirstLaunchIntegration {
             let embedded = FinderExtensionControl.embeddedAppexPath
             FinderExtensionControl.launchQueue.async { electAll(embeddedPath: embedded) }
         }
-        if case .deferred(let why) = decision { NSLog("7-Zip: first-launch Finder integration deferred: %@", why) }
+        if case .deferred(let why) = decision { NSLog("Zipwerk: first-launch Finder integration deferred: %@", why) }
     }
 }
