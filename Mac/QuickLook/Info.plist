@@ -68,6 +68,7 @@
 				<string>com.apple.xar-archive</string>
 				<string>org.7-zip.squashfs-archive</string>
 				<string>org.7-zip.apfs-archive</string>
+				<string>org.7-zip.mdf-archive</string>
 				<string>org.7-zip.nrg-archive</string>
 				<string>org.7-zip.cdi-archive</string>
 				<string>org.7-zip.chd-archive</string>

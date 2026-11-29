@@ -953,6 +953,26 @@
 		</dict>
 		<dict>
 			<key>CFBundleTypeName</key>
+			<string>MDF Archive</string>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>mdf</string>
+			</array>
+			<key>CFBundleTypeIconFile</key>
+			<string>doc-iso</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>org.7-zip.mdf-archive</string>
+			</array>
+			<key>LSTypeIsPackage</key>
+			<false/>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
 			<string>NRG Archive</string>
 			<key>CFBundleTypeExtensions</key>
 			<array>
@@ -2000,6 +2020,26 @@
 				<key>public.filename-extension</key>
 				<array>
 					<string>mds</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>org.7-zip.mdf-archive</string>
+			<key>UTTypeDescription</key>
+			<string>MDF Archive</string>
+			<key>UTTypeIconFile</key>
+			<string>doc-iso</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+				<string>public.archive</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>mdf</string>
 				</array>
 			</dict>
 		</dict>

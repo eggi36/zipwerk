@@ -59,7 +59,9 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
 
     override func loadView() {
         super.loadView()
-        rows = FileTypes.all.map { type in
+        // Sorted by extension (the maintainer's choice): Windows lists them in 7z.dll resource
+        // order (CExtDatabase::Read), which puts 7z, zip and rar first and the rest unordered.
+        rows = FileTypes.all.sorted { $0.ext < $1.ext }.map { type in
             let row = Row(type)
             row.utType = type.utType
             return row

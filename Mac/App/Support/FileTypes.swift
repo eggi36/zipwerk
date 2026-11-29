@@ -8,7 +8,7 @@
 // (resource.rc:6-32).
 //
 // NOTE: 03 section 3.1 and PROGRESS section 7.2 say "39 extensions"; the 26.03 resource string
-// actually holds 40 (the prose miscounts its own table). All 40 are listed here, then the 12
+// actually holds 40 (the prose miscounts its own table). All 40 are listed here, then the 13
 // disc-image extensions of the formats this port adds (Iso7z's list).
 //
 // Plain data on purpose: no AppKit, no engine calls. The `finder` scope generates the
@@ -109,6 +109,9 @@ enum FileTypes {
         SevenZipFileType(ext: "ccd", iconIndex: 8, format: "CCD"),
         SevenZipFileType(ext: "gdi", iconIndex: 8, format: "GDI"),
         SevenZipFileType(ext: "mds", iconIndex: 8, format: "MDS"),
+        // The Alcohol 120% data file on its own: a raw image opens by its sync signature (BIN,
+        // DiscRaw.cpp), a 2048-byte one as ISO. Open the .mds for the track list.
+        SevenZipFileType(ext: "mdf", iconIndex: 8, format: "BIN"),
         SevenZipFileType(ext: "nrg", iconIndex: 8, format: "NRG"),
         SevenZipFileType(ext: "cdi", iconIndex: 8, format: "CDI"),
         SevenZipFileType(ext: "chd", iconIndex: 8, format: "CHD"),

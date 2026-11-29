@@ -454,8 +454,8 @@ final class SettingsTests: XCTestCase {
     func testFileTypesTable() {
         // 7z.dll STRINGTABLE 100 has 40 "ext:index" pairs in 26.03 (the inventory prose says 39);
         // the 12 disc-image extensions follow (Mac/Core/Handlers), with ISO's icon.
-        XCTAssertEqual(FileTypes.all.count, 53)
-        XCTAssertEqual(Set(FileTypes.extensions).count, 53)
+        XCTAssertEqual(FileTypes.all.count, 54)
+        XCTAssertEqual(Set(FileTypes.extensions).count, 54)
         XCTAssertEqual(FileTypes.extensions.first, "7z")
         XCTAssertEqual(FileTypes.extensions[39], "apfs")
         XCTAssertEqual(FileTypes.extensions.last, "gcm")
