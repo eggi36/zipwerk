@@ -141,10 +141,15 @@ final class FinderContextMenuTests: XCTestCase {
         XCTAssertTrue(waitFor(10) { self.contextMenu() != nil }, "the context menu did not open")
     }
 
+    /// Finder's own titles, in the languages a test machine runs Finder in (English, German): the
+    /// test finds the menu and the Quick Actions submenu by them.
+    private static let getInfoTitles: Set<String> = ["Get Info", "Informationen"]
+    private static let quickActionsTitles = ["Quick Actions", "Schnellaktionen"]
+
     /// The open context menu: the visible menu that has a "Get Info" item.
     private func contextMenu() -> XCUIElementSnapshot? {
         for snap in FinderMenus.visible(in: finder) {
-            if snap.children.contains(where: { $0.title == "Get Info" && $0.frame.width > 0 }) {
+            if snap.children.contains(where: { Self.getInfoTitles.contains($0.title) && $0.frame.width > 0 }) {
                 return snap
             }
         }
@@ -160,9 +165,14 @@ final class FinderContextMenuTests: XCTestCase {
     /// the item, Return invokes it -- what a user does with the arrow keys.
     /// Returns false (and closes the menu) when the context menu has no `submenu` row.
     private func choose(_ item: String, in submenu: String) -> Bool {
+        choose(item, in: [submenu])
+    }
+
+    /// The same, for a submenu Finder titles in its own language (one of `submenus`).
+    private func choose(_ item: String, in submenus: [String]) -> Bool {
         guard let menu = contextMenu() else { return false }
         let top = rows(of: menu)
-        guard let index = top.firstIndex(where: { $0.title == submenu }) else {
+        guard let index = top.firstIndex(where: { submenus.contains($0.title) }) else {
             finder.typeKey(.escape, modifierFlags: [])
             return false
         }
@@ -174,7 +184,7 @@ final class FinderContextMenuTests: XCTestCase {
             for snap in FinderMenus.visible(in: self.finder) {
                 let r = self.rows(of: snap)
                 if r.first?.isSelected == true, r.contains(where: { $0.title == item })
-                    || (r.first?.isSelected == true && snap.frame.minX > 0 && !r.contains { $0.title == "Get Info" }) {
+                    || (r.first?.isSelected == true && snap.frame.minX > 0 && !r.contains { Self.getInfoTitles.contains($0.title) }) {
                     children = r
                     return true
                 }
@@ -182,7 +192,7 @@ final class FinderContextMenuTests: XCTestCase {
             return false
         }
         guard let target = children.firstIndex(where: { $0.title == item }) else {
-            XCTFail("the \(submenu) submenu has no \(item) item: \(children.map(\.title))")
+            XCTFail("the \(top[index].title) submenu has no \(item) item: \(children.map(\.title))")
             return false
         }
         for _ in 0..<target { finder.typeKey(.downArrow, modifierFlags: []) }
@@ -194,7 +204,7 @@ final class FinderContextMenuTests: XCTestCase {
     /// Skips when Finder offers no 7-Zip submenu (the extension is switched off on this machine).
     private func chooseSevenZip(_ item: String) throws {
         guard choose(item, in: SevenZipApp.productName) else {
-            throw XCTSkip("Finder shows no 7-Zip submenu: the Finder extension is not enabled")
+            throw XCTSkip("Finder shows no \(SevenZipApp.productName) submenu: the Finder extension is not enabled")
         }
     }
 
@@ -268,7 +278,7 @@ final class FinderContextMenuTests: XCTestCase {
         let zip = try makeZip()
         let out = ((zip as NSString).deletingLastPathComponent as NSString).appendingPathComponent("probe")
         try openContextMenu(on: zip)
-        guard choose("Extract with \(SevenZipApp.productName)", in: "Quick Actions") else {
+        guard choose("Extract with \(SevenZipApp.productName)", in: Self.quickActionsTitles) else {
             throw XCTSkip("Finder offers no Quick Actions for a .zip here")
         }
         XCTAssertTrue(waitFor(30) { FileManager.default.fileExists(atPath: out + "/readme.txt") },
@@ -280,7 +290,7 @@ final class FinderContextMenuTests: XCTestCase {
         try requireThisBuildsExtension("QuickActionCompress")
         let file = try makeTextFile()
         try openContextMenu(on: file)
-        guard choose("Compress with \(SevenZipApp.productName)", in: "Quick Actions") else {
+        guard choose("Compress with \(SevenZipApp.productName)", in: Self.quickActionsTitles) else {
             throw XCTSkip("Finder offers no Quick Actions for a .txt here")
         }
         XCTAssertTrue(compressDialogAppears(), "the Quick Action did not show Add to Archive")
