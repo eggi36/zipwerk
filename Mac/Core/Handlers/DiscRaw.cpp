@@ -3,7 +3,7 @@
 //   * BIN: a raw CD image (2352-byte sectors, optionally with 96 bytes of subchannel after each)
 //     opened on its own, without its .cue. It starts with a CD sync pattern, so it is found by its
 //     signature as well as by the .bin extension. Without a cue sheet nothing tells where tracks
-//     start, so the whole file is one data track: "Track01.iso" (the user data, which 7-Zip opens
+//     start, so the whole file is one data track: "<name>.iso" (the user data, which 7-Zip opens
 //     as ISO 9660 / UDF in turn) -- the data track of a game disc whose audio tracks follow it
 //     reads as on the disc, the audio is not split off. Open the .cue for the track list.
 //   * GCM: a Nintendo GameCube disc image (.gcm, or .iso as the rippers name it). Not ISO 9660:

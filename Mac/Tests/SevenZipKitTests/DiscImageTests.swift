@@ -94,18 +94,20 @@ final class DiscImageTests: XCTestCase {
     /// The data track is the ISO byte for byte, and 7-Zip lists its file system; the audio track
     /// is a 44.1 kHz stereo WAV around the frames.
     private func checkDataAndAudio(_ archive: String, file: StaticString = #filePath, line: UInt = #line) throws {
+        // The one data track is named after the image ("game.cue" -> "game.iso").
+        let dataTrack = ((archive as NSString).lastPathComponent as NSString).deletingPathExtension + ".iso"
         let items = try list(archive)
-        XCTAssertEqual(items.map(\.name), ["Track01.iso", "Track02.wav"], file: file, line: line)
+        XCTAssertEqual(items.map(\.name), [dataTrack, "Track02.wav"], file: file, line: line)
         XCTAssertEqual(items.first?.size, UInt64(iso.count), file: file, line: line)
         XCTAssertEqual(items.last?.size, UInt64(audio.count + 44), file: file, line: line)
         let out = try extract(archive)
-        XCTAssertEqual(data(out, "Track01.iso"), iso, "the user data of the Mode 1 sectors", file: file, line: line)
+        XCTAssertEqual(data(out, dataTrack), iso, "the user data of the Mode 1 sectors", file: file, line: line)
         let wav = data(out, "Track02.wav")
         XCTAssertEqual(wav.prefix(4), Data("RIFF".utf8), file: file, line: line)
         XCTAssertEqual(wav.subdata(in: 8..<16), Data("WAVEfmt ".utf8), file: file, line: line)
         XCTAssertEqual(wav.dropFirst(44), audio, file: file, line: line)
         // and the ISO opens in turn
-        let inner = try list((out as NSString).appendingPathComponent("Track01.iso"))
+        let inner = try list((out as NSString).appendingPathComponent(dataTrack))
         XCTAssertTrue(inner.contains { $0.name == "hello.txt" }, "\(inner.map(\.name))", file: file, line: line)
     }
 
@@ -142,12 +144,19 @@ final class DiscImageTests: XCTestCase {
         try checkDataAndAudio(path("Game.cue"))
     }
 
+    /// "Game.iso.cue" names its data track "Game.iso", not "Game.iso.iso".
+    func testDataTrackNameDropsADoubleExtension() throws {
+        try iso.write(to: URL(fileURLWithPath: path("both.iso")))
+        try write(Data("FILE \"both.iso\" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n".utf8), "both.iso.cue")
+        XCTAssertEqual(try list(path("both.iso.cue")).map(\.name), ["both.iso"])
+    }
+
     func testCueWithCookedSectors() throws {
         try write(iso, "data.iso.bin")
         try write(Data("FILE \"data.iso.bin\" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n".utf8), "data.cue")
         let items = try list(path("data.cue"))
-        XCTAssertEqual(items.map(\.name), ["Track01.iso"])
-        XCTAssertEqual(data(try extract(path("data.cue")), "Track01.iso"), iso)
+        XCTAssertEqual(items.map(\.name), ["data.iso"])
+        XCTAssertEqual(data(try extract(path("data.cue")), "data.iso"), iso)
     }
 
     /// The cue sheet opens (it is one), shows no track, and names the missing file in the
@@ -178,7 +187,7 @@ final class DiscImageTests: XCTestCase {
         }
         // The file next to the sheet, by its last name, is what such a FILE means.
         try iso.write(to: URL(fileURLWithPath: path("sheets/secret.bin")))
-        XCTAssertEqual(data(try extract(path("sheets/absolute.cue")), "Track01.iso"), iso)
+        XCTAssertEqual(data(try extract(path("sheets/absolute.cue")), "absolute.iso"), iso)
     }
 
     func testATextFileIsNoCueSheet() throws {
@@ -301,8 +310,8 @@ final class DiscImageTests: XCTestCase {
         nrg += Data("END!".utf8) + be32(0)
         nrg += Data("NERO".utf8) + be32(chunks)
         try write(nrg, "old.nrg")
-        XCTAssertEqual(try list(path("old.nrg")).map(\.name), ["Track01.iso"])
-        XCTAssertEqual(data(try extract(path("old.nrg")), "Track01.iso"), iso)
+        XCTAssertEqual(try list(path("old.nrg")).map(\.name), ["old.iso"])
+        XCTAssertEqual(data(try extract(path("old.nrg")), "old.iso"), iso)
     }
 
     // MARK: - CDI
@@ -404,10 +413,10 @@ final class DiscImageTests: XCTestCase {
         XCTAssertGreaterThan(iso.count, 0, "hdiutil made no ISO")
         try write(rawMode1(iso), "alone.bin")
         let items = try list(path("alone.bin"))
-        XCTAssertEqual(items.map(\.name), ["Track01.iso"])
+        XCTAssertEqual(items.map(\.name), ["alone.iso"])
         XCTAssertEqual(items.first?.size, UInt64(iso.count))
         let out = try extract(path("alone.bin"))
-        XCTAssertEqual(data(out, "Track01.iso"), iso)
+        XCTAssertEqual(data(out, "alone.iso"), iso)
     }
 
     /// The same with 96 bytes of subchannel after every sector (2448-byte stride).
@@ -420,7 +429,7 @@ final class DiscImageTests: XCTestCase {
         }
         try write(withSub, "sub.bin")
         let out = try extract(path("sub.bin"))
-        XCTAssertEqual(data(out, "Track01.iso"), iso)
+        XCTAssertEqual(data(out, "sub.iso"), iso)
     }
 
     /// Any file named .bin is not a disc: no sync pattern, no archive.
@@ -889,7 +898,7 @@ final class DiscImageTests: XCTestCase {
     // MARK: - CD-ROM XA
 
     /// A Mode 2 track whose ISO 9660 file system has a plain file and a Form 2 file (as a Video
-    /// CD's MPEG or a PlayStation .STR): the folder Track01 holds both, the Form 2 one as a RIFF
+    /// CD's MPEG or a PlayStation .STR): the track's folder ("vcd") holds both, the Form 2 one as a RIFF
     /// CDXA file of its raw sectors.
     func testXaForm2FilesAsRiffCdxa() throws {
         func bcd(_ v: Int) -> UInt8 { UInt8((v / 10) << 4 | (v % 10)) }
@@ -938,11 +947,11 @@ final class DiscImageTests: XCTestCase {
         try write(Data("FILE \"vcd.bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n".utf8), "vcd.cue")
 
         let top = try list(path("vcd.cue"))
-        XCTAssertTrue(top.contains { $0.name == "Track01.iso" }, "\(top.map(\.name))")
-        XCTAssertTrue(top.contains { $0.name == "Track01" }, "the XA folder: \(top.map(\.name))")
+        XCTAssertTrue(top.contains { $0.name == "vcd.iso" }, "\(top.map(\.name))")
+        XCTAssertTrue(top.contains { $0.name == "vcd" }, "the XA folder: \(top.map(\.name))")
         let out = try extract(path("vcd.cue"))
-        XCTAssertEqual(data(out, "Track01/README.TXT"), text)
-        let movie = data(out, "Track01/MOVIE.DAT")
+        XCTAssertEqual(data(out, "vcd/README.TXT"), text)
+        let movie = data(out, "vcd/MOVIE.DAT")
         XCTAssertEqual(movie.count, 44 + movieSectors * 2352)
         XCTAssertEqual(movie.prefix(4), Data("RIFF".utf8))
         XCTAssertEqual(movie.subdata(in: 8..<16), Data("CDXAfmt ".utf8))
@@ -970,7 +979,7 @@ final class DiscImageTests: XCTestCase {
         nrg += Data("NER5".utf8) + be64(chunks)
         try write(nrg, "preview.nrg")
         let disc = ArchivePreviewBuilder.build(path: path("preview.nrg"))
-        XCTAssertEqual(disc.root.children.map(\.name).sorted(), ["Track01.iso", "Track02.wav"], "\(disc.status)")
+        XCTAssertEqual(disc.root.children.map(\.name).sorted(), ["Track02.wav", "preview.iso"], "\(disc.status)")
 
         // CSO: the ISO's own files
         let parts = blocks(iso, 2048)

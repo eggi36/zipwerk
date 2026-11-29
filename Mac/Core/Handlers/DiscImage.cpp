@@ -364,6 +364,8 @@ Z7_COM7F_IMF(CDiscHandler::Open(IInStream *stream, const UInt64 * /* maxCheckSta
 {
   COM_TRY_BEGIN
   Close();
+  // Taken first: the callback's kpidName follows every volume ParseImage opens (a .bin of a .cue).
+  const UString archiveName = ArchiveName(callback);
   const HRESULT res = ParseImage(stream, callback);
   if (res != S_OK)
   {
@@ -384,6 +386,7 @@ Z7_COM7F_IMF(CDiscHandler::Open(IInStream *stream, const UInt64 * /* maxCheckSta
   }
   IsArc = true;
   RINOK(FinishTracks())
+  NameDataTrack(archiveName);
   AssignLbas();
   BuildSessions();
   RINOK(ParseXa())
@@ -398,6 +401,10 @@ Z7_COM7F_IMF(CDiscHandler::Close())
 {
   Sources.Clear();
   _volumeNames.Clear();
+  _namedTrack = -1;
+  _namedTrackName.Empty();
+  _namedTrackBase.Empty();
+  _namedTrackPrefix.Empty();
   Tracks.Clear();
   XaFiles.Clear();
   SessionIsos.Clear();
@@ -413,6 +420,58 @@ Z7_COM7F_IMF(CDiscHandler::GetNumberOfItems(UInt32 *numItems))
 {
   *numItems = Items.Size();
   return S_OK;
+}
+
+static void TrackName(const CTrack &t, unsigned index, AString &s);
+
+void CDiscHandler::NameDataTrack(const UString &archiveName)
+{
+  _namedTrack = -1;
+  _namedTrackName.Empty();
+  _namedTrackBase.Empty();
+  _namedTrackPrefix.Empty();
+  int data = -1;
+  FOR_VECTOR (i, Tracks)
+  {
+    const CTrack &t = Tracks[i];
+    if (t.Audio || !t.Name.IsEmpty())
+      continue;
+    if (data >= 0)
+      return;                       // several data tracks: TrackNN keeps them apart
+    data = (int)i;
+  }
+  if (data < 0)
+    return;
+  UString base = archiveName;
+  const int slash = base.ReverseFind_PathSepar();
+  if (slash >= 0)
+    base.DeleteFrontal((unsigned)(slash + 1));
+  // "Game.cue" -> "Game"; "Game.iso.cue" -> "Game" too, so the track is not "Game.iso.iso".
+  for (unsigned pass = 0; pass < 2; pass++)
+  {
+    const int dot = base.ReverseFind_Dot();
+    if (dot <= 0)
+      break;
+    if (pass == 1)
+    {
+      const UString ext = base.Ptr((unsigned)dot);
+      if (!ext.IsEqualTo_Ascii_NoCase(".iso") && !ext.IsEqualTo_Ascii_NoCase(".bin"))
+        break;
+    }
+    base.DeleteFrom((unsigned)dot);
+  }
+  if (base.IsEmpty())
+    return;                         // no name (an image inside another archive): Track01.iso
+  _namedTrack = data;
+  _namedTrackBase = base;
+  _namedTrackName = base;
+  _namedTrackName += Tracks[data].RawData ? ".bin" : ".iso";
+  AString trackName;
+  TrackName(Tracks[data], (unsigned)data, trackName);
+  _namedTrackPrefix = trackName;
+  const int dot = _namedTrackPrefix.ReverseFind_Dot();
+  if (dot > 0)
+    _namedTrackPrefix.DeleteFrom((unsigned)dot);
 }
 
 static void TrackName(const CTrack &t, unsigned index, AString &s)
@@ -465,7 +524,18 @@ Z7_COM7F_IMF(CDiscHandler::GetProperty(UInt32 index, PROPID propID, PROPVARIANT 
     const CXaFile &f = XaFiles[item.Index];
     switch (propID)
     {
-      case kpidPath: prop = f.Path; break;
+      case kpidPath:
+        // The XA folder of the named track goes by the track's name too ("vcd/MOVIE.DAT").
+        if (_namedTrack >= 0 && f.Path.IsPrefixedBy(_namedTrackPrefix)
+            && f.Path.Len() > _namedTrackPrefix.Len() && f.Path[_namedTrackPrefix.Len()] == '/')
+        {
+          UString path = _namedTrackBase;
+          path += GetUnicodeString(f.Path.Ptr(_namedTrackPrefix.Len()));
+          prop = path;
+        }
+        else
+          prop = f.Path;
+        break;
       case kpidSize: prop = f.Size(); break;
       case kpidComment: if (f.Raw) prop = "CD-ROM XA (RIFF CDXA, raw sectors)"; break;
     }
@@ -477,6 +547,11 @@ Z7_COM7F_IMF(CDiscHandler::GetProperty(UInt32 index, PROPID propID, PROPVARIANT 
   {
     case kpidPath:
     {
+      if ((int)item.Index == _namedTrack)
+      {
+        prop = _namedTrackName;
+        break;
+      }
       AString s;
       TrackName(t, item.Index, s);
       prop = s;
