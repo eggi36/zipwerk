@@ -197,7 +197,10 @@ enum ItemOpenCommands {
                                               progress: runner)
         }
         switch result {
-        case .success(let file): return file
+        case .success(let file):
+            // Quick Look and TextEdit would read a GBK or Windows-1252 text as Mac OS Roman.
+            if !file.isDirectory { TextEncodingTag.tag(fileAt: file.filePath) }
+            return file
         case .failure: return nil          // cancelled silently, or the runner showed the alert
         }
     }
