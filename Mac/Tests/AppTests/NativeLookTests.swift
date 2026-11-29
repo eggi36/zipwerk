@@ -703,7 +703,7 @@ final class NativeLookTests: AppHostTestCase {
             question.orderFront(nil)
             try writeWholeWindow(question, "alert-question-\(theme.rawValue)")
             question.orderOut(nil)
-            let error = WinMessageBoxWindow(text: "Cannot open the file as archive:\n/Users/Shared/7-Zip Demo/presentation.key",
+            let error = WinMessageBoxWindow(text: "Cannot open the file as archive:\n/Users/Shared/Zipwerk Demo/presentation.key",
                                             caption: "7-Zip", buttons: .ok, icon: .error, owner: nil)
             error.orderFront(nil)
             try writeWholeWindow(error, "alert-error-\(theme.rawValue)")

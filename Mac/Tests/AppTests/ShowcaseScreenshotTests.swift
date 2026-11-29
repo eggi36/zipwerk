@@ -1,6 +1,6 @@
 // ShowcaseScreenshotTests.swift -- the images in docs/images/ (README, docs/parity.md): the main
 // window in Light and Dark, Add to Archive, Extract and Options, rendered in process at 2x in a
-// neutral demo folder, `/Users/Shared/7-Zip Demo/`, so no user name or machine detail shows up in
+// neutral demo folder, `/Users/Shared/Zipwerk Demo/`, so no user name or machine detail shows up in
 // a path field.
 //
 // Opt-in, because it writes outside the build directory (the demo folder, which it leaves in place
@@ -17,7 +17,7 @@ import XCTest
 
 /// The demo folder the showcase images are taken in, shared with `ShowcaseUITests`.
 enum ShowcaseDemo {
-    static let folder = "/Users/Shared/7-Zip Demo"
+    static let folder = "/Users/Shared/Zipwerk Demo"
 
     static var isEnabled: Bool {
         if ProcessInfo.processInfo.environment["SEVENZIP_SHOWCASE"] == "1" { return true }

@@ -153,7 +153,7 @@ final class GModeUITests: SevenZipUITestCase {
     func testColdErrorBoxQuitsAfterOK() throws {
         try deliver(try XCTUnwrap(URL(string: "zipwerk:///error?code=noitems")), cold: true)
         let app = target
-        let box = try XCTUnwrap(window(app, titled: "7-Zip"), "no error box")
+        let box = try XCTUnwrap(window(app, titled: SevenZipApp.productName), "no error box")
         XCTAssertEqual(managerWindows(app).count, 0)
         XCTAssertTrue(sevenZip.dismissDialog(box, button: "OK"))
         XCTAssertTrue(waitForExitWithoutManagerWindow(app), "the app did not quit after the error box")

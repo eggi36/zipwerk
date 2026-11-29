@@ -63,8 +63,8 @@ final class GapsInputTests: SevenZipUITestCase {
         let titles = panel.menuItemTitles(of: menu)
         // CascadedMenu (default on): the 7-Zip verbs are one "7-Zip" submenu at the top, followed
         // directly by the File-menu items (ContextMenu.cpp:1013-1020, PanelMenu.cpp:947-952).
-        XCTAssertEqual(titles.first, "7-Zip", "context menu: \(titles)")
-        let sevenZipItem = menu.menuItems["7-Zip"]
+        XCTAssertEqual(titles.first, SevenZipApp.productName, "context menu: \(titles)")
+        let sevenZipItem = menu.menuItems[SevenZipApp.productName]
         sevenZipItem.hover()
         let sub = sevenZipItem.menus.firstMatch
         XCTAssertTrue(sub.waitForExistence(timeout: 5), "the 7-Zip submenu did not open")

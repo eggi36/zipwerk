@@ -76,9 +76,9 @@ Current version: **Zipwerk 2.0.0**, based on 7-Zip 26.06.
 
 <p align="center"><img src="docs/images/window-options-settings.avif" width="590" alt="Options ▸ Settings"></p>
 
-**Finder's right-click menu with the Zipwerk submenu**
+**The right-click menu with the Zipwerk submenu** (Finder shows the same submenu)
 
-<p align="center"><img src="docs/images/window-finder-context-menu.avif" width="1125" alt="Finder's right-click menu with the Zipwerk submenu"></p>
+<p align="center"><img src="docs/images/window-context-menu.avif" width="1200" alt="The right-click menu with the Zipwerk submenu"></p>
 
 ## Install
 

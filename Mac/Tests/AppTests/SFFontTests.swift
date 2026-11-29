@@ -260,7 +260,7 @@ final class SFFontTests: AppHostTestCase {
             Probe(name: "Message box") {
                 // A fixed path: the checkout's own path would make the line breaks depend on where
                 // the repository lies (a worktree name half a point wider wrapped once more).
-                _ = WinMessageBox.run(Lang.text(6000, "Copy") + ": /Users/Shared/7-Zip Demo/Project backup.7z",
+                _ = WinMessageBox.run(Lang.text(6000, "Copy") + ": /Users/Shared/Zipwerk Demo/Project backup.7z",
                                       caption: "7-Zip",
                                       buttons: .yesNoCancel, icon: .question, owner: nil)
             },

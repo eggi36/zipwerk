@@ -41,7 +41,7 @@ public enum TestShard {
 
     /// `SEVENZIP_APP_NAME` from this test bundle's Info.plist -- the `.app` this shard drives.
     public static let appName: String = {
-        info("SevenZipAppName") ?? "7-Zip"
+        info("SevenZipAppName") ?? SevenZipApp.productName
     }()
 
     /// A short name for this shard, used in state-directory and seed-file names.

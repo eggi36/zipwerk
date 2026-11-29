@@ -55,7 +55,7 @@ final class OkCancelUITests: SevenZipUITestCase {
             screenshot("no-context-menu")
             XCTFail("no context menu on \(row)"); return nil
         }
-        let top = menu.menuItems["7-Zip"]
+        let top = menu.menuItems[SevenZipApp.productName]
         guard top.waitForExistence(timeout: 5) else { XCTFail("no 7-Zip submenu"); return nil }
         top.hover()
         let sub = top.menus.firstMatch

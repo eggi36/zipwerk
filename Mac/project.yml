@@ -137,7 +137,9 @@ targetTemplates:
         PRODUCT_BUNDLE_IDENTIFIER: ${bundleId}
         INFOPLIST_FILE: ${casesPath}/Info.plist
         TEST_TARGET_NAME: ${appTarget}
-        SEVENZIP_APP_NAME: ${appTarget}
+        # The .app the shard drives: the product name, which is not the target name for the real
+        # app (target 7-Zip, product Zipwerk.app).
+        SEVENZIP_APP_NAME: ${appName}
         SEVENZIP_APP_BUNDLE_ID: ${appBundleId}
         SEVENZIP_SHARD_NAME: ${shardName}
         SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
@@ -1003,6 +1005,7 @@ targets:
       bundleId: io.github.eggi36.zipwerk.UITests
       casesPath: Tests/UITests
       appTarget: 7-Zip
+      appName: Zipwerk
       appBundleId: io.github.eggi36.zipwerk
       shardName: input
 
@@ -1014,6 +1017,7 @@ targets:
       bundleId: io.github.eggi36.zipwerk.UITestsProbe1
       casesPath: Tests/UIProbe1
       appTarget: 7-Zip-Probe1
+      appName: 7-Zip-Probe1
       appBundleId: io.github.eggi36.zipwerk-p1
       shardName: probe1
 
@@ -1025,6 +1029,7 @@ targets:
       bundleId: io.github.eggi36.zipwerk.UITestsProbe2
       casesPath: Tests/UIProbe2
       appTarget: 7-Zip-Probe2
+      appName: 7-Zip-Probe2
       appBundleId: io.github.eggi36.zipwerk-p2
       shardName: probe2
 

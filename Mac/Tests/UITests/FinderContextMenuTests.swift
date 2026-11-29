@@ -193,7 +193,7 @@ final class FinderContextMenuTests: XCTestCase {
 
     /// Skips when Finder offers no 7-Zip submenu (the extension is switched off on this machine).
     private func chooseSevenZip(_ item: String) throws {
-        guard choose(item, in: "7-Zip") else {
+        guard choose(item, in: SevenZipApp.productName) else {
             throw XCTSkip("Finder shows no 7-Zip submenu: the Finder extension is not enabled")
         }
     }
@@ -268,7 +268,7 @@ final class FinderContextMenuTests: XCTestCase {
         let zip = try makeZip()
         let out = ((zip as NSString).deletingLastPathComponent as NSString).appendingPathComponent("probe")
         try openContextMenu(on: zip)
-        guard choose("Extract with 7-Zip", in: "Quick Actions") else {
+        guard choose("Extract with \(SevenZipApp.productName)", in: "Quick Actions") else {
             throw XCTSkip("Finder offers no Quick Actions for a .zip here")
         }
         XCTAssertTrue(waitFor(30) { FileManager.default.fileExists(atPath: out + "/readme.txt") },
@@ -280,7 +280,7 @@ final class FinderContextMenuTests: XCTestCase {
         try requireThisBuildsExtension("QuickActionCompress")
         let file = try makeTextFile()
         try openContextMenu(on: file)
-        guard choose("Compress with 7-Zip", in: "Quick Actions") else {
+        guard choose("Compress with \(SevenZipApp.productName)", in: "Quick Actions") else {
             throw XCTSkip("Finder offers no Quick Actions for a .txt here")
         }
         XCTAssertTrue(compressDialogAppears(), "the Quick Action did not show Add to Archive")

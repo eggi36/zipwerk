@@ -5,7 +5,7 @@
 //
 // Everything is addressed through what the app already exposes to accessibility -- element type
 // plus AX title/value -- so no test hook is needed inside the app:
-//   * window            : the only Window of the app, title = focused panel path or "7-Zip"
+//   * window            : the only Window of the app, title = focused panel path or the product name
 //   * panel i           : direct children of the window's SplitGroup, left to right
 //                         (Button "Up One Level", ComboBox = address bar, ScrollView > Table,
 //                          StaticText = status bar)
@@ -28,8 +28,11 @@ public final class SevenZipApp {
     /// shard drives the shipping identifier.
     public static var bundleIdentifier: String { TestShard.appBundleIdentifier }
     /// Title of the application menu and of its Quit item (from the bundle name).
-    public static let appMenuTitle = "7-Zip"
-    public static let quitItemTitle = "Quit 7-Zip"
+    /// The product name the app shows (SevenZipBundle.productName in the app; the UI tests do not
+    /// link the app module, so it is repeated here).
+    public static let productName = "Zipwerk"
+    public static let appMenuTitle = productName
+    public static let quitItemTitle = "Quit \(SevenZipApp.productName)"
 
     /// The underlying XCUIApplication; use it for anything this driver does not wrap.
     public let app: XCUIApplication

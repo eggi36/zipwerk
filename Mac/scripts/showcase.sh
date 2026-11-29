@@ -5,7 +5,7 @@
 #   --no-ui     only the in-process images (skip the XCUITest shots: the README images, the context menu)
 #   -h, --help  this text
 #
-# 1. ShowcaseScreenshotTests (app-hosted) builds the neutral demo folder /Users/Shared/7-Zip Demo/
+# 1. ShowcaseScreenshotTests (app-hosted) builds the neutral demo folder /Users/Shared/Zipwerk Demo/
 #    and renders reference images of the main window and the dialogs in process.
 # 2. ShowcaseUITests (XCUITest, input shard: needs the GUI session and automation mode) takes the
 #    README images as real window screenshots in that folder -- showcase-readme-*.png: the main

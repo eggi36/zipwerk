@@ -1,5 +1,5 @@
 // ShowcaseUITests.swift -- the showcase images that need the real app on screen, taken in the
-// neutral demo folder `/Users/Shared/7-Zip Demo/` that `ShowcaseScreenshotTests` (app-hosted)
+// neutral demo folder `/Users/Shared/Zipwerk Demo/` that `ShowcaseScreenshotTests` (app-hosted)
 // creates: the panel's context menu with the 7-Zip submenu open, and the README's window images
 // (`testReadmeImages`): real screenshots of the windows, title bar and toolbar included, with the
 // file icons Finder shows -- what the in-process renders cannot give on macOS 27.
@@ -15,7 +15,7 @@ final class ShowcaseUITests: SevenZipUITestCase {
 
     override var screenshotPrefix: String { "showcase" }
 
-    private static let demo = "/Users/Shared/7-Zip Demo"
+    private static let demo = "/Users/Shared/Zipwerk Demo"
 
     private func requireShowcase() throws {
         let flag = (TestPaths.repoRoot ?? "/nonexistent") + "/Mac/build/showcase/RUN"
@@ -156,12 +156,15 @@ final class ShowcaseUITests: SevenZipUITestCase {
         guard let menu = panel.openContextMenu(onRow: "Photos 2025.zip") else {
             return XCTFail("no context menu on Photos 2025.zip")
         }
-        let sevenZipItem = menu.menuItems["7-Zip"]
+        let sevenZipItem = menu.menuItems[SevenZipApp.productName]
         sevenZipItem.hover()
         let sub = sevenZipItem.menus.firstMatch
-        XCTAssertTrue(sub.waitForExistence(timeout: 5), "the 7-Zip submenu did not open")
+        XCTAssertTrue(sub.waitForExistence(timeout: 5), "the \(SevenZipApp.productName) submenu did not open")
         screenshot("context-menu")
         sevenZip.app.typeKey(.escape, modifierFlags: [])
         sevenZip.app.typeKey(.escape, modifierFlags: [])
+        // Quit, as testReadmeImages does after each shot: a running app would take the next test's
+        // launch, and its seeded 870 x 500 window frame would be ignored.
+        sevenZip.terminate()
     }
 }

@@ -25,12 +25,12 @@ final class AboutAndDragOutTests: SevenZipUITestCase {
     func testAboutItemOpensTheAboutDialog() {
         launch()
         XCTAssertTrue(sevenZip.window.waitForExistence(timeout: 30))
-        XCTAssertTrue(sevenZip.selectMenuItem("7-Zip", "About 7-Zip..."))
-        guard let about = sevenZip.waitForDialog(title: "About 7-Zip") else {
+        XCTAssertTrue(sevenZip.selectMenuItem(SevenZipApp.productName, "About \(SevenZipApp.productName)..."))
+        guard let about = sevenZip.waitForDialog(title: "About \(SevenZipApp.productName)") else {
             return XCTFail("the About item did not open IDD_ABOUT 2900")
         }
         let texts = sevenZip.texts(of: about).joined(separator: " ")
-        XCTAssertTrue(texts.contains("7-Zip"), "About texts: \(texts)")
+        XCTAssertTrue(texts.contains(SevenZipApp.productName), "About texts: \(texts)")
         XCTAssertTrue(sevenZip.dismissDialog(about, button: "OK"))
     }
 

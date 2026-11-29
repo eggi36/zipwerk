@@ -265,11 +265,11 @@ final class PanelTests: SevenZipUITestCase {
         let titles = panel.menuItemTitles(of: menu).filter { !$0.isEmpty }
         // CascadedMenu (default on): the 7-Zip commands are one "7-Zip" submenu at the top
         // (ContextMenu.cpp:1013-1020), the File-menu items follow it directly.
-        XCTAssertEqual(titles.first, "7-Zip", "context menu: \(titles)")
+        XCTAssertEqual(titles.first, SevenZipApp.productName, "context menu: \(titles)")
         for expected in ["Rename", "Move to Trash", "Get Info", "Open Inside *", "CRC", "Link..."] {
             XCTAssertTrue(titles.contains(expected), "context menu has no '\(expected)': \(titles)")
         }
-        let sevenZipItem = menu.menuItems["7-Zip"]
+        let sevenZipItem = menu.menuItems[SevenZipApp.productName]
         sevenZipItem.hover()
         let sub = sevenZipItem.menus.firstMatch
         XCTAssertTrue(sub.waitForExistence(timeout: 5), "the 7-Zip submenu did not open")
