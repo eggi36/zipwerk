@@ -60,7 +60,7 @@ representative at an online or offline event.
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the community leaders responsible for enforcement through GitHub:
-contact the maintainer, [@yrambler2001](https://github.com/yrambler2001), or use
+contact the maintainer, [@eggi36](https://github.com/eggi36), or use
 GitHub's [report content](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam)
 feature for a public report.
 All complaints will be reviewed and investigated promptly and fairly.
