@@ -428,7 +428,7 @@ final class SevenZipKitTests: XCTestCase {
     func testSettingsRoundTrip() throws {
         let k = "Test.\(getpid())."
         defer { for key in SZSettings.keys(withPrefix: k) { SZSettings.removeKey(key) } }
-        XCTAssertEqual(SZSettings.applicationID, "com.yrambler2001.7zip")
+        XCTAssertEqual(SZSettings.applicationID, "io.github.eggi36.zipwerk")
 
         XCTAssertNil(SZSettings.string(forKey: k + "s"))
         SZSettings.setString("héllo/wörld", forKey: k + "s")

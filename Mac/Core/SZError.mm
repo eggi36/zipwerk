@@ -3,7 +3,7 @@
 #import "SZError.h"
 #import "Internal/SZBridgeUtils.h"
 
-NSErrorDomain const SZErrorDomain = @"com.yrambler2001.7zip.SevenZipKit";
+NSErrorDomain const SZErrorDomain = @"io.github.eggi36.zipwerk.SevenZipKit";
 NSErrorUserInfoKey const SZErrorHRESULTKey = @"SZErrorHRESULT";
 NSErrorUserInfoKey const SZErrorEngineMessageKey = @"SZErrorEngineMessage";
 

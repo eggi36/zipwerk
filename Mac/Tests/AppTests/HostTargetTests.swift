@@ -12,11 +12,11 @@ final class HostTargetTests: AppHostTestCase {
     /// The host app is a real 7-Zip process: it saves `FM.Position`, `FM.Columns.<type>`,
     /// `FM.Panels.splitterPos` and the rest when it quits, and these tests change those values on
     /// purpose. So its settings domain must be a throwaway plist, never
-    /// `com.yrambler2001.7zip` (`AppHostTestCase.isolatedFromRealSettings`).
+    /// `io.github.eggi36.zipwerk` (`AppHostTestCase.isolatedFromRealSettings`).
     func testSettingsAreIsolatedFromTheRealDomain() {
         XCTAssertTrue(SZSettings.usesOverrideSuite, "the app is using its real preferences domain")
         let domain = SZSettings.applicationID
-        XCTAssertNotEqual(domain, "com.yrambler2001.7zip")
+        XCTAssertNotEqual(domain, "io.github.eggi36.zipwerk")
         XCTAssertTrue(domain.hasPrefix("/"), "the domain should be a plist path, not a name: \(domain)")
         // A write really does land in that file and not in the real domain.
         let key = "FM.FastUiIsolationProbe"
@@ -38,7 +38,7 @@ final class HostTargetTests: AppHostTestCase {
 
     /// The three test-only app copies must claim **nothing** on this machine. macOS registers an app
     /// bundle with Launch Services the moment it is launched, and `NSWorkspace.open(URL)` hands a
-    /// `sevenzip://` URL to whichever registered bundle owns the scheme -- with the probes registered
+    /// `zipwerk://` URL to whichever registered bundle owns the scheme -- with the probes registered
     /// that turned out to be a probe, and eleven UI tests of another scope that used an unaimed
     /// `NSWorkspace.open` were answered by it and failed (`ai/api/resetcmd.md` section 5). So the
     /// copies use `Mac/Tests/AppVariants/Info.plist`, which is `Mac/App/Info.plist` with the URL

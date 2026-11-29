@@ -2,7 +2,7 @@
 // Manager window" and "an archive opened from Finder gets its own window" (user decisions,
 // ai/reports/newwindow.md; 01 §1.1 "Single instance", 03 §6.2).
 //
-// A Dock click, a Finder double-click of 7-Zip.app and `open -a 7-Zip` all reach a running app as
+// A Dock click, a Finder double-click of Zipwerk.app and `open -a 7-Zip` all reach a running app as
 // the *reopen* Apple event, which Launch Services sends when it is asked to open an application
 // that is already running: `NSWorkspace.openApplication(at:)` aimed at this shard's bundle is
 // exactly that request, sent by the test runner -- i.e. a launch, which opens a window. A Dock
@@ -37,7 +37,7 @@ final class NewWindowUITests: SevenZipUITestCase {
     }
 
     private func appURL() throws -> URL {
-        try XCTUnwrap(TestShard.appURL, "cannot find this shard's 7-Zip.app")
+        try XCTUnwrap(TestShard.appURL, "cannot find this shard's Zipwerk.app")
     }
 
     /// Blocks until Launch Services has delivered the request; false on an error.
@@ -118,7 +118,7 @@ final class NewWindowUITests: SevenZipUITestCase {
     ///
     /// testreg: a Dock can show **two** "7-Zip" tiles -- the user's installed copy in the
     /// persistent or recent-applications section, and this build's running one -- and the installed
-    /// copy's came first: clicking it launched /Applications/7-Zip.app (measured; that was the
+    /// copy's came first: clicking it launched /Applications/Zipwerk.app (measured; that was the
     /// `testDockClickRestoresTheMinimizedWindow` failure). XCUITest exposes neither a tile's AXURL
     /// nor its running indicator, the sandboxed runner may not read the accessibility API itself
     /// (measured: it may not), and a tile's Dock menu was no reliable tell either (opening the
@@ -205,7 +205,7 @@ final class NewWindowUITests: SevenZipUITestCase {
         screenshot("07-dock-click-restores")
     }
 
-    /// A double-click on 7-Zip.app in a Finder window while the app runs: the reopen event comes
+    /// A double-click on Zipwerk.app in a Finder window while the app runs: the reopen event comes
     /// from Finder, i.e. a launch, which opens a new window (the Dock's sender would not). The
     /// Finder window is opened with Launch Services and driven through its accessibility tree.
     func testFinderDoubleClickOfTheAppOpensANewWindow() throws {

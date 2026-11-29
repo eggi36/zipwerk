@@ -12,7 +12,7 @@
 import AppKit
 import os
 
-private let servicesLog = Logger(subsystem: "com.yrambler2001.7zip", category: "Services")
+private let servicesLog = Logger(subsystem: "io.github.eggi36.zipwerk", category: "Services")
 
 final class ServicesProvider: NSObject {
 

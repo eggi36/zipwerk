@@ -1,6 +1,6 @@
 // TestResetSettleTests.swift -- the reset half of `ai/reports/fastui.md` section 6.10.
 //
-// Two defects, one symptom. When an app-modal `NSAlert` was up, step 1 of `sevenzip://test/reset`
+// Two defects, one symptom. When an app-modal `NSAlert` was up, step 1 of `zipwerk://test/reset`
 // called `NSApp.abortModal()`, which is documented to **raise** `NSAbortModalException`. Both callers
 // run inside a `CFRunLoopTimer` callback (the settle ticker, and `TestResetWatcher.poll` by way of
 // `begin`), and an exception unwinding out of a timer callback leaves that timer marked as firing, so

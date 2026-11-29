@@ -4,7 +4,7 @@
 // `PanelViewController.showError` chose its presentation on `view.window`: a sheet when the panel had
 // a window, `NSAlert.runModal()` when it did not. A panel closed at runtime (F9 /
 // IDM_VIEW_TWO_PANELS 732) is deliberately kept alive and reused -- 7zFM hides its non-focused panel
-// rather than destroying it, and step 4 of `sevenzip://test/reset` rebuilds the hidden one too -- but
+// rather than destroying it, and step 4 of `zipwerk://test/reset` rebuilds the hidden one too -- but
 // on macOS a view taken out of the split view has no window at all, so `view.window` is nil. When
 // that panel's folder was deleted, the failed reload raised an **app-modal alert owned by no
 // window**: no parent window could dismiss it, no click could reach it, the reset could not settle
@@ -17,7 +17,7 @@
 //     titled window that its buttons, Esc, the close box and `TestResetCoordinator.closeTransientUI`
 //     (step 1 of the reset) all end -- never an ownerless `NSAlert`;
 //   * a box with no owner is honest only when the app has **no** window at all. That is the 7zG
-//     case: a command line or a `sevenzip://` URL handled by a process that never opened a window,
+//     case: a command line or a `zipwerk://` URL handled by a process that never opened a window,
 //     where `MessageBoxW(NULL, ...)` is what 7-Zip itself does;
 //   * "this *view* has no window" is never the same question as "this *app* has no window". A panel
 //     whose view is out of the split view still belongs to the main window -- in 7zFM the hidden

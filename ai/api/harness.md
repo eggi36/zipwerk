@@ -143,7 +143,7 @@ rm -rf "$LOCK"
 
 **One app per class, not one per test.** `SevenZipUITestCase` launches the app for the first test of
 a class and hands the same instance to the next one, returning it to a known state through
-`sevenzip://test/reset` (`ai/test-support-contract.md`) and waiting for the acknowledgement the
+`zipwerk://test/reset` (`ai/test-support-contract.md`) and waiting for the acknowledgement the
 contract specifies — never for a fixed delay. Nothing about how a test is written changes: it still
 calls `launch(seed:)` and still gets exactly the settings domain it asked for. What changes is that
 `launch` may be a reset rather than a process launch.
@@ -276,7 +276,7 @@ owner                            // the test class; SZ_STATE_DIR is derived from
 resetGeneration                  // the main window's AX value as an Int, nil when unimplemented
 testSupportIsImplemented         // a pure read: safe to ask of an app without the affordances
 reset(_ options: ResetOptions, seed:timeout:) -> ResetOutcome
-open(_ url: URL, aimedOnly:) -> Bool   // a sevenzip:// URL to *this shard's* instance (see below)
+open(_ url: URL, aimedOnly:) -> Bool   // a zipwerk:// URL to *this shard's* instance (see below)
 writeRequest(_ url: URL) -> Bool       // channel 1 on its own, with its delivery receipt
 
 // which app this shard drives (TestShard, Mac/Tests/UIDriver/TestSupport.swift)
@@ -479,7 +479,7 @@ result. The screenshot is evidence for a human; the assertion is the number.
 
 ## 10. Sending a URL to the right instance
 
-`NSWorkspace.open(URL)` hands a `sevenzip://` URL to whichever bundle Launch Services considers the
+`NSWorkspace.open(URL)` hands a `zipwerk://` URL to whichever bundle Launch Services considers the
 scheme's handler. That is **not** the instance a test is driving: several worktrees build the same
 app, and the test-only copies used to claim the scheme too — which is how a probe copy came to answer
 another scope's URLs and break eleven of their tests. So `SevenZipApp.open(_:aimedOnly:)` tries three

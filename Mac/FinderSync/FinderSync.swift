@@ -12,7 +12,7 @@
 //  * it never reads or writes a selected file: the item list goes to the app as `-aiw-!<path>`
 //    switches, or -- for a long selection -- as a UTF-8 list file inside its **own** container,
 //    which the unsandboxed app can read and then deletes;
-//  * it never spawns a process: a `sevenzip://` URL opened in the containing app
+//  * it never spawns a process: a `zipwerk://` URL opened in the containing app
 //    (`ExtensionHandoff`) is the only hand-off, and the app's `CommandExecutor` is the single place
 //    a command runs;
 //  * Finder copies the returned menu into its own process and keeps only title, image, tag and

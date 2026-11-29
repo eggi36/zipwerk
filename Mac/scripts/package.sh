@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# package.sh -- build a distributable disk image of 7-Zip.app. Works from any directory.
+# package.sh -- build a distributable disk image of Zipwerk.app. Works from any directory.
 #
 # Produces a read-only compressed (UDZO) .dmg holding the universal (arm64 + x86_64) Release app,
 # named after Mac/VERSION (7-Zip-26.03-macOS-1.0.0.dmg, volume "7-Zip 26.03 for macOS 1.0.0"), with both Finder
@@ -73,7 +73,7 @@ die()  { echo "package.sh: $*" >&2; exit 1; }
 
 CONFIG=Release
 PRODUCTS="$MAC/build/DerivedData/Build/Products/$CONFIG"
-APP="$PRODUCTS/7-Zip.app"
+APP="$PRODUCTS/Zipwerk.app"
 
 # ---------------------------------------------------------------------------
 # 0. Decide the signing state before anything is built, so an impossible
@@ -147,7 +147,7 @@ trap cleanup EXIT INT TERM
 # ---------------------------------------------------------------------------
 step "checking the bundle"
 for part in \
-  "Contents/MacOS/7-Zip" \
+  "Contents/MacOS/Zipwerk" \
   "Contents/Frameworks/SevenZipKit.framework" \
   "Contents/PlugIns/FinderSync.appex" \
   "Contents/PlugIns/QuickActionExtract.appex" \
@@ -217,7 +217,7 @@ for ax in FinderSync QuickActionExtract QuickActionCompress QuickLook; do
     die "$ax.appex carries com.apple.security.get-task-allow; notarization would be refused (CODE_SIGN_INJECT_BASE_ENTITLEMENTS)"
   fi
 done
-codesign -d --entitlements - --xml "$APP/Contents/MacOS/7-Zip" 2>/dev/null >"$ENT/app.plist" || true
+codesign -d --entitlements - --xml "$APP/Contents/MacOS/Zipwerk" 2>/dev/null >"$ENT/app.plist" || true
 if [ -s "$ENT/app.plist" ] \
    && /usr/libexec/PlistBuddy -c 'Print :com.apple.security.get-task-allow' "$ENT/app.plist" >/dev/null 2>&1; then
   die "the app carries com.apple.security.get-task-allow; notarization would be refused (CODE_SIGN_INJECT_BASE_ENTITLEMENTS)"
@@ -239,7 +239,7 @@ say "   all four app extensions are sandboxed, nothing asks for get-task-allow"
 # ---------------------------------------------------------------------------
 step "staging"
 mkdir -p "$SRC" "$MNT"
-/usr/bin/ditto "$APP" "$SRC/7-Zip.app"          # ditto preserves the signature; cp -R does not
+/usr/bin/ditto "$APP" "$SRC/Zipwerk.app"          # ditto preserves the signature; cp -R does not
 ln -s /Applications "$SRC/Applications"
 cp "$APP/Contents/Resources/AppIcon.icns" "$SRC/.VolumeIcon.icns"
 # 03 section 5 asks for License.txt, History.txt and the readme beside the app. The source
@@ -313,14 +313,14 @@ if [ "$VERIFY" = 1 ]; then
   hdiutil verify "$OUT" >/dev/null 2>&1 || die "hdiutil verify failed on $OUT"
   mkdir -p "$MNT"
   hdiutil attach "$OUT" -mountpoint "$MNT" -nobrowse -readonly -quiet || die "the finished image will not mount"
-  [ -d "$MNT/7-Zip.app" ] || die "no 7-Zip.app on the mounted image"
+  [ -d "$MNT/Zipwerk.app" ] || die "no Zipwerk.app on the mounted image"
   [ -L "$MNT/Applications" ] || die "no /Applications symlink on the mounted image"
   [ -f "$MNT/License.txt" ] || die "no License.txt on the mounted image"
-  codesign --verify --deep --strict "$MNT/7-Zip.app" 2>/dev/null \
+  codesign --verify --deep --strict "$MNT/Zipwerk.app" 2>/dev/null \
     || die "the app on the image fails codesign --verify --deep --strict"
-  SPCTL="$(spctl --assess --type execute -vv "$MNT/7-Zip.app" 2>&1 || true)"
+  SPCTL="$(spctl --assess --type execute -vv "$MNT/Zipwerk.app" 2>&1 || true)"
   hdiutil detach "$MNT" -quiet; rm -rf "$MNT"
-  say "   mounts, holds 7-Zip.app, the Applications symlink and the licence, signature intact"
+  say "   mounts, holds Zipwerk.app, the Applications symlink and the licence, signature intact"
   if echo "$SPCTL" | grep -q accepted; then
     say "   spctl --assess: accepted"
   else

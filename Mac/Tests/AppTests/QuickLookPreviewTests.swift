@@ -257,10 +257,10 @@ final class QuickLookPreviewTests: AppHostTestCase {
         return { calls }
     }
 
-    private let appex = "/Applications/7-Zip.app/Contents/PlugIns/QuickLook.appex"
+    private let appex = "/Applications/Zipwerk.app/Contents/PlugIns/QuickLook.appex"
 
     private func registration(_ election: Character, path: String? = nil) -> String {
-        "\(election)    com.yrambler2001.7zip.QuickLook(1.2.0)\tA0FC853A-E8B3-4C0B-AA62-55563A0BD9F4\t2026-10-08 00:00:00 +0000\t\(path ?? appex)"
+        "\(election)    io.github.eggi36.zipwerk.QuickLook(1.2.0)\tA0FC853A-E8B3-4C0B-AA62-55563A0BD9F4\t2026-10-08 00:00:00 +0000\t\(path ?? appex)"
     }
 
     func testCheckboxIsOnTheSettingsPageAndDisabledWithoutTheExtension() {
@@ -293,7 +293,7 @@ final class QuickLookPreviewTests: AppHostTestCase {
         var done = false
         page.applyQuickLook { done = true }
         XCTAssertTrue(wait(for: "apply") { done })
-        XCTAssertTrue(calls().contains(["-e", "ignore", "-i", "com.yrambler2001.7zip.QuickLook"]), "\(calls())")
+        XCTAssertTrue(calls().contains(["-e", "ignore", "-i", "io.github.eggi36.zipwerk.QuickLook"]), "\(calls())")
         XCTAssertEqual(page.quickLookState, .disabled)
         XCTAssertEqual(page.quickLookBox.state, .off)
 
@@ -304,7 +304,7 @@ final class QuickLookPreviewTests: AppHostTestCase {
         page.applyQuickLook { done = true }
         XCTAssertTrue(wait(for: "apply") { done })
         XCTAssertTrue(calls().contains(["-a", appex]), "claims the registration before electing")
-        XCTAssertTrue(calls().contains(["-e", "use", "-i", "com.yrambler2001.7zip.QuickLook"]))
+        XCTAssertTrue(calls().contains(["-e", "use", "-i", "io.github.eggi36.zipwerk.QuickLook"]))
         XCTAssertEqual(page.quickLookState, .enabled)
     }
 
@@ -316,9 +316,9 @@ final class QuickLookPreviewTests: AppHostTestCase {
         XCTAssertEqual(C.state(active: .init(election: "-", version: "1", path: appex), embeddedPath: appex), .disabled)
         XCTAssertEqual(C.state(active: nil, embeddedPath: appex), .notRegistered)
         XCTAssertEqual(C.state(active: mine, embeddedPath: nil), .notEmbedded)
-        XCTAssertEqual(C.state(active: .init(election: "+", version: "1", path: "/Volumes/x/7-Zip.app/Contents/PlugIns/QuickLook.appex"),
+        XCTAssertEqual(C.state(active: .init(election: "+", version: "1", path: "/Volumes/x/Zipwerk.app/Contents/PlugIns/QuickLook.appex"),
                                embeddedPath: appex),
-                       .otherCopy(path: "/Volumes/x/7-Zip.app/Contents/PlugIns/QuickLook.appex", enabled: true))
+                       .otherCopy(path: "/Volumes/x/Zipwerk.app/Contents/PlugIns/QuickLook.appex", enabled: true))
     }
 
     /// Reset All Settings turns the preview back on -- in a real copy. The host (a test instance
@@ -327,7 +327,7 @@ final class QuickLookPreviewTests: AppHostTestCase {
         let calls = stubPluginKit { self.registration("-") }
         QuickLookExtensionControl.restoreDefault(embeddedPath: appex, testSupport: false)
         XCTAssertTrue(calls().contains(["-a", appex]))
-        XCTAssertEqual(calls().last, ["-e", "use", "-i", "com.yrambler2001.7zip.QuickLook"])
+        XCTAssertEqual(calls().last, ["-e", "use", "-i", "io.github.eggi36.zipwerk.QuickLook"])
 
         let before = calls().count
         QuickLookExtensionControl.restoreDefault(embeddedPath: appex, testSupport: true)
@@ -340,17 +340,17 @@ final class QuickLookPreviewTests: AppHostTestCase {
     func testLaunchAction() {
         typealias C = QuickLookExtensionControl
         let home = "/Users/me"
-        func action(test: Bool = false, xctest: Bool = false, id: String? = "com.yrambler2001.7zip",
-                    path: String = "/Applications/7-Zip.app", embedded: Bool = true, marker: Bool = false) -> C.LaunchAction {
+        func action(test: Bool = false, xctest: Bool = false, id: String? = "io.github.eggi36.zipwerk",
+                    path: String = "/Applications/Zipwerk.app", embedded: Bool = true, marker: Bool = false) -> C.LaunchAction {
             C.launchAction(testSupport: test, xctestLoaded: xctest, bundleIdentifier: id, bundlePath: path,
                            home: home, embedded: embedded, markerSet: marker)
         }
         XCTAssertEqual(action(), .enable, "first launch from /Applications elects use")
         XCTAssertEqual(action(marker: true), .claim, "later launches only claim the registration")
-        XCTAssertEqual(action(path: "/Volumes/7-Zip/7-Zip.app"), .claim, "a disk-image copy does not elect")
+        XCTAssertEqual(action(path: "/Volumes/7-Zip/Zipwerk.app"), .claim, "a disk-image copy does not elect")
         XCTAssertEqual(action(test: true), .none)
         XCTAssertEqual(action(xctest: true), .none)
-        XCTAssertEqual(action(id: "com.yrambler2001.7zip-host"), .none)
+        XCTAssertEqual(action(id: "io.github.eggi36.zipwerk-host"), .none)
         XCTAssertEqual(action(embedded: false), .none)
     }
 
@@ -358,13 +358,13 @@ final class QuickLookPreviewTests: AppHostTestCase {
 
     func testLaunchRegistrationDecision() {
         typealias F = FinderExtensionControl
-        let mine = "/Applications/7-Zip.app/Contents/PlugIns/FinderSync.appex"
+        let mine = "/Applications/Zipwerk.app/Contents/PlugIns/FinderSync.appex"
         XCTAssertEqual(F.launchRegistration(active: nil, embeddedPath: mine), .register, "missing: register")
         for election: Character in ["+", " ", "-", "!"] {
             XCTAssertEqual(F.launchRegistration(active: .init(election: election, version: "1", path: mine), embeddedPath: mine),
                            .leave, "present (\(election)): nothing")
         }
-        XCTAssertEqual(F.launchRegistration(active: .init(election: "+", version: "1", path: "/Volumes/7-Zip/7-Zip.app/Contents/PlugIns/FinderSync.appex"),
+        XCTAssertEqual(F.launchRegistration(active: .init(election: "+", version: "1", path: "/Volumes/7-Zip/Zipwerk.app/Contents/PlugIns/FinderSync.appex"),
                                             embeddedPath: mine), .takeOver)
     }
 
@@ -372,11 +372,11 @@ final class QuickLookPreviewTests: AppHostTestCase {
     /// call besides the query, so an "ignore" is never flipped.
     func testRegisterAtLaunchNeverElects() {
         let ids = FinderExtensionControl.finderExtensions.map(\.identifier) + [QuickLookExtensionControl.identifier]
-        XCTAssertEqual(ids, ["com.yrambler2001.7zip.FinderSync", "com.yrambler2001.7zip.QuickActionExtract",
-                             "com.yrambler2001.7zip.QuickActionCompress", "com.yrambler2001.7zip.QuickLook"])
+        XCTAssertEqual(ids, ["io.github.eggi36.zipwerk.FinderSync", "io.github.eggi36.zipwerk.QuickActionExtract",
+                             "io.github.eggi36.zipwerk.QuickActionCompress", "io.github.eggi36.zipwerk.QuickLook"])
         for id in ids {
             let name = id.components(separatedBy: ".").last! + ".appex"
-            let path = "/Applications/7-Zip.app/Contents/PlugIns/" + name
+            let path = "/Applications/Zipwerk.app/Contents/PlugIns/" + name
             var line: String? = nil
             let calls = stubPluginKit { line }
             XCTAssertEqual(FinderExtensionControl.registerAtLaunch(identifier: id, embeddedPath: path), .register)

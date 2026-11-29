@@ -3,7 +3,7 @@
 //
 // After the user confirms, the app
 //
-//   1. empties the settings domain in use -- `com.yrambler2001.7zip`, or the domain named by
+//   1. empties the settings domain in use -- `io.github.eggi36.zipwerk`, or the domain named by
 //      `SEVENZIP_DEFAULTS_SUITE` -- keeping only `preservedKeys` (below). That domain holds every
 //      setting the app and the engine write: the Options pages, the window and panel state
 //      (FM.Position, FM.Panels.*, FM.PanelPath*, FM.ListMode*, FM.Toolbars), the per-folder-type

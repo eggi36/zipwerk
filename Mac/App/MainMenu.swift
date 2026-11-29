@@ -83,7 +83,7 @@ enum MainMenu {
         ToolsCommands.install()             // tools scope: real About dialog on the IDM_ABOUT items
         ExtractVerificationContext.installIfRequested()   // SZ_EXTRACT_CONTEXT: extract scope verification hook
         CompressDemo.installIfRequested()   // SZ_COMPRESS_DEMO: compress scope verification hook
-        FinderIntegration.install()         // finder scope: Services provider, sevenzip:// URLs, 7zG argv
+        FinderIntegration.install()         // finder scope: Services provider, zipwerk:// URLs, 7zG argv
         QuickLookIntegration.install()      // quicklook scope: the preview extension's election and settings
         PanelDragOutVerification.installIfRequested()   // SZ_POLISH_DRAGOUT: polish scope drag-out hook
         let bar = NSMenu(title: "MainMenu")

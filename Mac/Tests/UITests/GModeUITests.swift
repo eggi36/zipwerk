@@ -1,6 +1,6 @@
 // GModeUITests.swift -- "7zG mode" through the real input path (ai/reports/gmode.md).
 //
-// Finder's 7-Zip menu, the Quick Actions and the Services reach the app as a `sevenzip://` URL that
+// Finder's 7-Zip menu, the Quick Actions and the Services reach the app as a `zipwerk://` URL that
 // Launch Services delivers (`ExtensionHandoff`). Here the test runner sends the same URL the same
 // way -- `NSWorkspace.open(_:withApplicationAt:)` aimed at this shard's bundle, no Automation
 // involved -- which is what makes a **cold** launch testable at all: XCUIApplication.launch() would
@@ -19,7 +19,7 @@ final class GModeUITests: SevenZipUITestCase {
     override class var reusesTheApp: Bool { false }
 
     /// The app as Launch Services started it. By bundle URL, not by bundle identifier: another copy
-    /// with the same identifier (the installed /Applications/7-Zip.app) may be running too. Without
+    /// with the same identifier (the installed /Applications/Zipwerk.app) may be running too. Without
     /// a bundle URL, the target application Xcode built (never a lookup by identifier, testreg).
     private var target: XCUIApplication {
         TestShard.appURL.map { XCUIApplication(url: $0) } ?? XCUIApplication()
@@ -48,7 +48,7 @@ final class GModeUITests: SevenZipUITestCase {
         }
     }
 
-    /// `sevenzip:///run?argv=<base64url JSON>&token=<secret>` -- CommandURL.url(argv:token:), built
+    /// `zipwerk:///run?argv=<base64url JSON>&token=<secret>` -- CommandURL.url(argv:token:), built
     /// by the harness because the UI-test bundle does not compile the app's sources (sec113).
     private func commandURL(_ argv: [String]) throws -> URL {
         TestShard.commandURL(argv)
@@ -63,7 +63,7 @@ final class GModeUITests: SevenZipUITestCase {
     /// when it is not running yet (`ExtensionHandoff`). A cold delivery launches the app with the
     /// test environment and a throwaway settings domain.
     private func deliver(_ url: URL, cold: Bool) throws {
-        let appURL = try XCTUnwrap(TestShard.appURL, "cannot find this shard's 7-Zip.app")
+        let appURL = try XCTUnwrap(TestShard.appURL, "cannot find this shard's Zipwerk.app")
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.addsToRecentItems = false
         configuration.activates = cold
@@ -151,7 +151,7 @@ final class GModeUITests: SevenZipUITestCase {
 
     /// An extension's error report: the box alone, OK, and the app is gone.
     func testColdErrorBoxQuitsAfterOK() throws {
-        try deliver(try XCTUnwrap(URL(string: "sevenzip:///error?code=noitems")), cold: true)
+        try deliver(try XCTUnwrap(URL(string: "zipwerk:///error?code=noitems")), cold: true)
         let app = target
         let box = try XCTUnwrap(window(app, titled: "7-Zip"), "no error box")
         XCTAssertEqual(managerWindows(app).count, 0)

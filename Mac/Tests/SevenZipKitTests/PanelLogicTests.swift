@@ -271,7 +271,7 @@ final class PanelLogicTests: XCTestCase {
 
     /// The same value the panel writes and reads through the settings facade (01b §5.3).
     func testColumnLayoutPersistence() throws {
-        let suite = "com.yrambler2001.7zip.tests.panel"
+        let suite = "io.github.eggi36.zipwerk.tests.panel"
         setenv(SZSettingsSuiteEnvironmentVariable, suite, 1)
         defer {
             Settings.setColumnLayout(nil, forFolderType: "7-Zip.7z")

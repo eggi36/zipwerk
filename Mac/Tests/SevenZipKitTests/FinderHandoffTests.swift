@@ -1,5 +1,5 @@
 // FinderHandoffTests.swift -- the finderfix unit tests: everything between a click in Finder and
-// the `sevenzip://` URL the app receives, without Finder.
+// the `zipwerk://` URL the app receives, without Finder.
 //
 // The shipped defect (ai/reports/finderfix.md): the 7-Zip submenu showed in Finder but its
 // items did nothing, and neither did the "Extract with 7-Zip" Quick Action.
@@ -10,7 +10,7 @@
 //    (`public.zip-archive`), never `public.file-url`. -> `QuickActionInput` resolves any attachment.
 //  * The URL was opened unaimed, so any registered copy of 7-Zip could answer. -> `ExtensionHandoff`
 //    aims it at the containing app and falls back to the scheme only when that fails.
-//  * Every failure used to be a silent `return`. -> `sevenzip:///error?code=` makes the app say so.
+//  * Every failure used to be a silent `return`. -> `zipwerk:///error?code=` makes the app say so.
 //
 // Parity references: 03-shell-integration-inventory.md sections 1.4, 6.1, 6.4.
 
@@ -130,9 +130,9 @@ final class FinderHandoffTests: XCTestCase {
             XCTAssertFalse(failure.message.isEmpty)
         }
         // A URL cannot make the app display text of its choosing.
-        let forged = try XCTUnwrap(URL(string: "sevenzip:///error?code=Your%20Mac%20is%20infected"))
+        let forged = try XCTUnwrap(URL(string: "zipwerk:///error?code=Your%20Mac%20is%20infected"))
         XCTAssertThrowsError(try CommandURL.parse(forged))
-        XCTAssertThrowsError(try CommandURL.parse(try XCTUnwrap(URL(string: "sevenzip:///error"))))
+        XCTAssertThrowsError(try CommandURL.parse(try XCTUnwrap(URL(string: "zipwerk:///error"))))
     }
 
     // MARK: - ExtensionHandoff: aimed at the containing app, scheme as the fallback
@@ -162,7 +162,7 @@ final class FinderHandoffTests: XCTestCase {
 
     func testHandoffIsAimedAtTheContainingAppFirst() throws {
         let url = try XCTUnwrap(CommandURL.url(argv: ["/tmp/a.zip"]))
-        let app = URL(fileURLWithPath: "/Applications/7-Zip.app")
+        let app = URL(fileURLWithPath: "/Applications/Zipwerk.app")
         var aimedAt: [URL] = []
         var schemeCalls = 0
         ExtensionHandoff.aimedOpener = { sent, target, completion in
@@ -178,7 +178,7 @@ final class FinderHandoffTests: XCTestCase {
 
     func testHandoffFallsBackToTheSchemeAndReportsATotalFailure() throws {
         let url = try XCTUnwrap(CommandURL.url(argv: ["/tmp/a.zip"]))
-        let app = URL(fileURLWithPath: "/Applications/7-Zip.app")
+        let app = URL(fileURLWithPath: "/Applications/Zipwerk.app")
         ExtensionHandoff.aimedOpener = { _, _, completion in
             completion(NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError))
         }

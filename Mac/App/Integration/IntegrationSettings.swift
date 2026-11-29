@@ -46,12 +46,28 @@ struct ContextMenuItemFlags: OptionSet {
     static let all = ContextMenuItemFlags(rawValue: 0xFFFF_FFFF)
 }
 
-/// The identifiers the three bundles use, in one place.
+/// The identifiers the bundles use, and the product's name, in one place.
 enum SevenZipBundle {
-    static let app = "com.yrambler2001.7zip"
-    static let finderSync = "com.yrambler2001.7zip.FinderSync"
-    static let quickActionExtract = "com.yrambler2001.7zip.QuickActionExtract"
-    static let quickActionCompress = "com.yrambler2001.7zip.QuickActionCompress"
+    /// The product name the user sees (the app, menus, window and message-box titles, the Finder
+    /// menu). The engine keeps its own name, 7-Zip, wherever the text means the engine.
+    static let productName = "Zipwerk"
+
+    static let app = "io.github.eggi36.zipwerk"
+    static let finderSync = "io.github.eggi36.zipwerk.FinderSync"
+    static let quickActionExtract = "io.github.eggi36.zipwerk.QuickActionExtract"
+    static let quickActionCompress = "io.github.eggi36.zipwerk.QuickActionCompress"
+    static let quickLook = "io.github.eggi36.zipwerk.QuickLook"
+
+    /// The identifiers of "7-Zip for macOS" 1.x, the same app before the rename to Zipwerk
+    /// (`LegacyMigration`). Read once to carry the user's settings over and to switch off that
+    /// copy's extensions; never written.
+    enum Legacy {
+        static let app = "com.yrambler2001.7zip"
+        static let extensions = ["com.yrambler2001.7zip.FinderSync",
+                                 "com.yrambler2001.7zip.QuickActionExtract",
+                                 "com.yrambler2001.7zip.QuickActionCompress",
+                                 "com.yrambler2001.7zip.QuickLook"]
+    }
 
     /// `SEVENZIP_DEFAULTS_SUITE` (`NMacPrefs::kSuiteEnvVar`), honoured on every access so a test
     /// can switch domains mid-process.
@@ -65,7 +81,7 @@ enum SevenZipBundle {
         return String(home[home.startIndex..<range.lowerBound])
     }
 
-    /// The containing `7-Zip.app`, seen from an appex inside `Contents/PlugIns`.
+    /// The containing `Zipwerk.app`, seen from an appex inside `Contents/PlugIns`.
     static var containingAppURL: URL {
         var url = Bundle.main.bundleURL
         while url.pathExtension == "appex" || url.lastPathComponent == "PlugIns"

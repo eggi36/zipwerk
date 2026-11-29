@@ -55,7 +55,7 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
     private var typeColumn: NSTableColumn?
     private var userColumn: NSTableColumn?
     private let setButton = NSButton()         // IDB_SYSTEM_CURRENT 101 ("+")
-    private static let ourBundleID = Bundle.main.bundleIdentifier ?? "com.yrambler2001.7zip"
+    private static let ourBundleID = Bundle.main.bundleIdentifier ?? "io.github.eggi36.zipwerk"
 
     override func loadView() {
         super.loadView()

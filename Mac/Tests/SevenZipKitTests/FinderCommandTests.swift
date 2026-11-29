@@ -1,5 +1,5 @@
 // FinderCommandTests.swift -- the `finder` scope's unit tests: the 7zG argument grammar, the
-// naming rules, the `sevenzip://` transport, the Finder menu tree and the Info.plist declarations.
+// naming rules, the `zipwerk://` transport, the Finder menu tree and the Info.plist declarations.
 //
 // The five files under test are symlinked into this target (like `Settings.swift` and
 // `FileTypes.swift`), so the app, the Finder Sync extension, the Quick Actions and these tests all
@@ -504,7 +504,7 @@ final class FinderCommandTests: XCTestCase {
     func testRunURLRoundTrip() throws {
         let argv = ["x", "-o/tmp/out dir/", "-spe", "-an", "-aiw-!/tmp/a b.7z"]
         let url = try XCTUnwrap(CommandURL.url(argv: argv, temporaryFiles: ["/tmp/7zL-x.txt"]))
-        XCTAssertEqual(url.scheme, "sevenzip")
+        XCTAssertEqual(url.scheme, "zipwerk")
         XCTAssertEqual(url.path, "/run")
         guard case .run(let decoded, let temp) = try CommandURL.parse(url) else {
             return XCTFail("not a run action")
@@ -520,8 +520,8 @@ final class FinderCommandTests: XCTestCase {
         }
         XCTAssertTrue(show)
 
-        // `03 section 6.4` spells the scheme `x-7zip`; both are registered.
-        let alternate = try XCTUnwrap(URL(string: "x-7zip:///settings"))
+        // `03 section 6.4` spells the scheme `x-zipwerk`; both are registered.
+        let alternate = try XCTUnwrap(URL(string: "x-zipwerk:///settings"))
         guard case .settings(let noShow) = try CommandURL.parse(alternate) else {
             return XCTFail("not a settings action")
         }
@@ -530,8 +530,8 @@ final class FinderCommandTests: XCTestCase {
 
     func testUnknownSchemeAndPathAreRejected() {
         XCTAssertThrowsError(try CommandURL.parse(URL(string: "http:///run")!))
-        XCTAssertThrowsError(try CommandURL.parse(URL(string: "sevenzip:///nope")!))
-        XCTAssertThrowsError(try CommandURL.parse(URL(string: "sevenzip:///run")!))
+        XCTAssertThrowsError(try CommandURL.parse(URL(string: "zipwerk:///nope")!))
+        XCTAssertThrowsError(try CommandURL.parse(URL(string: "zipwerk:///run")!))
     }
 
     func testNonASCIIAndSpacesSurviveTheURL() throws {
@@ -917,10 +917,10 @@ final class FinderCommandTests: XCTestCase {
                                   "sevenZipTestArchive", "sevenZipAddToArchive",
                                   "sevenZipChecksum"])
         for service in services {
-            XCTAssertEqual(service["NSPortName"] as? String, "7-Zip")
+            XCTAssertEqual(service["NSPortName"] as? String, SevenZipBundle.productName)
             XCTAssertFalse((service["NSSendFileTypes"] as? [String] ?? []).isEmpty)
             let item = service["NSMenuItem"] as? [String: String]
-            XCTAssertTrue((item?["default"] ?? "").hasPrefix("7-Zip: "))
+            XCTAssertTrue((item?["default"] ?? "").hasPrefix(SevenZipBundle.productName + ": "))
         }
     }
 
@@ -942,8 +942,8 @@ final class FinderCommandTests: XCTestCase {
         XCTAssertEqual(ns["NSExtensionPointIdentifier"] as? String, "com.apple.FinderSync")
 
         for (directory, principal, label) in [
-            ("QuickAction/Extract", "ExtractQuickActionController", "Extract with 7-Zip"),
-            ("QuickAction/Compress", "CompressQuickActionController", "Compress with 7-Zip"),
+            ("QuickAction/Extract", "ExtractQuickActionController", "Extract with Zipwerk"),
+            ("QuickAction/Compress", "CompressQuickActionController", "Compress with Zipwerk"),
         ] {
             let url = Self.macDirectory.appendingPathComponent(directory + "/Info.plist")
             let data = try Data(contentsOf: url)

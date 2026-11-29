@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>7-Zip Quick Look</string>
+	<string>Zipwerk Quick Look</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -87,6 +87,6 @@
 		<string>$(PRODUCT_MODULE_NAME).PreviewViewController</string>
 	</dict>
 	<key>NSHumanReadableCopyright</key>
-	<string>7-Zip Copyright (c) 1999-2026 Igor Pavlov. macOS port © 2026 Yurii Synyshyn (yrambler2001).</string>
+	<string>Zipwerk © 2026 eggi36. Based on 7-Zip, Copyright (c) 1999-2026 Igor Pavlov, and its macOS port by Yurii Synyshyn (yrambler2001).</string>
 </dict>
 </plist>

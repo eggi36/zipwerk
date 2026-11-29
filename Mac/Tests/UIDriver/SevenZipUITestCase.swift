@@ -4,7 +4,7 @@
 //
 // **One app per class, not one per test.** Measured before this change: 52 UI tests, 1490 s, 28.7 s
 // each, and the assertions were a rounding error next to the launch. So the app is launched once
-// per test class and returned to a known state between tests through `sevenzip://test/reset`
+// per test class and returned to a known state between tests through `zipwerk://test/reset`
 // (`ai/test-support-contract.md`), waiting for the acknowledgement the contract specifies.
 // Everything a reset cannot express still relaunches, and says so:
 //
@@ -68,7 +68,7 @@ open class SevenZipUITestCase: XCTestCase {
         executionTimeAllowance = Self.timeAllowance
         // testreg: never drive, message or terminate a 7-Zip that is not this shard's build
         // (XCUIApplication attaches to and terminates by bundle identifier, and the user's
-        // /Applications/7-Zip.app carries the input shard's). Stops the test before it starts.
+        // /Applications/Zipwerk.app carries the input shard's). Stops the test before it starts.
         TestShard.assertOnlyTestBuildRuns("before \(name)")
         if Self.reusesTheApp, let existing = Self.instances[Self.key] {
             sevenZip = existing

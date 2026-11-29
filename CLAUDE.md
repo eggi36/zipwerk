@@ -40,7 +40,7 @@ Where to read:
 ```sh
 export DEVELOPER_DIR=/Applications/Xcode.app
 Mac/scripts/build.sh     # xcodegen + xcodebuild Debug, ad-hoc signed, output in Mac/build
-Mac/scripts/run.sh       # build then open Mac/build/Debug/7-Zip.app
+Mac/scripts/run.sh       # build then open Mac/build/Debug/Zipwerk.app
 Mac/scripts/test.sh      # unit tests; -H app-hosted, -u XCUITest (local GUI session only)
 ```
 

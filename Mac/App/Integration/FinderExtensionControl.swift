@@ -7,10 +7,10 @@
 // registers or unregisters it (`SetContextMenuHandler`), shows the error in a message box and
 // re-reads the state (MenuPage.cpp:170-180, :299-316). The macOS counterpart is PlugInKit:
 //
-//   pluginkit -m -v -i com.yrambler2001.7zip.FinderSync
-//   +    com.yrambler2001.7zip.FinderSync(26.03)  <UUID>  <date>  <path>/7-Zip.app/Contents/PlugIns/FinderSync.appex
+//   pluginkit -m -v -i io.github.eggi36.zipwerk.FinderSync
+//   +    io.github.eggi36.zipwerk.FinderSync(26.03)  <UUID>  <date>  <path>/Zipwerk.app/Contents/PlugIns/FinderSync.appex
 //
-// reads: "the plug-in com.yrambler2001.7zip.FinderSync, version 26.03, is elected **+** = use (the
+// reads: "the plug-in io.github.eggi36.zipwerk.FinderSync, version 26.03, is elected **+** = use (the
 // user turned it on; **-** = ignore, off; **!** / **=** / **?** see `Registration`); the copy that
 // Finder runs is the one inside <path>". Several copies of the app (Debug, Release, a DMG copy,
 // a scratch copy) each register their own appex under the same identifier; PlugInKit keeps them
@@ -38,7 +38,7 @@ import FinderSync
 
 enum FinderExtensionControl {
 
-    static let identifier = "com.yrambler2001.7zip.FinderSync"
+    static let identifier = "io.github.eggi36.zipwerk.FinderSync"
     static let pluginkitPath = "/usr/bin/pluginkit"
 
     /// One line of `pluginkit -m -v`.
@@ -96,7 +96,7 @@ enum FinderExtensionControl {
         return active.isEnabled ? .enabled : .disabled
     }
 
-    /// `realpath`, so `Mac/build/Debug/7-Zip.app` (a symlink into DerivedData) and `/tmp` compare
+    /// `realpath`, so `Mac/build/Debug/Zipwerk.app` (a symlink into DerivedData) and `/tmp` compare
     /// equal to what PlugInKit prints. A path that no longer exists is returned as it is.
     static func canonical(_ path: String) -> String {
         guard let resolved = realpath(path, nil) else { return path }
@@ -203,15 +203,15 @@ enum FinderExtensionControl {
     /// Every PlugInKit call made at launch (this claim, the first-launch election, Quick Look's)
     /// runs on this one serial queue, in the order the launch asks for them, so a registration and
     /// an election never interleave.
-    static let launchQueue = DispatchQueue(label: "com.yrambler2001.7zip.pluginkit", qos: .utility)
+    static let launchQueue = DispatchQueue(label: "io.github.eggi36.zipwerk.pluginkit", qos: .utility)
     /// When the launch looks at the registrations a second time.
     static let secondLookDelay: TimeInterval = 15
 
     /// This copy's extensions besides Quick Look: identifier and appex file name.
     static let finderExtensions: [(identifier: String, appex: String)] = [
         (identifier, "FinderSync.appex"),
-        ("com.yrambler2001.7zip.QuickActionExtract", "QuickActionExtract.appex"),
-        ("com.yrambler2001.7zip.QuickActionCompress", "QuickActionCompress.appex"),
+        ("io.github.eggi36.zipwerk.QuickActionExtract", "QuickActionExtract.appex"),
+        ("io.github.eggi36.zipwerk.QuickActionCompress", "QuickActionCompress.appex"),
     ]
 
     /// One extension at launch: register it when missing, take it over from another copy, leave a

@@ -271,7 +271,7 @@ final class OpsGapsTests: AppHostTestCase {
     // MARK: - the `test` URL host
 
     func testUnknownTestURLIsRefusedWithoutABox() throws {
-        let url = try XCTUnwrap(URL(string: "sevenzip://test/no-such-command"))
+        let url = try XCTUnwrap(URL(string: "zipwerk://test/no-such-command"))
         let windowsBefore = NSApp.windows.filter(\.isVisible).count
         XCTAssertEqual(URLCommands.handle(url), .userError)
         XCTAssertNil(NSApp.modalWindow)

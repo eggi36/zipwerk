@@ -3,7 +3,7 @@
 // against the very same source the app compiles; they are plain Foundation code by design.
 //
 // The tests run against an isolated preferences domain: setUp points SEVENZIP_DEFAULTS_SUITE at
-// "com.yrambler2001.7zip.tests", so nothing here can disturb the user's real settings or another
+// "io.github.eggi36.zipwerk.tests", so nothing here can disturb the user's real settings or another
 // agent's running app, and tearDown clears the suite again. testDefaultsSuiteOverride covers the
 // override mechanism itself, including that the real domain stays untouched.
 
@@ -13,9 +13,9 @@ import SevenZipKit
 final class SettingsTests: XCTestCase {
 
     /// The isolated domain these tests write to.
-    private static let testSuite = "com.yrambler2001.7zip.tests"
+    private static let testSuite = "io.github.eggi36.zipwerk.tests"
     private static let appID = testSuite as CFString
-    private static let realAppID = "com.yrambler2001.7zip" as CFString
+    private static let realAppID = "io.github.eggi36.zipwerk" as CFString
 
     /// Every key these tests may write.
     private static let touchedKeys: [String] = [

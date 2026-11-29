@@ -252,7 +252,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSSplitV
         DispatchQueue.main.async { closing?.toolbar = nil }
     }
 
-    /// Test support only (`sevenzip://test/reset` step 2): a second window goes away without saving,
+    /// Test support only (`zipwerk://test/reset` step 2): a second window goes away without saving,
     /// because the reset is about to replace the settings domain -- which in a UI test is the very
     /// plist file the test has just rewritten with the next seed, so a save here would overwrite it.
     func closeDiscardingState() {
@@ -374,7 +374,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSSplitV
 
     // MARK: - Test support: rebuild the window's state in place (ai/api/resetcmd.md)
 
-    /// Step 4 of `sevenzip://test/reset`. Everything the window itself owns comes back from the
+    /// Step 4 of `zipwerk://test/reset`. Everything the window itself owns comes back from the
     /// (possibly just replaced) settings domain, the panel count becomes what the request asks for,
     /// and every panel -- including one that is currently hidden, so nothing survives in it -- is
     /// rebuilt at its requested path. `completion` runs on the main thread once **all** the panels

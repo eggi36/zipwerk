@@ -1,7 +1,7 @@
 # finderext-registration.sh -- sourced by build.sh and test.sh (appfeel, ai/reports/appfeel.md §2;
 # finderfix, ai/reports/finderfix.md).
 #
-# Every 7-Zip.app copy registers its Finder Sync extension, its two Quick Actions and (quicklook) its
+# Every Zipwerk.app copy registers its Finder Sync extension, its two Quick Actions and (quicklook) its
 # Quick Look preview extension under the same
 # identifiers, and PlugInKit hands Finder one copy of each -- after an xcodebuild, the fresh build.
 # So building or testing used to take Finder's 7-Zip menu away from the installed app, and a
@@ -11,8 +11,8 @@
 # every other registration and re-add that copy. Registrations whose bundle no longer exists are
 # always dropped. The election (on/off) is never touched.
 #
-# finderfix: the same goes for Launch Services. A build in DerivedData also claims the `sevenzip:`
-# scheme and the archive document types, so `open sevenzip://…` could reach it instead of the
+# finderfix: the same goes for Launch Services. A build in DerivedData also claims the `zipwerk:`
+# scheme and the archive document types, so `open zipwerk://…` could reach it instead of the
 # installed app. When the copy Finder used before is outside this tree's build directory (the user's
 # installed 7-Zip), the freshly built copies are unregistered from Launch Services afterwards. A
 # copy that is launched (run.sh, the UI tests) registers itself again, which is harmless while it
@@ -23,7 +23,7 @@
 #   finderext_mark       (testreg) write which copy Finder runs to $MAC/build/finderext-active,
 #                        for the sandboxed UI tests, which cannot ask PlugInKit themselves
 
-FINDEREXT_IDS="com.yrambler2001.7zip.FinderSync com.yrambler2001.7zip.QuickActionExtract com.yrambler2001.7zip.QuickActionCompress com.yrambler2001.7zip.QuickLook"
+FINDEREXT_IDS="io.github.eggi36.zipwerk.FinderSync io.github.eggi36.zipwerk.QuickActionExtract io.github.eggi36.zipwerk.QuickActionCompress io.github.eggi36.zipwerk.QuickLook"
 FINDEREXT_BEFORE=""
 FINDEREXT_LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
@@ -51,7 +51,7 @@ finderext_snapshot() {
 }
 
 # testreg: `FinderContextMenuTests` right-click in Finder, and Finder runs whichever copy's extension
-# PlugInKit elected -- on a machine with 7-Zip installed, /Applications/7-Zip.app, which no test may
+# PlugInKit elected -- on a machine with 7-Zip installed, /Applications/Zipwerk.app, which no test may
 # drive. The tests read this file (line 1: the pid of the test.sh that wrote it, then `id|appex path`
 # per identifier) and run only when the copy Finder uses is the build under test; otherwise they
 # skip. Making the build's copy the one Finder runs was tried and is not reliable (testreg report §3).
@@ -92,7 +92,7 @@ finderext_restore() {
     "${MAC:-/nonexistent}"/build/*) return 0 ;;   # the developer uses this tree's own build
   esac
   local app
-  for app in "${MAC:-/nonexistent}"/build/DerivedData/Build/Products/*/7-Zip.app; do
+  for app in "${MAC:-/nonexistent}"/build/DerivedData/Build/Products/*/Zipwerk.app; do
     [ -d "$app" ] || continue
     "$FINDEREXT_LSREGISTER" -u "$app" >/dev/null 2>&1 || true
   done

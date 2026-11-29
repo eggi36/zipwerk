@@ -17,7 +17,7 @@
 #                          --target is not given; an unknown class or test function exits 2, and a
 #                          run that executes no test at all exits 4 instead of reading as a pass)
 #   -c, --config <CFG>     Debug (default) or Release
-#   -k, --keep-prefs       do not clear com.yrambler2001.7zip before an input-shard run
+#   -k, --keep-prefs       do not clear io.github.eggi36.zipwerk before an input-shard run
 #   -A, --arch <ARCH>      run on this architecture (default: the host's, `uname -m`). `-A x86_64`
 #                          on Apple Silicon runs the tests under Rosetta 2, with a DerivedData of its
 #                          own (Mac/build/DerivedData-x86_64) so the native build is not replaced
@@ -32,7 +32,7 @@
 #
 # The app-launch lock (<worktrees>/.app-lock, override with SEVENZIP_APP_LOCK) is held while the
 # input shard runs: it waits up to 15 minutes, breaks a lock older than 30 minutes, and releases it
-# on any exit. The app saves its own settings when it quits, so com.yrambler2001.7zip is exported to
+# on any exit. The app saves its own settings when it quits, so io.github.eggi36.zipwerk is exported to
 # Mac/build/prefs-backup.plist, cleared (Lang forced to English) and imported back afterwards.
 # Screenshot attachments are exported from the result bundles into Mac/build/screenshots/.
 # A test that hangs is failed by XCTest rather than stalling the run (-test-timeouts-enabled).
@@ -52,7 +52,7 @@ UI_TARGET="7-ZipUITests"
 PROBE_TARGETS="7-ZipUITestsProbe1 7-ZipUITestsProbe2"
 UI_TARGETS="$UI_TARGET $PROBE_TARGETS"
 ALL_SCHEME="7-Zip-AllTests"
-APP_DOMAIN="com.yrambler2001.7zip"
+APP_DOMAIN="io.github.eggi36.zipwerk"
 CONFIG="Debug"
 ONLY=""
 TARGETS=""
@@ -222,14 +222,14 @@ release_app_lock() {
 }
 
 # testreg: every 7-Zip process that is not one of this tree's test builds -- the user's installed
-# /Applications/7-Zip.app, another worktree's build. "pid path" per line. The input shard's app has
+# /Applications/Zipwerk.app, another worktree's build. "pid path" per line. The input shard's app has
 # the shipping bundle identifier, which XCUIApplication attaches to and terminates by, and the
 # shipping preferences domain, which the app saves when it quits; so the input shard refuses to run
 # while one of these is up, and a run that *started* one is a failure (a test reached the wrong copy).
 foreign_sevenzip() {
   ps -axo pid=,comm= 2>/dev/null \
     | awk -v own="$MAC/build/" '{ pid = $1; sub(/^[ \t]*[0-9]+[ \t]+/, "") }
-           /\.app\/Contents\/MacOS\/7-Zip$/ && index($0, own) != 1 { print pid " " $0 }'
+           /\.app\/Contents\/MacOS\/Zipwerk$/ && index($0, own) != 1 { print pid " " $0 }'
 }
 
 FOREIGN_BEFORE=""
@@ -296,7 +296,7 @@ restore_prefs() {
 # app-hosted target or a probe shard registers that copy. The copies claim no URL scheme, no document
 # type and no Service any more (Mac/Tests/AppVariants/Info.plist), so a registration is harmless --
 # but it still puts a "7-Zip-Probe1" in Finder's Open With list, so they are unregistered on the way
-# out. Before that plist change, a registered probe *did* own the sevenzip:// scheme and answered
+# out. Before that plist change, a registered probe *did* own the zipwerk:// scheme and answered
 # another scope's unaimed NSWorkspace.open, failing eleven of their tests.
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 

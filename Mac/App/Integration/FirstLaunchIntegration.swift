@@ -19,7 +19,7 @@
 //
 // When it runs -- decided by `decide(_:)`, a pure function the app-hosted tests drive:
 //   * never in a test instance: SZ_TEST_SUPPORT set, an XCTest bundle loaded, or a bundle id that is
-//     not the real app's (`com.yrambler2001.7zip-host`, `-p1`, `-p2`, ...);
+//     not the real app's (`io.github.eggi36.zipwerk-host`, `-p1`, `-p2`, ...);
 //   * never when the copy has no FinderSync.appex;
 //   * only from an installed location: the app bundle inside `/Applications` or `~/Applications`
 //     (subfolders included). A copy run from a mounted disk image (`/Volumes/...`), from App
@@ -35,9 +35,9 @@ enum FirstLaunchIntegration {
 
     /// The marker: present once the first-launch decision was carried out (or found unnecessary).
     static let markerKey = "FM.FirstLaunchIntegration"
-    static let realBundleIdentifier = "com.yrambler2001.7zip"
-    static let quickActionIdentifiers = ["com.yrambler2001.7zip.QuickActionExtract",
-                                         "com.yrambler2001.7zip.QuickActionCompress"]
+    static let realBundleIdentifier = "io.github.eggi36.zipwerk"
+    static let quickActionIdentifiers = ["io.github.eggi36.zipwerk.QuickActionExtract",
+                                         "io.github.eggi36.zipwerk.QuickActionCompress"]
 
     struct Environment {
         var testSupport: Bool

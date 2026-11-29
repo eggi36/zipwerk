@@ -10,7 +10,7 @@
 // archives has no business being able to read.
 //
 // So the app writes these four values -- and nothing else -- into the extension's own container
-// (`~/Library/Containers/com.yrambler2001.7zip.QuickLook/Data/Library/Preferences/`), as
+// (`~/Library/Containers/io.github.eggi36.zipwerk.QuickLook/Data/Library/Preferences/`), as
 // `FinderSettingsBridge` does for the Finder extension; the app is unsandboxed and may write there,
 // and the extension may always read its own container. The container exists once Quick Look has
 // run the extension; until then (and if the file is unreadable) the extension falls back to the
@@ -23,9 +23,9 @@ import Foundation
 struct QuickLookPreferences: Equatable {
 
     /// The extension's bundle identifier (`Mac/project.yml`, target QuickLook).
-    static let extensionBundleIdentifier = "com.yrambler2001.7zip.QuickLook"
+    static let extensionBundleIdentifier = "io.github.eggi36.zipwerk.QuickLook"
     /// The snapshot's file name inside the container's `Library/Preferences`.
-    static let fileName = "com.yrambler2001.7zip.quicklook.plist"
+    static let fileName = "io.github.eggi36.zipwerk.quicklook.plist"
 
     /// Keys of the snapshot: the app's own settings keys (`Settings.Key`).
     enum Key {

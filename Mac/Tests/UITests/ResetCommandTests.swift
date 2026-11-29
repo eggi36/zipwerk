@@ -1,4 +1,4 @@
-// ResetCommandTests.swift -- `sevenzip://test/reset` driven through the real app: both completion
+// ResetCommandTests.swift -- `zipwerk://test/reset` driven through the real app: both completion
 // signals, what a reset actually resets, and the measurement that justifies the whole exercise.
 //
 // Owned by `mac/resetcmd` (the app side of `ai/test-support-contract.md`); the suite proper
@@ -90,9 +90,9 @@ final class ResetCommandTests: XCTestCase {
 
     // MARK: - sending the reset
 
-    /// Delivers one `sevenzip://test/reset` to **this** app instance.
+    /// Delivers one `zipwerk://test/reset` to **this** app instance.
     ///
-    /// Not `NSWorkspace.open(URL)`: Launch Services routes a `sevenzip://` URL to whichever bundle
+    /// Not `NSWorkspace.open(URL)`: Launch Services routes a `zipwerk://` URL to whichever bundle
     /// it considers the scheme's handler, and the moment a second copy of the app exists that is a
     /// different bundle than the one this test launched. Measured on this machine, with two probe
     /// bundles registered: every reset went to a probe and none of them was ever acknowledged.
@@ -111,7 +111,7 @@ final class ResetCommandTests: XCTestCase {
         try? FileManager.default.removeItem(at: ack)
 
         var components = URLComponents()
-        components.scheme = "sevenzip"
+        components.scheme = "zipwerk"
         components.host = "test"
         components.path = "/reset"
         components.queryItems = parameters.sorted { $0.key < $1.key }
@@ -137,13 +137,13 @@ final class ResetCommandTests: XCTestCase {
         return nil
     }
 
-    /// Writes any `sevenzip://` URL into this instance's request file (see `sendReset`).
+    /// Writes any `zipwerk://` URL into this instance's request file (see `sendReset`).
     private func send(url: URL) {
         let request = stateDirectory.appendingPathComponent("reset-request")
         XCTAssertNoThrow(try Data(url.absoluteString.utf8).write(to: request, options: .atomic))
     }
 
-    /// `sevenzip:///run?argv=<base64url JSON array>` -- the ordinary command route
+    /// `zipwerk:///run?argv=<base64url JSON array>` -- the ordinary command route
     /// (`ai/api/finder.md` section 5), used here to start a long real operation.
     private func runURL(argv: [String]) -> URL {
         TestShard.commandURL(argv)      // with the secret the launch environment gave the app (sec113)
@@ -267,7 +267,7 @@ final class ResetCommandTests: XCTestCase {
     /// rebuilds the panels -- otherwise a cancelled operation would still be holding a panel's
     /// folder on a worker thread while the panel replaces it.
     ///
-    /// The long operation is a real one, started through the same channel: `sevenzip:///run` with
+    /// The long operation is a real one, started through the same channel: `zipwerk:///run` with
     /// `h -scrcSHA256 /Applications`, which is `7zG h` inside the running file manager and puts up
     /// the Progress dialog (`ai/api/finder.md` section 1.2) for as long as it takes to hash
     /// every file under `/Applications` -- tens of seconds here, and no file-access permission, so

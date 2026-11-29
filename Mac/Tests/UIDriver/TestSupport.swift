@@ -1,5 +1,5 @@
 // TestSupport.swift -- the test-side half of `ai/test-support-contract.md`: which app
-// instance a shard drives, the environment it launches with, and the `sevenzip://test/reset`
+// instance a shard drives, the environment it launches with, and the `zipwerk://test/reset`
 // command that returns a running instance to a known state instead of quitting it.
 //
 // Three things live here.
@@ -20,7 +20,7 @@
 //    possible: the main window's accessibility **value** is the reset generation as a decimal
 //    string, starting at `0`. An app that does not implement the contract has no such value, so the
 //    probe is a plain read with no side effect -- which matters, because sending
-//    `sevenzip://test/reset` to an app without the support raises its "Unsupported URL command"
+//    `zipwerk://test/reset` to an app without the support raises its "Unsupported URL command"
 //    error box (`CommandURL.parse`). When the probe says no, `reset` falls back to a relaunch with
 //    the same settings, so every test is correct both before and after the app side lands; what
 //    changes is only how long it takes. `SevenZipApp.testSupportIsImplemented` reports which of the
@@ -36,7 +36,7 @@ public enum TestShard {
     /// `SEVENZIP_APP_BUNDLE_ID` from this test bundle's Info.plist; the shipping id when a target
     /// does not set one (the input shard drives the real app).
     public static let appBundleIdentifier: String = {
-        info("SevenZipAppBundleID") ?? "com.yrambler2001.7zip"
+        info("SevenZipAppBundleID") ?? "io.github.eggi36.zipwerk"
     }()
 
     /// `SEVENZIP_APP_NAME` from this test bundle's Info.plist -- the `.app` this shard drives.
@@ -53,7 +53,7 @@ public enum TestShard {
     /// whichever copy LaunchServices considers the handler (another worktree's build, for one).
     ///
     /// testreg: found on disk only, never through Launch Services. The old last resort,
-    /// `urlForApplication(withBundleIdentifier:)`, returned **`/Applications/7-Zip.app`** once the
+    /// `urlForApplication(withBundleIdentifier:)`, returned **`/Applications/Zipwerk.app`** once the
     /// installed copy owned the registrations (finderfix unregisters the builds after every run), so
     /// "aimed" reopens and URLs went to the user's 7-Zip -- the three `NewWindowUITests` failures of
     /// ai/reports/gmode.md §5. It got that far because the bundle walk below stopped one
@@ -73,7 +73,7 @@ public enum TestShard {
     }()
 
     /// The bundle identifier the shipping app (and the user's installed copy) carries.
-    public static let shippingBundleIdentifier = "com.yrambler2001.7zip"
+    public static let shippingBundleIdentifier = "io.github.eggi36.zipwerk"
 
     /// True when `url` is this shard's own app bundle (symlinks resolved).
     public static func isTestBuild(_ url: URL?) -> Bool {
@@ -83,7 +83,7 @@ public enum TestShard {
 
     /// Running copies of 7-Zip this shard must never launch, message, or terminate: any process with
     /// this shard's bundle identifier that is not this shard's build, and any copy of the shipping
-    /// identifier outside this run's products directory (the user's `/Applications/7-Zip.app`,
+    /// identifier outside this run's products directory (the user's `/Applications/Zipwerk.app`,
     /// another worktree's build). XCUIApplication attaches to and terminates by bundle identifier,
     /// so with one of these running the input shard could drive or kill the user's app.
     public static func foreignInstances() -> [NSRunningApplication] {
@@ -112,7 +112,7 @@ public enum TestShard {
                                                file: StaticString = #filePath, line: UInt = #line) {
         guard appURL != nil else {
             XCTFail("cannot find this shard's \(appName).app next to the test runner; refusing to fall "
-                    + "back to Launch Services (it would pick /Applications/7-Zip.app)", file: file, line: line)
+                    + "back to Launch Services (it would pick /Applications/Zipwerk.app)", file: file, line: line)
             return
         }
         if let foreign = describeForeignInstances() {
@@ -145,7 +145,7 @@ public enum TestShard {
          urlTokenVariable: urlToken]
     }
 
-    /// sec113: the app runs a `sevenzip:///run` URL only with its secret. This sandboxed runner
+    /// sec113: the app runs a `zipwerk:///run` URL only with its secret. This sandboxed runner
     /// cannot read the app's domain, so `Mac/scripts/test.sh` writes a random secret for the run
     /// into `uitest-url-token` next to the Debug apps; a Debug app reads the same file (and
     /// `SZ_URL_TOKEN`, passed below to the launches that carry an environment). Nothing goes into a
@@ -162,7 +162,7 @@ public enum TestShard {
         return (UUID().uuidString + UUID().uuidString).replacingOccurrences(of: "-", with: "").lowercased()
     }()
 
-    /// `sevenzip:///run?argv=<base64url JSON>&token=<urlToken>` -- what the extensions send.
+    /// `zipwerk:///run?argv=<base64url JSON>&token=<urlToken>` -- what the extensions send.
     public static func commandURL(_ argv: [String], token: String? = urlToken) -> URL {
         let data = try! JSONSerialization.data(withJSONObject: argv)
         let blob = data.base64EncodedString()
@@ -170,7 +170,7 @@ public enum TestShard {
             .replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: "=", with: "")
         var components = URLComponents()
-        components.scheme = "sevenzip"
+        components.scheme = "zipwerk"
         components.host = ""
         components.path = "/run"
         components.queryItems = [URLQueryItem(name: "argv", value: blob)]
@@ -215,7 +215,7 @@ public enum TestShard {
 
 public extension SevenZipApp {
 
-    /// What `sevenzip://test/reset` is asked for. Every parameter is optional, as in the contract.
+    /// What `zipwerk://test/reset` is asked for. Every parameter is optional, as in the contract.
     struct ResetOptions {
         /// Absolute path to a plist that replaces the settings domain's contents.
         public var defaults: String?
@@ -233,7 +233,7 @@ public extension SevenZipApp {
 
     /// How the app was brought back to a known state.
     enum ResetOutcome: Equatable {
-        /// The running instance honoured `sevenzip://test/reset` (generation `n`).
+        /// The running instance honoured `zipwerk://test/reset` (generation `n`).
         case reset(generation: Int)
         /// The app does not implement the contract yet, so it was quit and launched again.
         case relaunched
@@ -345,10 +345,10 @@ public extension SevenZipApp {
         return nil
     }
 
-    /// `sevenzip://test/reset?...` with the options that were given.
+    /// `zipwerk://test/reset?...` with the options that were given.
     static func resetURL(_ options: ResetOptions, ack: String?) -> URL? {
         var components = URLComponents()
-        components.scheme = "sevenzip"
+        components.scheme = "zipwerk"
         components.host = "test"
         components.path = "/reset"
         var items: [URLQueryItem] = []
@@ -363,7 +363,7 @@ public extension SevenZipApp {
         return components.url
     }
 
-    /// Send a `sevenzip://` URL to **this shard's** instance.
+    /// Send a `zipwerk://` URL to **this shard's** instance.
     ///
     /// Two channels, both aimed:
     ///
@@ -371,12 +371,12 @@ public extension SevenZipApp {
     ///    the URL (`ai/api/resetcmd.md` section 5). The state directory belongs to exactly one
     ///    instance, so a request left there cannot reach another; the watcher is a `Timer` in
     ///    `.common` mode, so it also arrives while `NSApp.runModal` is on the stack, which no Apple
-    ///    event does. Any `sevenzip://` URL works, not only a reset.
+    ///    event does. Any `zipwerk://` URL works, not only a reset.
     /// 2. `NSWorkspace.open(_:withApplicationAt:)` with this shard's bundle (`TestShard.appURL`).
     ///
     /// There is no third, unaimed `NSWorkspace.open(URL)` any more (testreg): Launch Services hands
     /// that to whichever registered bundle owns the scheme -- a probe once (resetcmd), and the user's
-    /// installed `/Applications/7-Zip.app` on a machine that has one. Returns false instead.
+    /// installed `/Applications/Zipwerk.app` on a machine that has one. Returns false instead.
     @discardableResult
     func open(_ url: URL, timeout: TimeInterval = 10) -> Bool {
         if writeRequest(url) { return true }

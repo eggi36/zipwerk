@@ -19,7 +19,7 @@ failure.
 
 ```sh
 export DEVELOPER_DIR=/Applications/Xcode.app
-Mac/scripts/build.sh               # Debug, host architecture, ad-hoc signed -> Mac/build/Debug/7-Zip.app
+Mac/scripts/build.sh               # Debug, host architecture, ad-hoc signed -> Mac/build/Debug/Zipwerk.app
 Mac/scripts/build.sh --release     # Release, universal (arm64 + x86_64)
 Mac/scripts/run.sh                 # build, then open the app
 Mac/scripts/test.sh                # unit tests (see testing.md for the other suites)
@@ -69,7 +69,7 @@ The hardware AES, SHA and CRC paths are chosen at run time on both slices, as up
 Check a build with `lipo -info` (`package.sh` refuses an image with a binary that is not universal):
 
 ```sh
-find Mac/build/Release/7-Zip.app/ -type f -perm +111 -exec sh -c 'file -b "$1" | grep -q Mach-O && lipo -info "$1"' _ {} \;
+find Mac/build/Release/Zipwerk.app/ -type f -perm +111 -exec sh -c 'file -b "$1" | grep -q Mach-O && lipo -info "$1"' _ {} \;
 ```
 
 ### Testing the Intel slice under Rosetta
@@ -158,6 +158,6 @@ Info windows. The extensions keep their sandbox entitlement.
 - *"xcodegen: command not found"* — install it with Homebrew; `/opt/homebrew/bin` must be on `PATH`.
 - *The Finder menu calls another copy of 7-Zip* — every copy registers the same extension. The
   build and test scripts hand the extension back to the copy that had it before
-  (`Mac/scripts/finderext-registration.sh`); `pluginkit -m -D -A -v -i com.yrambler2001.7zip.FinderSync`
+  (`Mac/scripts/finderext-registration.sh`); `pluginkit -m -D -A -v -i io.github.eggi36.zipwerk.FinderSync`
   lists all registered copies.
 - More toolchain traps are recorded in [`ai/04-toolchain.md`](../ai/04-toolchain.md).

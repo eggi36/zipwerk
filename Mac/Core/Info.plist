@@ -19,6 +19,6 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSHumanReadableCopyright</key>
-	<string>7-Zip Copyright (c) 1999-2026 Igor Pavlov. macOS port © 2026 Yurii Synyshyn (yrambler2001).</string>
+	<string>Zipwerk © 2026 eggi36. Based on 7-Zip, Copyright (c) 1999-2026 Igor Pavlov, and its macOS port by Yurii Synyshyn (yrambler2001).</string>
 </dict>
 </plist>

@@ -1,5 +1,5 @@
 // Settings.swift -- the single typed Swift facade over SZSettings (CFPreferences, domain
-// com.yrambler2001.7zip). Every key is the Windows registry value name with the registry key
+// io.github.eggi36.zipwerk). Every key is the Windows registry value name with the registry key
 // path as a dotted prefix, exactly as the engine-side accessors write them
 // (Mac/Core/Platform/ZipRegistryMac.cpp, 01b-fm-dialogs-settings.md sections 5.1-5.7), so the
 // C++ layer (NExtract/NCompression/NWorkDir/CContextMenuInfo) and the Swift UI never disagree.
@@ -913,7 +913,7 @@ enum Settings {
     static var contextMenuFlagsDefined: Bool { hasKey(Key.contextMenu) }
 
     /// Everything the Finder Sync extension needs, as plain property-list values, for the
-    /// `x-7zip:///settings` handshake (03 section 6.4). Key names are unchanged so the
+    /// `x-zipwerk:///settings` handshake (03 section 6.4). Key names are unchanged so the
     /// extension can also read them straight from a shared suite.
     static func finderIntegrationSettings() -> [String: Any] {
         [
@@ -1017,7 +1017,7 @@ enum TestSupport {
 extension Settings {
 
     /// Replaces the whole settings domain with the property list at `path`
-    /// (`sevenzip://test/reset?defaults=…`). Every existing key is removed first, so the result is
+    /// (`zipwerk://test/reset?defaults=…`). Every existing key is removed first, so the result is
     /// the file and nothing else; values keep their property-list types, which the typed accessors
     /// could not do. Returns false when the file is missing or is not a dictionary.
     @discardableResult

@@ -2,7 +2,7 @@
 //
 // The secret is 256 random bits (`SecRandomCopyBytes`), stored as 64 hex digits under
 // `Integration.URLToken` in the app's settings domain. That is where the sandboxed extensions can
-// read it (the read-only shared-preference exception on `com.yrambler2001.7zip`), and the app also
+// read it (the read-only shared-preference exception on `io.github.eggi36.zipwerk`), and the app also
 // pushes it with the settings snapshot into each extension's container (`FinderSettingsBridge`).
 // Web pages and sandboxed apps can read neither.
 //
@@ -15,7 +15,7 @@
 //    new one and pushes it to the extensions; a URL with the old one is refused.
 //
 // An extension that finds no secret (the app has never run) does not send its command: it sends
-// `sevenzip:///error?code=notready`, which launches the app (creating the secret) and tells the
+// `zipwerk:///error?code=notready`, which launches the app (creating the secret) and tells the
 // user to choose the command again.
 
 import Foundation

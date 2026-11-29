@@ -75,7 +75,7 @@ final class TestSupportContractTests: SevenZipUITestCase {
     /// identifier is its own, which is what lets the read-only shards run at the same time. Not
     /// expected to fail -- it is about the build, which this scope owns.
     func testThisShardDrivesItsOwnBundleIdentifier() {
-        XCTAssertNotEqual(TestShard.appBundleIdentifier, "com.yrambler2001.7zip",
+        XCTAssertNotEqual(TestShard.appBundleIdentifier, "io.github.eggi36.zipwerk",
                           "an inspection shard must not share the shipping bundle id with the input shard")
         XCTAssertEqual(SevenZipApp.bundleIdentifier, TestShard.appBundleIdentifier)
         XCTAssertNotNil(TestShard.appURL, "the shard could not locate \(TestShard.appName).app")

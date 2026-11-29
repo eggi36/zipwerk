@@ -4,7 +4,7 @@
 // table (00-orchestration.md), and Swift lets an @objc extension satisfy the optional protocol
 // requirements of `NSApplicationDelegate` just as well as the class body would.
 //
-// `application(_:open:)` receives both the `sevenzip://` / `x-7zip://` command URLs and plain file
+// `application(_:open:)` receives both the `zipwerk://` / `x-zipwerk://` command URLs and plain file
 // URLs (a double-click, "Open With", a drop on the Dock icon), which is the macOS replacement for
 // the `7zFM.exe "%1"` association command (03-shell-integration-inventory.md section 3.3,
 // section 6.2).
@@ -72,7 +72,7 @@ enum DockDropDetector {
 /// `Mac/App/AppDelegate.swift`, which no scope owns, is not touched.
 @objc extension AppDelegate {
 
-    /// URL opens (`sevenzip://`, `x-7zip://`) and file opens both arrive here on macOS 10.13+.
+    /// URL opens (`zipwerk://`, `x-zipwerk://`) and file opens both arrive here on macOS 10.13+.
     ///
     /// A shell command (a command URL, a Dock drop) goes through `GMode.submit`: on a cold launch
     /// this event arrives *before* `applicationDidFinishLaunching` (measured, reports/gmode.md), and

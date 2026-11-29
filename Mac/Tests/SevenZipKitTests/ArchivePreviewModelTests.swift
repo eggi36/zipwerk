@@ -290,7 +290,7 @@ final class ArchivePreviewModelTests: XCTestCase {
         XCTAssertTrue(prefs.write(home: home))
         XCTAssertEqual(QuickLookPreferences.load(from: QuickLookPreferences.snapshotURL(home: home)), prefs)
         XCTAssertTrue(QuickLookPreferences.snapshotURL(home: home).path
-            .hasSuffix("Library/Containers/com.yrambler2001.7zip.QuickLook/Data/Library/Preferences/com.yrambler2001.7zip.quicklook.plist"))
+            .hasSuffix("Library/Containers/io.github.eggi36.zipwerk.QuickLook/Data/Library/Preferences/io.github.eggi36.zipwerk.quicklook.plist"))
         XCTAssertEqual(QuickLookPreferences.realHomeDirectory("/Users/me/Library/Containers/x/Data"), "/Users/me")
         XCTAssertEqual(QuickLookPreferences.realHomeDirectory("/Users/me"), "/Users/me")
         XCTAssertEqual(Set(prefs.dictionary.keys), ["Lang", "FM.Theme", "FM.TimestampLevel", "FM.TimestampShowUTC"],

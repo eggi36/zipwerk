@@ -199,7 +199,7 @@ final class Fix112Tests: AppHostTestCase {
 
     func testResetDecision() {
         let contents: [String: Any] = ["FM.FirstLaunchIntegration": true,
-                                       "FM.LaunchServicesStamp": "/Applications/7-Zip.app|346",
+                                       "FM.LaunchServicesStamp": "/Applications/Zipwerk.app|346",
                                        "FM.LaunchServicesStamp.com.example": "x",
                                        "FM.Theme": "dark", "FM.ShowDots": true, "Lang": "-",
                                        "FM.Columns.FSFolder": "{}", "FM.FolderHistory": ["/a"],
@@ -210,20 +210,20 @@ final class Fix112Tests: AppHostTestCase {
                        ["FM.FirstLaunchIntegration", "FM.LaunchServicesStamp", "FM.LaunchServicesStamp.com.example"],
                        "only the first-launch marker and the Launch Services stamps survive")
 
-        let args = SettingsReset.relaunchArguments(bundlePath: "/Applications/7-Zip.app", pid: 4242,
+        let args = SettingsReset.relaunchArguments(bundlePath: "/Applications/Zipwerk.app", pid: 4242,
                                                    environment: ["SEVENZIP_DEFAULTS_SUITE": "/tmp/it's.plist",
                                                                  "HOME": "/Users/x"])
         XCTAssertEqual(Array(args.prefix(2)), ["/bin/sh", "-c"])
         let script = args[2]
         XCTAssertTrue(script.contains("kill -0 4242"), script)
-        XCTAssertTrue(script.contains("exec '/usr/bin/open' '-n' '-a' '/Applications/7-Zip.app' '--env' 'SEVENZIP_DEFAULTS_SUITE=/tmp/it'\\''s.plist'"), script)
+        XCTAssertTrue(script.contains("exec '/usr/bin/open' '-n' '-a' '/Applications/Zipwerk.app' '--env' 'SEVENZIP_DEFAULTS_SUITE=/tmp/it'\\''s.plist'"), script)
         XCTAssertFalse(script.contains("HOME"), "only the domain and test-support variables are passed on")
-        let plain = SettingsReset.relaunchArguments(bundlePath: "/Applications/7-Zip.app", pid: 1, environment: [:])[2]
+        let plain = SettingsReset.relaunchArguments(bundlePath: "/Applications/Zipwerk.app", pid: 1, environment: [:])[2]
         XCTAssertFalse(plain.contains("--env"), plain)
 
-        XCTAssertNil(SettingsReset.savedApplicationStatePath(bundleIdentifier: "com.yrambler2001.7zip", usesOverrideSuite: true, home: "/Users/x"))
-        XCTAssertEqual(SettingsReset.savedApplicationStatePath(bundleIdentifier: "com.yrambler2001.7zip", usesOverrideSuite: false, home: "/Users/x"),
-                       "/Users/x/Library/Saved Application State/com.yrambler2001.7zip.savedState")
+        XCTAssertNil(SettingsReset.savedApplicationStatePath(bundleIdentifier: "io.github.eggi36.zipwerk", usesOverrideSuite: true, home: "/Users/x"))
+        XCTAssertEqual(SettingsReset.savedApplicationStatePath(bundleIdentifier: "io.github.eggi36.zipwerk", usesOverrideSuite: false, home: "/Users/x"),
+                       "/Users/x/Library/Saved Application State/io.github.eggi36.zipwerk.savedState")
     }
 
     private func onDiskDomain() -> [String: Any] {

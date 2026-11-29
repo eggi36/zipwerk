@@ -1,4 +1,4 @@
-// URLCommandPolicy.swift -- what a `sevenzip:///run` URL may make the app do (sec113).
+// URLCommandPolicy.swift -- what a `zipwerk:///run` URL may make the app do (sec113).
 //
 // A URL can be opened by any process: a web page (after one browser prompt), any local app, and a
 // sandboxed app as well, since `NSWorkspace.open(URL)` is allowed from the sandbox. The app that
@@ -31,7 +31,7 @@ import Foundation
 /// (`URLCommandTokenStore`), which links Security and the settings bridge.
 enum URLCommandToken {
 
-    /// The settings key, in the app's domain (`com.yrambler2001.7zip`) and in the extension
+    /// The settings key, in the app's domain (`io.github.eggi36.zipwerk`) and in the extension
     /// snapshot (`IntegrationSettings.snapshotURL`).
     static let settingsKey = "Integration.URLToken"
 

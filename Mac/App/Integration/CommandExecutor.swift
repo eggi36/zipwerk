@@ -1,6 +1,6 @@
 // CommandExecutor.swift -- `Main2` (CPP/7zip/UI/GUI/GUI.cpp:137-402) plus `WinMain`'s exception
 // mapping (`:408-494`), in the app. **Every** integration route ends here: the argv the process was
-// launched with (`CommandLineEntry`), a `sevenzip://` URL from the Finder Sync extension or a Quick
+// launched with (`CommandLineEntry`), a `zipwerk://` URL from the Finder Sync extension or a Quick
 // Action (`URLCommands`), a classic Service (`ServicesProvider`) and a document open. Behaviour
 // therefore cannot drift between them (03-shell-integration-inventory.md section 2, section 6.4).
 //

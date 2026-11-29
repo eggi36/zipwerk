@@ -3,7 +3,7 @@
 # Source paths must stay relative (../C, ../CPP, ../Asm); absolute or deep paths hang XcodeGen.
 name: 7-Zip
 options:
-  bundleIdPrefix: com.yrambler2001
+  bundleIdPrefix: io.github.eggi36
   deploymentTarget:
     macOS: "14.0"
   createIntermediateGroups: true
@@ -99,9 +99,9 @@ targetTemplates:
         # `SevenZipAppTests` imports the host's name (`@testable import SevenZipAppHost`).
         PRODUCT_MODULE_NAME: ${moduleName}
         PRODUCT_BUNDLE_IDENTIFIER: ${bundleId}
-        # NOT App/Info.plist: a copy that claims the sevenzip:// scheme, the 40 archive document
+        # NOT App/Info.plist: a copy that claims the zipwerk:// scheme, the 40 archive document
         # types or the five Services is a copy Launch Services can route a real URL to. It happened
-        # -- with the probes registered, `NSWorkspace.open(sevenzip://…)` from another scope's tests
+        # -- with the probes registered, `NSWorkspace.open(zipwerk://…)` from another scope's tests
         # was answered by a probe, which then stole the frontmost menu bar and failed eleven of their
         # tests. Mac/Tests/AppVariants/Info.plist is App/Info.plist with those four keys removed.
         INFOPLIST_FILE: Tests/AppVariants/Info.plist
@@ -554,7 +554,7 @@ targets:
     settings:
       base:
         PRODUCT_NAME: SevenZipKit
-        PRODUCT_BUNDLE_IDENTIFIER: com.yrambler2001.7zip.SevenZipKit
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.eggi36.zipwerk.SevenZipKit
         INFOPLIST_FILE: Core/Info.plist
         DEFINES_MODULE: YES
         MODULEMAP_FILE: ""
@@ -623,9 +623,9 @@ targets:
         embed: true
     settings:
       base:
-        PRODUCT_NAME: 7-Zip
+        PRODUCT_NAME: Zipwerk
         PRODUCT_MODULE_NAME: SevenZipApp
-        PRODUCT_BUNDLE_IDENTIFIER: com.yrambler2001.7zip
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.eggi36.zipwerk
         INFOPLIST_FILE: App/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
@@ -670,21 +670,21 @@ targets:
     templateAttributes:
       productName: 7-Zip-Host
       moduleName: SevenZipAppHost
-      bundleId: com.yrambler2001.7zip-host
+      bundleId: io.github.eggi36.zipwerk-host
 
   7-Zip-Probe1:
     templates: [SevenZipTestApp]
     templateAttributes:
       productName: 7-Zip-Probe1
       moduleName: SevenZipAppProbe1
-      bundleId: com.yrambler2001.7zip-p1
+      bundleId: io.github.eggi36.zipwerk-p1
 
   7-Zip-Probe2:
     templates: [SevenZipTestApp]
     templateAttributes:
       productName: 7-Zip-Probe2
       moduleName: SevenZipAppProbe2
-      bundleId: com.yrambler2001.7zip-p2
+      bundleId: io.github.eggi36.zipwerk-p2
 
   # ---------------------------------------------------------------------------
   # FinderSync: Finder Sync extension stub (later waves fill the menu).
@@ -729,12 +729,12 @@ targets:
       properties:
         com.apple.security.app-sandbox: true
         com.apple.security.temporary-exception.shared-preference.read-only:
-          - com.yrambler2001.7zip
+          - io.github.eggi36.zipwerk
     settings:
       base:
         PRODUCT_NAME: FinderSync
         PRODUCT_MODULE_NAME: SevenZipFinderSync
-        PRODUCT_BUNDLE_IDENTIFIER: com.yrambler2001.7zip.FinderSync
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.eggi36.zipwerk.FinderSync
         INFOPLIST_FILE: FinderSync/Info.plist
         # Xcode 15+ drives com.apple.security.app-sandbox from this setting and *strips* the key
         # from CODE_SIGN_ENTITLEMENTS when it is NO. A Finder Sync appex must be sandboxed.
@@ -773,12 +773,12 @@ targets:
       properties:
         com.apple.security.app-sandbox: true
         com.apple.security.temporary-exception.shared-preference.read-only:
-          - com.yrambler2001.7zip
+          - io.github.eggi36.zipwerk
     settings:
       base:
         PRODUCT_NAME: QuickActionExtract
         PRODUCT_MODULE_NAME: SevenZipQuickActionExtract
-        PRODUCT_BUNDLE_IDENTIFIER: com.yrambler2001.7zip.QuickActionExtract
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.eggi36.zipwerk.QuickActionExtract
         INFOPLIST_FILE: QuickAction/Extract/Info.plist
         ENABLE_APP_SANDBOX: YES
         SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
@@ -809,12 +809,12 @@ targets:
       properties:
         com.apple.security.app-sandbox: true
         com.apple.security.temporary-exception.shared-preference.read-only:
-          - com.yrambler2001.7zip
+          - io.github.eggi36.zipwerk
     settings:
       base:
         PRODUCT_NAME: QuickActionCompress
         PRODUCT_MODULE_NAME: SevenZipQuickActionCompress
-        PRODUCT_BUNDLE_IDENTIFIER: com.yrambler2001.7zip.QuickActionCompress
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.eggi36.zipwerk.QuickActionCompress
         INFOPLIST_FILE: QuickAction/Compress/Info.plist
         ENABLE_APP_SANDBOX: YES
         SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
@@ -867,14 +867,14 @@ targets:
       base:
         PRODUCT_NAME: QuickLook
         PRODUCT_MODULE_NAME: SevenZipQuickLook
-        PRODUCT_BUNDLE_IDENTIFIER: com.yrambler2001.7zip.QuickLook
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.eggi36.zipwerk.QuickLook
         INFOPLIST_FILE: QuickLook/Info.plist
         ENABLE_APP_SANDBOX: YES
         SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
         SWIFT_STRICT_CONCURRENCY: minimal
         CODE_SIGN_ENTITLEMENTS: QuickLook/QuickLook.entitlements
         OTHER_LDFLAGS: ["$(inherited)", "-lc++"]
-        # 7-Zip.app/Contents/PlugIns/QuickLook.appex/Contents/MacOS -> 7-Zip.app/Contents/Frameworks
+        # Zipwerk.app/Contents/PlugIns/QuickLook.appex/Contents/MacOS -> Zipwerk.app/Contents/Frameworks
         LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/../../../../Frameworks"]
 
   # ---------------------------------------------------------------------------
@@ -926,7 +926,7 @@ targets:
         embed: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.yrambler2001.7zip.SevenZipKitTests
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.eggi36.zipwerk.SevenZipKitTests
         INFOPLIST_FILE: Tests/SevenZipKitTests/Info.plist
         SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
         LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/../Frameworks", "@loader_path/../Frameworks"]
@@ -970,7 +970,7 @@ targets:
       base:
         PRODUCT_NAME: SevenZipAppTests
         PRODUCT_MODULE_NAME: SevenZipAppTests
-        PRODUCT_BUNDLE_IDENTIFIER: com.yrambler2001.7zip.AppTests
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.eggi36.zipwerk.AppTests
         INFOPLIST_FILE: Tests/AppTests/Info.plist
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/7-Zip-Host.app/Contents/MacOS/7-Zip-Host"
         BUNDLE_LOADER: "$(TEST_HOST)"
@@ -994,10 +994,10 @@ targets:
     templateAttributes:
       productName: 7-ZipUITests
       moduleName: SevenZipUITests
-      bundleId: com.yrambler2001.7zip.UITests
+      bundleId: io.github.eggi36.zipwerk.UITests
       casesPath: Tests/UITests
       appTarget: 7-Zip
-      appBundleId: com.yrambler2001.7zip
+      appBundleId: io.github.eggi36.zipwerk
       shardName: input
 
   7-ZipUITestsProbe1:
@@ -1005,10 +1005,10 @@ targets:
     templateAttributes:
       productName: 7-ZipUITestsProbe1
       moduleName: SevenZipUITestsProbe1
-      bundleId: com.yrambler2001.7zip.UITestsProbe1
+      bundleId: io.github.eggi36.zipwerk.UITestsProbe1
       casesPath: Tests/UIProbe1
       appTarget: 7-Zip-Probe1
-      appBundleId: com.yrambler2001.7zip-p1
+      appBundleId: io.github.eggi36.zipwerk-p1
       shardName: probe1
 
   7-ZipUITestsProbe2:
@@ -1016,10 +1016,10 @@ targets:
     templateAttributes:
       productName: 7-ZipUITestsProbe2
       moduleName: SevenZipUITestsProbe2
-      bundleId: com.yrambler2001.7zip.UITestsProbe2
+      bundleId: io.github.eggi36.zipwerk.UITestsProbe2
       casesPath: Tests/UIProbe2
       appTarget: 7-Zip-Probe2
-      appBundleId: com.yrambler2001.7zip-p2
+      appBundleId: io.github.eggi36.zipwerk-p2
       shardName: probe2
 
 schemes:

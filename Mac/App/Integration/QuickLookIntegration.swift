@@ -4,7 +4,7 @@
 //   * `QuickLookExtensionControl`: the switch behind Options > Settings > "Quick Look preview for
 //     archives" (lang 9970). An app cannot turn one of its extensions on or off through a public
 //     API, so this works exactly like the Finder integration's checkbox (`FinderExtensionControl`,
-//     01b §4.13): through PlugInKit, `pluginkit -e use|ignore -i com.yrambler2001.7zip.QuickLook`,
+//     01b §4.13): through PlugInKit, `pluginkit -e use|ignore -i io.github.eggi36.zipwerk.QuickLook`,
 //     after making this copy's appex the registered one (`pluginkit -r` for every other copy, then
 //     `-a`). PlugInKit is the truth: the checkbox shows what it reports, and the same switch in
 //     System Settings > General > Login Items & Extensions > Quick Look shows the same state.

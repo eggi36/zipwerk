@@ -16,7 +16,7 @@
 //      `FM.Toolbars`, `FM.ListMode*`, `FM.AutoRefresh` and `Lang` -- everything the old launch
 //      argument channel could not express -- finally work, and each test gets a domain of its own
 //      that nothing else in the run can see. That is what makes the app's save-on-quit harmless:
-//      it writes the throwaway file, never `com.yrambler2001.7zip` and never the next test's state
+//      it writes the throwaway file, never `io.github.eggi36.zipwerk` and never the next test's state
 //      (`FM.Columns.<FolderTypeID>` used to leak the sort order into the following test).
 //   2. Launch arguments still win over the file for keys whose value is a string, and
 //      `SevenZipApp.launch(arguments:)` passes extra ones through, so a one-off override needs no

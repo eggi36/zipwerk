@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>7-Zip</string>
+	<string>Zipwerk</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -772,7 +772,7 @@
 		</dict>
 		<dict>
 			<key>CFBundleTypeName</key>
-			<string>Archive (7-Zip)</string>
+			<string>Archive (Zipwerk)</string>
 			<key>CFBundleTypeExtensions</key>
 			<array>
 				<string>z01</string>
@@ -1154,7 +1154,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>7-Zip</string>
+	<string>Zipwerk</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -1165,11 +1165,11 @@
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLName</key>
-			<string>7-Zip command</string>
+			<string>Zipwerk command</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>sevenzip</string>
-				<string>x-7zip</string>
+				<string>zipwerk</string>
+				<string>x-zipwerk</string>
 			</array>
 			<key>CFBundleURLIconFile</key>
 			<string>doc-7z</string>
@@ -1182,19 +1182,19 @@
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>7-Zip asks Finder to open its Get Info window when you choose Properties for files outside an archive.</string>
+	<string>Zipwerk asks Finder to open its Get Info window when you choose Properties for files outside an archive.</string>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>7-Zip needs access to your Desktop to compress and extract files stored there.</string>
+	<string>Zipwerk needs access to your Desktop to compress and extract files stored there.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>7-Zip needs access to your Documents to compress and extract files stored there.</string>
+	<string>Zipwerk needs access to your Documents to compress and extract files stored there.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>7-Zip needs access to your Downloads to compress and extract files stored there.</string>
+	<string>Zipwerk needs access to your Downloads to compress and extract files stored there.</string>
 	<key>NSNetworkVolumesUsageDescription</key>
-	<string>7-Zip needs access to network volumes to compress and extract files stored there.</string>
+	<string>Zipwerk needs access to network volumes to compress and extract files stored there.</string>
 	<key>NSRemovableVolumesUsageDescription</key>
-	<string>7-Zip needs access to removable volumes to compress and extract files stored there.</string>
+	<string>Zipwerk needs access to removable volumes to compress and extract files stored there.</string>
 	<key>NSHumanReadableCopyright</key>
-	<string>7-Zip Copyright (c) 1999-2026 Igor Pavlov. macOS port © 2026 Yurii Synyshyn (yrambler2001).</string>
+	<string>Zipwerk © 2026 eggi36. Based on 7-Zip, Copyright (c) 1999-2026 Igor Pavlov, and its macOS port by Yurii Synyshyn (yrambler2001).</string>
 	<key>NSMainNibFile</key>
 	<string></string>
 	<key>NSPrincipalClass</key>
@@ -1205,12 +1205,12 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>7-Zip: Extract files…</string>
+				<string>Zipwerk: Extract files…</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>sevenZipExtractFiles</string>
 			<key>NSPortName</key>
-			<string>7-Zip</string>
+			<string>Zipwerk</string>
 			<key>NSSendFileTypes</key>
 			<array>
 				<string>org.7-zip.7-zip-archive</string>
@@ -1280,12 +1280,12 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>7-Zip: Extract Here</string>
+				<string>Zipwerk: Extract Here</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>sevenZipExtractHere</string>
 			<key>NSPortName</key>
-			<string>7-Zip</string>
+			<string>Zipwerk</string>
 			<key>NSSendFileTypes</key>
 			<array>
 				<string>org.7-zip.7-zip-archive</string>
@@ -1355,12 +1355,12 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>7-Zip: Test archive</string>
+				<string>Zipwerk: Test archive</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>sevenZipTestArchive</string>
 			<key>NSPortName</key>
-			<string>7-Zip</string>
+			<string>Zipwerk</string>
 			<key>NSSendFileTypes</key>
 			<array>
 				<string>org.7-zip.7-zip-archive</string>
@@ -1430,12 +1430,12 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>7-Zip: Add to archive…</string>
+				<string>Zipwerk: Add to archive…</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>sevenZipAddToArchive</string>
 			<key>NSPortName</key>
-			<string>7-Zip</string>
+			<string>Zipwerk</string>
 			<key>NSSendFileTypes</key>
 			<array>
 				<string>public.item</string>
@@ -1445,12 +1445,12 @@
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>7-Zip: Checksum…</string>
+				<string>Zipwerk: Checksum…</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>sevenZipChecksum</string>
 			<key>NSPortName</key>
-			<string>7-Zip</string>
+			<string>Zipwerk</string>
 			<key>NSSendFileTypes</key>
 			<array>
 				<string>public.item</string>

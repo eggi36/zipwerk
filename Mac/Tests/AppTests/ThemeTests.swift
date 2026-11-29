@@ -308,10 +308,10 @@ final class ThemeTests: AppHostTestCase {
             let mac = try page(OptionsSettingsPage.self, tabs)
             let savedRunner = FinderExtensionControl.runner
             FinderExtensionControl.runner = { args in
-                args.first == "-m" ? (0, " " + "    com.yrambler2001.7zip.QuickLook(1.2.0)\tX\t2026\t"
-                                      + "/Applications/7-Zip.app/Contents/PlugIns/QuickLook.appex\n") : (0, "")
+                args.first == "-m" ? (0, " " + "    io.github.eggi36.zipwerk.QuickLook(1.2.0)\tX\t2026\t"
+                                      + "/Applications/Zipwerk.app/Contents/PlugIns/QuickLook.appex\n") : (0, "")
             }
-            mac.quickLookAppexPath = "/Applications/7-Zip.app/Contents/PlugIns/QuickLook.appex"
+            mac.quickLookAppexPath = "/Applications/Zipwerk.app/Contents/PlugIns/QuickLook.appex"
             var stateRead = false
             mac.refreshQuickLookState { stateRead = true }
             XCTAssertTrue(wait(for: "Quick Look state") { stateRead })
@@ -353,8 +353,8 @@ final class ThemeTests: AppHostTestCase {
 
     private func env(_ change: (inout FirstLaunchIntegration.Environment) -> Void = { _ in }) -> FirstLaunchIntegration.Environment {
         var e = FirstLaunchIntegration.Environment(
-            testSupport: false, xctestLoaded: false, bundleIdentifier: "com.yrambler2001.7zip",
-            bundlePath: "/Applications/7-Zip.app", homeDirectory: "/Users/someone",
+            testSupport: false, xctestLoaded: false, bundleIdentifier: "io.github.eggi36.zipwerk",
+            bundlePath: "/Applications/Zipwerk.app", homeDirectory: "/Users/someone",
             hasEmbeddedAppex: true, markerSet: false, cascadedDefined: false)
         change(&e)
         return e
@@ -363,19 +363,19 @@ final class ThemeTests: AppHostTestCase {
     func testFirstLaunchDecision() {
         typealias F = FirstLaunchIntegration
         XCTAssertEqual(F.decide(env()), .enable, "fresh, installed in /Applications")
-        XCTAssertEqual(F.decide(env { $0.bundlePath = "/Users/someone/Applications/7-Zip.app" }), .enable, "~/Applications")
-        XCTAssertEqual(F.decide(env { $0.bundlePath = "/Applications/Utilities/7-Zip.app" }), .enable, "a subfolder")
+        XCTAssertEqual(F.decide(env { $0.bundlePath = "/Users/someone/Applications/Zipwerk.app" }), .enable, "~/Applications")
+        XCTAssertEqual(F.decide(env { $0.bundlePath = "/Applications/Utilities/Zipwerk.app" }), .enable, "a subfolder")
         XCTAssertEqual(F.decide(env { $0.markerSet = true }), .alreadyDone, "only once")
         XCTAssertEqual(F.decide(env { $0.cascadedDefined = true }), .alreadyDone, "the user chose already")
-        for path in ["/Volumes/7-Zip/7-Zip.app", "/Users/someone/Downloads/7-Zip.app",
-                     "/Users/someone/src/7zip/Mac/build/Debug/7-Zip.app",
-                     "/private/var/folders/xy/T/AppTranslocation/ABC/d/7-Zip.app",
-                     "/ApplicationsX/7-Zip.app"] {
+        for path in ["/Volumes/7-Zip/Zipwerk.app", "/Users/someone/Downloads/Zipwerk.app",
+                     "/Users/someone/src/7zip/Mac/build/Debug/Zipwerk.app",
+                     "/private/var/folders/xy/T/AppTranslocation/ABC/d/Zipwerk.app",
+                     "/ApplicationsX/Zipwerk.app"] {
             guard case .deferred = F.decide(env { $0.bundlePath = path }) else { XCTFail("\(path) must defer"); continue }
         }
         for e in [env { $0.testSupport = true }, env { $0.xctestLoaded = true },
-                  env { $0.bundleIdentifier = "com.yrambler2001.7zip-host" },
-                  env { $0.bundleIdentifier = "com.yrambler2001.7zip-p1" },
+                  env { $0.bundleIdentifier = "io.github.eggi36.zipwerk-host" },
+                  env { $0.bundleIdentifier = "io.github.eggi36.zipwerk-p1" },
                   env { $0.bundleIdentifier = nil }, env { $0.hasEmbeddedAppex = false },
                   env { $0.testSupport = true; $0.markerSet = false }] {
             guard case .skip = F.decide(e) else { XCTFail("\(e) must skip"); continue }
@@ -410,7 +410,7 @@ final class ThemeTests: AppHostTestCase {
         // a deferred (DMG) launch writes nothing
         Settings.removeKey(marker)
         Settings.cascadedMenu = nil
-        e = env { $0.bundlePath = "/Volumes/7-Zip/7-Zip.app" }
+        e = env { $0.bundlePath = "/Volumes/7-Zip/Zipwerk.app" }
         guard case .deferred = FirstLaunchIntegration.run(e, elect: { elections += 1 }) else { return XCTFail("defer") }
         XCTAssertFalse(Settings.hasKey(marker))
         XCTAssertNil(Settings.cascadedMenu)
@@ -421,7 +421,7 @@ final class ThemeTests: AppHostTestCase {
     func testFirstLaunchElectionCommands() throws {
         let saved = FinderExtensionControl.runner
         defer { FinderExtensionControl.runner = saved }
-        let scratch = (TestPaths.artifacts as NSString).appendingPathComponent("theme-\(UUID().uuidString)/7-Zip.app/Contents/PlugIns")
+        let scratch = (TestPaths.artifacts as NSString).appendingPathComponent("theme-\(UUID().uuidString)/Zipwerk.app/Contents/PlugIns")
         defer { try? FileManager.default.removeItem(atPath: ((scratch as NSString).deletingLastPathComponent as NSString).deletingLastPathComponent) }
         for name in ["FinderSync", "QuickActionExtract", "QuickActionCompress"] {
             try FileManager.default.createDirectory(atPath: scratch + "/\(name).appex", withIntermediateDirectories: true)
@@ -430,8 +430,8 @@ final class ThemeTests: AppHostTestCase {
         var calls: [[String]] = []
         FinderExtensionControl.runner = { args in
             calls.append(args)
-            if args.first == "-m", args.contains("com.yrambler2001.7zip.QuickActionExtract") {
-                return (0, "+    com.yrambler2001.7zip.QuickActionExtract(26.03)\tX\t2026\t/Volumes/Old/7-Zip.app/Contents/PlugIns/QuickActionExtract.appex\n")
+            if args.first == "-m", args.contains("io.github.eggi36.zipwerk.QuickActionExtract") {
+                return (0, "+    io.github.eggi36.zipwerk.QuickActionExtract(26.03)\tX\t2026\t/Volumes/Old/Zipwerk.app/Contents/PlugIns/QuickActionExtract.appex\n")
             }
             if args.first == "-m", args.contains(FinderExtensionControl.identifier) {
                 return (0, "+    \(FinderExtensionControl.identifier)(26.03)\tX\t2026\t\(appex)\n")
@@ -443,7 +443,7 @@ final class ThemeTests: AppHostTestCase {
         for id in FirstLaunchIntegration.quickActionIdentifiers {
             XCTAssertTrue(calls.contains(["-e", "use", "-i", id]), "\(id) elected")
         }
-        XCTAssertTrue(calls.contains(["-r", "/Volumes/Old/7-Zip.app/Contents/PlugIns/QuickActionExtract.appex"]),
+        XCTAssertTrue(calls.contains(["-r", "/Volumes/Old/Zipwerk.app/Contents/PlugIns/QuickActionExtract.appex"]),
                       "another copy's Quick Action removed")
         XCTAssertTrue(calls.contains { $0.first == "-a" && $0.last?.hasSuffix("QuickActionCompress.appex") == true })
     }

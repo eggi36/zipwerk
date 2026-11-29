@@ -6,7 +6,7 @@
 	<true/>
 	<key>com.apple.security.temporary-exception.shared-preference.read-only</key>
 	<array>
-		<string>com.yrambler2001.7zip</string>
+		<string>io.github.eggi36.zipwerk</string>
 	</array>
 </dict>
 </plist>

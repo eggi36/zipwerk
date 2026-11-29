@@ -6,7 +6,7 @@
 // that from XCUITest fails two different ways, and both were seen in a real run:
 //
 //   * a command that finishes by itself (`t -y <archive>`) exits before the runner can attach, and
-//     `XCUIApplication.launch()` fails with "Application 'com.yrambler2001.7zip' has not loaded
+//     `XCUIApplication.launch()` fails with "Application 'io.github.eggi36.zipwerk' has not loaded
 //     accessibility" after ~69 s;
 //   * a command that shows a dialog (`a … -ad`, or an error box) is inside `NSApp.runModal` while
 //     still handling `applicationDidFinishLaunching`, so the app never becomes idle and `launch()`

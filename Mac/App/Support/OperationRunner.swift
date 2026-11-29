@@ -283,7 +283,7 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     /// only -- `run` is main-thread-only by contract, so no lock is needed.
     private static var liveRunners: [OperationRunner] = []
 
-    /// True while any operation is still running. `sevenzip://test/reset` waits for this to go
+    /// True while any operation is still running. `zipwerk://test/reset` waits for this to go
     /// false before it rebuilds the panels, so a cancelled operation can never still be holding a
     /// panel's `SZFolder` on a worker thread while the panel replaces it.
     static var hasActiveOperation: Bool { !liveRunners.isEmpty }

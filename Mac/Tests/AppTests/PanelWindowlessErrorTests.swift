@@ -7,7 +7,7 @@
 // The user sequence is exactly the one a person hits: two panels, close one (F9 /
 // IDM_VIEW_TWO_PANELS 732), delete the folder that closed panel was showing, and let the app reload
 // its panels -- which it does on its own from the View menu's timestamp items, from an Options
-// apply, from a language switch and from `sevenzip://test/reset`, all of which reload *every* panel,
+// apply, from a language switch and from `zipwerk://test/reset`, all of which reload *every* panel,
 // hidden ones included.
 //
 // The probe is `ModalProbe`'s trick (fastui section 6.5): a timer added to `.common` and
@@ -144,7 +144,7 @@ final class PanelWindowlessErrorTests: AppHostTestCase {
 
         // Every one of these reloads *all* the panels, the hidden one included: the View menu's
         // UTC item (IDM_VIEW_TIME_UTC 799), an Options apply, a language switch, and step 3 of
-        // `sevenzip://test/reset`.
+        // `zipwerk://test/reset`.
         let sighting = sightingWhile("closed panel, folder deleted, all panels reloaded") {
             controller.viewTimeUTC(nil)
             Settings.notifyAllGroups()

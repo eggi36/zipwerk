@@ -3,9 +3,9 @@
 //
 // Why the split. macOS delivers a synthesized click to whatever window is frontmost under the
 // cursor, so two XCUITest processes that click cannot run at once -- one steals the other's events.
-// A test that only sends a `sevenzip://` URL and then *reads* the accessibility tree has no such
+// A test that only sends a `zipwerk://` URL and then *reads* the accessibility tree has no such
 // constraint: `NSWorkspace.open(urls:withApplicationAt:)` is an Apple event, not an input event.
-// This shard drives an app target of its own (`7-Zip-Probe1`, bundle id `com.yrambler2001.7zip-p1`)
+// This shard drives an app target of its own (`7-Zip-Probe1`, bundle id `io.github.eggi36.zipwerk-p1`)
 // so its instance cannot be confused with, or terminated by, the input shard's.
 //
 // What changed against the XCUITest original, and it is the one thing worth flagging: the three
@@ -26,7 +26,7 @@ final class FinderCommandInspectionTests: SevenZipUITestCase {
 
     // MARK: - Helpers
 
-    /// The URL a Finder Sync menu item sends: `sevenzip:///run?argv=<base64url JSON array>` with
+    /// The URL a Finder Sync menu item sends: `zipwerk:///run?argv=<base64url JSON array>` with
     /// the app's secret (sec113, `TestShard.commandURL`).
     private func commandURL(_ argv: [String]) -> URL {
         TestShard.commandURL(argv)

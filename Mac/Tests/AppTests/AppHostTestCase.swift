@@ -1,5 +1,5 @@
 // AppHostTestCase.swift -- base class of the `SevenZipAppTests` target: XCTest cases that run
-// **inside 7-Zip.app's own process** (`TEST_HOST`), so they get real AppKit objects, real Auto
+// **inside Zipwerk.app's own process** (`TEST_HOST`), so they get real AppKit objects, real Auto
 // Layout, the real lang files and the app's real menu bar at unit-test speed.
 //
 // Why this target exists (ai/reports/fastui.md): the XCUITest suite cost 28.7 s per test,
@@ -48,7 +48,7 @@ class AppHostTestCase: XCTestCase {
     /// throwaway plist, which covers the app's own launch; and this runs before the first case and
     /// calls `setenv` as well, because `NMacPrefs::ApplicationID()` re-reads the variable on every
     /// access (MacPrefs.cpp:23-28) -- so even if the scheme's variable does not arrive, nothing a
-    /// test does afterwards can reach `com.yrambler2001.7zip`. Asserted, not assumed:
+    /// test does afterwards can reach `io.github.eggi36.zipwerk`. Asserted, not assumed:
     /// `HostTargetTests.testSettingsAreIsolatedFromTheRealDomain`.
     static let isolatedFromRealSettings: String = {
         if SZSettings.usesOverrideSuite { return SZSettings.applicationID }
@@ -67,7 +67,7 @@ class AppHostTestCase: XCTestCase {
     override func setUpWithError() throws {
         try super.setUpWithError()
         XCTAssertTrue(Thread.isMainThread, "the app-hosted tests must run on the main thread")
-        XCTAssertNotNil(NSApp, "no NSApplication: the target is not hosted by 7-Zip.app")
+        XCTAssertNotNil(NSApp, "no NSApplication: the target is not hosted by Zipwerk.app")
         XCTAssertTrue(SZSettings.usesOverrideSuite,
                       "the host app writes \(Self.isolatedFromRealSettings); it must not be the "
                       + "developer's own preferences domain")

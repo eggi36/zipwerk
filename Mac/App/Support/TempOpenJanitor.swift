@@ -14,7 +14,7 @@
 // - it removes only through `SZTempOpen.removeTemporaryDirectory(atPath:)`, which refuses anything
 //   outside the temp folder or without one of the two prefixes;
 // - it is off under the test-support contract (`SZ_TEST_SUPPORT`), whose instances each have their
-//   own temp folder and are reset by `sevenzip://test/reset` instead.
+//   own temp folder and are reset by `zipwerk://test/reset` instead.
 
 import Foundation
 import AppKit

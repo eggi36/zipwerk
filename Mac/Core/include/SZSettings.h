@@ -1,4 +1,4 @@
-// SZSettings.h -- typed access to the shared preferences domain (com.yrambler2001.7zip, or the
+// SZSettings.h -- typed access to the shared preferences domain (io.github.eggi36.zipwerk, or the
 // domain named by the SEVENZIP_DEFAULTS_SUITE environment variable).
 // Keys mirror the Windows registry value names with the key path as a dotted prefix
 // (01b-fm-dialogs-settings.md section 5.7): "Lang", "FM.PanelPath0", "Extraction.ExtractMode",
@@ -56,7 +56,7 @@ FOUNDATION_EXPORT NSString * const SZSettingsKeyTempRemovableOnly;    // "Option
 FOUNDATION_EXPORT NSString * const SZSettingsSuiteEnvironmentVariable;   // "SEVENZIP_DEFAULTS_SUITE"
 
 /// The default domain, used when the environment variable is not set.
-FOUNDATION_EXPORT NSString * const SZSettingsDefaultApplicationID;       // "com.yrambler2001.7zip"
+FOUNDATION_EXPORT NSString * const SZSettingsDefaultApplicationID;       // "io.github.eggi36.zipwerk"
 
 /// Test support (ai/test-support-contract.md, ai/api/resetcmd.md).
 ///
@@ -117,7 +117,7 @@ FOUNDATION_EXPORT NSString * const SZSettingsStateDirectoryEnvironmentVariable; 
 
 /// Untyped access, for the one job the typed accessors cannot do: replacing the whole domain
 /// with the contents of a property list without flattening its value types
-/// (`sevenzip://test/reset?defaults=<plist>`, ai/api/resetcmd.md section 4).
+/// (`zipwerk://test/reset?defaults=<plist>`, ai/api/resetcmd.md section 4).
 + (nullable id)propertyListValueForKey:(NSString *)key NS_SWIFT_NAME(propertyListValue(forKey:));
 + (void)setPropertyListValue:(nullable id)value forKey:(NSString *)key;
 + (void)synchronize;

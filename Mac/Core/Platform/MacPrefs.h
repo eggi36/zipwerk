@@ -1,6 +1,6 @@
 // MacPrefs.h -- CFPreferences-backed key/value store used by the ZipRegistry
 // accessors (ZipRegistryMac.cpp) and by SZSettings. Domain: the app bundle id
-// (com.yrambler2001.7zip), current user, any host -- the same domain
+// (io.github.eggi36.zipwerk), current user, any host -- the same domain
 // NSUserDefaults.standard uses inside the app, so Swift and the engine read the
 // same values. Keys mirror the Windows registry value names, prefixed by the
 // registry key path with dots: "Options.WorkDirType", "Extraction.ExtractMode",
@@ -13,12 +13,12 @@
 
 namespace NMacPrefs {
 
-extern const char * const kAppID;   // "com.yrambler2001.7zip" (the default domain)
+extern const char * const kAppID;   // "io.github.eggi36.zipwerk" (the default domain)
 
 // Environment variable that replaces the preferences domain for the whole process, so that
 // concurrent agents and UI tests get an isolated settings domain instead of the user's real one:
 //
-//   SEVENZIP_DEFAULTS_SUITE=7zip-uitests  Mac/build/Debug/7-Zip.app/Contents/MacOS/7-Zip
+//   SEVENZIP_DEFAULTS_SUITE=7zip-uitests  Mac/build/Debug/Zipwerk.app/Contents/MacOS/Zipwerk
 //
 // It is read on every access (cached by value), so a test can set it with setenv() at any time.
 // Empty or unset means kAppID. Everything that stores settings -- SZSettings, the Swift Settings

@@ -1,5 +1,5 @@
 // ExtensionHandoff.swift -- how the sandboxed Finder Sync extension and the two Quick Actions hand
-// a `sevenzip://` command to the app (03-shell-integration-inventory.md section 6.4 variant (b)).
+// a `zipwerk://` command to the app (03-shell-integration-inventory.md section 6.4 variant (b)).
 //
 // finderfix: the URL is **aimed** at the app that contains the extension
 // (`NSWorkspace.open(_:withApplicationAt:)`), so it cannot be answered by another registered copy of
@@ -7,9 +7,9 @@
 // `NSWorkspace.open(URL)` leaves to Launch Services' choice of scheme handler. Only when the aimed
 // open fails does it fall back to the scheme.
 //
-// Every step is logged under the subsystem `com.yrambler2001.7zip` with public outcomes, so a
+// Every step is logged under the subsystem `io.github.eggi36.zipwerk` with public outcomes, so a
 // "nothing happened" report can be diagnosed with
-// `log stream --predicate 'subsystem == "com.yrambler2001.7zip"'`. Paths stay private.
+// `log stream --predicate 'subsystem == "io.github.eggi36.zipwerk"'`. Paths stay private.
 //
 // Compiled into the app and the three appexes (AppKit only, no bridge). The app itself never
 // calls it.
@@ -19,7 +19,7 @@ import os
 
 enum ExtensionHandoff {
 
-    static let subsystem = "com.yrambler2001.7zip"
+    static let subsystem = "io.github.eggi36.zipwerk"
 
     /// The opener, replaceable by a test. Arguments: the URL, the app to aim at, the completion
     /// (`nil` error = delivered).
@@ -74,7 +74,7 @@ enum ExtensionHandoff {
                     outcome = .aimed
                 }
                 if outcome == .failed {
-                    log.fault("hand-off failed: no application took the sevenzip URL")
+                    log.fault("hand-off failed: no application took the zipwerk URL")
                 } else {
                     log.log("hand-off delivered (\(outcome == .aimed ? "aimed" : "scheme", privacy: .public))")
                 }

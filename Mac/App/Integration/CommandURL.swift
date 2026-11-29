@@ -1,4 +1,4 @@
-// CommandURL.swift -- the `sevenzip://` transport that replaces the Win32 `#7zMap` shared-memory
+// CommandURL.swift -- the `zipwerk://` transport that replaces the Win32 `#7zMap` shared-memory
 // section (03-shell-integration-inventory.md section 1.5, section 6.4).
 //
 // The Finder Sync extension and the Quick Actions are sandboxed: they may not read files or spawn
@@ -6,10 +6,10 @@
 // hand it to the app, which parses it with `SevenZipArguments` and runs it through the one
 // `CommandExecutor`. Nothing about the argument grammar changes between the three routes.
 //
-//   sevenzip:///run?argv=<base64url JSON array of strings>[&tmp=<base64url JSON array of paths>]
+//   zipwerk:///run?argv=<base64url JSON array of strings>[&tmp=<base64url JSON array of paths>]
 //                  &token=<the app's URL secret>
-//   sevenzip:///settings[?show=1]
-//   sevenzip:///error?code=<ExtensionFailure>
+//   zipwerk:///settings[?show=1]
+//   zipwerk:///error?code=<ExtensionFailure>
 //
 // sec113: any process can open a URL, so `run` needs the secret the app generated
 // (`URLCommandToken`, read by the extensions from the settings snapshot or the app's domain) and
@@ -21,7 +21,7 @@
 // command line has been parsed, which is what the Win32 side achieves with `CEventSetEnd`
 // (ArchiveCommandLine.cpp:636-647).
 //
-// `x-7zip` is accepted as well because `03 section 6.4` spells the scheme that way.
+// `x-zipwerk` is accepted as well because `03 section 6.4` spells the scheme that way.
 //
 // Foundation only: shared by the app, the Finder Sync extension, the Quick Actions and the tests.
 
@@ -30,18 +30,18 @@ import Foundation
 enum CommandURL {
 
     /// The scheme registered in `Mac/App/Info.plist` (`CFBundleURLTypes`).
-    static let scheme = "sevenzip"
+    static let scheme = "zipwerk"
     /// The spelling used by `03 section 6.4`, also registered.
-    static let alternateScheme = "x-7zip"
+    static let alternateScheme = "x-zipwerk"
 
     static let runPath = "/run"
     static let settingsPath = "/settings"
-    /// `sevenzip:///error?code=<ExtensionFailure>`: an extension could not build a command and
+    /// `zipwerk:///error?code=<ExtensionFailure>`: an extension could not build a command and
     /// asks the app to say so, because a sandboxed appex has no window of its own to put a message
     /// box on. Only fixed codes are accepted, so a URL cannot make the app display arbitrary text.
     static let errorPath = "/error"
 
-    /// The test-support host (`ai/test-support-contract.md`). `sevenzip://test/reset?<query>`
+    /// The test-support host (`ai/test-support-contract.md`). `zipwerk://test/reset?<query>`
     /// returns a running app to a known state without quitting. Rejected outright unless
     /// `SZ_TEST_SUPPORT=1` is in the environment, so a shipped app has no such command.
     static let testHost = "test"
@@ -314,7 +314,7 @@ enum CommandURL {
 
 // ---------------------------------------------------------------------------
 
-/// The parsed form of `sevenzip://test/reset?<query>` (`ai/test-support-contract.md`).
+/// The parsed form of `zipwerk://test/reset?<query>` (`ai/test-support-contract.md`).
 ///
 /// Every parameter is optional and an absent one means "leave that alone", except that selection,
 /// sort order, view mode and flat mode always go back to their defaults. Foundation only, so the

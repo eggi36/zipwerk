@@ -4,7 +4,7 @@
 #import "Internal/SZBridgeUtils.h"
 
 NSString * const SZSettingsSuiteEnvironmentVariable = @"SEVENZIP_DEFAULTS_SUITE";
-NSString * const SZSettingsDefaultApplicationID = @"com.yrambler2001.7zip";
+NSString * const SZSettingsDefaultApplicationID = @"io.github.eggi36.zipwerk";
 NSString * const SZSettingsTestSupportEnvironmentVariable = @"SZ_TEST_SUPPORT";
 NSString * const SZSettingsStateDirectoryEnvironmentVariable = @"SZ_STATE_DIR";
 

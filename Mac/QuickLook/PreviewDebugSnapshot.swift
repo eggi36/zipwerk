@@ -3,7 +3,7 @@
 //
 // When the file `<container>/Data/tmp/ql-snapshot-request` exists (the extension's own sandbox
 // tmp, `NSTemporaryDirectory()`), each preview, one second after Quick Look got it, writes two
-// PNGs next to it and logs their paths (subsystem com.yrambler2001.7zip, category quicklook):
+// PNGs next to it and logs their paths (subsystem io.github.eggi36.zipwerk, category quicklook):
 //
 //   snapshot-<file>-<light|dark>-screen.png  the faithful one: the view drawn through the printing
 //                                            path, then every overflow layer of our own views (the

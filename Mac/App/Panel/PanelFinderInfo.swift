@@ -66,7 +66,7 @@ enum FinderInfo {
         }
     }
 
-    private static let queue = DispatchQueue(label: "com.yrambler2001.7zip.finder-info", qos: .userInitiated)
+    private static let queue = DispatchQueue(label: "io.github.eggi36.zipwerk.finder-info", qos: .userInitiated)
 
     /// errAEEventNotPermitted / errAEEventWouldRequireUserConsent.
     static let notPermitted = -1743

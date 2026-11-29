@@ -1,5 +1,5 @@
 // TestSupportTests.swift -- the parts of `mac/resetcmd` that are testable without the GUI:
-// the three environment switches, the `sevenzip://test/reset` URL grammar and its rejection when
+// the three environment switches, the `zipwerk://test/reset` URL grammar and its rejection when
 // test support is off, the `SZ_STATE_DIR` redirection, and the settings reload.
 //
 // Contract: `ai/test-support-contract.md`. Implementation notes: `ai/api/resetcmd.md`.
@@ -219,9 +219,9 @@ final class TestSupportTests: XCTestCase {
     func testPrepareForLaunchKeepsAnExplicitSuite() {
         enableTestSupport()
         setenv(SZSettingsStateDirectoryEnvironmentVariable, scratch.path, 1)
-        setenv(SZSettingsSuiteEnvironmentVariable, "com.yrambler2001.7zip.resetcmd-tests", 1)
+        setenv(SZSettingsSuiteEnvironmentVariable, "io.github.eggi36.zipwerk.resetcmd-tests", 1)
         TestSupport.prepareForLaunch()
-        XCTAssertEqual(SZSettings.applicationID, "com.yrambler2001.7zip.resetcmd-tests")
+        XCTAssertEqual(SZSettings.applicationID, "io.github.eggi36.zipwerk.resetcmd-tests")
     }
 
     func testPrepareForLaunchDoesNothingWithoutTestSupport() {
@@ -233,7 +233,7 @@ final class TestSupportTests: XCTestCase {
     // MARK: - 3. The reset URL
 
     private func resetURL(_ query: String) -> URL {
-        URL(string: "sevenzip://test/reset" + (query.isEmpty ? "" : "?" + query))!
+        URL(string: "zipwerk://test/reset" + (query.isEmpty ? "" : "?" + query))!
     }
 
     /// The whole point of the gate: with `SZ_TEST_SUPPORT` unset the host does not exist, and the
@@ -319,9 +319,9 @@ final class TestSupportTests: XCTestCase {
     }
 
     func testUnknownTestCommandIsRejected() {
-        XCTAssertThrowsError(try CommandURL.parse(URL(string: "sevenzip://test/quit")!,
+        XCTAssertThrowsError(try CommandURL.parse(URL(string: "zipwerk://test/quit")!,
                                                  testSupportEnabled: true))
-        XCTAssertThrowsError(try CommandURL.parse(URL(string: "sevenzip://test/")!,
+        XCTAssertThrowsError(try CommandURL.parse(URL(string: "zipwerk://test/")!,
                                                  testSupportEnabled: true))
     }
 
@@ -337,10 +337,10 @@ final class TestSupportTests: XCTestCase {
         }
     }
 
-    /// `x-7zip://test/reset` works too: `03 section 6.4` spells the scheme that way and both are
+    /// `x-zipwerk://test/reset` works too: `03 section 6.4` spells the scheme that way and both are
     /// registered.
     func testAlternateSchemeIsAccepted() throws {
-        let url = URL(string: "x-7zip://test/reset?panels=1")!
+        let url = URL(string: "x-zipwerk://test/reset?panels=1")!
         let action = try CommandURL.parse(url, testSupportEnabled: true)
         guard case .testReset(let request) = action else { return XCTFail("not a reset") }
         XCTAssertEqual(request.panelCount, 1)

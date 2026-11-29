@@ -19,7 +19,7 @@ returns a `SevenZipExitCode` and must be called on the main thread.
 | Route | Entry point | Who uses it |
 |---|---|---|
 | real `argv` | `SevenZipCommandLineEntry.runLaunchCommandIfNeeded()` | a terminal, `open --args`, `NSWorkspace.OpenConfiguration.arguments` |
-| `sevenzip://` URL | `URLCommands.handle(_:)` | the Finder Sync extension, the two Quick Actions, AppleScript, `open` |
+| `zipwerk://` URL | `URLCommands.handle(_:)` | the Finder Sync extension, the two Quick Actions, AppleScript, `open` |
 | `NSServices` | `ServicesProvider` (`NSApp.servicesProvider`) | Finder's Services submenu, any app's Services menu |
 | document open | `URLCommands.openDocuments(_:)` | double-click, Open With, a drop on the Dock icon |
 
@@ -180,8 +180,8 @@ case .settings(let show): …
   read). `CommandURL.removeTemporaryFiles(_:)` deletes only files matching that name, so a
   hand-written `-i@list` is never destroyed. The executor deletes both the files named in the URL
   and the ones the parser consumed.
-* URL shapes: `sevenzip:///run?argv=<base64url JSON array>[&tmp=<base64url JSON array>]` and
-  `sevenzip:///settings[?show=1]`. `x-7zip` is registered as well, because `03 section 6.4` spells
+* URL shapes: `zipwerk:///run?argv=<base64url JSON array>[&tmp=<base64url JSON array>]` and
+  `zipwerk:///settings[?show=1]`. `x-zipwerk` is registered as well, because `03 section 6.4` spells
   the scheme that way.
 
 ---
@@ -293,7 +293,7 @@ forces it.
 * **one alternate-role viewer entry** with the 78 further extensions of the `REGISTER_ARC*` table
   (`03 section 3.2`: `jar xpi docx apk img qcow2 vmdk vdi msi chm exe …`) so "Open With" offers
   7-Zip for them without claiming them.
-* `CFBundleURLTypes` for `sevenzip` and `x-7zip`.
+* `CFBundleURLTypes` for `zipwerk` and `x-zipwerk`.
 * `NSServices` with the five `7-Zip: …` items.
 
 A unit test asserts that every `FileTypes.all` extension has a document type with the right icon and
@@ -534,7 +534,7 @@ What changed between a click in Finder and `URLCommands.handle` (report: `ai/rep
   the URL with `NSWorkspace.open(_:withApplicationAt:)` aimed at `SevenZipBundle.containingAppURL`
   and falls back to `NSWorkspace.open(URL)` only when that fails. Outcome `.aimed` / `.scheme` /
   `.failed`. `aimedOpener` and `schemeOpener` are replaceable for tests.
-- **`sevenzip:///error?code=<noitems|command|unavailable>`** (`CommandURL.errorURL(_:)`,
+- **`zipwerk:///error?code=<noitems|command|unavailable>`** (`CommandURL.errorURL(_:)`,
   `CommandURL.Action.extensionFailure`, `CommandURL.ExtensionFailure`): an extension that cannot
   build a command asks the app to show the fixed message for that code in an error box. Unknown codes
   are rejected like any unsupported URL, so a URL cannot make the app show text of its choosing.

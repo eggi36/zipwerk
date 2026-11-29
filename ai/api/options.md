@@ -163,7 +163,7 @@ Per format, `Compression.Options.<FormatID>.<name>` ↔ `Settings.FormatOptions`
 `crcCascaded 1<<30`, `crc 1<<31`, and `.all` = `0xFFFFFFFF`.
 
 `Settings.finderIntegrationSettings() -> [String: Any]` returns the five `Options.*` values the
-Finder extension needs, keyed by the same names, for the `x-7zip:///settings` handshake
+Finder extension needs, keyed by the same names, for the `x-zipwerk:///settings` handshake
 (03 §6.4).
 
 ## 3. `FileTypes` — the association list

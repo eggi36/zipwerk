@@ -5,7 +5,7 @@
 // The Finder Sync extension and the Quick Actions cannot be driven from a test (Finder itself would
 // have to be scripted, and this machine grants no Automation permission -- ai/reports/vmcheck.md
 // section 5), but the **hand-off** can: the extension's only action is
-// `NSWorkspace.open(sevenzip:///run?argv=...)`, so these tests send exactly the URLs the menu items
+// `NSWorkspace.open(zipwerk:///run?argv=...)`, so these tests send exactly the URLs the menu items
 // build and assert on the dialogs the app then shows.
 //
 // The six cases that only send a URL and read the tree moved to
@@ -26,7 +26,7 @@ final class FinderIntegrationTests: SevenZipUITestCase {
 
     // MARK: - Helpers
 
-    /// The URL a Finder Sync menu item sends: `sevenzip:///run?argv=<base64url JSON array>` with
+    /// The URL a Finder Sync menu item sends: `zipwerk:///run?argv=<base64url JSON array>` with
     /// the app's secret (sec113, `TestShard.commandURL`).
     private func commandURL(_ argv: [String]) -> URL {
         TestShard.commandURL(argv)
@@ -109,11 +109,11 @@ final class FinderIntegrationTests: SevenZipUITestCase {
 
     // MARK: - An extension that fails says so (finderfix)
 
-    /// `sevenzip:///error?code=noitems` is what the Finder Sync extension or a Quick Action sends
+    /// `zipwerk:///error?code=noitems` is what the Finder Sync extension or a Quick Action sends
     /// when it could not build a command: the app must put up an error box, never do nothing.
     func testExtensionFailureURLShowsAnErrorBox() {
         launch()
-        XCTAssertTrue(sevenZip.open(URL(string: "sevenzip:///error?code=noitems")!))
+        XCTAssertTrue(sevenZip.open(URL(string: "zipwerk:///error?code=noitems")!))
         guard let box = sevenZip.waitForDialog(title: "7-Zip did not receive", timeout: 25) else {
             return XCTFail("no error box for an extension failure")
         }

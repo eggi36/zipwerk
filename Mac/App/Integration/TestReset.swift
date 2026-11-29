@@ -1,11 +1,11 @@
 // TestReset.swift -- the app side of `ai/test-support-contract.md`: animation suppression and
-// `sevenzip://test/reset`, the command that returns a running app to a known state without quitting.
+// `zipwerk://test/reset`, the command that returns a running app to a known state without quitting.
 //
 // Why it exists: the UI suite cost 28.7 s per test because every test quit and relaunched the app,
 // so the assertions were a rounding error next to process launch. A reset replaces the relaunch.
 //
 // Why it lives in `Integration`: the reset is one more route into the command layer
-// (`ai/api/finder.md` section 1), delivered by the same `sevenzip://` URL channel as every
+// (`ai/api/finder.md` section 1), delivered by the same `zipwerk://` URL channel as every
 // other out-of-process command, and parsed by the same `CommandURL`.
 //
 // Nothing here does anything unless `SZ_TEST_SUPPORT=1` was in the environment at launch
@@ -86,7 +86,7 @@ enum TestAnimations {
 // ---------------------------------------------------------------------------
 // MARK: - The reset command
 
-/// `sevenzip://test/reset?<query>`.
+/// `zipwerk://test/reset?<query>`.
 ///
 /// The hard part is not the settings but the honesty of "a known state": an operation may be
 /// running on a worker thread with a modal progress dialog on the stack, a question dialog may be
@@ -436,10 +436,10 @@ enum TestResetCoordinator {
 
 // ---------------------------------------------------------------------------
 
-/// A second delivery channel for exactly the same `sevenzip://test/reset` URL, because the first one
+/// A second delivery channel for exactly the same `zipwerk://test/reset` URL, because the first one
 /// cannot be aimed at one instance and cannot get through a modal session.
 ///
-/// **Measured, and the reason this exists.** `NSWorkspace.open(URL)` hands a `sevenzip://` URL to
+/// **Measured, and the reason this exists.** `NSWorkspace.open(URL)` hands a `zipwerk://` URL to
 /// whichever bundle Launch Services currently considers the scheme's handler. As soon as a second
 /// copy of the app is built -- which is the case this contract exists to support -- that is a
 /// different bundle than the one the test launched: with two extra probe bundles registered on this
@@ -455,7 +455,7 @@ enum TestResetCoordinator {
 /// precisely the case the contract's "cancel or finish any running operation" has to cover.
 ///
 /// The shape of the command is unchanged: the file holds the same URL, parsed by the same
-/// `CommandURL.parse`, and the `sevenzip://` route is untouched.
+/// `CommandURL.parse`, and the `zipwerk://` route is untouched.
 enum TestResetWatcher {
 
     /// `<SZ_STATE_DIR>/reset-request`.
@@ -490,13 +490,13 @@ enum TestResetWatcher {
             return
         }
         // A reset is handled inline because it never blocks: `TestResetCoordinator.handle` arms its
-        // own timer and returns. Anything else -- a `sevenzip:///run` command, say -- *does* block,
+        // own timer and returns. Anything else -- a `zipwerk:///run` command, say -- *does* block,
         // for as long as its progress dialog is up, and **a CFRunLoopTimer is not re-entrant**: while
         // its callback is on the stack the run loop will not fire that timer again, however long the
         // callback takes and whatever mode the nested loop spins in. Running a blocking command
         // straight from here would therefore wedge this watcher for the duration and make the reset
         // that was supposed to cancel that very command undeliverable. Measured: a
-        // `sevenzip:///run?argv=["h",…]` handled inline stopped every later reset dead.
+        // `zipwerk:///run?argv=["h",…]` handled inline stopped every later reset dead.
         if url.host?.lowercased() == CommandURL.testHost {
             URLCommands.handle(url)
         } else {

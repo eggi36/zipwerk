@@ -434,7 +434,7 @@ final class ExtractMenuTitles: NSObject, NSMenuDelegate {
 /// `OperationContextProviding`, so this scope can be verified in the running app:
 ///
 ///   SEVENZIP_DEFAULTS_SUITE=7zip-extract SZ_EXTRACT_CONTEXT=<folder or archive path> \
-///   SZ_EXTRACT_SELECT=readme.txt,notes.md  7-Zip.app/Contents/MacOS/7-Zip
+///   SZ_EXTRACT_SELECT=readme.txt,notes.md  Zipwerk.app/Contents/MacOS/Zipwerk
 ///
 /// With no `SZ_EXTRACT_SELECT` every item of the folder is operated on. Not part of the shipping
 /// UI: without the variable nothing is installed and `ActiveContext` stays untouched.

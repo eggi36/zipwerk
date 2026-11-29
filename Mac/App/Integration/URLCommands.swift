@@ -1,4 +1,4 @@
-// URLCommands.swift -- the app side of the Finder integration: the `sevenzip://` scheme, the
+// URLCommands.swift -- the app side of the Finder integration: the `zipwerk://` scheme, the
 // document-open path, the settings hand-off to the sandboxed extensions and the Launch Services
 // registration.
 //
@@ -14,11 +14,11 @@ import AppKit
 import SevenZipKit
 import os
 
-private let log = Logger(subsystem: "com.yrambler2001.7zip", category: "URL")
+private let log = Logger(subsystem: "io.github.eggi36.zipwerk", category: "URL")
 
 enum URLCommands {
 
-    /// Handles one `sevenzip://` (or `x-7zip://`) URL. Returns the 7zG exit code, which the
+    /// Handles one `zipwerk://` (or `x-zipwerk://`) URL. Returns the 7zG exit code, which the
     /// Services and the tests use; a URL sender gets no code back (`NSWorkspace.open` is fire and
     /// forget, exactly like `CreateProcess` without `waitFinish`).
     ///
@@ -28,7 +28,7 @@ enum URLCommands {
     @discardableResult
     static func handle(_ url: URL, parentWindow: NSWindow? = nil, sender: String? = nil) -> SevenZipExitCode {
         // finderfix: every URL that arrives is logged, so "nothing happened" can be told apart
-        // from "the app never got it" (`log stream --predicate 'subsystem == "com.yrambler2001.7zip"'`).
+        // from "the app never got it" (`log stream --predicate 'subsystem == "io.github.eggi36.zipwerk"'`).
         log.log("received \(url.scheme ?? "", privacy: .public) URL \(url.path, privacy: .public) from \(sender ?? "unknown sender", privacy: .public)")
         let action: CommandURL.Action
         do {

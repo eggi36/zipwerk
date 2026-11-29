@@ -1,4 +1,4 @@
-# `resetcmd` — test support: the environment switches, `sevenzip://test/reset`, several instances
+# `resetcmd` — test support: the environment switches, `zipwerk://test/reset`, several instances
 
 The app side of `ai/test-support-contract.md`. Code against this file; `fastui` consumes it.
 
@@ -125,7 +125,7 @@ directory inside its state directory seeds it, which is one line in the plist:
 
 ## 4. The reset command
 
-`sevenzip://test/reset?<query>`, or `x-7zip://test/reset?<query>`. Parsed by the same
+`zipwerk://test/reset?<query>`, or `x-zipwerk://test/reset?<query>`. Parsed by the same
 `CommandURL.parse` as every other command; the `test` host throws
 `SevenZipArgumentError("Unsupported URL command")` unless test support is on, which is the same
 answer a shipped app gives any unknown command.
@@ -144,7 +144,7 @@ var request = TestResetRequest()
 request.panelCount = 2
 request.panelPaths = [0: fixtures, 1: "/usr"]
 request.ackPath = ack
-let url = request.url          // sevenzip://test/reset?panels=2&path0=…&path1=…&ack=…
+let url = request.url          // zipwerk://test/reset?panels=2&path0=…&path1=…&ack=…
 ```
 
 The reset, in order, and this order is the contract:
@@ -215,7 +215,7 @@ poller never reads half a number.
 
 ### The delivery channel, and why there are two
 
-`NSWorkspace.open(URL)` hands a `sevenzip://` URL to whichever bundle Launch Services considers the
+`NSWorkspace.open(URL)` hands a `zipwerk://` URL to whichever bundle Launch Services considers the
 scheme's handler. **Measured on this machine:** with the `fastui` scope's `7-Zip-Probe1.app`,
 `7-Zip-Probe2.app` and `7-Zip-Host.app` registered, `urlForApplication(toOpen:)` named a *probe*, and
 every reset a UI test sent went there instead of to the app under test — nine tests timed out at once.
@@ -237,11 +237,11 @@ try Data(url.absoluteString.utf8)
   stack** — which is precisely the case "cancel or finish any running operation" has to cover. An
   Apple event would not.
 * The file is removed before it is acted on, so a slow command cannot be started twice.
-* Any `sevenzip://` URL works, not only a reset, which is what lets a test start a real long operation
-  to cancel (`sevenzip:///run?argv=…`).
+* Any `zipwerk://` URL works, not only a reset, which is what lets a test start a real long operation
+  to cancel (`zipwerk:///run?argv=…`).
 
 This is an **addition**, not a change of shape: the file holds the same URL, parsed by the same
-parser, and the `sevenzip://` route is untouched.
+parser, and the `zipwerk://` route is untouched.
 
 **One trap worth knowing, because it cost an afternoon.** A `CFRunLoopTimer` is **not re-entrant**:
 while its callback is on the stack the run loop will not fire that timer again, however long the
@@ -273,7 +273,7 @@ counting `1, 2, 3` independently, each instance's own `preferences.plist` holdin
 before, 22 after).
 
 **What cannot be isolated, and is not this scope's to fix.** These are per-user, single-winner system
-registrations: the `sevenzip` / `x-7zip` URL scheme, the five `NSServices` entries (one `NSPortName`,
+registrations: the `zipwerk` / `x-zipwerk` URL scheme, the five `NSServices` entries (one `NSPortName`,
 `7-Zip`), the document-type associations that Options ▸ System writes with
 `NSWorkspace.setDefaultApplication`, and the `pluginkit` state of the three appexes. Whichever copy
 Launch Services prefers wins them. The reset channel of section 5 exists because of the first of

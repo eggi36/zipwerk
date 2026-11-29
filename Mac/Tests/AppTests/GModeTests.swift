@@ -2,7 +2,7 @@
 //
 // On Windows a shell command runs in 7zG.exe: no 7zFM window appears, the dialog stands alone,
 // centred on the work area, and the process exits when the command ends (03 §1.5, §2). Here the
-// commands are sent exactly as AppKit delivers them -- `application(_:open:)` with a `sevenzip://`
+// commands are sent exactly as AppKit delivers them -- `application(_:open:)` with a `zipwerk://`
 // URL -- to the running host app, which is the *warm* case: its file-manager window must keep its
 // place, and the app must keep running. The cold case (a launch made for the command, which quits
 // afterwards) needs a process of its own and is in `Mac/Tests/UITests/GModeUITests.swift`; its
@@ -263,8 +263,8 @@ final class GModeTests: AppHostTestCase {
     func testShellCommandURLs() throws {
         XCTAssertTrue(URLCommands.isShellCommand(try addToArchiveURL()))
         XCTAssertTrue(URLCommands.isShellCommand(try XCTUnwrap(CommandURL.errorURL(.noItems))))
-        XCTAssertTrue(URLCommands.isShellCommand(try XCTUnwrap(URL(string: "sevenzip:///bogus"))))
+        XCTAssertTrue(URLCommands.isShellCommand(try XCTUnwrap(URL(string: "zipwerk:///bogus"))))
         XCTAssertFalse(URLCommands.isShellCommand(try XCTUnwrap(CommandURL.settingsURL(show: true))))
-        XCTAssertFalse(URLCommands.isShellCommand(try XCTUnwrap(URL(string: "sevenzip://test/reset"))))
+        XCTAssertFalse(URLCommands.isShellCommand(try XCTUnwrap(URL(string: "zipwerk://test/reset"))))
     }
 }

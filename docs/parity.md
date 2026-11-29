@@ -18,7 +18,7 @@ pages.
 | Windows | macOS |
 |---|---|
 | Explorer context menu (shell DLL) | a Finder Sync extension (the 7-Zip submenu), two Quick Actions and five Services |
-| `7zG.exe`, a separate process | the same app in command mode (`7-Zip.app/Contents/MacOS/7-Zip a archive.7z files…`) |
+| `7zG.exe`, a separate process | the same app in command mode (`Zipwerk.app/Contents/MacOS/Zipwerk a archive.7z files…`) |
 | Registry `HKCU\Software\7-Zip` | `UserDefaults`, under the same value names |
 | Recycle Bin | the Trash; Shift-Command-Backspace deletes permanently |
 | `Zone.Identifier` stream ("Propagate Zone.Id"), default No | the `com.apple.quarantine` attribute; default **Yes** (1.1.3), so files extracted from a downloaded archive stay quarantined as with Archive Utility. A value you chose is kept |

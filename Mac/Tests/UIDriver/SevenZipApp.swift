@@ -1,4 +1,4 @@
-// SevenZipApp.swift -- the XCUITest driver for 7-Zip.app: launching with a known settings
+// SevenZipApp.swift -- the XCUITest driver for Zipwerk.app: launching with a known settings
 // domain, addressing the window, the panels, the toolbar and the menu bar, waiting for dialogs
 // and taking named screenshots. Later waves build their tests on this; see
 // ai/api/harness.md for the documented API and examples.
@@ -33,7 +33,7 @@ public final class SevenZipApp {
 
     /// The underlying XCUIApplication; use it for anything this driver does not wrap.
     public let app: XCUIApplication
-    /// The real preferences domain (`com.yrambler2001.7zip`). Only reachable from an unsandboxed
+    /// The real preferences domain (`io.github.eggi36.zipwerk`). Only reachable from an unsandboxed
     /// process; a UI test seeds `seedFile` instead.
     public let settings: SettingsDomain
     /// The property-list file the last `launch(seed:)` gave the app as its whole settings domain.
@@ -113,7 +113,7 @@ public final class SevenZipApp {
         return window
     }
 
-    /// Bring the app to `seed` for the next test: a `sevenzip://test/reset` of the running instance
+    /// Bring the app to `seed` for the next test: a `zipwerk://test/reset` of the running instance
     /// when the contract allows it, a launch when it does not.
     ///
     /// A reset is used only when **all** of this holds: the app is running, it implements the
@@ -165,7 +165,7 @@ public final class SevenZipApp {
         case .failed(let why):
             // The app said it implements the contract and then did not honour it. That is a defect
             // worth failing on, but the test itself still gets a usable app.
-            XCTFail("sevenzip://test/reset did not complete: \(why)")
+            XCTFail("zipwerk://test/reset did not complete: \(why)")
             return relaunch()
         }
     }

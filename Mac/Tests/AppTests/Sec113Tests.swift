@@ -3,7 +3,7 @@
 //
 // A forged URL -- no secret, a wrong one, or the right one with a command the extensions never
 // build -- must run nothing and put up the one refusal box, in 7zG mode (no file-manager owner);
-// `x-7zip:` the same. The extensions' own shapes, with the secret, still run.
+// `x-zipwerk:` the same. The extensions' own shapes, with the secret, still run.
 
 import AppKit
 import SevenZipKit
@@ -90,12 +90,12 @@ final class Sec113Tests: AppHostTestCase {
 
     func testAlternateSchemeIsCheckedTheSameWay() throws {
         let url = try XCTUnwrap(CommandURL.url(argv: forgedExtract()))
-        let alternate = try XCTUnwrap(URL(string: url.absoluteString.replacingOccurrences(of: "sevenzip:", with: "x-7zip:")))
-        XCTAssertEqual(alternate.scheme, "x-7zip")
-        assertRefused(alternate, "x-7zip, no token")
+        let alternate = try XCTUnwrap(URL(string: url.absoluteString.replacingOccurrences(of: "zipwerk:", with: "x-zipwerk:")))
+        XCTAssertEqual(alternate.scheme, "x-zipwerk")
+        assertRefused(alternate, "x-zipwerk, no token")
         let withToken = try XCTUnwrap(URL(string: try XCTUnwrap(CommandURL.url(argv: forgedExtract(), token: token))
-            .absoluteString.replacingOccurrences(of: "sevenzip:", with: "x-7zip:")))
-        assertRefused(withToken, "x-7zip, token, forbidden shape")
+            .absoluteString.replacingOccurrences(of: "zipwerk:", with: "x-zipwerk:")))
+        assertRefused(withToken, "x-zipwerk, token, forbidden shape")
         XCTAssertEqual(contents(scratch + "/out"), [])
     }
 

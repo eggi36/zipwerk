@@ -5,13 +5,13 @@
   see the SevenZipTestApp template in Mac/project.yml). It is Mac/App/Info.plist with everything
   that makes a claim on the *system* removed:
 
-      CFBundleURLTypes              the sevenzip:// and x-7zip:// schemes
+      CFBundleURLTypes              the zipwerk:// and x-zipwerk:// schemes
       CFBundleDocumentTypes         the 52 archive extensions
       UTImportedTypeDeclarations    the 35 type declarations behind them
       NSServices                    the five Services menu items
 
   Why, measured: macOS registers an app bundle with Launch Services the moment it is launched, and
-  `NSWorkspace.open(URL)` hands a sevenzip:// URL to whichever registered bundle owns the scheme.
+  `NSWorkspace.open(URL)` hands a zipwerk:// URL to whichever registered bundle owns the scheme.
   With the probes registered, that turned out to be a probe -- and eleven UI tests of another scope
   that used an unaimed `NSWorkspace.open` were answered by a probe, which then took the frontmost
   menu bar (ai/api/resetcmd.md section 5, ai/reports/fastui.md section 6.7). A copy that
@@ -28,7 +28,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>7-Zip</string>
+	<string>Zipwerk</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIconName</key>
@@ -38,7 +38,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>7-Zip</string>
+	<string>Zipwerk</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -50,23 +50,23 @@
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>7-Zip asks Finder to open its Get Info window when you choose Properties for files outside an archive.</string>
+	<string>Zipwerk asks Finder to open its Get Info window when you choose Properties for files outside an archive.</string>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>7-Zip needs access to your Desktop to compress and extract files stored there.</string>
+	<string>Zipwerk needs access to your Desktop to compress and extract files stored there.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>7-Zip needs access to your Documents to compress and extract files stored there.</string>
+	<string>Zipwerk needs access to your Documents to compress and extract files stored there.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>7-Zip needs access to your Downloads to compress and extract files stored there.</string>
+	<string>Zipwerk needs access to your Downloads to compress and extract files stored there.</string>
 	<key>NSHumanReadableCopyright</key>
-	<string>7-Zip Copyright (c) 1999-2026 Igor Pavlov. macOS port © 2026 Yurii Synyshyn (yrambler2001).</string>
+	<string>Zipwerk © 2026 eggi36. Based on 7-Zip, Copyright (c) 1999-2026 Igor Pavlov, and its macOS port by Yurii Synyshyn (yrambler2001).</string>
 	<key>NSMainNibFile</key>
 	<string></string>
 	<key>NSNetworkVolumesUsageDescription</key>
-	<string>7-Zip needs access to network volumes to compress and extract files stored there.</string>
+	<string>Zipwerk needs access to network volumes to compress and extract files stored there.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSRemovableVolumesUsageDescription</key>
-	<string>7-Zip needs access to removable volumes to compress and extract files stored there.</string>
+	<string>Zipwerk needs access to removable volumes to compress and extract files stored there.</string>
 	<key>NSSupportsAutomaticTermination</key>
 	<false/>
 	<key>NSSupportsSuddenTermination</key>

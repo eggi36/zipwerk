@@ -26,7 +26,7 @@ final class PreviewViewController: NSViewController, QLPreviewingController {
     }
 
     private let cancelFlag = CancelFlag()
-    static let log = Logger(subsystem: "com.yrambler2001.7zip", category: "quicklook")
+    static let log = Logger(subsystem: "io.github.eggi36.zipwerk", category: "quicklook")
     private var previewView: ArchivePreviewView { view as! ArchivePreviewView }
 
     override var nibName: NSNib.Name? { nil }
@@ -50,7 +50,7 @@ final class PreviewViewController: NSViewController, QLPreviewingController {
             let preview = ArchivePreviewBuilder.build(path: path, limits: .standard,
                                                       timestampLevel: settings.timestampLevel,
                                                       isCancelled: { flag.isSet })
-            // `log stream --predicate 'subsystem == "com.yrambler2001.7zip"'`: the outcome only; the
+            // `log stream --predicate 'subsystem == "io.github.eggi36.zipwerk"'`: the outcome only; the
             // file's name stays private.
             Self.log.log("preview of \(path, privacy: .private): \(preview.status.kind, privacy: .public), \(preview.listedEntries, privacy: .public)/\(preview.totalEntries, privacy: .public) entries, types \(preview.summary.typeText, privacy: .public), \(Int(Date().timeIntervalSince(start) * 1000), privacy: .public) ms, lang '\(SZLang.shared.currentLanguageCode, privacy: .public)'")
             DispatchQueue.main.async {

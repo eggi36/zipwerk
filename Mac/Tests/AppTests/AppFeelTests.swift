@@ -102,7 +102,7 @@ final class AppFeelTests: AppHostTestCase {
         let own = getpid()
         XCTAssertEqual(ReopenSender.classify(nil, ownPID: own), .unknown, "no current event")
         XCTAssertEqual(ReopenSender.classify(.init(pid: 0), ownPID: own), .unknown, "no sender pid")
-        XCTAssertEqual(ReopenSender.classify(.init(pid: own, bundleIdentifier: "com.yrambler2001.7zip"), ownPID: own),
+        XCTAssertEqual(ReopenSender.classify(.init(pid: own, bundleIdentifier: "io.github.eggi36.zipwerk"), ownPID: own),
                        .unknown, "the app itself")
         XCTAssertEqual(ReopenSender.classify(.init(pid: 99, bundleIdentifier: "com.apple.dock",
                                                    executablePath: ReopenSender.dockExecutablePath), ownPID: own), .dock)
@@ -171,16 +171,16 @@ final class AppFeelTests: AppHostTestCase {
     /// the user reported.
     func testPluginkitOutputIsParsed() {
         let output = """
-        +    com.yrambler2001.7zip.FinderSync(26.03)\tE33C42AC-9E69-461E-8379-C98FAB431584\t2026-10-04 02:21:30 +0000\t/a/Debug/7-Zip.app/Contents/PlugIns/FinderSync.appex
-        -    com.yrambler2001.7zip.FinderSync(26.03)\t5A9DAFA2-11B4-4A7E-86C4-E4ADA6618D8F\t2026-10-03 23:39:09 +0000\t/b/Release/7-Zip.app/Contents/PlugIns/FinderSync.appex
-        !    com.yrambler2001.7zip.FinderSync(26.04)\t947800A6-8BEF-4887-9AB1-CD818F0BDA4A\t2026-10-03 23:16:02 +0000\t/c d/7-Zip.app/Contents/PlugIns/FinderSync.appex
+        +    io.github.eggi36.zipwerk.FinderSync(26.03)\tE33C42AC-9E69-461E-8379-C98FAB431584\t2026-10-04 02:21:30 +0000\t/a/Debug/Zipwerk.app/Contents/PlugIns/FinderSync.appex
+        -    io.github.eggi36.zipwerk.FinderSync(26.03)\t5A9DAFA2-11B4-4A7E-86C4-E4ADA6618D8F\t2026-10-03 23:39:09 +0000\t/b/Release/Zipwerk.app/Contents/PlugIns/FinderSync.appex
+        !    io.github.eggi36.zipwerk.FinderSync(26.04)\t947800A6-8BEF-4887-9AB1-CD818F0BDA4A\t2026-10-03 23:16:02 +0000\t/c d/Zipwerk.app/Contents/PlugIns/FinderSync.appex
         +    com.other.FinderSync(1.0)\t947800A6-8BEF-4887-9AB1-CD818F0BDA4B\t2026-10-03 23:16:02 +0000\t/x/Other.app/Contents/PlugIns/FinderSync.appex
          (4 plug-ins)
         """
         let parsed = FinderExtensionControl.parse(output)
         XCTAssertEqual(parsed.map(\.election), ["+", "-", "!"])
         XCTAssertEqual(parsed.map(\.version), ["26.03", "26.03", "26.04"])
-        XCTAssertEqual(parsed[2].path, "/c d/7-Zip.app/Contents/PlugIns/FinderSync.appex", "a path with a space")
+        XCTAssertEqual(parsed[2].path, "/c d/Zipwerk.app/Contents/PlugIns/FinderSync.appex", "a path with a space")
         XCTAssertEqual(parsed.map(\.isEnabled), [true, false, true])
         XCTAssertTrue(FinderExtensionControl.parse(" (0 plug-ins)\n").isEmpty)
     }
@@ -196,7 +196,7 @@ final class AppFeelTests: AppHostTestCase {
         XCTAssertEqual(FinderExtensionControl.state(active: R(election: "+", version: "", path: other), embeddedPath: mine),
                        .otherCopy(path: other, enabled: true),
                        "the user's report: enabled, but for another copy -- the box must not claim it")
-        // A symlinked path (Mac/build/Debug/7-Zip.app -> DerivedData) is the same copy.
+        // A symlinked path (Mac/build/Debug/Zipwerk.app -> DerivedData) is the same copy.
         let link = scratch + "/Link.app"
         try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: scratch + "/Mine.app")
         XCTAssertEqual(FinderExtensionControl.state(active: R(election: "+", version: "", path: mine),

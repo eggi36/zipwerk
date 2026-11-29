@@ -37,7 +37,7 @@ struct CFSEventsWatcher::Impl
 
 static dispatch_queue_t WatcherQueue()
 {
-  static dispatch_queue_t q = dispatch_queue_create("com.yrambler2001.7zip.fsevents", DISPATCH_QUEUE_SERIAL);
+  static dispatch_queue_t q = dispatch_queue_create("io.github.eggi36.zipwerk.fsevents", DISPATCH_QUEUE_SERIAL);
   return q;
 }
 

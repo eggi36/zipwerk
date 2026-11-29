@@ -364,7 +364,7 @@ extension PanelViewController: NSFilePromiseProviderDelegate {
 
     static let promiseQueue: OperationQueue = {
         let queue = OperationQueue()
-        queue.name = "com.yrambler2001.7zip.filePromise"
+        queue.name = "io.github.eggi36.zipwerk.filePromise"
         queue.maxConcurrentOperationCount = 1
         return queue
     }()

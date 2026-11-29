@@ -1,6 +1,6 @@
 // FinderContextMenuTests.swift -- Finder's **own** context menu, driven end to end (finderfix).
 //
-// `FinderIntegrationTests` sends the `sevenzip://` URLs the extensions build; this file checks that
+// `FinderIntegrationTests` sends the `zipwerk://` URLs the extensions build; this file checks that
 // the extensions actually build and deliver them when the user clicks. That is where the shipped
 // bug was: the 7-Zip submenu appeared in Finder but "Open archive", "Add to archive..." and the
 // "Extract with 7-Zip" Quick Action did nothing (ai/reports/finderfix.md):
@@ -16,8 +16,8 @@
 // `NSWorkspace.activateFileViewerSelecting`, which is a Launch Services call, not an Apple event.
 //
 // Which 7-Zip answers is whichever copy's extension Finder runs (`pluginkit -m -v -i
-// com.yrambler2001.7zip.FinderSync` shows it), and the extension aims its URL at its own containing
-// app. On a machine with 7-Zip installed that is /Applications/7-Zip.app -- which a test must never
+// io.github.eggi36.zipwerk.FinderSync` shows it), and the extension aims its URL at its own containing
+// app. On a machine with 7-Zip installed that is /Applications/Zipwerk.app -- which a test must never
 // drive or quit (testreg). So a test runs only when Finder uses *this* build's copy of the extension
 // it needs, as `Mac/scripts/test.sh` recorded in `Mac/build/finderext-active` just before the input
 // shard (`finderext_mark`; the sandboxed runner cannot ask PlugInKit itself); otherwise it is
@@ -66,7 +66,7 @@ final class FinderContextMenuTests: XCTestCase {
     /// the test.sh that is running this test (its pid is line 1 and must still be alive), then
     /// `<identifier>|<appex path>` per extension.
     private func requireThisBuildsExtension(_ name: String) throws {
-        let id = "com.yrambler2001.7zip." + name
+        let id = "io.github.eggi36.zipwerk." + name
         var active: String?
         if let root = TestPaths.repoRoot,
            let text = try? String(contentsOfFile: root + "/Mac/build/finderext-active", encoding: .utf8) {

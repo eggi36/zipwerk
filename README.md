@@ -113,7 +113,7 @@ On macOS 15 and later the old right-click ▸ Open shortcut no longer bypasses t
 above. If you prefer the terminal, removing the quarantine attribute does the same:
 
 ```sh
-xattr -dr com.apple.quarantine /Applications/7-Zip.app
+xattr -dr com.apple.quarantine /Applications/Zipwerk.app
 ```
 
 Builds you make yourself are not quarantined and open directly.

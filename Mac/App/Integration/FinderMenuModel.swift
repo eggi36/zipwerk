@@ -469,7 +469,7 @@ enum FinderMenuModel {
 /// Where an "open these documents" request came from, because macOS delivers a Dock drop, a
 /// double-click and "Open With" through the same `kAEOpenDocuments` event.
 enum DocumentOpenSource: Equatable {
-    /// Finder double-click, "Open With", `open -a`, a `sevenzip://` open — open the items.
+    /// Finder double-click, "Open With", `open -a`, a `zipwerk://` open — open the items.
     case document
     /// A drop on the Dock icon: Windows' `DragDropHandlers` gesture (`03 section 1.7`).
     case dockDrop

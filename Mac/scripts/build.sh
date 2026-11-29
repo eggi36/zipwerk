@@ -152,13 +152,13 @@ if [ $RC -ne 0 ]; then
   print_first_error "$LOG"
   exit $RC
 fi
-APP="$MAC/build/DerivedData/Build/Products/$CONFIG/7-Zip.app"
+APP="$MAC/build/DerivedData/Build/Products/$CONFIG/Zipwerk.app"
 mkdir -p "$MAC/build/$CONFIG"
-ln -sfn "$APP" "$MAC/build/$CONFIG/7-Zip.app"
+ln -sfn "$APP" "$MAC/build/$CONFIG/Zipwerk.app"
 if [ "$FOR_TESTING" = 1 ]; then
   PLAN="$(ls -t "$DD/Build/Products"/*.xctestrun 2>/dev/null | head -1)"
-  echo "OK: $MAC/build/$CONFIG/7-Zip.app -> $APP"
+  echo "OK: $MAC/build/$CONFIG/Zipwerk.app -> $APP"
   echo "    test plan: ${PLAN:-none produced}"
 else
-  echo "OK: $MAC/build/$CONFIG/7-Zip.app -> $APP"
+  echo "OK: $MAC/build/$CONFIG/Zipwerk.app -> $APP"
 fi

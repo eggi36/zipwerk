@@ -164,7 +164,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
 
     init(index: Int) {
         panelIndex = index
-        queue = DispatchQueue(label: "com.yrambler2001.7zip.panel\(index)", qos: .userInitiated)
+        queue = DispatchQueue(label: "io.github.eggi36.zipwerk.panel\(index)", qos: .userInitiated)
         super.init(nibName: nil, bundle: nil)
         flatModeForArc = Settings.flatView(index)           // FlatViewArc<N> (01 §3.4)
         listViewMode = max(0, min(3, Settings.listMode(index)))
@@ -873,7 +873,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
 
     // MARK: - Test support: rebuild this panel in place (ai/api/resetcmd.md)
 
-    /// Step 4 of `sevenzip://test/reset`, for one panel. Selection, sort order, view mode and flat
+    /// Step 4 of `zipwerk://test/reset`, for one panel. Selection, sort order, view mode and flat
     /// mode go back to their defaults, the navigation stacks and the remembered password are
     /// dropped, and the panel binds to `path` again.
     ///

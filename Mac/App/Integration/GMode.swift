@@ -6,7 +6,7 @@
 // then its message boxes appear on their own, centred on the screen, and the process exits when the
 // command ends -- OK, Cancel or an error. 7zFM is not involved, so its windows neither appear nor
 // move. The macOS port has one binary, so this file makes the app behave like that second process
-// whenever a command arrives from Finder, a Quick Action, a Service, a `sevenzip://` URL, a Dock drop
+// whenever a command arrives from Finder, a Quick Action, a Service, a `zipwerk://` URL, a Dock drop
 // or a 7zG command line:
 //
 //  * **No file-manager window is created for it.** A command that arrives before
@@ -27,7 +27,7 @@
 import AppKit
 import os
 
-private let log = Logger(subsystem: "com.yrambler2001.7zip", category: "GMode")
+private let log = Logger(subsystem: "io.github.eggi36.zipwerk", category: "GMode")
 
 enum GMode {
 

@@ -54,7 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // window is added (ai/reports/newwindow.md).
         let args = Array(CommandLine.arguments.dropFirst())
         let startPath = args.first.flatMap { $0.hasPrefix("-") ? nil : $0 }
-        // A launch made for a 7zG command (a Finder menu item, a Quick Action, a `sevenzip://` URL,
+        // A launch made for a 7zG command (a Finder menu item, a Quick Action, a `zipwerk://` URL,
         // a Dock drop, a 7zG argv) has no file-manager window at all, as 7zG.exe has none
         // (ai/reports/gmode.md; GMode.swift).
         let forCommand = GMode.launchedForCommand || SevenZipCommandLineEntry.isCommandMode
@@ -88,7 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         NSApp.activate(ignoringOtherApps: true)
 
-        // Test support: the aimable delivery channel for `sevenzip://test/reset`
+        // Test support: the aimable delivery channel for `zipwerk://test/reset`
         // (ai/api/resetcmd.md section 5). A no-op unless SZ_TEST_SUPPORT=1 and SZ_STATE_DIR
         // are both set, and it is started last so the window already exists when the first reset
         // arrives.

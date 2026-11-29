@@ -14,7 +14,7 @@
 
 namespace NMacPrefs {
 
-const char * const kAppID = "com.yrambler2001.7zip";
+const char * const kAppID = "io.github.eggi36.zipwerk";
 const char * const kSuiteEnvVar = "SEVENZIP_DEFAULTS_SUITE";
 
 static NWindows::NSynchronization::CCriticalSection g_AppIDCS;

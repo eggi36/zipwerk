@@ -921,7 +921,7 @@ struct SevenZipFailure: Equatable {
 enum SevenZipFailureLadder {
 
     /// `SZErrorDomain` (Mac/Core/SZError.mm:6).
-    static let errorDomain = "com.yrambler2001.7zip.SevenZipKit"
+    static let errorDomain = "io.github.eggi36.zipwerk.SevenZipKit"
     /// `SZErrorHRESULTKey` (Mac/Core/SZError.mm:7).
     static let hresultUserInfoKey = "SZErrorHRESULT"
     /// `SZPathExceptionUserInfoKey` (Mac/Core/SZUpdater.mm): the bridge saw a

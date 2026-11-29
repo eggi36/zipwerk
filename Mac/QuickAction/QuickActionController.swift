@@ -15,7 +15,7 @@
 //   "Compress with 7-Zip" -> `SevenZipCompress`,  i.e. `a -i… -ad -saa -- "<dir><name>"`
 //
 // Sandboxed like the Finder Sync extension: no file access, no process spawning, the command goes
-// to the app through `sevenzip://`.
+// to the app through `zipwerk://`.
 
 import Cocoa
 import os

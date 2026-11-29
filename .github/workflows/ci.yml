@@ -71,7 +71,7 @@ jobs:
       - name: Debug, both slices
         run: |
           XCODEBUILD_EXTRA="$XCODEBUILD_EXTRA ONLY_ACTIVE_ARCH=NO" Mac/scripts/build.sh Debug
-          bin=Mac/build/Debug/7-Zip.app/Contents/MacOS/7-Zip
+          bin=Mac/build/Debug/Zipwerk.app/Contents/MacOS/Zipwerk
           lipo -info "$bin"
           lipo "$bin" -verify_arch arm64 x86_64
       - name: Release, universal, packaged (package.sh checks every Mach-O for both slices)

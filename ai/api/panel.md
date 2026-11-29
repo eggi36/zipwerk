@@ -252,7 +252,7 @@ on its own.** Both are behaviour changes other scopes can see.
 `PanelViewController.showError(_:)` / `showError(message:)` used to branch on `view.window` and fall
 back to `NSAlert.runModal()`. A panel closed with F9 (`IDM_VIEW_TWO_PANELS 732`) is kept alive and
 reused — 7zFM hides its non-focused panel rather than destroying the `CPanel`, and step 4 of
-`sevenzip://test/reset` rebuilds the hidden one too — but on macOS its view is out of the split view,
+`zipwerk://test/reset` rebuilds the hidden one too — but on macOS its view is out of the split view,
 so `view.window` is nil. The fallback therefore raised an **app-modal alert owned by no window**,
 which wedged the app (`ai/reports/fastui.md` §6.10, `reports/modalfix.md`).
 
