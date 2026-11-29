@@ -3,10 +3,10 @@
 ## Reporting a vulnerability
 
 Please report security problems **privately** through GitHub:
-[Security ▸ Report a vulnerability](https://github.com/yrambler2001/7zip-macos/security/advisories/new)
+[Security ▸ Report a vulnerability](https://github.com/eggi36/zipwerk/security/advisories/new)
 (GitHub Security Advisories). Do not open a public issue for them.
 
-Include the app version (7-Zip ▸ About 7-Zip), the macOS version, what an attacker controls (an
+Include the app version (Zipwerk ▸ About Zipwerk), the macOS version, what an attacker controls (an
 archive, a file name, a URL) and, if you can, a sample file or steps to reproduce. You will get an
 answer as soon as possible; this is a volunteer project, so please allow some days.
 

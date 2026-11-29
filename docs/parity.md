@@ -1,4 +1,4 @@
-# How the Mac app differs from 7-Zip on Windows
+# How Zipwerk differs from 7-Zip on Windows
 
 The Windows 7-Zip File Manager (`7zFM.exe`), its `7zG` launcher and its Explorer menu are the
 specification: the same menus, dialogs and controls, keyboard map, settings and translations. This
@@ -17,7 +17,8 @@ pages.
 
 | Windows | macOS |
 |---|---|
-| Explorer context menu (shell DLL) | a Finder Sync extension (the 7-Zip submenu), two Quick Actions and five Services |
+| The name 7-Zip in titles, menus and messages | **Zipwerk**, the product's own name (`SevenZipBundle.productName`, substituted in the lang texts by `SZLang.productName`); texts that name the engine (About: "7-Zip is free software", "Based on 7-Zip 26.06 by Igor Pavlov") keep 7-Zip |
+| Explorer context menu (shell DLL) | a Finder Sync extension (the Zipwerk submenu), two Quick Actions and five Services |
 | `7zG.exe`, a separate process | the same app in command mode (`Zipwerk.app/Contents/MacOS/Zipwerk a archive.7z files…`) |
 | Registry `HKCU\Software\7-Zip` | `UserDefaults`, under the same value names |
 | Recycle Bin | the Trash; Shift-Command-Backspace deletes permanently |
@@ -34,7 +35,7 @@ pages.
 - **Theme**: Options ▸ Settings ▸ Theme — System, Light or Dark, independent of the system setting.
 - **Options ▸ Settings**: under the Windows page's controls the theme, the Quick Look preview and
   Reset All Settings; the other pages are the Windows ones.
-- **Finder integration**: the 7-Zip submenu on Finder's right-click menu (configurable like the
+- **Finder integration**: the Zipwerk submenu on Finder's right-click menu (configurable like the
   Windows one), Quick Actions, Services, document icons for 40 archive types.
 - **Back / Forward** (Command-[ / Command-]) over each panel's folder history.
 - **Quick Look preview** (no Windows counterpart; 7-Zip has no Explorer preview handler): Finder's

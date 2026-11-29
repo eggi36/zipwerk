@@ -1,17 +1,19 @@
-# 7-Zip for macOS (unofficial port)
+# Zipwerk
 
-A native macOS version of the **7-Zip File Manager**: the real 7-Zip 26.06 engine with an AppKit
+**Native Archive Manager for macOS, powered by 7-Zip.**
+
+Zipwerk is a native macOS version of the **7-Zip File Manager**: the real 7-Zip 26.06 engine with an AppKit
 interface that looks and behaves like a Mac app and keeps everything the Windows app has — the
 same two panels, menus, dialogs, keyboard map, settings and 93 languages — plus Finder
 integration, Quick Look and disc images.
 
-> **Unofficial.** This project is not affiliated with or endorsed by Igor Pavlov or the 7-Zip
-> project. 7-Zip is Igor Pavlov's work ([7-zip.org](https://www.7-zip.org)). This repository is a
-> fork of [yrambler2001/7zip-macos](https://github.com/yrambler2001/7zip-macos), itself a fork of
-> [ip7z/7zip](https://github.com/ip7z/7zip) that adds the macOS app. Please report problems with
-> the Mac app here, not to 7-Zip.
+> **Unofficial.** Zipwerk is not affiliated with or endorsed by Igor Pavlov or the 7-Zip
+> project. 7-Zip is Igor Pavlov's work ([7-zip.org](https://www.7-zip.org)). Zipwerk grew out of
+> [yrambler2001/7zip-macos](https://github.com/yrambler2001/7zip-macos), the macOS app built on
+> [ip7z/7zip](https://github.com/ip7z/7zip), and was called *7-Zip for macOS* up to version 1.3.2.
+> Please report problems with Zipwerk here, not to 7-Zip.
 
-Current version: **7-Zip 26.06 for macOS 1.3.0**.
+Current version: **Zipwerk 2.0.0**, based on 7-Zip 26.06.
 
 <p align="center">
   <img src="docs/images/window-main-light.avif" width="870" alt="The main window, light theme"><br>
@@ -47,7 +49,7 @@ Current version: **7-Zip 26.06 for macOS 1.3.0**.
   shared with Windows and Linux users contain only your files.
 - **Test**, **checksums** (CRC32, CRC64, SHA-1, SHA-256, SHA-512, BLAKE2sp, XXH64 and more),
   **Benchmark**, **Split**, **Combine**, **Link**, Properties and comments.
-- **Finder integration** — a 7-Zip submenu on Finder's right-click menu, Quick Actions, Services,
+- **Finder integration** — a Zipwerk submenu on Finder's right-click menu, Quick Actions, Services,
   and document icons for 53 archive and disc-image types.
 - **Quick Look preview in Finder** — select an archive (or a one-file disc image) in Finder or
   press Space to see its summary and contents as 7-Zip lists them, without opening the app.
@@ -70,13 +72,13 @@ Current version: **7-Zip 26.06 for macOS 1.3.0**.
 
 <p align="center"><img src="docs/images/window-properties.avif" width="863" alt="Properties of an item inside an archive"></p>
 
-**Options ▸ Settings** (7-Zip's settings, with the theme, Quick Look and Reset All Settings below them)
+**Options ▸ Settings** (the settings, with the theme, Quick Look and Reset All Settings below them)
 
 <p align="center"><img src="docs/images/window-options-settings.avif" width="590" alt="Options ▸ Settings"></p>
 
-**Finder's right-click menu with the 7-Zip submenu**
+**Finder's right-click menu with the Zipwerk submenu**
 
-<p align="center"><img src="docs/images/window-finder-context-menu.avif" width="1125" alt="Finder's right-click menu with the 7-Zip submenu"></p>
+<p align="center"><img src="docs/images/window-finder-context-menu.avif" width="1125" alt="Finder's right-click menu with the Zipwerk submenu"></p>
 
 ## Install
 
@@ -84,8 +86,8 @@ Requires **macOS 14 (Sonoma) or newer**, on Apple Silicon or Intel (the release 
 
 ### Disk image
 
-Download `7-Zip-26.06-macOS-1.3.0.dmg` (the version in the name changes with each release) from
-[Releases](https://github.com/eggi36/7zip-macos/releases), open it and drag **7-Zip** onto
+Download `Zipwerk-2.0.0.dmg` (the version in the name changes with each release) from
+[Releases](https://github.com/eggi36/zipwerk/releases), open it and drag **Zipwerk** onto
 **Applications**. The app is universal: one download for Apple Silicon and Intel Macs.
 
 ### From source
@@ -102,11 +104,11 @@ Mac/scripts/package.sh              # the universal Release app as a disk image 
 
 The app is **ad-hoc signed, not notarized** — there is no paid Apple Developer ID behind this
 project. A copy installed from the disk image is therefore blocked the first time ("Apple could
-not verify "7-Zip" is free of malware"). To allow it:
+not verify "Zipwerk" is free of malware"). To allow it:
 
-1. Open 7-Zip once and dismiss the warning.
+1. Open Zipwerk once and dismiss the warning.
 2. Open **System Settings ▸ Privacy & Security**, scroll to **Security**, and click
-   **Open Anyway** next to the message about 7-Zip.
+   **Open Anyway** next to the message about Zipwerk.
 3. Confirm with Touch ID or your password. Later launches open normally.
 
 On macOS 15 and later the old right-click ▸ Open shortcut no longer bypasses this; use the steps
@@ -118,21 +120,29 @@ xattr -dr com.apple.quarantine /Applications/Zipwerk.app
 
 Builds you make yourself are not quarantined and open directly.
 
+## Moving from 7-Zip for macOS 1.x
+
+Zipwerk is the same app under a new name, but macOS treats it as a new app. On its first launch
+from `/Applications`, Zipwerk takes over your settings from 7-Zip for macOS (they stay untouched
+there), switches on its own Finder menu, Quick Actions and Quick Look preview unless you had
+switched them off, switches the old app's extensions off so Finder shows one menu, opens the
+archive types 7-Zip for macOS opened by default, and offers to move the old app to the Trash.
+
 ## Finder integration
 
-macOS does not switch extensions on by itself. After the first launch, either tick
-**Options ▸ 7-Zip ▸ Integrate 7-Zip to shell context menu**, or open
-**System Settings ▸ General ▸ Login Items & Extensions** and:
+On the first launch from `/Applications`, Zipwerk switches its Finder menu and Quick Actions on.
+They can be switched with **Options ▸ Zipwerk ▸ Integrate Zipwerk to shell context menu**, or in
+**System Settings ▸ General ▸ Login Items & Extensions**:
 
-- under **File Providers** (Finder Sync), switch on **7-Zip** — the 7-Zip submenu on Finder's
+- under **File Providers** (Finder Sync), **Zipwerk** — the Zipwerk submenu on Finder's
   right-click menu and a toolbar button;
-- under **Finder**, switch on **Extract with 7-Zip** and **Compress with 7-Zip** — the Quick
+- under **Finder**, **Extract with Zipwerk** and **Compress with Zipwerk** — the Quick
   Actions.
 
-The five **7-Zip: …** Services need nothing; they are in every app's Services menu. Options ▸ 7-Zip
+The five **Zipwerk: …** Services need nothing; they are in every app's Services menu. Options ▸ Zipwerk
 chooses which of the eleven menu entries Finder shows, as on Windows. If the menu never appears,
 `pluginkit -m -p com.apple.FinderSync -v` shows whether the extension is enabled (`+`) and which
-copy of 7-Zip it belongs to — with several copies of the app on the Mac (a build folder, an old
+copy of Zipwerk it belongs to — with several copies of the app on the Mac (a build folder, an old
 disk image), Finder may use the extension of another copy.
 
 The **Quick Look preview** is on from the first launch: select an archive in Finder and look at the
@@ -147,21 +157,21 @@ sandboxed and only see the files you selected.
 ## File associations
 
 macOS keeps Apple's own apps as the default for many archive types (Archive Utility for `.zip`,
-`.gz`, `.tar`, `.xz`, `.bz2`; DiskImageMounter for `.iso` and `.dmg`), so installing 7-Zip does not
-change what a double-click opens in Finder. To open archives with 7-Zip — and to see 7-Zip's
-archive icons in Finder — choose the types in **7-Zip ▸ Settings ▸ System**: click a type in the
+`.gz`, `.tar`, `.xz`, `.bz2`; DiskImageMounter for `.iso` and `.dmg`), so installing Zipwerk does not
+change what a double-click opens in Finder. To open archives with Zipwerk — and to see its
+archive icons in Finder — choose the types in **Zipwerk ▸ Settings ▸ System**: click a type in the
 column with your user name to associate it (or `+` to associate every type). macOS asks you to
 confirm each change of default application. A single type can also be switched in Finder with
-**Get Info ▸ Open with ▸ 7-Zip ▸ Change All…**.
+**Get Info ▸ Open with ▸ Zipwerk ▸ Change All…**.
 
 ## Updates
 
 The app does not check for updates and makes no network request. New versions are on the
-[releases page](https://github.com/eggi36/7zip-macos/releases).
+[releases page](https://github.com/eggi36/zipwerk/releases).
 
 ## Differences from 7-Zip on Windows
 
-The Mac app aims at parity with the Windows File Manager; the differences — Finder instead of
+Zipwerk aims at parity with the Windows File Manager; the differences — its own name, — Finder instead of
 Explorer, the Trash, Command shortcuts, the quarantine attribute instead of Zone.Identifier, the
 macOS additions — are summarised in [docs/parity.md](docs/parity.md). Known limitations:
 right-to-left languages are not mirrored, and about a quarter of the upstream translations are
@@ -190,8 +200,8 @@ reports are kept in [`ai/`](ai/README.md); commits written by an agent carry `Co
 
 ## License
 
-7-Zip is Copyright (C) 1999-2026 Igor Pavlov; the macOS port is Copyright (C) 2026 Yurii Synyshyn (yrambler2001).
-Both are under the **GNU LGPL 2.1 or later**, with parts under the BSD 3-clause and 2-clause
+7-Zip is Copyright (C) 1999-2026 Igor Pavlov; the macOS port is Copyright (C) 2026 Yurii Synyshyn
+(yrambler2001); Zipwerk's changes are Copyright (C) 2026 eggi36. All are under the **GNU LGPL 2.1 or later**, with parts under the BSD 3-clause and 2-clause
 licences and the RAR code under the unRAR license restriction — see [LICENSE](LICENSE),
 [DOC/License.txt](DOC/License.txt) and [NOTICE](NOTICE) (bundled assets, trademarks, upstream
 patches). Upstream's own readme is [DOC/readme.txt](DOC/readme.txt).

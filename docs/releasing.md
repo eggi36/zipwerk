@@ -21,9 +21,9 @@ export DEVELOPER_DIR=/Applications/Xcode.app
 Mac/scripts/bump-version.sh minor          # or patch, major, X.Y.Z; see "Upstream" below for --upstream
 $EDITOR CHANGELOG.md                       # fill in the new section, replace "unreleased" with the date
 Mac/scripts/verify.sh                      # optional but recommended: every suite, including the UI tests
-git commit -am "Version 1.3.0"
-git tag -a v1.3.0 -m "7-Zip 26.06 for macOS 1.3.0"
-git push origin macos v1.3.0
+git commit -am "Version 2.0.0"
+git tag -a v2.0.0 -m "Zipwerk 2.0.0"
+git push origin macos v2.0.0
 ```
 
 The tag must be `v` + `PORT_VERSION` from `Mac/VERSION`; the release workflow fails at once
@@ -40,10 +40,10 @@ What the release workflow then does:
      warns if that section still says *unreleased*;
    - runs `test.sh` (arm64) and `test.sh -A x86_64` (Rosetta);
    - signs with a Developer ID if one is configured (below), otherwise ad-hoc;
-   - runs `package.sh`: universal Release, `7-Zip-<upstream>-macOS-<port>.dmg`, checked and mounted;
+   - runs `package.sh`: universal Release, `Zipwerk-<port>.dmg`, checked and mounted;
      notarized and stapled if the notarization secrets exist;
    - writes `<dmg>.sha256` and the release notes (`Mac/scripts/release-notes.sh`).
-2. **release**: creates the GitHub Release *7-Zip &lt;upstream&gt; for macOS &lt;port&gt;* on the tag,
+2. **release**: creates the GitHub Release *Zipwerk &lt;port&gt;* on the tag,
    with the image and its `.sha256`. The body is the version's CHANGELOG section, then the install
    steps (with the *Open Anyway* steps while the build is not notarized) and the SHA-256. Re-running the job
    replaces the assets and the notes of the existing release.
@@ -115,7 +115,7 @@ When upstream publishes, say, 7-Zip 26.04 after port 1.0.0:
 2. Raise both versions in one go:
 
    ```sh
-   Mac/scripts/bump-version.sh minor --upstream 26.04    # 7-Zip 26.04 for macOS 1.1.0
+   Mac/scripts/bump-version.sh minor --upstream 26.04    # Zipwerk 1.1.0, based on 7-Zip 26.04
    ```
 
    A new engine is a minor release of the port at least; `VersionTests` and `check-hygiene.sh` fail
@@ -124,7 +124,7 @@ When upstream publishes, say, 7-Zip 26.04 after port 1.0.0:
    and hashes), regenerate `Mac/docs/upstream-patches.diff`, and note "Updated the engine to 7-Zip
    26.04" under *Changed* in the new CHANGELOG section.
 4. Open a pull request into `macos`; when CI is green, merge it and cut the release as above. The
-   image is then `7-Zip-26.04-macOS-1.1.0.dmg`.
+   image is then `Zipwerk-1.1.0.dmg`.
 
 ## Pinned actions and tools
 

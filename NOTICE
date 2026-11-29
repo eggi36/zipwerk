@@ -1,5 +1,7 @@
-7-Zip for macOS (unofficial port)
-Copyright (C) 2026 Yurii Synyshyn (yrambler2001)
+Zipwerk -- Native Archive Manager for macOS, powered by 7-Zip
+Copyright (C) 2026 eggi36
+Based on the macOS port of 7-Zip by Yurii Synyshyn (yrambler2001), Copyright (C) 2026, which was
+called "7-Zip for macOS" up to version 1.3.2.
 
 This product includes 7-Zip
 Copyright (C) 1999-2026 Igor Pavlov
@@ -7,9 +9,9 @@ https://www.7-zip.org
 
 Not affiliated with or endorsed by Igor Pavlov or the 7-Zip project.
 ---------------------------------------------------------------------
-This is an independent, unofficial port. "7-Zip" is the name of Igor Pavlov's software and is used
-here only to say what this port is built from and compatible with. Please do not report problems
-with this port to the 7-Zip project; use this repository's issue tracker.
+Zipwerk is independent and unofficial. "7-Zip" is the name of Igor Pavlov's software and is used
+here only to say what Zipwerk is built from and compatible with. Please do not report problems
+with Zipwerk to the 7-Zip project; use this repository's issue tracker.
 
 Licences
 --------

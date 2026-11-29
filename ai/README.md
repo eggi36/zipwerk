@@ -5,6 +5,11 @@ maintainer. This folder keeps the working files of that process, unedited apart 
 so anyone can see how a piece of the app came about and what was checked. None of it is needed to
 build, use or contribute to the app; the contributor docs are in [`../docs/`](../docs/).
 
+The app was called *7-Zip for macOS* while these files were written and is now **Zipwerk**
+(version 2.0.0, [`zipwerk-plan.md`](zipwerk-plan.md)). The files keep the old name, the old bundle
+identifiers (`com.yrambler2001.7zip…`) and the old URL scheme (`sevenzip://`) as history; the code
+and [`../docs/`](../docs/) use the new ones.
+
 ## The process
 
 - **One orchestrator session** held the plan. It never wrote features itself; it wrote the

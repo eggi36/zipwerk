@@ -1,4 +1,4 @@
-# Building 7-Zip for macOS
+# Building Zipwerk
 
 ## Requirements
 
@@ -99,11 +99,11 @@ UPSTREAM_VERSION = 26.06     the 7-Zip engine (must equal MY_VERSION in C/7zVers
 - `CFBundleVersion` is the **build number**: `$BUILD_NUMBER` when set (CI), else the commit count of
   `HEAD`. `build.sh` and `test.sh` write it to `Mac/build/BuildNumber.xcconfig`, which the xcconfig
   includes optionally; a build straight from Xcode gets `1`.
-- The user-visible name is **7-Zip 26.06 for macOS 1.3.0**: the About box, the
-  disk image `7-Zip-26.06-macOS-1.3.0.dmg` and its volume name. `Mac/scripts/version.sh` prints
+- The user-visible name is **Zipwerk 2.0.0**: the About box (which also names the engine,
+  "Based on 7-Zip 26.06"), the disk image `Zipwerk-2.0.0.dmg` and its volume name. `Mac/scripts/version.sh` prints
   each form.
-- Releases are tagged `v<PORT_VERSION>` (`v1.3.0`) at
-  <https://github.com/yrambler2001/7zip-macos/releases>.
+- Releases are tagged `v<PORT_VERSION>` (`v2.0.0`) at
+  <https://github.com/eggi36/zipwerk/releases>.
 
 To release a new version:
 
