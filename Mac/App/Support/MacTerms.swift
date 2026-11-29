@@ -29,7 +29,7 @@ enum MacTerm: String {
         case .showToolbar: return ["en": "Show Toolbar", "de": "Symbolleiste einblenden"]
         case .showPathBar: return ["en": "Show Path Bar", "de": "Pfadleiste einblenden"]
         case .hidePathBar: return ["en": "Hide Path Bar", "de": "Pfadleiste ausblenden"]
-        case .help: return ["en": "7-Zip Help", "de": "7-Zip-Hilfe"]
+        case .help: return ["en": "\(SevenZipBundle.productName) Help", "de": "\(SevenZipBundle.productName)-Hilfe"]
         }
     }
 

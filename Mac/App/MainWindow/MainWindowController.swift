@@ -61,7 +61,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSSplitV
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 960, height: 640),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
-        window.title = "7-Zip"
+        window.title = SevenZipBundle.productName
         // The UI tests tell a file-manager window from a dialog by this, not by its title (which is
         // just the folder's name since the path subtitle went).
         window.setAccessibilityIdentifier(Self.accessibilityIdentifier)
@@ -429,7 +429,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSSplitV
         guard let window else { return }
         let trimmed = path.hasSuffix("/") && path.count > 1 ? String(path.dropLast()) : path
         let name = (trimmed as NSString).lastPathComponent
-        window.title = path.isEmpty ? "7-Zip" : (name.isEmpty || name == "/" ? trimmed : name)
+        window.title = path.isEmpty ? SevenZipBundle.productName : (name.isEmpty || name == "/" ? trimmed : name)
         window.subtitle = ""
         if let snapshot = focusedPanel.snapshot, snapshot.isFileSystem, !snapshot.fullPath.isEmpty {
             window.representedURL = URL(fileURLWithPath: snapshot.fullPath, isDirectory: true)

@@ -34,7 +34,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // created. Both are no-ops unless SZ_TEST_SUPPORT=1 is in the environment.
         TestSupport.prepareForLaunch()
         TestAnimations.installIfNeeded()
-        // LoadLangOneTime() before anything reads a string (FM.cpp:615)
+        // zipwerk: the first launch takes the settings of "7-Zip for macOS" 1.x over, before
+        // anything reads a setting (LegacyMigration.swift). A no-op in a test instance.
+        LegacyMigration.copySettingsIfNeeded()
+        // The product name the lang texts show in place of "7-Zip" (Zipwerk; docs/parity.md),
+        // then LoadLangOneTime() before anything reads a string (FM.cpp:615).
+        SZLang.shared.productName = SevenZipBundle.productName
         Lang.loadFromSettings()
         // theme: Options > Settings > Theme (FM.Theme) before the first window (AppTheme.swift)
         AppTheme.applyAtLaunch()

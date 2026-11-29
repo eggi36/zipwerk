@@ -67,7 +67,7 @@ enum CommandExecutor {
         let bridged = specs.map(bridgeSpec)
         let walk = { try SZUpdater.expandPathSpecs(bridged, sortedArchiveList: sortedArchiveList) }
         guard Thread.isMainThread else { return try walk() }
-        var options = OperationRunner.Options(title: "7-Zip")
+        var options = OperationRunner.Options(title: SevenZipBundle.productName)
         options.initialStatus = .scanning
         options.parentWindow = parent
         // The walk's own failure is returned inside the success value, so the caller's `report`
@@ -138,7 +138,7 @@ enum CommandExecutor {
         } catch {
             // ":182-196": the static build cannot get here, but the string is kept so the lang
             // files keep working.
-            showError("7-Zip cannot find the code that works with archives.", parent: parentWindow)
+            showError("\(SevenZipBundle.productName) cannot find the code that works with archives.", parent: parentWindow)
             return .fatalError
         }
 

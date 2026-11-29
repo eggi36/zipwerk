@@ -15,7 +15,7 @@ final class ToolsTempFilesDialog: NSObject, NSTableViewDataSource, NSTableViewDe
     /// k_EnumerateDirsLimit / k_EnumerateFilesLimit (BrowseDialog2.cpp:85-86)
     private static let dirsLimit = 200
     private static let filesLimit = 2000
-    private static let blockedLinkMessage = "link openning was blocked by 7-Zip"
+    private static let blockedLinkMessage = "link openning was blocked by \(SevenZipBundle.productName)"
 
     private struct Entry {
         var name: String
@@ -63,7 +63,7 @@ final class ToolsTempFilesDialog: NSObject, NSTableViewDataSource, NSTableViewDe
         let escape = DialogKit.button("", target: self, action: #selector(closeClicked), key: "\u{1b}")
         escape.isHidden = true
 
-        filterCombo.addItem(withTitle: "7-Zip temp files (7z*)")      // the single fixed string (:349)
+        filterCombo.addItem(withTitle: "\(SevenZipBundle.productName) temp files (7z*)")      // the single fixed string (:349)
         filterCombo.isEnabled = false
 
         // IDT_BROWSE2_FOLDER: a read-only EDITTEXT (ES_READONLY), drawn on the dialog face
@@ -485,7 +485,7 @@ final class ToolsTempFilesDialog: NSObject, NSTableViewDataSource, NSTableViewDe
         let menu = NSMenu()
         menu.addItem(withTitle: Lang.text(7205, "Delete"), action: #selector(deleteClicked), keyEquivalent: "")
         menu.addItem(withTitle: Lang.text(542, "Open Outside"), action: #selector(openOutside), keyEquivalent: "")
-        menu.addItem(withTitle: Lang.text(542, "Open Outside") + " : 7-Zip",
+        menu.addItem(withTitle: Lang.text(542, "Open Outside") + " : " + SevenZipBundle.productName,
                      action: #selector(openInSevenZip), keyEquivalent: "")
         menu.addItem(withTitle: Lang.text(6600, "Properties"), action: #selector(showProperties), keyEquivalent: "")
         for item in menu.items { item.target = self }

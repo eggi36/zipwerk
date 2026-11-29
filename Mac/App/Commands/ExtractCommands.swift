@@ -381,8 +381,8 @@ enum ExtractCommands {
     /// MessageBoxW(OkMessage.Message, OkMessage.Title): an empty title is "7-Zip"
     /// (ProgressDialog2.cpp:1029-1034), which is what the in-archive test (Panel.cpp:1083) gets.
     /// MB_OK with no icon (ProgressDialog2.cpp:1034).
-    private static func showInfo(_ text: String, title: String = "7-Zip", parent: NSWindow?) {
-        WinMessageBox.run(text, caption: title.isEmpty ? "7-Zip" : title, owner: parent)
+    private static func showInfo(_ text: String, title: String = SevenZipBundle.productName, parent: NSWindow?) {
+        WinMessageBox.run(text, caption: title.isEmpty ? SevenZipBundle.productName : title, owner: parent)
     }
 }
 

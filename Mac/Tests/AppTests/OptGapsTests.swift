@@ -88,7 +88,7 @@ final class OptGapsTests: AppHostTestCase {
         // A row macOS can associate (it has a type) and that 7-Zip does not own yet.
         let row = try XCTUnwrap((0..<table.numberOfRows).first { row in
             let state = cellText(table, column: "user", row: row)
-            return state != "7-Zip" && state != "\u{2014}"
+            return state != SevenZipBundle.productName && state != "\u{2014}"
         }, "every associable row is already 7-Zip's")
         let before = cellText(table, column: "user", row: row)
         defer { page.withoutChangeTracking { page.pageDidLoad() }; page.clearChanged() }
@@ -97,14 +97,14 @@ final class OptGapsTests: AppHostTestCase {
         XCTAssertEqual(cellText(table, column: "user", row: row), before, "a click on Type must not toggle")
 
         page.toggleRow(row, column: userColumn)
-        XCTAssertEqual(cellText(table, column: "user", row: row), "7-Zip")
+        XCTAssertEqual(cellText(table, column: "user", row: row), SevenZipBundle.productName)
         XCTAssertTrue(page.pageIsChanged)
         page.toggleRow(row, column: userColumn)
         XCTAssertEqual(cellText(table, column: "user", row: row), before)
 
         table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
         XCTAssertEqual(table.onKey?("\r"), true, "Return is NM_RETURN")
-        XCTAssertEqual(cellText(table, column: "user", row: row), "7-Zip")
+        XCTAssertEqual(cellText(table, column: "user", row: row), SevenZipBundle.productName)
         XCTAssertEqual(table.onKey?("\r"), true)
         XCTAssertEqual(cellText(table, column: "user", row: row), before)
     }

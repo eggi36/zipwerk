@@ -15,7 +15,7 @@ final class MessagesDialog: NSObject {
     private let list = MessageListView(showsHeader: true)     // IDL_MESSAGE 100
 
     private init(messages: [String], parent: NSWindow?) {
-        window = DialogKit.window(title: "7-Zip: " + Lang.text(6602, "Diagnostic messages"), resizable: true)
+        window = DialogKit.window(title: SevenZipBundle.productName + ": " + Lang.text(6602, "Diagnostic messages"), resizable: true)
         super.init()
 
         list.setMessages(messages)

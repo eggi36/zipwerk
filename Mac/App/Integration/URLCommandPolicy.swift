@@ -94,8 +94,8 @@ struct URLCommandPolicy {
 
     /// The one text the user sees. It does not say which check failed (the log does).
     static let refusalMessage =
-        "7-Zip did not run a command that another application sent to it. Only commands from the "
-        + "7-Zip Finder menu and Quick Actions are accepted this way."
+        "\(SevenZipBundle.productName) did not run a command that another application sent to it. Only commands from the "
+        + "\(SevenZipBundle.productName) Finder menu and Quick Actions are accepted this way."
 
     /// The user's real home directory.
     var homeDirectory: String

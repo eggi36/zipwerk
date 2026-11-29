@@ -75,7 +75,7 @@ final class LocalizationFittingTests: AppHostTestCase {
             walk(bar) { item in
                 guard !item.isSeparatorItem else { return }
                 if item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { blankItems += 1 }
-                if item.title == "7-Zip" { productNameItems += 1 }
+                if item.title == SevenZipBundle.productName { productNameItems += 1 }
             }
             // A blank item is invisible on a screenshot and unclickable in the app.
             if blankItems > 0 { problems.append("\(blankItems) menu item(s) with an empty title") }

@@ -260,7 +260,7 @@ extension PanelViewController {
         let names = indices.map { rows[$0].name }
         var options = OperationRunner.Options(title: Lang.text(7500, "Checksum"))
         options.initialStatus = .scanning
-        options.mainTitle = "7-Zip"
+        options.mainTitle = SevenZipBundle.productName
         let result = runFolderOperation(options) { folder, runner -> Bool in
             if let fs = folder as? SZFileSystemFolder {
                 for index in engineIndices {

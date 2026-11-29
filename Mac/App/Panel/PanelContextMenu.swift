@@ -117,7 +117,7 @@ extension PanelViewController {
         var result: [NSMenuItem] = []
         if cascaded {
             if popup.numberOfItems > 0 {
-                let top = NSMenuItem(title: "7-Zip", action: nil, keyEquivalent: "")   // (UString)"7-Zip", not translated
+                let top = NSMenuItem(title: SevenZipBundle.productName, action: nil, keyEquivalent: "")   // (UString)"7-Zip", not translated
                 top.submenu = popup
                 result.append(top)
             }

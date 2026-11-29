@@ -34,6 +34,21 @@
 
 static const wchar_t *SZLangHook(UInt32 langID);
 
+// IDs whose "7-Zip" means the engine, not the product: kept as they are when `productName` is set.
+static BOOL SZLangNamesEngine(uint32_t langID)
+{
+  return langID == 2901;  // IDD_ABOUT IDT_ABOUT_INFO "7-Zip is free software"
+}
+
+static NSString *SZLangBranded(NSString *text, uint32_t langID, NSString *productName)
+{
+  if (text == nil || productName.length == 0 || SZLangNamesEngine(langID))
+    return text;
+  if ([text rangeOfString:@"7-Zip"].location == NSNotFound)
+    return text;
+  return [text stringByReplacingOccurrencesOfString:@"7-Zip" withString:productName];
+}
+
 // English resource strings that exist in the Windows string tables but not in Lang/en.ttt
 // (PropertyName.rc IDS_PROP_* entries the translations never carried). MyLoadString falls
 // back to these after the lang file and en.ttt, like the Win32 resource would.
@@ -155,6 +170,11 @@ static const wchar_t *SZResourceOnlyString(UInt32 langID)
 
 - (NSString *)stringForID:(uint32_t)langID inDialog:(uint32_t)dialogID colon:(BOOL)colon fallback:(NSString *)fallback
 {
+  return SZLangBranded([self rawStringForID:langID inDialog:dialogID colon:colon fallback:fallback], langID, self.productName);
+}
+
+- (NSString *)rawStringForID:(uint32_t)langID inDialog:(uint32_t)dialogID colon:(BOOL)colon fallback:(NSString *)fallback
+{
   {
     std::lock_guard<std::mutex> lock(_mutex);
     const wchar_t *t = _current.IsEmpty() ? NULL : _current.Get(langID);
@@ -167,19 +187,20 @@ static const wchar_t *SZResourceOnlyString(UInt32 langID)
   const wchar_t *r = SZRcDialogStringFor(dialogID, langID);
   if (r)
     return SZStringFromWChars(r, (unsigned)wcslen(r));
-  return [self stringForID:langID fallback:fallback];
+  const wchar_t *s = [self wideStringForID:langID];
+  return s ? SZStringFromWChars(s, (unsigned)wcslen(s)) : fallback;
 }
 
 - (NSString *)stringForID:(uint32_t)langID
 {
   const wchar_t *s = [self wideStringForID:langID];
-  return s ? SZStringFromWChars(s, (unsigned)wcslen(s)) : @"";
+  return SZLangBranded(s ? SZStringFromWChars(s, (unsigned)wcslen(s)) : @"", langID, self.productName);
 }
 
 - (NSString *)stringForID:(uint32_t)langID fallback:(NSString *)fallback
 {
   const wchar_t *s = [self wideStringForID:langID];
-  return s ? SZStringFromWChars(s, (unsigned)wcslen(s)) : fallback;
+  return SZLangBranded(s ? SZStringFromWChars(s, (unsigned)wcslen(s)) : fallback, langID, self.productName);
 }
 
 - (NSString *)translatedStringForID:(uint32_t)langID
@@ -188,7 +209,7 @@ static const wchar_t *SZResourceOnlyString(UInt32 langID)
   if (_current.IsEmpty())
     return nil;
   const wchar_t *s = _current.Get(langID);
-  return s ? SZStringFromWChars(s, (unsigned)wcslen(s)) : nil;
+  return SZLangBranded(s ? SZStringFromWChars(s, (unsigned)wcslen(s)) : nil, langID, self.productName);
 }
 
 - (NSString *)englishStringForID:(uint32_t)langID

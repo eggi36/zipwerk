@@ -94,22 +94,22 @@ enum PreviewText {
     }
 
     static var encrypted: String {
-        Lang.text(LangID.encrypted, "Encrypted archive \u{2014} open in 7-Zip to enter the password")
+        Lang.text(LangID.encrypted, "Encrypted archive \u{2014} open in \(SevenZipBundle.productName) to enter the password")
     }
     static func more(_ count: Int) -> String {
-        Lang.format(Lang.text(LangID.more, "\u{2026}and {0} more \u{2014} open in 7-Zip"), Formatting.size(UInt64(count)))
+        Lang.format(Lang.text(LangID.more, "\u{2026}and {0} more \u{2014} open in \(SevenZipBundle.productName)"), Formatting.size(UInt64(count)))
     }
     static var stopped: String {
-        Lang.text(LangID.stopped, "Listing stopped \u{2014} open in 7-Zip to see everything")
+        Lang.text(LangID.stopped, "Listing stopped \u{2014} open in \(SevenZipBundle.productName) to see everything")
     }
     static var tooMany: String {
-        Lang.text(LangID.tooMany, "Too many items to preview \u{2014} open in 7-Zip")
+        Lang.text(LangID.tooMany, "Too many items to preview \u{2014} open in \(SevenZipBundle.productName)")
     }
     static var volumePart: String {
         Lang.text(LangID.volumePart, "Part of a multi-volume archive \u{2014} showing what this file holds")
     }
     static var volumeFailed: String {
-        Lang.text(LangID.volumeFailed, "Part of a multi-volume archive \u{2014} open it in 7-Zip with all its volumes")
+        Lang.text(LangID.volumeFailed, "Part of a multi-volume archive \u{2014} open it in \(SevenZipBundle.productName) with all its volumes")
     }
     /// IDS_CANT_OPEN_ARCHIVE 3005.
     static func cannotOpen(_ name: String) -> String {

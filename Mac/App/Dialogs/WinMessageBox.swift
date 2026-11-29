@@ -102,7 +102,7 @@ enum WinMessageBox {
     /// to; when it is nil or gone, the key / main / a 7-Zip window is used, as `DialogKit.owner`
     /// resolves a dialog's owner. Main thread only.
     @discardableResult
-    static func run(_ text: String, caption: String = "7-Zip", buttons: Buttons = .ok, icon: Icon = .none,
+    static func run(_ text: String, caption: String = SevenZipBundle.productName, buttons: Buttons = .ok, icon: Icon = .none,
                     owner: NSWindow?) -> Result {
         run(text, caption: caption, buttons: buttons, icon: icon, owner: owner, asynchronous: false)
     }
@@ -122,7 +122,7 @@ enum WinMessageBox {
     /// sheet that did not block). The modal session starts in a run-loop block in the common modes,
     /// never inside the caller's main-queue block, so a worker's `DispatchQueue.main.sync` is still
     /// served while the box is up (requests.md, `navgaps`).
-    static func show(_ text: String, caption: String = "7-Zip", buttons: Buttons = .ok, icon: Icon = .none,
+    static func show(_ text: String, caption: String = SevenZipBundle.productName, buttons: Buttons = .ok, icon: Icon = .none,
                      owner: NSWindow?, completion: ((Result) -> Void)? = nil) {
         weak let weakOwner = owner
         let hadOwner = owner != nil

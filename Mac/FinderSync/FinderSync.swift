@@ -67,10 +67,10 @@ final class FinderSync: FIFinderSync {
 
     // MARK: - Toolbar button
 
-    override var toolbarItemName: String { "7-Zip" }
-    override var toolbarItemToolTip: String { "7-Zip" }
+    override var toolbarItemName: String { SevenZipBundle.productName }
+    override var toolbarItemToolTip: String { SevenZipBundle.productName }
     override var toolbarItemImage: NSImage {
-        NSImage(systemSymbolName: "archivebox", accessibilityDescription: "7-Zip") ?? NSImage()
+        NSImage(systemSymbolName: "archivebox", accessibilityDescription: SevenZipBundle.productName) ?? NSImage()
     }
 
     // MARK: - The menu

@@ -117,7 +117,7 @@ enum QuickLookExtensionControl {
     /// One line for the checkbox's tool tip.
     static func describe(_ state: State) -> String {
         switch state {
-        case .notEmbedded: return "This copy of 7-Zip has no Quick Look extension."
+        case .notEmbedded: return "This copy of \(SevenZipBundle.productName) has no Quick Look extension."
         case .notRegistered: return "The Quick Look extension is not registered yet."
         case .enabled: return "Quick Look uses this copy's extension: \(embeddedAppexPath ?? "")"
         case .disabled: return "This copy's Quick Look extension is turned off."

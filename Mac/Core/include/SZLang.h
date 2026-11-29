@@ -28,6 +28,12 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property (class, nonatomic, readonly) SZLang *shared;
 
+/// The product name the app shows instead of "7-Zip" (Zipwerk). When set, every string this
+/// class returns has "7-Zip" replaced by it -- translations, the .rc texts, en.ttt and the
+/// fallbacks alike -- except the IDs that name the engine itself (2901 "7-Zip is free software").
+/// nil (the default) returns the texts unchanged. Set once at launch, before any UI is built.
+@property (nonatomic, copy, nullable) NSString *productName;
+
 /// Lang string for an ID: current language file, else the English of 7zFM's own .rc resources
 /// (what Windows shows with no language file; Mac/scripts/make-rc-strings.py), else en.ttt, else "".
 - (NSString *)stringForID:(uint32_t)langID NS_SWIFT_NAME(string(forID:));

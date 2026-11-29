@@ -118,7 +118,7 @@ final class PanelGapsTests: AppHostTestCase {
     private func sevenZipItems(_ menu: NSMenu) -> [NSMenuItem] {
         // CascadedMenu (default on): the verbs live in the "7-Zip" submenu; the File-menu part
         // after it has a CRC submenu of its own whose fileCalculateHash: items are not 7-Zip verbs.
-        if let cascade = menu.items.first(where: { $0.title == "7-Zip" })?.submenu, menu.supermenu == nil {
+        if let cascade = menu.items.first(where: { $0.title == SevenZipBundle.productName })?.submenu, menu.supermenu == nil {
             return sevenZipItems(cascade)
         }
         let verbs = Set(["sevenZipOpenArchive:", "sevenZipOpenArchiveAs:", "sevenZipExtractFiles:",
@@ -139,7 +139,7 @@ final class PanelGapsTests: AppHostTestCase {
     private func titles(_ menu: NSMenu) -> [String] {
         menu.items.flatMap { item -> [String] in
             if item.isSeparatorItem { return [] }
-            if item.title == "7-Zip", let sub = item.submenu { return titles(sub) }
+            if item.title == SevenZipBundle.productName, let sub = item.submenu { return titles(sub) }
             return [item.title]
         }
     }

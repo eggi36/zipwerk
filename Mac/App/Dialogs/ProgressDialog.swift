@@ -83,7 +83,7 @@ final class ProgressDialog: NSObject, NSWindowDelegate {
     /// _numReduceSymbols for the file-name field (:324)
     private static let fileNameSizeLimit = 96
 
-    init(title: String, mainTitle: String = "7-Zip", showCompressionInfo: Bool) {
+    init(title: String, mainTitle: String = SevenZipBundle.productName, showCompressionInfo: Bool) {
         self.operationTitle = title
         self.mainTitle = mainTitle
         self.showCompressionInfo = showCompressionInfo

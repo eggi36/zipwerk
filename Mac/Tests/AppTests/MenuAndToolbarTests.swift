@@ -85,7 +85,7 @@ final class MenuAndToolbarTests: AppHostTestCase {
                           "the app is not running with English strings")
 
         XCTAssertEqual(topLevelTitles(bar),
-                       ["7-Zip", "File", "Edit", "View", "Go", "Favorites", "Tools", "Window", "Help"],
+                       [SevenZipBundle.productName, "File", "Edit", "View", "Go", "Favorites", "Tools", "Window", "Help"],
                        "top level menus: \(topLevelTitles(bar))")
 
         // The Mac names and places (MacTerms.swift, HIG "The menu bar").
@@ -102,8 +102,8 @@ final class MenuAndToolbarTests: AppHostTestCase {
         assertMenu(bar, "Go", contains: ["Back", "Forward", "Enclosing Folder", "Open Root Folder",
                                          "Folders History..."])
         assertMenu(bar, "Tools", contains: ["Benchmark", "Delete Temporary Files..."])
-        assertMenu(bar, "Help", contains: ["7-Zip Help"])
-        assertMenu(bar, "7-Zip", contains: ["About 7-Zip...", "Settings…"])
+        assertMenu(bar, "Help", contains: ["\(SevenZipBundle.productName) Help"])
+        assertMenu(bar, SevenZipBundle.productName, contains: ["About \(SevenZipBundle.productName)...", "Settings…"])
         XCTAssertEqual(itemTitles(bar, ["Favorites"]).first, "Add folder to Favorites as")
 
         // The nested CRC submenu, titled from lang id 553 which no .ttt translates.
@@ -125,7 +125,7 @@ final class MenuAndToolbarTests: AppHostTestCase {
         let about = items.filter { $0.accessibilityIdentifier() == "helpAbout:" }
         XCTAssertEqual(about.count, 1,
                        "IDM_ABOUT 961 sits in the 7-Zip menu (HIG); found \(about.count)")
-        for item in about { XCTAssertEqual(item.title, "About 7-Zip...") }
+        for item in about { XCTAssertEqual(item.title, "About \(SevenZipBundle.productName)...") }
         XCTAssertEqual(items.filter { $0.accessibilityIdentifier() == "toolsShowAbout:" }.count, 0,
                        "the runtime retarget is gone, so no item reports that selector")
 

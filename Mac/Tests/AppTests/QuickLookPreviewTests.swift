@@ -145,7 +145,7 @@ final class QuickLookPreviewTests: AppHostTestCase {
         var limits = ArchivePreviewLimits()
         limits.maxListedEntries = 3
         let truncated = render(TestPaths.fixture("test.7z"), dark: false, limits: limits, shot: "truncated")
-        XCTAssertEqual(truncated.noticeField.stringValue, "\u{2026}and 3 more \u{2014} open in 7-Zip")
+        XCTAssertEqual(truncated.noticeField.stringValue, "\u{2026}and 3 more \u{2014} open in \(SevenZipBundle.productName)")
         XCTAssertFalse(truncated.noticeField.isHidden)
 
         let corrupt = render(TestPaths.fixture("corrupt.7z"), dark: false, shot: "corrupt")
@@ -208,7 +208,7 @@ final class QuickLookPreviewTests: AppHostTestCase {
         let view = render(TestPaths.fixture("secret.7z"), dark: false)
         XCTAssertTrue(view.scrollView.isHidden)
         XCTAssertEqual(view.noticeField.stringValue,
-                       "Encrypted archive \u{2014} open in 7-Zip to enter the password")
+                       "Encrypted archive \u{2014} open in \(SevenZipBundle.productName) to enter the password")
         XCTAssertEqual(summary(view), "7z \u{00B7} Encrypted \u{00B7} 382 bytes")
     }
 

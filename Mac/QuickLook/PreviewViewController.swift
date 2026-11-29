@@ -80,6 +80,7 @@ struct PreviewSettings {
         let settings = PreviewSettings(prefs)
         // ReloadLang ("" = the system's language, "-" = English, else a Lang/*.txt), from the
         // framework the app embeds.
+        SZLang.shared.productName = SevenZipBundle.productName
         _ = try? SZLang.shared.loadLanguage(code: prefs.language ?? "")
         SZFolder.timestampShowUTC = settings.utc
         return settings

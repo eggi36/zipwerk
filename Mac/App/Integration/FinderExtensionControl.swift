@@ -255,7 +255,7 @@ enum FinderExtensionControl {
     /// One line for the checkbox's tool tip.
     static func describe(_ state: State) -> String {
         switch state {
-        case .notEmbedded: return "This copy of 7-Zip has no Finder extension."
+        case .notEmbedded: return "This copy of \(SevenZipBundle.productName) has no Finder extension."
         case .notRegistered: return "The Finder extension is not registered."
         case .enabled: return "Finder uses this copy's extension: \(embeddedAppexPath ?? "")"
         case .disabled: return "This copy's Finder extension is turned off."

@@ -102,7 +102,7 @@ enum MainMenu {
     // MARK: Application menu (macOS standard; About/Preferences map to 7zFM commands)
 
     private static func appMenu() -> NSMenuItem {
-        let menu = NSMenu(title: "7-Zip")
+        let menu = NSMenu(title: SevenZipBundle.productName)
         item(menu, 961, lang: 961, "&About 7-Zip...", action: #selector(MenuActions.helpAbout(_:)))   // IDM_ABOUT
         menu.addItem(.separator())
         let options = item(menu, 900, lang: 900, "&Options...", key: ",", mods: [.command], action: #selector(MenuActions.toolsOptions(_:)))   // IDM_OPTIONS (Preferences...)
@@ -113,12 +113,12 @@ enum MainMenu {
         NSApp.servicesMenu = services.submenu
         menu.addItem(services)
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Hide 7-Zip", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        menu.addItem(withTitle: "Hide \(SevenZipBundle.productName)", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         let hideOthers = menu.addItem(withTitle: "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
         hideOthers.keyEquivalentModifierMask = [.command, .option]
         menu.addItem(withTitle: "Show All", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit 7-Zip", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: "Quit \(SevenZipBundle.productName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         let top = NSMenuItem()
         top.submenu = menu
         return top

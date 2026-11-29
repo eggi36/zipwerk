@@ -258,7 +258,7 @@ final class Fix112Tests: AppHostTestCase {
             box.answer(answer)
         }
         mac.resetAllClicked(nil)
-        XCTAssertEqual(asked, ["Reset all 7-Zip settings to their defaults? 7-Zip will restart."])
+        XCTAssertEqual(asked, ["Reset all \(SevenZipBundle.productName) settings to their defaults? \(SevenZipBundle.productName) will restart."])
         XCTAssertEqual(Settings.string(Settings.Key.theme), "dark", "No changes nothing")
         XCTAssertFalse(SZSettings.writesSuspended)
 

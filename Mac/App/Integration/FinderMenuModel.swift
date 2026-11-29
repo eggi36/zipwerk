@@ -155,7 +155,7 @@ enum FinderMenuModel {
             let inside = settings.flags.contains(.crcCascaded)
             if let crcRoot, inside { children.append(crcRoot) }
             if !children.isEmpty {
-                top.append(.submenu(title: "7-Zip", verb: mainVerb, children: children))
+                top.append(.submenu(title: SevenZipBundle.productName, verb: mainVerb, children: children))
             }
             if let crcRoot, !inside { top.append(crcRoot) }
         } else {

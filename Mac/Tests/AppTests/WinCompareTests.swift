@@ -124,7 +124,7 @@ final class WinCompareTests: AppHostTestCase {
         navigate(panel, to: scratch)
         select(panel, ["test.7z"])
         let menu = panel.makeItemContextMenu()
-        XCTAssertEqual(menu.items.first?.title, "7-Zip")
+        XCTAssertEqual(menu.items.first?.title, SevenZipBundle.productName)
         let verbs = menu.items.first?.submenu?.items.map(\.title) ?? []
         XCTAssertTrue(verbs.contains("Extract Here"), "\(verbs)")
         XCTAssertTrue(verbs.contains("CRC SHA"), "kCRC_Cascaded puts CRC SHA inside 7-Zip: \(verbs)")
@@ -155,8 +155,8 @@ final class WinCompareTests: AppHostTestCase {
         }
         file.delegate?.menuNeedsUpdate?(file)
         let open = file.items.firstIndex { $0.tag == 540 }!
-        XCTAssertEqual(file.items[open - 1].title, "7-Zip", "\(file.items.map(\.title))")
-        XCTAssertEqual(file.items.filter { $0.title == "7-Zip" }.count, 1, "no second, static 7-Zip submenu")
+        XCTAssertEqual(file.items[open - 1].title, SevenZipBundle.productName, "\(file.items.map(\.title))")
+        XCTAssertEqual(file.items.filter { $0.title == SevenZipBundle.productName }.count, 1, "no second, static 7-Zip submenu")
 
         navigate(panel, to: scratch + "/test.7z")
         select(panel, ["readme.txt"])
@@ -248,12 +248,12 @@ final class WinCompareTests: AppHostTestCase {
         XCTAssertTrue(panel.rows.contains { $0.name == "readme.txt" }, "nothing was deleted")
     }
 
-    /// IDD_ABOUT has OK and www.7-zip.org only.
+    /// IDD_ABOUT has OK and the home-page button only (www.7-zip.org on Windows, the Zipwerk repo here).
     func testAboutHasNoHelpButton() {
         let appeared = ModalProbe.present({ AboutDialog.show(parent: nil) }) { window in
             let buttons = self.buttonTitles(window)
             XCTAssertFalse(buttons.contains("Help"), "\(buttons)")
-            XCTAssertTrue(buttons.contains("www.7-zip.org"))
+            XCTAssertTrue(buttons.contains("github.com/eggi36/zipwerk"))
         }
         XCTAssertTrue(appeared)
     }

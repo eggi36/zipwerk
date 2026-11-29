@@ -142,7 +142,7 @@ final class WinMatchTests: AppHostTestCase {
         XCTAssertEqual(Lang.text(4000, "x"), "Add to Archive", "IDD_COMPRESS caption (en.ttt: Add to archive)")
         XCTAssertEqual(Lang.text(4008, "x"), "Solid Block size:", "IDT_COMPRESS_SOLID (en.ttt: Solid block size:)")
         XCTAssertEqual(Lang.text(3400, "x"), "Extract")
-        XCTAssertEqual(Lang.text(2900, "x"), "About 7-Zip")
+        XCTAssertEqual(Lang.text(2900, "x"), "About \(SevenZipBundle.productName)", "the .rc text, product name substituted (SZLang.productName)")
         XCTAssertEqual(Lang.text(1008, "x"), "Packed Size", "STRINGTABLE wins for LangString")
         // per dialog where the dialogs disagree
         XCTAssertEqual(Lang.dialogText(4000, 3803, "x"), "Show Password")
@@ -217,7 +217,7 @@ final class WinMatchTests: AppHostTestCase {
         XCTAssertFalse(AboutDialog.isHelpKey(key(NSF2FunctionKey, in: nil)))
         let appeared = ModalProbe.present({ AboutDialog.show(parent: nil) }) { window in
             let buttons = self.allViews(window.contentView!).compactMap { ($0 as? NSButton)?.title }
-            XCTAssertEqual(Set(buttons), ["OK", "www.7-zip.org"])
+            XCTAssertEqual(Set(buttons), ["OK", "github.com/eggi36/zipwerk"])
             NSApp.sendEvent(self.key(NSF1FunctionKey, in: window))
         }
         XCTAssertTrue(appeared)

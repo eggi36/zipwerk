@@ -165,9 +165,9 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
     /// Cell text per state (SystemPage.cpp:41-53, 03 section 3.4): empty = no association,
     /// "7-Zip" = this install, "[7-Zip]" = another 7-Zip install, else the handler's name.
     private func stateText(_ row: Row) -> String {
-        if row.wantsOurs { return "7-Zip" }
+        if row.wantsOurs { return SevenZipBundle.productName }
         guard let url = pendingOwner(row) else { return "" }
-        if Self.isOurs(url, ourURL: Bundle.main.bundleURL) { return "7-Zip" }
+        if Self.isOurs(url, ourURL: Bundle.main.bundleURL) { return SevenZipBundle.productName }
         if Self.isOther7Zip(url) { return "[7-Zip]" }
         return Self.displayName(url)
     }

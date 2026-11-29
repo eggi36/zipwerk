@@ -16,7 +16,7 @@ import SevenZipKit
 final class OptionsMenuPage: OptionsPageBase, NSTableViewDataSource, NSTableViewDelegate {
 
     override var pageID: UInt32 { 2300 }                      // IDD_MENU
-    override var fallbackTitle: String { "7-Zip" }
+    override var fallbackTitle: String { SevenZipBundle.productName }
     override var helpTopic: String { "fm/options.htm#sevenZip" }
 
     /// One check-list row: MenuPage.cpp kMenuItems[] (:49-71), text built like :237-278.
@@ -43,7 +43,7 @@ final class OptionsMenuPage: OptionsPageBase, NSTableViewDataSource, NSTableView
         MenuItemRow(langID: 2330, fallback: "Compress to {0} and email", flag: .compressTo7zEmail, suffix: "", argument: "<Archive>.7z", literal: nil),
         MenuItemRow(langID: 2330, fallback: "Compress to {0} and email", flag: .compressToZipEmail, suffix: "", argument: "<Archive>.zip", literal: nil),
         MenuItemRow(langID: 1046, fallback: "Checksum", flag: .crc, suffix: " >", argument: nil, literal: "CRC SHA"),
-        MenuItemRow(langID: 1046, fallback: "Checksum", flag: .crcCascaded, suffix: " >", argument: nil, literal: "7-Zip > CRC SHA"),
+        MenuItemRow(langID: 1046, fallback: "Checksum", flag: .crcCascaded, suffix: " >", argument: nil, literal: "\(SevenZipBundle.productName) > CRC SHA"),
     ]
 
     // IDX_SYSTEM_INTEGRATE_TO_MENU 2301 -- the Finder extension's state (see the file header).

@@ -34,7 +34,7 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
         /// The operation name in the window title ("Extracting", "Compressing", ...).
         var title: String
         /// CProgressDialog::MainTitle, used for message boxes.
-        var mainTitle: String = "7-Zip"
+        var mainTitle: String = SevenZipBundle.productName
         /// First status-line value, before the engine reports its own.
         var initialStatus: SZProgressStatus = .none
         /// ShowCompressionInfo: show the Compressed size / Compression ratio rows.
@@ -126,7 +126,7 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
             // main thread happens to be in a mode that delivers it.
             DispatchQueue.main.async { [weak self] in self?.workerDidFinish() }
         }
-        thread.name = "7-Zip operation"
+        thread.name = "\(SevenZipBundle.productName) operation"
         thread.stackSize = 8 << 20          // the engine recurses (nested archives)
         thread.qualityOfService = .userInitiated
         thread.start()

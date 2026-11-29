@@ -115,7 +115,7 @@ final class RecheckTests: AppHostTestCase {
         s.elapsed = 0.2
         progress.update(s)
         XCTAssertEqual(progress.window.title, "1% Checksum calculating...")
-        XCTAssertEqual(main.title, "1% Checksum calculating... 7-Zip")
+        XCTAssertEqual(main.title, "1% Checksum calculating... \(SevenZipBundle.productName)")
         s.completedBytes = 290
         s.elapsed = 0.8
         progress.update(s)
@@ -127,7 +127,7 @@ final class RecheckTests: AppHostTestCase {
         s.elapsed = 1.2
         progress.update(s)
         XCTAssertEqual(progress.window.title, "Paused 29% Checksum calculating...")
-        XCTAssertEqual(main.title, "Paused 29% Checksum calculating... 7-Zip")
+        XCTAssertEqual(main.title, "Paused 29% Checksum calculating... \(SevenZipBundle.productName)")
         s.paused = false
         s.completedBytes = 470
         s.elapsed = 2.0
@@ -135,7 +135,7 @@ final class RecheckTests: AppHostTestCase {
         let background = try XCTUnwrap(Self.button(titled: "Background", in: progress.window.contentView))
         background.performClick(nil)
         XCTAssertEqual(progress.window.title, "47% Background Checksum calculating...")
-        XCTAssertEqual(main.title, "47% Background Checksum calculating... 7-Zip")
+        XCTAssertEqual(main.title, "47% Background Checksum calculating... \(SevenZipBundle.productName)")
         progress.restoreMainWindowTitle()
         XCTAssertEqual(main.title, "/Users/x/")
     }

@@ -1,4 +1,4 @@
-// AboutDialog.swift -- Help > About 7-Zip (IDM_ABOUT 961), CAboutDialog / IDD_ABOUT 2900,
+// AboutDialog.swift -- Help > About Zipwerk (IDM_ABOUT 961), CAboutDialog / IDD_ABOUT 2900,
 // plus the Help topic opener the whole app uses.
 // Parity: 01b-fm-dialogs-settings.md 4.1, 01-fm-feature-inventory.md 2.6, 9 #17.
 
@@ -7,12 +7,19 @@ import SevenZipKit
 
 final class AboutDialog: NSObject {
 
-    private static let homePageURL = "https://www.7-zip.org/"     // kHomePageURL
+    /// kHomePageURL on Windows (www.7-zip.org); Zipwerk's button opens its own home page. The
+    /// engine's site stays named in the "based on" line.
+    private static let homePageURL = "https://github.com/eggi36/zipwerk"
+    private static let homePageTitle = "github.com/eggi36/zipwerk"
 
     private let window: NSWindow
 
-    /// The extra line the user asked for (dlgfeel finding 8), placed under the copyright line.
-    static let macCredit = "macOS version by yrambler2001"
+    /// The extra line the user asked for (dlgfeel finding 8), placed under the copyright line:
+    /// who made the Mac app, from the first port to Zipwerk.
+    static let macCredit = "macOS port by yrambler2001 \u{00B7} Zipwerk by eggi36"
+
+    /// Where the engine comes from: "Based on 7-Zip 26.06 by Igor Pavlov".
+    static var engineLine: String { "Based on \(PortVersion.engineName()) by Igor Pavlov" }
 
     private init(parent: NSWindow?) {
         window = DialogKit.window(title: Lang.text(2900, "About 7-Zip"), resizable: false)
@@ -23,8 +30,8 @@ final class AboutDialog: NSObject {
         buildMac(parent: parent)
     }
 
-    /// IDT_ABOUT_VERSION's text: MY_VERSION_CPU with "7-Zip <upstream>" replaced by the port's
-    /// name, "7-Zip 26.03 for macOS 1.0.0 (arm64)" (pub3).
+    /// IDT_ABOUT_VERSION's text: MY_VERSION_CPU with "7-Zip <upstream>" replaced by the product's
+    /// name and version, "Zipwerk 2.0.0 (arm64)" (pub3).
     /// native-look: an About box as macOS apps show one -- the app icon, the name in bold, the
     /// version and the credits centred in small type, the home page and OK at the bottom. The same
     /// texts and buttons as IDD_ABOUT.
@@ -51,12 +58,13 @@ final class AboutDialog: NSObject {
             form.addSubview(field)
             y += height + 4
         }
-        centred("7-Zip", font: .boldSystemFont(ofSize: 17))
+        centred(SevenZipBundle.productName, font: .boldSystemFont(ofSize: 17))
         y += 2
         let small = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
         centred(Self.versionText, font: small, color: .secondaryLabelColor, id: "aboutVersion")
         // macOS addition: the build, unique for every compile (PortVersion.buildStamp).
         centred(PortVersion.buildLine(), font: small, color: .secondaryLabelColor, id: "aboutBuild")
+        centred(Self.engineLine, font: small, id: "aboutEngine")
         centred(SZBenchmark.engineDateText, font: small, color: .secondaryLabelColor)
         y += 8
         centred(SZBenchmark.engineCopyrightText, font: small)
@@ -64,7 +72,7 @@ final class AboutDialog: NSObject {
         y += 8
         centred(Lang.text(2901, "7-Zip is free software"), font: small, color: .secondaryLabelColor, wraps: true)
         y += 16
-        let site = DialogKit.button("www.7-zip.org", target: self, action: #selector(homePageClicked))
+        let site = DialogKit.button(Self.homePageTitle, target: self, action: #selector(homePageClicked))
         let ok = DialogKit.button(Lang.text(401, "OK"), target: self, action: #selector(okClicked), key: "\r")
         for b in [site, ok] { b.sizeToFit(); b.frame.size.width = max(b.frame.width + 16, 96) }
         site.frame.origin = NSPoint(x: 20, y: y)
@@ -77,7 +85,7 @@ final class AboutDialog: NSObject {
 
     static var versionText: String {
         let engine = SZBenchmark.versionWithCPUText
-        let prefix = "7-Zip \(PortVersion.upstream)"
+        let prefix = PortVersion.engineName()
         guard engine.hasPrefix(prefix) else { return PortVersion.displayName }
         return PortVersion.displayName + engine.dropFirst(prefix.count)
     }

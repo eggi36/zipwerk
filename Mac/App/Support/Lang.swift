@@ -21,8 +21,15 @@ enum Lang {
     /// resource text; the "\t<accelerator>" part is dropped (macOS shows key equivalents itself)
     /// and "&" mnemonics are removed.
     static func menuTitle(_ id: UInt32, _ resourceText: String) -> String {
-        let text = translated(id) ?? resourceText
+        let text = translated(id) ?? branded(resourceText)
         return stripMnemonic(dropAccelerator(text))
+    }
+
+    /// A resource text from the code with "7-Zip" as the product replaced by the product name, as
+    /// SZLang does for the texts it returns (`SZLang.productName`; unchanged while it is nil).
+    static func branded(_ text: String) -> String {
+        guard let name = SZLang.shared.productName, !name.isEmpty else { return text }
+        return text.replacingOccurrences(of: "7-Zip", with: name)
     }
 
     /// Plain UI text for dialogs/labels: strip mnemonics and accelerators.

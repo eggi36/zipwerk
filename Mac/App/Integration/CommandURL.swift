@@ -82,13 +82,13 @@ enum CommandURL {
         var message: String {
             switch self {
             case .noItems:
-                return "7-Zip did not receive the selected items from Finder. Select the files again and retry."
+                return "\(SevenZipBundle.productName) did not receive the selected items from Finder. Select the files again and retry."
             case .unknownCommand:
-                return "7-Zip could not identify the menu command that was chosen. Open the menu again and retry."
+                return "\(SevenZipBundle.productName) could not identify the menu command that was chosen. Open the menu again and retry."
             case .notAvailable:
-                return "This 7-Zip command is not available for the selected items."
+                return "This \(SevenZipBundle.productName) command is not available for the selected items."
             case .notReady:
-                return "7-Zip has finished setting up its Finder integration. Choose the command again."
+                return "\(SevenZipBundle.productName) has finished setting up its Finder integration. Choose the command again."
             }
         }
     }
