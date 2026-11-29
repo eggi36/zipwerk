@@ -8,7 +8,7 @@
 // (resource.rc:6-32).
 //
 // NOTE: 03 section 3.1 and PROGRESS section 7.2 say "39 extensions"; the 26.03 resource string
-// actually holds 40 (the prose miscounts its own table). All 40 are listed here, then the 13
+// actually holds 40 (the prose miscounts its own table). All 40 are listed here, then the 14
 // disc-image extensions of the formats this port adds (Iso7z's list).
 //
 // Plain data on purpose: no AppKit, no engine calls. The `finder` scope generates the
