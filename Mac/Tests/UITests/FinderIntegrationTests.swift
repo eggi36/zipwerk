@@ -114,7 +114,7 @@ final class FinderIntegrationTests: SevenZipUITestCase {
     func testExtensionFailureURLShowsAnErrorBox() {
         launch()
         XCTAssertTrue(sevenZip.open(URL(string: "zipwerk:///error?code=noitems")!))
-        guard let box = sevenZip.waitForDialog(title: "7-Zip did not receive", timeout: 25) else {
+        guard let box = sevenZip.waitForDialog(title: "\(SevenZipApp.productName) did not receive", timeout: 25) else {
             return XCTFail("no error box for an extension failure")
         }
         screenshot("20-extension-failure-error-box")

@@ -116,7 +116,7 @@ public enum TestShard {
             return
         }
         if let foreign = describeForeignInstances() {
-            XCTFail("\(when): a 7-Zip that is not the build under test is running: \(foreign). "
+            XCTFail("\(when): a \(SevenZipApp.productName) that is not the build under test is running: \(foreign). "
                     + "The tests never touch it; quit it (or find the test that started it).",
                     file: file, line: line)
         }

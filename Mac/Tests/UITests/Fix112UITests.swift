@@ -87,8 +87,8 @@ final class Fix112UITests: SevenZipUITestCase {
         reset.click()
         let yes = app.buttons["Yes"]
         XCTAssertTrue(yes.waitForExistence(timeout: 10), "no confirmation")
-        XCTAssertTrue(app.staticTexts["Reset all 7-Zip settings to their defaults? 7-Zip will restart."].exists
-                      || app.staticTexts.containing(NSPredicate(format: "value BEGINSWITH 'Reset all 7-Zip settings'")).firstMatch.exists,
+        XCTAssertTrue(app.staticTexts["Reset all \(SevenZipApp.productName) settings to their defaults? \(SevenZipApp.productName) will restart."].exists
+                      || app.staticTexts.containing(NSPredicate(format: "value BEGINSWITH 'Reset all \(SevenZipApp.productName) settings'")).firstMatch.exists,
                       "the question")
         screenshot("03-reset-question")
         yes.click()

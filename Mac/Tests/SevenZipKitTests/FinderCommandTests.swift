@@ -569,8 +569,8 @@ final class FinderCommandTests: XCTestCase {
 
         let nodes = FinderMenuModel.build(selection: selection(["test.7z"]), settings: settings)
         // Cascaded: one "7-Zip" item, with CRC SHA nested inside it (kCRC_Cascaded is set).
-        XCTAssertEqual(titles(nodes), ["7-Zip"])
-        let items = children(of: nodes, titled: "7-Zip")
+        XCTAssertEqual(titles(nodes), [SevenZipBundle.productName])
+        let items = children(of: nodes, titled: SevenZipBundle.productName)
         XCTAssertEqual(titles(items), [
             "Open archive",                 // A1
             "Open archive",                 // A2 submenu, titled IDS_CONTEXT_OPEN
@@ -600,21 +600,21 @@ final class FinderCommandTests: XCTestCase {
         let nodes = FinderMenuModel.build(selection: selection(["test.7z"]), settings: settings)
         XCTAssertEqual(nodes.first, .separator)
         XCTAssertEqual(titles(nodes).last, "CRC SHA")
-        XCTAssertFalse(titles(nodes).contains("7-Zip"))
+        XCTAssertFalse(titles(nodes).contains(SevenZipBundle.productName))
     }
 
     func testCRCLeavesTheSubmenuWhenNotCascaded() {
         var settings = IntegrationSettings()
         settings.flags.remove(.crcCascaded)
         let nodes = FinderMenuModel.build(selection: selection(["test.7z"]), settings: settings)
-        XCTAssertEqual(titles(nodes), ["7-Zip", "CRC SHA"])
-        XCTAssertFalse(titles(children(of: nodes, titled: "7-Zip")).contains("CRC SHA"))
+        XCTAssertEqual(titles(nodes), [SevenZipBundle.productName, "CRC SHA"])
+        XCTAssertFalse(titles(children(of: nodes, titled: SevenZipBundle.productName)).contains("CRC SHA"))
     }
 
     func testFolderSelectionDropsTheExtractGroup() {
         let nodes = FinderMenuModel.build(
             selection: selection(["folder"], directories: [true]), settings: IntegrationSettings())
-        let items = titles(children(of: nodes, titled: "7-Zip"))
+        let items = titles(children(of: nodes, titled: SevenZipBundle.productName))
         XCTAssertFalse(items.contains("Extract files..."))
         XCTAssertFalse(items.contains("Extract Here"))
         XCTAssertFalse(items.contains("Test archive"))
@@ -627,7 +627,7 @@ final class FinderCommandTests: XCTestCase {
         let one = selection(["notes.txt"])
         let plain = titles(children(of: FinderMenuModel.build(selection: one,
                                                              settings: IntegrationSettings()),
-                                   titled: "7-Zip"))
+                                   titled: SevenZipBundle.productName))
         XCTAssertFalse(plain.contains("Extract Here"))
         XCTAssertFalse(plain.contains("Open archive"))
 
@@ -635,7 +635,7 @@ final class FinderCommandTests: XCTestCase {
         let extended = titles(children(of: FinderMenuModel.build(selection: one,
                                                                  settings: IntegrationSettings(),
                                                                  extendedVerbs: true),
-                                       titled: "7-Zip"))
+                                       titled: SevenZipBundle.productName))
         XCTAssertTrue(extended.contains("Extract Here"))
         XCTAssertFalse(extended.contains("Open archive"))     // block A is not relaxed
     }
@@ -643,7 +643,7 @@ final class FinderCommandTests: XCTestCase {
     func testMultipleSelectionUsesTheAsteriskSubfolder() {
         let nodes = FinderMenuModel.build(selection: selection(["a.7z", "b.zip"]),
                                           settings: IntegrationSettings())
-        let items = children(of: nodes, titled: "7-Zip")
+        let items = children(of: nodes, titled: SevenZipBundle.productName)
         XCTAssertTrue(titles(items).contains("Extract to \"*/\""))
         let command = try? XCTUnwrap(FinderMenuModel.command(
             verb: "SevenZipExtractTo", selection: selection(["a.7z", "b.zip"])))
@@ -657,10 +657,10 @@ final class FinderCommandTests: XCTestCase {
         var settings = IntegrationSettings()
         settings.flags = [.extractHere, .crc]
         let nodes = FinderMenuModel.build(selection: selection(["test.7z"]), settings: settings)
-        let items = titles(children(of: nodes, titled: "7-Zip"))
+        let items = titles(children(of: nodes, titled: SevenZipBundle.productName))
         XCTAssertEqual(items, ["Extract Here"])
         // kCRC without kCRC_Cascaded puts CRC SHA at the top level.
-        XCTAssertEqual(titles(nodes), ["7-Zip", "CRC SHA"])
+        XCTAssertEqual(titles(nodes), [SevenZipBundle.productName, "CRC SHA"])
 
         settings.flags = []
         XCTAssertTrue(FinderMenuModel.build(selection: selection(["test.7z"]),
@@ -672,7 +672,7 @@ final class FinderCommandTests: XCTestCase {
                                       dropPath: "/tmp/target")
         let items = titles(children(of: FinderMenuModel.build(selection: dropped,
                                                              settings: IntegrationSettings()),
-                                   titled: "7-Zip"))
+                                   titled: SevenZipBundle.productName))
         XCTAssertFalse(items.contains("Compress and email..."))
         XCTAssertFalse(items.contains(where: { $0.hasSuffix("and email") }))
         // The drop target replaces <dir> for the extract and compress commands (03 section 1.7).
@@ -684,7 +684,7 @@ final class FinderCommandTests: XCTestCase {
         // B7 / B9: hidden when `<name>.7z` is the first item's own name (ContextMenu.cpp:941).
         let items = titles(children(of: FinderMenuModel.build(selection: selection(["data.7z"]),
                                                              settings: IntegrationSettings()),
-                                   titled: "7-Zip"))
+                                   titled: SevenZipBundle.productName))
         // `data.7z` -> CreateArchiveName keeps "data.7z" (two dots? no: one dot, so "data"), and
         // the selection contains data.7z, so the name becomes data_2 and the item stays.
         XCTAssertTrue(items.contains("Add to \"data_2.7z\""))
@@ -694,7 +694,7 @@ final class FinderCommandTests: XCTestCase {
         let folder = FinderSelection(paths: ["/tmp/work/data"], directoryFlags: [true])
         let folderItems = titles(children(of: FinderMenuModel.build(selection: folder,
                                                                    settings: IntegrationSettings()),
-                                          titled: "7-Zip"))
+                                          titled: SevenZipBundle.productName))
         XCTAssertTrue(folderItems.contains("Add to \"data.7z\""))
     }
 
@@ -756,7 +756,7 @@ final class FinderCommandTests: XCTestCase {
     func testChecksumSubmenuContents() {
         let nodes = FinderMenuModel.build(selection: selection(["a.txt", "b.txt"]),
                                           settings: IntegrationSettings())
-        let crc = children(of: children(of: nodes, titled: "7-Zip"), titled: "CRC SHA")
+        let crc = children(of: children(of: nodes, titled: SevenZipBundle.productName), titled: "CRC SHA")
         XCTAssertEqual(titles(crc), [
             "CRC-32", "CRC-64", "XXH64", "MD5", "SHA-1", "SHA-256", "SHA-384", "SHA-512",
             "SHA3-256", "BLAKE2sp", "*",

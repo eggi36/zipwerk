@@ -33,7 +33,7 @@ final class FinderCommandInspectionTests: SevenZipUITestCase {
     }
 
     /// The first words of the one box a refused command URL shows (`URLCommandPolicy`).
-    private let refusalTitle = "7-Zip did not run a command that another application sent"
+    private let refusalTitle = "\(SevenZipApp.productName) did not run a command that another application sent"
 
     /// Send the command to **this shard's** instance, and to nothing else: `SevenZipApp.open` has
     /// no unaimed `NSWorkspace.open` fallback (testreg), which matters here because the app copy
