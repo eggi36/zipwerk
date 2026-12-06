@@ -347,6 +347,8 @@ public:
   __strong NSMutableArray<NSString *> *FailedFiles = [NSMutableArray array];
   /// The sources `-sdel` removed, in order.
   __strong NSMutableArray<NSString *> *DeletedFiles = [NSMutableArray array];
+  /// SZUpdateOptions.excludeMacMetadata: an emptied source folder's lone `.DS_Store` goes too.
+  bool LeaveOutMacFiles = false;
   UInt64 ScannedFiles = 0;
   UInt64 ScannedBytes = 0;
   CFinishArchiveStat FinishStat;
@@ -573,6 +575,11 @@ HRESULT CSZUpdateUICallback::FinishArchive(const CFinishArchiveStat &st)
 
 HRESULT CSZUpdateUICallback::DeletingAfterArchiving(const FString &path, bool isDir)
 {
+  // Called right before RemoveDirAlways_if_Empty for a source folder: a `.DS_Store` the Mac-files
+  // filter kept out of the archive would keep the folder (MacMetadataFiles.cpp).
+  FString removed;
+  if (isDir && LeaveOutMacFiles && MacMetadata_RemoveLoneDSStore(path, removed))
+    [DeletedFiles addObject:SZStringFromFString(removed)];
   [DeletedFiles addObject:SZStringFromFString(path)];
   SetStatus(SZProgressStatusRemoving);
   SetCurrentFile(fs2us(path).Ptr(), isDir);
@@ -1136,7 +1143,16 @@ static BOOL SZLooksLikeSFXStub(NSString *path)
           macSpec.Recursive = SZSpecIsRecursive(spec, macSpec.Path);
           macSpec.WildcardMatching = spec.wildcardMatching ? true : false;
         }
+    if (options.excludeMacMetadata && !thereIsInclude)
+    {
+      // The `*` added above for no entries: judged below the current directory like any other.
+      CMacMetadataIncludeSpec &macSpec = macSpecs.AddNew();
+      macSpec.Path = L"*";
+      macSpec.Recursive = false;   // AddPreItem_Wildcard
+      macSpec.WildcardMatching = true;
+    }
     CMacMetadataCompressScope macScope(macSpecs, options.excludeMacMetadata ? true : false);
+    callback.LeaveOutMacFiles = options.excludeMacMetadata ? true : false;
 
     CUpdateErrorInfo errorInfo;
     const HRESULT res = UpdateArchive(codecs, types,

@@ -55,12 +55,6 @@ static CFSTR const kTempFolderPrefix = FTEXT("7zE");
    is used. NULL in builds without the Mac layer, which add as upstream. */
 extern void (*g_Apple_Update_FilterDirItems)(CDirItems &dirItems);
 void (*g_Apple_Update_FilterDirItems)(CDirItems &dirItems) = NULL;
-/* The same setting with delete after compressing: may remove what the filter left out of a
-   source folder (only `.DS_Store` and orphaned `._X`) before the folder is removed. */
-extern void (*g_Apple_Update_PrepareDirRemoval)(const CDirItems &dirItems, const Byte *processedItems,
-    const FString &dirPath);
-void (*g_Apple_Update_PrepareDirRemoval)(const CDirItems &dirItems, const Byte *processedItems,
-    const FString &dirPath) = NULL;
 #endif
 
 void CUpdateErrorInfo::SetFromLastError(const char *message)
@@ -1938,10 +1932,6 @@ Z7_DIAGNOSTIC_IGNORE_CAST_FUNCTION
       if (NFind::DoesDirExist(phyPath))
       {
         RINOK(callback->DeletingAfterArchiving(phyPath, true))
-       #ifdef __APPLE__
-        if (g_Apple_Update_PrepareDirRemoval)
-          g_Apple_Update_PrepareDirRemoval(dirItems, processedItems, phyPath);
-       #endif
         RemoveDirAlways_if_Empty(phyPath);
       }
     }

@@ -8,8 +8,8 @@
 //    g_Apple_Update_FilterDirItems in CPP/7zip/UI/Common/Update.cpp, inside a
 //    CMacMetadataCompressScope that has the censor's include entries. Censor patterns cannot
 //    say "inside a pick but not the pick": where an item lands in the censor depends on the
-//    path mode and on how its path splits into the pair prefix. A second hook there,
-//    g_Apple_Update_PrepareDirRemoval, lets a move remove the folders it empties;
+//    path mode and on how its path splits into the pair prefix. A move's cleanup of the
+//    folders it empties (MacMetadata_RemoveLoneDSStore) is done by SZUpdater's callback;
 //  - the panel's archive-folder operations go through the Agent, which takes no censor. Two
 //    guarded hooks in CPP/7zip/UI/Agent ask this file instead (Mac/docs/upstream-patches.md):
 //    g_Apple_Agent_ExtractCensor gives CAgentFolder::Extract the same excludes as a censor node
@@ -21,14 +21,11 @@
 #include "../../../CPP/Common/Common.h"
 
 #include <dirent.h>
-#include <errno.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
 #include <string>
-#include <unordered_set>
-#include <vector>
 
 #include "../../../CPP/7zip/UI/Common/DirItem.h"
 
@@ -37,8 +34,6 @@
 extern const NWildcard::CCensorNode *(*g_Apple_Agent_ExtractCensor)();
 extern void (*g_Apple_Agent_FilterDirItems)(CDirItems &dirItems, const UString &logPrefix);
 extern void (*g_Apple_Update_FilterDirItems)(CDirItems &dirItems);
-extern void (*g_Apple_Update_PrepareDirRemoval)(const CDirItems &dirItems, const Byte *processedItems,
-    const FString &dirPath);
 
 bool MacMetadata_IsName(const UString &name)
 {
@@ -164,7 +159,7 @@ static void Apple_Agent_FilterDirItems(CDirItems &dirItems, const UString &logPr
   }
 }
 
-// ---- compressing (UpdateArchive: g_Apple_Update_FilterDirItems, g_Apple_Update_PrepareDirRemoval) ----
+// ---- compressing (UpdateArchive: g_Apple_Update_FilterDirItems) ----
 
 // What one include entry names. Paths are compared as text with the item paths the walk made,
 // which keep the spelling of the entry (`./Foo/x`, `Foo/__MACOSX/../x`).
@@ -180,9 +175,6 @@ struct CRoot
 struct CMacMetadataCompressState
 {
   CObjectVector<CRoot> Roots;
-  // The files a move archived (processedItems), by physical path; filled on first use.
-  const CDirItems *ProcessedFor = NULL;
-  std::unordered_set<std::string> Processed;
 };
 
 static thread_local CMacMetadataCompressState *t_Compress = NULL;
@@ -352,11 +344,16 @@ static void Apple_Update_FilterDirItems(CDirItems &dirItems)
       bool inMac = HasMacName(root.Context);
       if (root.Kind == CRoot::kRecursiveName)
       {
-        // The deepest component with the name: the pick that holds this item.
+        // The deepest component with the name that is not inside Mac content: the pick that
+        // holds this item. A `Foo` inside `Foo/__MACOSX` is part of what is left out.
         int match = -1;
         FOR_VECTOR (k, below)
+        {
           if (below[k] == root.Name)
             match = (int)k;
+          if (MacMetadata_IsName(below[k]))
+            break;
+        }
         if (match < 0)
           continue;
         const unsigned m = (unsigned)match;
@@ -390,73 +387,51 @@ static void Apple_Update_FilterDirItems(CDirItems &dirItems)
   }
 }
 
-static bool IsRegularFile(const char *path)
+// The only entry of `dir` (lstat: not followed) when it is a regular `.DS_Store`; "" otherwise.
+static std::string LoneDSStore(const std::string &dir)
 {
-  struct stat st;
-  return lstat(path, &st) == 0 && S_ISREG(st.st_mode);
-}
-
-static bool IsGone(const char *path)
-{
-  struct stat st;
-  return lstat(path, &st) != 0 && errno == ENOENT;
-}
-
-// A move (delete after compressing) deletes the files it archived and then each source folder
-// that is empty. The Mac files left out stay, so a folder would remain holding only its
-// `.DS_Store`. Before the folder is removed, when everything left in it is a `.DS_Store` or a
-// `._X` whose `X` this move archived and deleted, those are removed too. A `__MACOSX` folder, a
-// `._X` without such a companion or any other entry keeps the folder, with all it holds.
-static void Apple_Update_PrepareDirRemoval(const CDirItems &dirItems, const Byte *processedItems,
-    const FString &dirPath)
-{
-  if (!t_Compress || !processedItems)
-    return;
-  CMacMetadataCompressState &state = *t_Compress;
-  if (state.ProcessedFor != &dirItems)
-  {
-    state.Processed.clear();
-    FOR_VECTOR (i, dirItems.Items)
-      if (processedItems[i] != 0 && !dirItems.Items[i].IsDir())
-        state.Processed.insert(std::string(dirItems.GetPhyPath(i).Ptr()));
-    state.ProcessedFor = &dirItems;
-  }
-  std::string dir(dirPath.Ptr());
-  if (!dir.empty() && dir.back() != '/')
-    dir += '/';
   DIR *d = opendir(dir.c_str());
   if (!d)
-    return;
-  std::vector<std::string> removable;
-  bool onlyRemovable = true;
+    return std::string();
+  std::string found;
+  bool other = false;
   while (struct dirent *e = readdir(d))
   {
     const std::string name = e->d_name;
     if (name == "." || name == "..")
       continue;
-    const std::string path = dir + name;
-    bool ok = false;
-    if (name == ".DS_Store")
-      ok = IsRegularFile(path.c_str());
-    else if (name.size() > 2 && name.compare(0, 2, "._") == 0)
+    if (name != ".DS_Store" || !found.empty())
     {
-      const std::string companion = dir + name.substr(2);
-      ok = IsRegularFile(path.c_str())
-          && state.Processed.count(companion) != 0
-          && IsGone(companion.c_str());
-    }
-    if (!ok)
-    {
-      onlyRemovable = false;
+      other = true;
       break;
     }
-    removable.push_back(path);
+    found = dir + "/" + name;
   }
   closedir(d);
-  if (!onlyRemovable)
-    return;
-  for (const std::string &path : removable)
-    unlink(path.c_str());
+  if (other || found.empty())
+    return std::string();
+  struct stat st;
+  if (lstat(found.c_str(), &st) != 0 || !S_ISREG(st.st_mode))
+    return std::string();
+  return found;
+}
+
+bool MacMetadata_RemoveLoneDSStore(const FString &dirPath, FString &removedPath)
+{
+  std::string dir(dirPath.Ptr());
+  while (dir.size() > 1 && dir.back() == '/')
+    dir.pop_back();
+  struct stat st;
+  if (dir.empty() || lstat(dir.c_str(), &st) != 0 || !S_ISDIR(st.st_mode))
+    return false;     // gone, or a symlink: its target is not this move's to clean
+  if (LoneDSStore(dir).empty())
+    return false;
+  // Looked at again right before the unlink: something may have arrived meanwhile.
+  const std::string path = LoneDSStore(dir);
+  if (path.empty() || unlink(path.c_str()) != 0)
+    return false;
+  removedPath = path.c_str();
+  return true;
 }
 
 __attribute__((constructor))
@@ -465,5 +440,4 @@ static void InstallMacMetadataHooks()
   g_Apple_Agent_ExtractCensor = Apple_Agent_ExtractCensor;
   g_Apple_Agent_FilterDirItems = Apple_Agent_FilterDirItems;
   g_Apple_Update_FilterDirItems = Apple_Update_FilterDirItems;
-  g_Apple_Update_PrepareDirRemoval = Apple_Update_PrepareDirRemoval;
 }

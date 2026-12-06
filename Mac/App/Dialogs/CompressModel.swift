@@ -1220,8 +1220,9 @@ struct CompressDialogResult {
 ///  - inside every other pick, and in what a wildcard finds below its literal folder
 ///    (`7zG a arc.7z *.txt`), the Mac files are left out; with -r every item matching a name
 ///    without a wildcard is a pick;
-///  - a move (delete after compressing) also removes, from a source folder it empties, the
-///    `.DS_Store` and the `._X` whose `X` it moved, so the folder goes away.
+///  - a move (delete after compressing) also removes a source folder it empties when a
+///    `.DS_Store` is all that is left in it; a `._X` (X's resource fork and extended
+///    attributes, not archived) is never deleted, and keeps its folder.
 /// MacMetadataFiles.cpp applies the same rule to CopyFrom (a drop on, or File > Add in a folder
 /// of, an archive open in a panel).
 enum CompressMacMetadata {

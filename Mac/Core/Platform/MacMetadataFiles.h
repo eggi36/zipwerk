@@ -33,6 +33,13 @@ public:
 };
 
 // One include entry of the censor, as SZUpdater gives it (SZAddSpecToCensor).
+// A move (delete after compressing) with the Mac files left out: before UpdateArchive removes an
+// emptied source folder, the `.DS_Store` that is the folder's only entry (Finder's view settings,
+// nothing of the user's) is removed so the folder can go. Nothing happens to a symlink, or to a
+// folder holding anything else: a `._X` keeps X's resource fork and extended attributes, which
+// were not archived. True with the removed file's path in `removedPath`.
+bool MacMetadata_RemoveLoneDSStore(const FString &dirPath, FString &removedPath);
+
 struct CMacMetadataIncludeSpec
 {
   UString Path;           // as given: absolute, or relative to the current directory
@@ -50,8 +57,6 @@ struct CMacMetadataCompressState;
 //  - below a pick, and below the literal folder of a wildcard entry (`__MACOSX/*.txt` is below
 //    `__MACOSX`), the Mac components are left out, unless that pick or folder is or lies in a
 //    Mac item;
-//  - a move (delete after compressing) also removes, from a folder it empties, the `.DS_Store`
-//    and the `._X` whose `X` it archived and deleted, so the folder goes away.
 class CMacMetadataCompressScope
 {
   CMacMetadataCompressState *_previous;

@@ -324,6 +324,25 @@ final class MacMetadataExtractTests: XCTestCase {
         XCTAssertTrue(stored.contains("sub/._notes"), "\(stored)")
     }
 
+    /// With -r, a folder of the picked name inside Mac content is part of that content, not a
+    /// pick: `7zG a -r arc.7z Foo` leaves out `Foo/__MACOSX/Foo/._a.txt` and its folders.
+    func testARecursiveMatchInsideMacContentIsNoPick() throws {
+        let src = try sourceWithMacFiles()
+        let stored = try inDirectory(src) { try compress([SZPathSpec.spec(path: "Foo", include: true,
+            recursedType: .recursed, wildcardMatching: true, markMode: .fileOrDir)]) }
+        XCTAssertEqual(stored, ["Foo", "Foo/a.txt"])
+    }
+
+    /// With no entry at all the updater adds everything in the current directory (`*`), judged
+    /// below it like any other entry: from inside `__MACOSX` nothing is left out.
+    func testNoEntriesIsTheCurrentDirectory() throws {
+        let src = try sourceWithMacFiles()
+        let inFoo = try inDirectory(src + "/Foo") { try compress([]) }
+        XCTAssertEqual(inFoo, ["a.txt"])
+        let inMac = try inDirectory(src + "/Foo/__MACOSX") { try compress([]) }
+        XCTAssertEqual(inMac, ["Foo", "Foo/._a.txt"])
+    }
+
     /// Whether a pick is or lies in a Mac item is read from its path with `.` and `..` resolved
     /// and the current directory in front: `Foo/__MACOSX/..` is Foo (its Mac files left out),
     /// `.` inside `__MACOSX` is in `__MACOSX` (nothing left out).
@@ -337,9 +356,11 @@ final class MacMetadataExtractTests: XCTestCase {
         XCTAssertTrue(here.contains("Foo/._a.txt"), "\(here)")
     }
 
-    /// A move (delete after compressing) removes the source folders it empties: a `.DS_Store`
-    /// and a `._X` whose `X` it archived go with them. A `__MACOSX` folder or a `._X` without
-    /// its `X` keeps its folder, with all it holds.
+    /// A move (delete after compressing) removes the source folders it empties, a lone
+    /// `.DS_Store` included (recorded with the other deletions). A `._X` is never deleted -- it
+    /// holds X's resource fork and extended attributes, which were not archived -- so a folder
+    /// with one, with `__MACOSX` or with anything else stays as it is; so does a symlinked
+    /// folder's target.
     func testAMoveRemovesTheFoldersItEmpties() throws {
         let src = try tempDir("move")
         func file(_ path: String) throws {
@@ -347,28 +368,35 @@ final class MacMetadataExtractTests: XCTestCase {
                                    withIntermediateDirectories: true)
             try "x".write(toFile: src + "/" + path, atomically: true, encoding: .utf8)
         }
-        for path in ["A/a.txt", "A/.DS_Store", "A/._a.txt", "A/sub/b.txt", "A/sub/.DS_Store",
-                     "B/b.txt", "B/.DS_Store", "B/._gone",
-                     "C/c.txt", "C/__MACOSX/C/._c.txt"] {
+        for path in ["A/a.txt", "A/.DS_Store", "A/sub/b.txt", "A/sub/.DS_Store",
+                     "B/b.txt", "B/.DS_Store", "B/._b.txt",
+                     "C/c.txt", "C/__MACOSX/C/._c.txt",
+                     "D/._Sub/d.txt", "D/.DS_Store",
+                     "Target/t.txt", "Target/.DS_Store"] {
             try file(path)
         }
+        try fm.createSymbolicLink(atPath: src + "/E", withDestinationPath: src + "/Target")
         let archive = (try tempDir("moved") as NSString).appendingPathComponent("moved.7z")
         let options = SZUpdateOptions(archivePath: archive)
         options.formatName = "7z"
         options.excludeMacMetadata = true
         options.deleteAfterCompressing = true
-        _ = try onWorker {
-            try SZUpdater.update(with: options, pathSpecs: ["A", "B", "C"].map { SZPathSpec.literal(src + "/" + $0) },
+        let result = try onWorker {
+            try SZUpdater.update(with: options, pathSpecs: ["A", "B", "C", "D", "E/"].map { SZPathSpec.literal(src + "/" + $0) },
                                  progress: nil)
         }
-        XCTAssertEqual(try storedPaths(archive), ["A", "A/a.txt", "A/sub", "A/sub/b.txt", "B", "B/b.txt", "C", "C/c.txt"])
-        XCTAssertFalse(fm.fileExists(atPath: src + "/A"), "emptied: gone with its .DS_Store and ._a.txt")
+        XCTAssertEqual(try storedPaths(archive).filter { !$0.hasPrefix("E") && !$0.hasPrefix("t") },
+                       ["A", "A/a.txt", "A/sub", "A/sub/b.txt", "B", "B/b.txt", "C", "C/c.txt", "D"])
         // (Checked one by one: FileManager's enumerator does not list a `._X` without its `X`.)
         func there(_ path: String) -> Bool { fm.fileExists(atPath: src + "/" + path) }
-        XCTAssertTrue(there("B/.DS_Store") && there("B/._gone"), "a ._X without its X keeps its folder")
+        XCTAssertFalse(there("A"), "emptied: gone with its lone .DS_Store")
+        XCTAssertTrue(result.deletedPaths.contains(src + "/A/.DS_Store"), "\(result.deletedPaths)")
+        XCTAssertTrue(result.deletedPaths.contains(src + "/A/sub/.DS_Store"))
+        XCTAssertTrue(there("B/._b.txt") && there("B/.DS_Store"), "a ._X is never deleted, nor its folder")
         XCTAssertFalse(there("B/b.txt"))
         XCTAssertTrue(there("C/__MACOSX/C/._c.txt"), "a __MACOSX folder stays")
-        XCTAssertFalse(there("C/c.txt"))
+        XCTAssertTrue(there("D/._Sub/d.txt") && there("D/.DS_Store"), "a ._ folder keeps D")
+        XCTAssertTrue(there("Target/.DS_Store"), "a symlinked folder's target is not cleaned")
     }
 
     /// A wildcard item does not take a pick away: `7zG a arc.7z *.txt ._notes` stores the picked

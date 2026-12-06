@@ -199,7 +199,7 @@ typedef NS_ENUM(NSInteger, SZWildcardMarkMode) {
 /// "Leave out Mac files when compressing" (Options > Settings, the Add to Archive dialog's
 /// "Exclude Mac resource forks"): `__MACOSX`, `._*` and `.DS_Store` inside the items named in
 /// the path specs are not added; an item named itself always is; with `deleteAfterCompressing`
-/// the source folders it empties go away (MacMetadataFiles.cpp).
+/// a source folder left holding only its `.DS_Store` goes away too (MacMetadataFiles.cpp).
 @property (nonatomic) BOOL excludeMacMetadata;
 
 /// Where the temporary archive is built. nil = the work-directory policy from the settings
