@@ -730,6 +730,62 @@ final class WindowModalProgressTests: AppHostTestCase {
                           "...right then, not when the watchdog aborted its session")
         XCTAssertNil(NSApp.modalWindow)
     }
+
+    /// A run inside a dialog pins its window while that dialog is modal. Once the follow-up has
+    /// closed the dialog -- the window object still alive -- the pin goes (it used to wait for that
+    /// very window to be modal again, for ever). And no pin outlives `unpinDeadline`.
+    func testThePinEndsAfterTheFollowUpClosedItsDialog() throws {
+        let a = makeWindow()
+        let b = makeWindow()
+        ActiveContext.register(a)
+        let dialog = dummyDialog("Follow-up", parent: a.window)
+
+        var ran = false
+        let inDialog = Timer(timeInterval: 0.05, repeats: true) { timer in
+            guard NSApp.modalWindow === dialog else { return }
+            timer.invalidate()
+            var options = OperationRunner.Options(title: "Inside")
+            options.waitMode = false
+            options.parentWindow = a.window
+            OperationRunner.run(options) { _ -> Int in
+                DispatchQueue.main.sync { ActiveContext.register(b) }
+                return 0
+            }
+            ran = true
+            NSApp.stopModal()                               // the follow-up closes its dialog
+        }
+        RunLoop.main.add(inDialog, forMode: .common)
+        defer { inDialog.invalidate() }
+        DialogKit.runModal(for: dialog)
+        dialog.orderOut(nil)
+        XCTAssertTrue(ran)
+        XCTAssertTrue(wait(for: "unpinned", timeout: 3) { ActiveContext.current()?.window === b.window },
+                      "the pin ends once the dialog is gone, though the window object lives on")
+        withExtendedLifetime(dialog) {}
+
+        // The deadline: a dialog the follow-up keeps open does not keep the pin for ever.
+        let savedDeadline = OperationRunner.unpinDeadline
+        OperationRunner.unpinDeadline = 0.3
+        defer { OperationRunner.unpinDeadline = savedDeadline }
+        ActiveContext.register(a)
+        var options = OperationRunner.Options(title: "Second")
+        options.waitMode = false
+        options.parentWindow = a.window
+        OperationRunner.run(options) { _ -> Int in
+            DispatchQueue.main.sync { ActiveContext.register(b) }
+            return 0
+        }
+        let box = dummyDialog("Long", parent: a.window)
+        var duringBox: NSWindow?
+        let inBox = Timer(timeInterval: 1, repeats: false) { _ in
+            duringBox = ActiveContext.current()?.window
+            NSApp.stopModal()
+        }
+        RunLoop.main.add(inBox, forMode: .common)
+        DialogKit.runModal(for: box)
+        box.orderOut(nil)
+        XCTAssertTrue(duringBox === b.window, "past the deadline the pin is gone")
+    }
 }
 
 /// Just enough of a drag for the drop handlers: a pasteboard, nothing else.
