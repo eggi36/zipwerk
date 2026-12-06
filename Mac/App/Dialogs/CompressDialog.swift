@@ -424,7 +424,7 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
 
         encryptionGroupViews = [enterLabel, password1Field, password1Plain, password2Label,
                                 password2Field, showPasswordBox, encryptionMethodCombo]
-        updateConfirmTitle()
+        updateConfirmTitle(waitBriefly: true)
         DialogKit.install(content, in: window, parent: input.parentWindow, minimumWidth: 560)
         window.initialFirstResponder = archiveCombo
     }
@@ -812,42 +812,57 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
 
     /// IDOK 1 named after what it does (HIG): Create for a new archive, Add when the name is an
     /// archive that is there already (UpdateCallback adds to it; Windows says OK for both).
-    /// A folder of that name is not an archive to add to. A path on the startup volume is looked
-    /// up at once (no flicker from Create to Add); one under /Volumes, /net or /Network off the main
-    /// thread, one lookup at a time (a hung network volume must neither stall typing nor pile up
-    /// blocked threads): a change while one runs is looked up when it returns.
-    private func updateConfirmTitle() {
+    /// A folder of that name is not an archive to add to. The lookup runs off the main thread
+    /// (any path can lead to a hung network volume, through a symlink or a mount anywhere), at
+    /// most `maxConfirmLookups` at a time, so a hung volume neither stalls typing nor piles up
+    /// blocked threads nor holds up the lookup of a healthy path; the newest result wins. When
+    /// the dialog is built it waits up to 0.1 s for the answer, so the button does not open as
+    /// Create and then turn into Add.
+    private func updateConfirmTitle(waitBriefly: Bool = false) {
         guard confirmButton != nil else { return }
+        confirmTitleGeneration &+= 1
+        let generation = confirmTitleGeneration
         guard let path = finalArchivePath() else { return setConfirmTitle(exists: false) }
-        if !Self.mayBeRemote(path) { return setConfirmTitle(exists: Self.isArchiveFile(path)) }
-        guard !confirmLookupRunning else { confirmLookupPending = true; return }
-        confirmLookupRunning = true
+        guard confirmLookups < Self.maxConfirmLookups else { confirmLookupPending = true; return }
+        confirmLookups += 1
+        let answer = ConfirmLookupAnswer()
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let exists = Self.isArchiveFile(path)
+            answer.set(exists)
             DispatchQueue.main.async {
                 guard let self else { return }
-                self.confirmLookupRunning = false
-                if self.confirmLookupPending || self.finalArchivePath() != path {
+                self.confirmLookups -= 1
+                if self.confirmTitleGeneration == generation { self.setConfirmTitle(exists: exists) }
+                if self.confirmLookupPending {
                     self.confirmLookupPending = false
                     self.updateConfirmTitle()
-                } else {
-                    self.setConfirmTitle(exists: exists)
                 }
             }
         }
+        if waitBriefly, answer.wait(seconds: 0.1), let exists = answer.value { setConfirmTitle(exists: exists) }
     }
 
-    private var confirmLookupRunning = false
+    private static let maxConfirmLookups = 4
+    private var confirmTitleGeneration = 0
+    private var confirmLookups = 0
     private var confirmLookupPending = false
+
+    /// One lookup's answer, handed from the worker to a main thread that waits briefly for it.
+    private final class ConfirmLookupAnswer: @unchecked Sendable {
+        private let lock = NSLock()
+        private let done = DispatchSemaphore(value: 0)
+        private var stored: Bool?
+        func set(_ value: Bool) {
+            lock.lock(); stored = value; lock.unlock()
+            done.signal()
+        }
+        func wait(seconds: Double) -> Bool { done.wait(timeout: .now() + seconds) == .success }
+        var value: Bool? { lock.lock(); defer { lock.unlock() }; return stored }
+    }
 
     private static func isArchiveFile(_ path: String) -> Bool {
         var isDirectory: ObjCBool = false
         return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && !isDirectory.boolValue
-    }
-
-    /// A path whose lookup may wait on a network or removable volume.
-    static func mayBeRemote(_ path: String) -> Bool {
-        path.hasPrefix("/Volumes/") || path.hasPrefix("/net/") || path.hasPrefix("/Network/")
     }
 
     private func setConfirmTitle(exists: Bool) {
