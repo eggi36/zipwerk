@@ -157,6 +157,9 @@ extension PanelViewController {
     /// The row a drop would go into (-1 = the panel's folder) and the effect. `proposedRow` is the
     /// row under the cursor, or -1 when the cursor is between rows / over the background.
     func validateListDrop(info: NSDraggingInfo, proposedRow: Int) -> (row: Int, effect: NSDragOperation) {
+        // A window a running operation blocks takes no drop: it would start a second operation in
+        // it (OperationRunner.isBlocked; the window-modal loop filters events, not drags).
+        guard !OperationRunner.isBlocked(view.window) else { return (-1, []) }
         guard let snap = snapshot, snap.supportsOperations, !snap.chainIsReadOnly else { return (-1, []) }
         let targetRow = dropTargetRow(proposedRow)
         if targetRow < 0, let session = PanelDragDrop.current, session.panel === self { return (-1, []) }
@@ -165,6 +168,7 @@ extension PanelViewController {
 
     /// CDropTarget::Drop for a drop on the list.
     func acceptListDrop(info: NSDraggingInfo, proposedRow: Int) -> Bool {
+        guard !OperationRunner.isBlocked(view.window) else { return false }   // see validateListDrop
         let targetRow = dropTargetRow(proposedRow)
         let target = dropTargetPath(row: targetRow)
         let effect = dropEffect(info: info, targetPath: target)

@@ -716,10 +716,17 @@ final class MainWindowContentView: NSView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { .copy }
+    /// A window a running operation blocks takes no drop: it would start a second operation in it
+    /// (OperationRunner.isBlocked; the window-modal loop only filters events, not drags).
+    private var acceptsDrops: Bool { !OperationRunner.isBlocked(window) }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { acceptsDrops ? .copy : [] }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { acceptsDrops ? .copy : [] }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        controller?.focusedPanel.compressDroppedFiles(info: sender) ?? false
+        guard acceptsDrops else { return false }
+        return controller?.focusedPanel.compressDroppedFiles(info: sender) ?? false
     }
 }
 

@@ -251,4 +251,83 @@ final class WindowModalProgressTests: AppHostTestCase {
         if case .success = resultC {} else { XCTFail("C: \(String(describing: resultC))") }
         XCTAssertTrue(a.windowShouldClose(windowA))
     }
+
+    // MARK: - drops (review finding 2)
+
+    /// A window an operation blocks takes no drop -- not on its list, not on its background --
+    /// while another window still does. A drop would have started a second operation in it.
+    func testABlockedWindowTakesNoDrop() throws {
+        let a = makeWindow()
+        let b = makeWindow()
+        let windowA = try XCTUnwrap(a.window)
+        let folder = try scratchFolder()
+        let panelA = a.focusedPanel
+        let panelB = b.focusedPanel
+        bind(panelA, to: folder)
+        bind(panelB, to: folder)
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("sz-wm-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.clearContents()
+        pasteboard.writeObjects([NSURL(fileURLWithPath: NSHomeDirectory() + "/sz-not-there.txt")])
+        let info = StubDraggingInfo(pasteboard: pasteboard)
+        let background = try XCTUnwrap(windowA.contentView as? MainWindowContentView)
+
+        XCTAssertNotEqual(panelA.validateListDrop(info: info, proposedRow: -1).effect, [],
+                          "the stub is a valid drop while nothing runs")
+
+        var checked = false
+        var listEffect: NSDragOperation = .copy, listAccepted = true
+        var backgroundEffect: NSDragOperation = .copy, backgroundAccepted = true
+        var otherEffect: NSDragOperation = []
+        let probe = Timer(timeInterval: 0.05, repeats: true) { timer in
+            guard OperationRunner.isBlocked(windowA), !checked else { return }
+            checked = true
+            timer.invalidate()
+            listEffect = panelA.validateListDrop(info: info, proposedRow: -1).effect
+            listAccepted = panelA.acceptListDrop(info: info, proposedRow: -1)
+            backgroundEffect = background.draggingEntered(info)
+            backgroundAccepted = background.performDragOperation(info)
+            otherEffect = panelB.validateListDrop(info: info, proposedRow: -1).effect
+            OperationRunner.cancelActiveOperations()
+        }
+        RunLoop.main.add(probe, forMode: .common)
+        defer { probe.invalidate() }
+
+        var options = OperationRunner.Options(title: "A")
+        options.waitMode = false
+        let gate = DispatchSemaphore(value: 0)
+        _ = panelA.runFolderOperation(options) { _, runner -> Bool in
+            try Self.hold(gate, runner)
+            return true
+        }
+        XCTAssertTrue(checked)
+        XCTAssertEqual(listEffect, [], "the list refuses the drop")
+        XCTAssertFalse(listAccepted)
+        XCTAssertEqual(backgroundEffect, [], "the background refuses the drop")
+        XCTAssertFalse(backgroundAccepted)
+        XCTAssertNotEqual(otherEffect, [], "the other window still takes it")
+    }
+}
+
+/// Just enough of a drag for the drop handlers: a pasteboard, nothing else.
+private final class StubDraggingInfo: NSObject, NSDraggingInfo {
+    let draggingPasteboard: NSPasteboard
+    init(pasteboard: NSPasteboard) { draggingPasteboard = pasteboard }
+    var draggingDestinationWindow: NSWindow? { nil }
+    var draggingSourceOperationMask: NSDragOperation { .every }
+    var draggingLocation: NSPoint { .zero }
+    var draggedImageLocation: NSPoint { .zero }
+    var draggedImage: NSImage? { nil }
+    var draggingSource: Any? { nil }
+    var draggingSequenceNumber: Int { 1 }
+    func slideDraggedImage(to screenPoint: NSPoint) {}
+    var draggingFormation: NSDraggingFormation = .default
+    var animatesToDestination = false
+    var numberOfValidItemsForDrop = 1
+    func enumerateDraggingItems(options enumOpts: NSDraggingItemEnumerationOptions = [], for view: NSView?,
+                                classes classArray: [AnyClass],
+                                searchOptions: [NSPasteboard.ReadingOptionKey: Any] = [:],
+                                using block: (NSDraggingItem, Int, UnsafeMutablePointer<ObjCBool>) -> Void) {}
+    var springLoadingHighlight: NSSpringLoadingHighlight { .none }
+    func resetSpringLoading() {}
 }
