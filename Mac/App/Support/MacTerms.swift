@@ -11,6 +11,7 @@ import SevenZipKit
 enum MacTerm: String {
     case settings, newTab, newFolder, newFile, getInfo, moveToTrash, deleteImmediately, closeWindow
     case go, enclosingFolder, sortBy, customizeToolbar, showToolbar, showPathBar, hidePathBar, help
+    case details
 
     private var table: [String: String] {
         switch self {
@@ -30,6 +31,8 @@ enum MacTerm: String {
         case .showPathBar: return ["en": "Show Path Bar", "de": "Pfadleiste einblenden"]
         case .hidePathBar: return ["en": "Hide Path Bar", "de": "Pfadleiste ausblenden"]
         case .help: return ["en": "\(SevenZipBundle.productName) Help", "de": "\(SevenZipBundle.productName)-Hilfe"]
+        // The progress window's disclosure for the Windows values (01b §4.17)
+        case .details: return ["en": "Details", "de": "Details"]
         }
     }
 

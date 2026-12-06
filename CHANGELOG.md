@@ -9,6 +9,9 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
 ### Changed
 
+- The progress window is compact: what is being done, the file, the bar, "done / total · remaining
+  time" and Pause / Cancel. Elapsed time, speed, files, sizes, ratio, errors and Background are
+  under "Details", which stays open once opened.
 - A disc image's only data track is named after the image: opening `Game.cue` lists `Game.iso`
   (and a Video CD's folder `Game/`) instead of `Track01.iso`. Audio tracks stay `TrackNN.wav`;
   a disc with several data tracks keeps the `TrackNN` names.
