@@ -190,6 +190,7 @@ enum ItemOpenCommands {
         defer { parking.release() }
         let result = OperationRunner.run(runnerOptions) { runner -> SZTempFile in
             parking.waitUntilParked()
+            defer { parking.release() }       // the work is over: the queues are free
             defer { PanelViewController.rememberPassword(of: runner, in: folder) }
             let levels = folder.arcProps?.levelCount ?? 1
             return try SZTempOpen.extractItem(at: index, of: folder, archiveFilePath: archivePath,

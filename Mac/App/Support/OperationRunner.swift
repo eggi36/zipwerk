@@ -70,6 +70,9 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     private var isModal = false
     /// The window-modal loop and the file-manager window it blocks, while one runs.
     private var windowModal: (session: WindowModalSession, owner: NSWindow)?
+    /// The window this operation blocks, from the start of its loop until `execute` returns --
+    /// which can be after the loop was stopped (see `endWindowModal`).
+    private var blockedOwner: NSWindow?
 
     /// Password the user typed, kept so the caller can remember it (CFolderLink::Password).
     private(set) var password: String?
@@ -182,10 +185,16 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
                 // file-manager windows stay usable.
                 let session = WindowModalSession()
                 windowModal = (session, owner)
+                blockedOwner = owner
                 Self.blockedWindows.append(owner)
                 DialogKit.runModal(for: progressDialog.window, session: session,
                                    isBlocked: Self.isBlocked, onBlockedClick: Self.bringProgressForward)
                 endWindowModal()
+                // Only now, with the loop really returned: see `endWindowModal`.
+                if let index = Self.blockedWindows.firstIndex(where: { $0 === owner }) {
+                    Self.blockedWindows.remove(at: index)
+                }
+                blockedOwner = nil
             } else {
                 DialogKit.runModal(for: progressDialog.window)
             }
@@ -305,16 +314,20 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
         }
     }
 
-    /// Stops the window-modal loop and gives the window back right away: an operation started in
-    /// another window while this one ran nests inside this loop, and this window must not stay
-    /// blocked (with a finished progress window on screen) until that one ends.
+    /// Stops the window-modal loop and takes the finished progress window off the screen.
+    ///
+    /// The window stays blocked until the loop has really returned (`execute`). An operation
+    /// started in another window while this one ran nests inside this loop, so when this one ends
+    /// first its caller -- and whatever it holds: the panel queue of an archive open or a nested
+    /// write-back, the follow-up refresh -- resumes only after that one has ended. Giving the
+    /// window back earlier let the user start a second operation in it that parked behind the
+    /// first one's queue for good, or close it into a `queue.sync` on that queue (a deadlock). A
+    /// click on the window meanwhile brings forward the operation it is waiting for
+    /// (`bringProgressForward`).
     private func endWindowModal() {
-        guard let (session, owner) = windowModal else { return }
+        guard let (session, _) = windowModal else { return }
         windowModal = nil
         session.stop()
-        if let index = Self.blockedWindows.firstIndex(where: { $0 === owner }) {
-            Self.blockedWindows.remove(at: index)
-        }
         dialog?.window.orderOut(nil)
         dialog?.restoreMainWindowTitle()
     }
@@ -334,10 +347,14 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     /// True while any window is blocked by an operation (the app does not quit then).
     static var blocksAnyWindow: Bool { !blockedWindows.isEmpty }
 
-    /// Brings forward the progress window of the operation that blocks `window`.
+    /// Brings forward the progress window of the operation that blocks `window`; when that one is
+    /// done and only waits for an operation started after it (nested in its loop, see
+    /// `endWindowModal`), the progress window of that one.
     static func bringProgressForward(of window: NSWindow) {
-        guard let runner = liveRunners.last(where: { $0.windowModal?.owner === window }) else { return }
-        runner.dialog?.window.makeKeyAndOrderFront(nil)
+        guard liveRunners.contains(where: { $0.blockedOwner === window }) else { return }
+        let showing = liveRunners.filter { $0.dialog?.window.isVisible == true }
+        let progress = showing.last(where: { $0.blockedOwner === window }) ?? showing.last
+        progress?.dialog?.window.makeKeyAndOrderFront(nil)
     }
 
     /// The window the progress dialog blocks instead of the whole app: the file-manager window

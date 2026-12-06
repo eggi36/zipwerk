@@ -198,6 +198,7 @@ enum CompressCommands {
         if internalPath.isEmpty {
             outcome = OperationRunner.run(options) { runner in
                 parking.waitUntilParked()
+                defer { parking.release() }       // the work is over: the queues are free
                 _ = try SZUpdater.addPaths(paths, toArchiveAt: archivePath, options: nil,
                                            progress: runner)
             }
@@ -206,6 +207,7 @@ enum CompressCommands {
             let groups = Dictionary(grouping: paths) { ($0 as NSString).deletingLastPathComponent }
             outcome = OperationRunner.run(options) { runner in
                 parking.waitUntilParked()
+                defer { parking.release() }       // the work is over: the queues are free
                 for (directory, members) in groups {
                     try folder.copyItems(named: members.map { ($0 as NSString).lastPathComponent },
                                          fromFolderPath: directory, moveMode: false, progress: runner)

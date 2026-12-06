@@ -435,9 +435,8 @@ extension DialogKit {
     ///
     /// The loop stays synchronous, so an operation started in a second window while the first is
     /// running nests inside the first one's loop: the first operation's caller resumes only once
-    /// the second one has ended. Its progress window and its lock go away as soon as it finishes
-    /// (`OperationRunner`), so only the work after it (the panel refresh, a final message box)
-    /// waits.
+    /// the second one has ended. Its progress window goes away as soon as it finishes, but its
+    /// window stays blocked until its caller has resumed (`OperationRunner.endWindowModal`).
     static func runModal(for window: NSWindow, session: WindowModalSession,
                          isBlocked: (NSWindow) -> Bool, onBlockedClick: (NSWindow) -> Void) {
         GMode.prepareModal(window)

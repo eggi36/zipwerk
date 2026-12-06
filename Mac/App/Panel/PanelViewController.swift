@@ -55,7 +55,9 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         set { archiveLevel.current?.password = newValue }
     }
     /// Set while an operation owns the folder on another thread (CDisableTimerProcessing).
-    private(set) var isOperating = false
+    var isOperating: Bool { operationDepth > 0 }
+    /// How many parks (`FolderParking`) hold this panel right now. Main thread only.
+    fileprivate(set) var operationDepth = 0
     /// > 0 while this panel's queue is blocked waiting for a block it put on the main thread (the
     /// archive open's progress, a nested write-back): the queue cannot run a park block then, and
     /// does not need to, because it is not touching the folder. `parkPanels(showing:)` skips it.
@@ -468,28 +470,30 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
 
     /// Runs `work` under the shared operation runner while the panel queue is parked, so the
     /// folder is touched by exactly one thread (opsinfra api §1, §4 ownership rule).
+    ///
+    /// The queue goes back to the panel as soon as `work` has returned, on the worker thread, not
+    /// when `OperationRunner.run` returns: an operation started in another window while this one
+    /// ran nests inside this one's modal loop, so this call returns only after that one has ended,
+    /// and the panel (its timer refresh, a command scope parking it) must not wait that long.
     @discardableResult
     func runFolderOperation<T>(_ options: OperationRunner.Options,
                                work: @escaping (SZFolder, OperationRunner) throws -> T) -> Result<T, Error>? {
         cancelRenameEditing()                               // recheck2: no edit outlives the change
+        // A window an operation blocks takes none (OperationRunner.isBlocked): its menus, toolbar,
+        // keys and drops are refused already; this is the backstop for any other way in.
+        guard !OperationRunner.isBlocked(view.window) else { NSSound.beep(); return nil }
         guard let folder else { return nil }
         // The park block only *enqueues* behind whatever the panel queue is already running, so
         // the worker waits until it is actually parked before it touches the folder.
-        let parked = DispatchSemaphore(value: 0)
-        let release = DispatchSemaphore(value: 0)
-        queue.async {                                       // CDisableTimerProcessing equivalent
-            parked.signal()
-            release.wait()
-        }
-        isOperating = true
+        let parking = FolderParking(panels: [self])         // CDisableTimerProcessing equivalent
         var opts = options
         if opts.parentWindow == nil { opts.parentWindow = view.window }
         let result = OperationRunner.run(opts) { runner in
-            parked.wait()
+            defer { parking.release() }                     // the work is over: the queue is free
+            try parking.waitUntilParked(cancellingWith: runner)
             return try work(folder, runner)
         }
-        isOperating = false
-        release.signal()
+        parking.release()                                   // no-op: the worker released it
         return result
     }
 
@@ -497,17 +501,21 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
 
     static let parkTimeout: TimeInterval = 2
 
-    /// What `parkPanels(showing:)` hands back: the worker waits for the park, the main thread
-    /// releases it once `OperationRunner.run` has returned.
+    /// A set of parked panel queues: the worker waits for the park, and releases it as soon as its
+    /// work has returned (`release()`, any thread, once); the main thread calls `release()` again
+    /// after `OperationRunner.run` as a fallback, which then does nothing.
     final class FolderParking {
         fileprivate let panels: [PanelViewController]
         private let parked = DispatchSemaphore(value: 0)
         private let released = DispatchSemaphore(value: 0)
+        private let lock = NSLock()
+        private var isReleased = false
 
+        /// Main thread.
         fileprivate init(panels: [PanelViewController]) {
             self.panels = panels
             for panel in panels {
-                panel.isOperating = true                    // CDisableTimerProcessing
+                panel.operationDepth += 1                   // CDisableTimerProcessing
                 panel.queue.async { [parked, released] in
                     parked.signal()
                     released.wait()
@@ -528,10 +536,39 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
             }
         }
 
-        /// Main side, after the operation.
+        /// Worker side, for an operation on the panel's own folder (`runFolderOperation`): waits
+        /// until every queue is parked, however long that takes, but gives up with E_ABORT (silent,
+        /// 01 §8.7) when the user cancels meanwhile, so Cancel always ends the operation.
+        func waitUntilParked(cancellingWith runner: OperationRunner) throws {
+            for _ in panels {
+                while parked.wait(timeout: .now() + 0.1) == .timedOut {
+                    if runner.progressCheckBreak() {
+                        throw NSError(domain: SZErrorDomain, code: SZError.Code.cancelled.rawValue)
+                    }
+                }
+            }
+        }
+
+        /// Gives the queues back. Any thread; only the first call does anything. From the worker,
+        /// the panels' timer refresh is switched back on through the main run loop.
         func release() {
-            for panel in panels { panel.isOperating = false }
+            lock.lock()
+            let first = !isReleased
+            isReleased = true
+            lock.unlock()
+            guard first else { return }
             for _ in panels { released.signal() }
+            let panels = self.panels
+            let reenable = { for panel in panels { panel.operationDepth -= 1 } }
+            if Thread.isMainThread {
+                reenable()
+            } else {
+                // Not `DispatchQueue.main.async`: a modal loop entered from inside a main-queue
+                // block does not deliver another one (see `OperationRunner.onMain`).
+                let mainLoop = CFRunLoopGetMain()
+                CFRunLoopPerformBlock(mainLoop, CFRunLoopMode.commonModes.rawValue, reenable)
+                CFRunLoopWakeUp(mainLoop)
+            }
         }
     }
 

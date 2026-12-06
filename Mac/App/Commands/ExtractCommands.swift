@@ -229,6 +229,7 @@ enum ExtractCommands {
         let parking = PanelViewController.parkPanels(showing: folder)
         OperationRunner.run(runnerOptions) { runner -> SZOperationSummary in
             parking.waitUntilParked()
+            defer { parking.release() }       // the work is over: the queues are free
             defer { PanelViewController.rememberPassword(of: runner, in: folder) }
             // CPanel::CopyTo with NeedRegistryZone (PanelCopy.cpp:188-198): the quarantine of
             // the archive is propagated per Options.WriteZoneIdExtract (01 §9 #23, opsgaps).
@@ -256,6 +257,7 @@ enum ExtractCommands {
         let parking = PanelViewController.parkPanels(showing: folder)
         let result = OperationRunner.run(runnerOptions) { runner -> SZOperationSummary in
             parking.waitUntilParked()
+            defer { parking.release() }       // the work is over: the queues are free
             defer { PanelViewController.rememberPassword(of: runner, in: folder) }
             return try folder.extractItems(at: indices, toPath: TestSupport.temporaryDirectory,
                                            pathMode: .curPaths, overwriteMode: .skip,

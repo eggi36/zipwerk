@@ -125,4 +125,130 @@ final class WindowModalProgressTests: AppHostTestCase {
         wait(for: [unpinned], timeout: 2)
         XCTAssertTrue(ActiveContext.current()?.window === b.window, "afterwards: the active window again")
     }
+
+    // MARK: - nested operations (review finding 1)
+
+    private func scratchFolder() throws -> String {
+        let dir = (NSTemporaryDirectory() as NSString).appendingPathComponent("sz-wm-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: URL(fileURLWithPath: dir + "/file.txt"))
+        addTeardownBlock { try? FileManager.default.removeItem(atPath: dir) }
+        return dir
+    }
+
+    private func bind(_ panel: PanelViewController, to path: String) {
+        var bound = false
+        panel.navigate(to: path) { _ in bound = true }
+        XCTAssertTrue(wait(for: "the folder") { bound && panel.snapshot != nil })
+    }
+
+    /// Waits on `gate` like a long operation, giving up with E_ABORT on Cancel.
+    private static func hold(_ gate: DispatchSemaphore, _ runner: OperationRunner) throws {
+        while gate.wait(timeout: .now() + 0.05) == .timedOut {
+            if runner.progressCheckBreak() {
+                throw NSError(domain: SZErrorDomain, code: SZError.Code.cancelled.rawValue)
+            }
+        }
+    }
+
+    /// Operation A runs in window A; operation B starts in window B (its loop nests inside A's).
+    /// A finishes first. A's caller can only resume once B has ended, so window A stays blocked
+    /// until then -- no second operation can park behind A, and the window does not close into a
+    /// `queue.sync` -- while A's panel queue is free at once. After B both return, and window A
+    /// runs a new operation normally. Before the fix window A was given back at once, and an
+    /// operation started in it waited for ever behind A's parked queue.
+    func testANestedOperationThatEndsFirstKeepsItsWindowUntilItReturns() throws {
+        let a = makeWindow()
+        let b = makeWindow()
+        let windowA = try XCTUnwrap(a.window)
+        let windowB = try XCTUnwrap(b.window)
+        let folder = try scratchFolder()
+        let panelA = a.focusedPanel
+        let panelB = b.focusedPanel
+        bind(panelA, to: folder)
+        bind(panelB, to: folder)
+
+        let gateA = DispatchSemaphore(value: 0)
+        let gateB = DispatchSemaphore(value: 0)
+        var started = false, aWorkDone = false, checked = false
+        var stillBlocked = false, closes = true, menuEnabled = true, queueFree = false
+        var secondRefused = false, bBlocked = false, aOperatingAfterWork = true
+        var resultB: Result<Bool, Error>?
+
+        // A watchdog so that a regression fails the test instead of hanging it.
+        let watchdog = Timer(timeInterval: 30, repeats: false) { _ in
+            OperationRunner.cancelActiveOperations()
+            gateA.signal(); gateB.signal()
+        }
+        RunLoop.main.add(watchdog, forMode: .common)
+        defer { watchdog.invalidate() }
+
+        let inB = Timer(timeInterval: 0.05, repeats: true) { timer in
+            guard started, OperationRunner.isBlocked(windowB) else { return }
+            if !aWorkDone {
+                aWorkDone = true
+                gateA.signal()                                  // A's work ends while B runs
+                return
+            }
+            // Wait until A's worker has handed its queue back (through the main run loop).
+            guard !panelA.isOperating, !checked else { return }
+            checked = true
+            timer.invalidate()
+            aOperatingAfterWork = panelA.isOperating
+            stillBlocked = OperationRunner.isBlocked(windowA)
+            bBlocked = OperationRunner.isBlocked(windowB)
+            closes = a.windowShouldClose(windowA)
+            let item = NSMenuItem(title: "Copy To", action: #selector(MenuActions.fileCopyTo(_:)),
+                                  keyEquivalent: "")
+            menuEnabled = a.validateMenuItem(item)
+            let probe = DispatchSemaphore(value: 0)
+            panelA.queue.async { probe.signal() }
+            queueFree = probe.wait(timeout: .now() + 2) == .success
+            var options = OperationRunner.Options(title: "Second")
+            options.waitMode = false
+            secondRefused = panelA.runFolderOperation(options) { _, _ in true } == nil
+            gateB.signal()                                      // now B ends as well
+        }
+        let startB = Timer(timeInterval: 0.05, repeats: true) { timer in
+            guard OperationRunner.isBlocked(windowA), !started else { return }
+            started = true
+            timer.invalidate()
+            RunLoop.main.add(inB, forMode: .common)
+            var options = OperationRunner.Options(title: "B")
+            options.waitMode = false
+            resultB = panelB.runFolderOperation(options) { _, runner -> Bool in
+                try Self.hold(gateB, runner)
+                return true
+            }
+        }
+        RunLoop.main.add(startB, forMode: .common)
+        defer { startB.invalidate(); inB.invalidate() }
+
+        var options = OperationRunner.Options(title: "A")
+        options.waitMode = false
+        let resultA = panelA.runFolderOperation(options) { _, runner -> Bool in
+            try Self.hold(gateA, runner)
+            return true
+        }
+
+        XCTAssertTrue(checked, "the nested state was never reached")
+        if case .success = resultA {} else { XCTFail("A: \(String(describing: resultA))") }
+        if case .success = resultB {} else { XCTFail("B: \(String(describing: resultB))") }
+        XCTAssertTrue(bBlocked)
+        XCTAssertTrue(stillBlocked, "A's window stays blocked until A's caller has resumed")
+        XCTAssertFalse(closes, "...so it does not close")
+        XCTAssertFalse(menuEnabled, "...and takes no commands")
+        XCTAssertTrue(secondRefused, "...and no second operation")
+        XCTAssertFalse(aOperatingAfterWork, "the panel's timer refresh is back once A's work is done")
+        XCTAssertTrue(queueFree, "A's panel queue is free as soon as A's work is done")
+        XCTAssertFalse(OperationRunner.isBlocked(windowA))
+        XCTAssertFalse(OperationRunner.blocksAnyWindow)
+
+        // Window A works normally again.
+        var again = OperationRunner.Options(title: "C")
+        again.waitMode = false
+        let resultC = panelA.runFolderOperation(again) { _, _ -> Bool in true }
+        if case .success = resultC {} else { XCTFail("C: \(String(describing: resultC))") }
+        XCTAssertTrue(a.windowShouldClose(windowA))
+    }
 }

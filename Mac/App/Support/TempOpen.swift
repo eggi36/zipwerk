@@ -320,6 +320,7 @@ final class TempOpenSession: NSObject {
         let parking = PanelViewController.parkPanels(showing: folder)
         let result = OperationRunner.run(runnerOptions) { runner -> Void in
             parking.waitUntilParked()
+            defer { parking.release() }       // the work is over: the queues are free
             try SZTempOpen.updateItem(at: index, of: folder, fromFilePath: path, progress: runner)
         }
         parking.release()
