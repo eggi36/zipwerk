@@ -1180,6 +1180,52 @@ final class WindowModalProgressTests: AppHostTestCase {
         XCTAssertEqual(cannot().count, 2, "the end says where the edit is: \(seen())")
         XCTAssertTrue(cannot().last?.contains("readme.txt") ?? false)
     }
+
+    /// The editor quits while the save's question is up: no second question opens on top of the
+    /// first; the end of the session waits for the answer and asks then (review 5, finding 3).
+    func testAnEditorQuitDuringTheQuestionWaitsForIt() throws {
+        let b = makeWindow()
+        let folder = try scratchFolder()
+        let archive = folder + "/test.7z"
+        try FileManager.default.copyItem(atPath: TestPaths.fixtures + "/test.7z", toPath: archive)
+        let panel = b.focusedPanel
+        bind(panel, to: archive)
+        let session = try editedSession(in: panel, archive: archive, window: b.window)
+
+        var questions = 0
+        var mostBoxesAtOnce = 0
+        var quitSent = false
+        var quitDone = false
+        weak var lastAnswered: WinMessageBoxWindow?
+        let answerer = Timer(timeInterval: 0.05, repeats: true) { _ in
+            let boxes = NSApp.windows.filter { $0 is WinMessageBoxWindow && $0.isVisible }
+            mostBoxesAtOnce = max(mostBoxesAtOnce, boxes.count)
+            guard let box = NSApp.modalWindow as? WinMessageBoxWindow, box.isVisible,
+                  box !== lastAnswered else { return }
+            if !quitSent {
+                // The editor quits now, from another run-loop source, while the question is up.
+                quitSent = true
+                let quit = Timer(timeInterval: 0.05, repeats: false) { _ in
+                    session.offerUpdate(finishAfterwards: true)  // what the quit observer does
+                    quitDone = true
+                }
+                for mode: RunLoop.Mode in [.modalPanel, .default] { RunLoop.main.add(quit, forMode: mode) }
+                return
+            }
+            guard quitDone else { return }
+            lastAnswered = box
+            if box.message.contains("was modified") { questions += 1 }
+            box.answer(box.boxButtons.escapeResult ?? .ok)      // Cancel: not Yes
+        }
+        for mode: RunLoop.Mode in [.modalPanel, .default, .common] { RunLoop.main.add(answerer, forMode: mode) }
+        defer { answerer.invalidate() }
+
+        session.offerUpdate(finishAfterwards: false)            // a save: the question
+        XCTAssertEqual(mostBoxesAtOnce, 1, "never a box on top of the question")
+        XCTAssertEqual(questions, 2, "the save's question, then the quit's")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: session.tempFile.directoryPath),
+                       "a non-Yes answer to the quit's question ends the session, as in 7zFM")
+    }
 }
 
 /// Just enough of a drag for the drop handlers: a pasteboard, nothing else.

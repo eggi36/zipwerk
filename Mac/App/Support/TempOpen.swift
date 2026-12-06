@@ -242,6 +242,11 @@ final class TempOpenSession: NSObject {
     /// Set while the update waits for an operation that is using the archive (`offerLater`).
     private var retryTimer: Timer?
     private var retryFinishes = false
+    /// True while one of this session's boxes (question, progress, message) is up.
+    private var isAsking = false
+    /// An event that came while `isAsking`, handled when the box has closed.
+    private struct Deferred { var finishAfterwards: Bool; var atShutdown: Bool }
+    private var deferred: Deferred?
 
     init(tempFile: SZTempFile, folder: SZFolder, writeBack: WriteBack,
          displayPath: String, window: NSWindow?) {
@@ -302,12 +307,25 @@ final class TempOpenSession: NSObject {
     }
 
     private func applicationDidTerminate() {
+        sessionEnds(atShutdown: false)
+    }
+
+    /// The editor quit, the app quits, or the panel leaves the archive. While one of this
+    /// session's boxes is up the end waits for it (`isAsking`).
+    private func sessionEnds(atShutdown: Bool) {
         guard !finished else { return }
-        if tempFile.wasModified {
-            offerUpdate(finishAfterwards: true)
+        if isAsking {
+            deferEvent(finishAfterwards: true, atShutdown: atShutdown)
+        } else if tempFile.wasModified {
+            offerUpdate(finishAfterwards: true, atShutdown: atShutdown)
         } else {
             finish()
         }
+    }
+
+    private func deferEvent(finishAfterwards: Bool, atShutdown: Bool) {
+        deferred = Deferred(finishAfterwards: (deferred?.finishAfterwards ?? false) || finishAfterwards,
+                            atShutdown: (deferred?.atShutdown ?? false) || atShutdown)
     }
 
     /// IDS_WANT_UPDATE_MODIFIED_FILE 3009 -> CopyFromFile under the Progress dialog.
@@ -318,7 +336,30 @@ final class TempOpenSession: NSObject {
     /// is kept and the user is told where it is (`keepFileAndTell`). The same whenever the session
     /// ends (`finishAfterwards`) without the edit having gone in: a read-only archive, a failed
     /// or cancelled update.
+    ///
+    /// One box at a time: a save, an editor quit or a retry that arrives while this session's
+    /// question, progress window or message is up waits for it (`deferred`) instead of opening a
+    /// second one on top, and is handled once the first has been answered.
     func offerUpdate(finishAfterwards: Bool, atShutdown: Bool = false) {
+        guard !finished else { return }
+        if isAsking {
+            deferEvent(finishAfterwards: finishAfterwards, atShutdown: atShutdown)
+            return
+        }
+        isAsking = true
+        offerUpdateNow(finishAfterwards: finishAfterwards, atShutdown: atShutdown)
+        isAsking = false
+        guard let event = deferred else { return }
+        deferred = nil
+        guard !finished else { return }
+        if tempFile.wasModified {
+            offerUpdate(finishAfterwards: event.finishAfterwards, atShutdown: event.atShutdown)
+        } else if event.finishAfterwards {
+            finish()                                // the edit went in meanwhile
+        }
+    }
+
+    private func offerUpdateNow(finishAfterwards: Bool, atShutdown: Bool) {
         switch writeBack {
         case .offered:
             break
@@ -350,7 +391,9 @@ final class TempOpenSession: NSObject {
         let question = Lang.format(
             Lang.text(3009, "File '{0}' was modified.\nDo you want to update it in the archive?"),
             tempFile.itemName)
-        guard WinMessageBox.run(question, buttons: .yesNoCancel, icon: .question, owner: window) == .yes else {
+        let answer = WinMessageBox.run(question, buttons: .yesNoCancel, icon: .question, owner: window)
+        guard !finished else { return }
+        guard answer == .yes else {
             if finishAfterwards { finish() }
             return
         }
@@ -376,6 +419,7 @@ final class TempOpenSession: NSObject {
             try SZTempOpen.updateItem(at: index, of: folder, fromFilePath: path, progress: runner)
         }
         parking.release()
+        guard !finished else { return }
         switch result {
         case .success:
             tempFile.refreshRecordedAttributes()
@@ -450,10 +494,8 @@ final class TempOpenSession: NSObject {
     func finishAtShutdown() {
         if case .ignored = writeBack {
             finish()
-        } else if !finished, tempFile.wasModified {  // read-only too: the file is kept (offerUpdate)
-            offerUpdate(finishAfterwards: true, atShutdown: true)
         } else {
-            finish()
+            sessionEnds(atShutdown: true)           // read-only too: the file is kept (offerUpdate)
         }
     }
 
