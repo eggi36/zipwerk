@@ -850,6 +850,85 @@ final class WindowModalProgressTests: AppHostTestCase {
         XCTAssertNotNil(after, "and takes operations again")
         after?.release()
     }
+
+    /// A box of a *window-modal* operation C (its Cancel confirmation, say) does not freeze the
+    /// progress window of operation A in another window: only an app-modal operation's session
+    /// keeps A's progress window out (review 3, finding 6).
+    func testAWindowModalOperationsBoxDoesNotFreezeAnotherProgressWindow() throws {
+        let a = makeWindow()
+        let b = makeWindow()
+        let windowA = try XCTUnwrap(a.window)
+        let windowB = try XCTUnwrap(b.window)
+        let pause = Lang.text(446, "Pause")
+        let gateC = DispatchSemaphore(value: 0)
+        var progressA: DialogWindow?
+        var aWorks = false, boxShown = false, cWindowModal = false
+
+        func progressWindows() -> [DialogWindow] {
+            NSApp.windows.compactMap { $0 as? DialogWindow }
+                .filter { $0.isVisible && Self.button(titled: pause, in: $0.contentView) != nil }
+        }
+        let watchdog = Timer(timeInterval: 20, repeats: false) { _ in
+            gateC.signal()
+            OperationRunner.cancelActiveOperations()
+            NSApp.abortModal()
+        }
+        RunLoop.main.add(watchdog, forMode: .common)
+        defer { watchdog.invalidate() }
+
+        var box: NSWindow?
+        let inBox = Timer(timeInterval: 0.05, repeats: true) { timer in
+            guard let box, NSApp.modalWindow === box else { return }
+            timer.invalidate()
+            boxShown = true
+            aWorks = progressA?.worksWhenModal ?? false
+            NSApp.stopModal()
+        }
+        let inC = Timer(timeInterval: 0.05, repeats: true) { timer in
+            guard OperationRunner.isBlocked(windowB),
+                  let progressC = progressWindows().first(where: { $0 !== progressA }) else { return }
+            timer.invalidate()
+            cWindowModal = NSApp.modalWindow == nil
+            let confirm = self.dummyDialog("Are you sure?", parent: progressC)   // C's Cancel box
+            box = confirm
+            RunLoop.main.add(inBox, forMode: .common)
+            DialogKit.runModal(for: confirm)
+            confirm.orderOut(nil)
+            gateC.signal()
+        }
+        var started = false
+        let probe = Timer(timeInterval: 0.05, repeats: true) { timer in
+            guard OperationRunner.isBlocked(windowA), !started else { return }
+            progressA = progressWindows().first
+            guard progressA != nil else { return }
+            started = true
+            timer.invalidate()
+            RunLoop.main.add(inC, forMode: .common)
+            var options = OperationRunner.Options(title: "C")
+            options.waitMode = false
+            options.parentWindow = windowB
+            OperationRunner.run(options) { runner -> Bool in
+                try Self.hold(gateC, runner)
+                return true
+            }
+            OperationRunner.cancelActiveOperations()
+        }
+        RunLoop.main.add(probe, forMode: .common)
+        defer { [probe, inC, inBox].forEach { $0.invalidate() } }
+
+        var options = OperationRunner.Options(title: "A")
+        options.waitMode = false
+        options.parentWindow = windowA
+        let gateA = DispatchSemaphore(value: 0)
+        OperationRunner.run(options) { runner -> Bool in
+            try Self.hold(gateA, runner)
+            return true
+        }
+        XCTAssertTrue(started)
+        XCTAssertTrue(cWindowModal, "C runs window-modal")
+        XCTAssertTrue(boxShown)
+        XCTAssertTrue(aWorks, "A's progress window stays usable behind C's box")
+    }
 }
 
 /// Just enough of a drag for the drop handlers: a pasteboard, nothing else.

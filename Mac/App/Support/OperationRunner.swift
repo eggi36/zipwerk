@@ -398,10 +398,14 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     /// box (Cancel's "Are you sure"): the progress window waits behind those, as in 7zFM.
     private var worksWhenOtherWindowIsModal: Bool {
         guard windowModal != nil, questionDepth == 0, let progress = dialog?.window else { return false }
-        // Nor while another operation runs app-modal (7zG mode, a run inside a dialog): its
-        // session must end first, and a box opened from this window on top of it (Cancel's "Are
-        // you sure") would be in the way of that.
-        let progressWindows = Self.liveRunners.compactMap { $0.dialog?.window }
+        // Nor while another operation runs app-modal (7zG mode, a run inside a dialog) and its
+        // progress window or one of its boxes is the modal window: that session must end first,
+        // and a box opened from this window on top of it (Cancel's "Are you sure") would be in
+        // the way of that. A window-modal operation's own boxes do not count: its loop ends by
+        // its flag, not by `NSApp.stopModal()`, so this window stays usable behind them.
+        let progressWindows = Self.liveRunners
+            .filter { $0 !== self && $0.windowModal == nil && $0.isModal }
+            .compactMap { $0.dialog?.window }
         var candidate = NSApp.modalWindow
         var seen = 0
         while let window = candidate, seen < 16 {
