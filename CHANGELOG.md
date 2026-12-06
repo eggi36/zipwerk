@@ -41,6 +41,11 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 - The Extract dialog is laid out like a Mac dialog: labels on the left, the destination with a
   folder icon and "Choose…", the password without a box, a round help button, and the confirming
   button named "Extract". The path history and every option stay.
+- Add to Archive shows the basics (name, place, format, level, password, encrypt names, Mac
+  resource forks) and keeps method, dictionary, word size, solid block, threads, memory, volumes,
+  parameters, update and path mode, encryption method, SFX, shared and delete files and the
+  Options button under "More Options", which stays open once opened. The confirming button is
+  named "Create".
 - A disc image's only data track is named after the image: opening `Game.cue` lists `Game.iso`
   (and a Video CD's folder `Game/`) instead of `Track01.iso`. Audio tracks stay `TrackNN.wav`;
   a disc with several data tracks keeps the `TrackNN` names.
