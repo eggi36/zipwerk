@@ -7,7 +7,8 @@
 //   * copying out of an archive folder (F5, Extract inside an archive, a drop on a folder:
 //     copyItemsOut) honours "extracting", except for items picked on their own, a folder inside
 //     `__MACOSX`, and an archive-to-archive transfer;
-//   * a drag out keeps every row in the drag; only the Finder promise leaves the Mac files out;
+//   * a drag out keeps every row in the drag, and every promise is written: the Finder promise
+//     leaves out only the Mac files inside a promised item;
 //   * the rules of MacMetadataFiles themselves.
 
 import AppKit
@@ -274,24 +275,17 @@ final class MacFilesPanelTests: AppHostTestCase {
         let macosx = try rowIndex(panel, "__MACOSX")
 
         panel.setSelectedIndexes(IndexSet([foo, macosx]))
-        let macProvider = try XCTUnwrap(panel.dragPasteboardWriter(forRow: macosx) as? NSFilePromiseProvider)
-        XCTAssertEqual(Set((macProvider.userInfo as? [String: Any])?["dragNames"] as? [String] ?? []),
-                       ["Foo", "__MACOSX"])
+        XCTAssertNotNil(panel.dragPasteboardWriter(forRow: macosx) as? NSFilePromiseProvider)
         XCTAssertNotNil(panel.dragPasteboardWriter(forRow: foo) as? NSFilePromiseProvider)
 
+        // Every promise is kept: the promised `__MACOSX` is written whole, and inside Foo the Mac
+        // files are left out.
         let out = try scratch("promise")
-        XCTAssertTrue(panel.extractForPromise(engineIndex: panel.rows[foo].engineIndex, toDirectory: out,
-                                              dragNames: ["Foo", "__MACOSX"]))
-        XCTAssertTrue(panel.extractForPromise(engineIndex: panel.rows[macosx].engineIndex, toDirectory: out,
-                                              dragNames: ["Foo", "__MACOSX"]))
+        XCTAssertTrue(panel.extractForPromise(engineIndex: panel.rows[foo].engineIndex, toDirectory: out))
+        XCTAssertTrue(panel.extractForPromise(engineIndex: panel.rows[macosx].engineIndex, toDirectory: out))
         XCTAssertTrue(fm.fileExists(atPath: out + "/Foo/a.txt"))
         XCTAssertFalse(fm.fileExists(atPath: out + "/Foo/.DS_Store"))
-        XCTAssertFalse(fm.fileExists(atPath: out + "/__MACOSX"))
-
-        let alone = try scratch("alone")
-        XCTAssertTrue(panel.extractForPromise(engineIndex: panel.rows[macosx].engineIndex, toDirectory: alone,
-                                              dragNames: ["__MACOSX"]))
-        XCTAssertTrue(fm.fileExists(atPath: alone + "/__MACOSX/Foo/._a.txt"))
+        XCTAssertTrue(fm.fileExists(atPath: out + "/__MACOSX/Foo/._a.txt"))
     }
 
     // MARK: - the rules
