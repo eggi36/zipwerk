@@ -105,20 +105,34 @@ UInt32 MacCodePage_ForLanguage(const char *lang)
     return 936;
   }
   // Languages written in two scripts: the script subtag wins over the language's usual one.
-  if (strcmp(script, "latn") == 0 && (strcmp(primary, "sr") == 0 || strcmp(primary, "bs") == 0))
-    return 852;     // Serbian / Bosnian in Latin letters: Central European, like Croatian
-  if (strcmp(script, "cyrl") == 0 && (strcmp(primary, "az") == 0 || strcmp(primary, "bs") == 0))
-    return 866;     // Azerbaijani / Bosnian in Cyrillic
+  // Windows' LOCALE_IDEFAULTCODEPAGE: sr-Latn / bs-Latn 852, sr-Cyrl / bs-Cyrl 855 (the South
+  // Slavic Cyrillic OEM page), az-Cyrl / uz-Cyrl 866, az-Latn / uz-Latn 857.
+  if (strcmp(script, "latn") == 0)
+  {
+    if (strcmp(primary, "sr") == 0 || strcmp(primary, "bs") == 0)
+      return 852;
+    if (strcmp(primary, "az") == 0 || strcmp(primary, "uz") == 0)
+      return 857;
+  }
+  if (strcmp(script, "cyrl") == 0)
+  {
+    if (strcmp(primary, "sr") == 0 || strcmp(primary, "bs") == 0)
+      return 855;
+    if (strcmp(primary, "az") == 0 || strcmp(primary, "uz") == 0)
+      return 866;
+  }
 
+  // Without a script subtag the language's usual script, as macOS names it ("sr" is Cyrillic,
+  // "bs", "az" and "uz" are Latin).
   static const struct { const char *lang; UInt32 cp; } kTable[] =
   {
     { "ja", 932 }, { "ko", 949 }, { "th", 874 }, { "vi", 1258 },
     { "el", 737 }, { "he", 862 }, { "iw", 862 },
     { "ar", 720 }, { "fa", 720 }, { "ur", 720 },
-    { "tr", 857 }, { "az", 857 },
+    { "tr", 857 }, { "az", 857 }, { "uz", 857 },
     { "et", 775 }, { "lt", 775 }, { "lv", 775 },
     { "ru", 866 }, { "uk", 866 }, { "be", 866 }, { "bg", 866 }, { "mk", 866 },
-    { "sr", 866 }, { "kk", 866 }, { "ky", 866 }, { "tt", 866 },
+    { "sr", 855 }, { "kk", 866 }, { "ky", 866 }, { "tt", 866 },
     { "pl", 852 }, { "cs", 852 }, { "sk", 852 }, { "hu", 852 }, { "hr", 852 },
     { "sl", 852 }, { "ro", 852 }, { "sq", 852 }, { "bs", 852 },
     { "de", 850 }, { "fr", 850 }, { "es", 850 }, { "it", 850 }, { "nl", 850 },

@@ -152,7 +152,7 @@ final class NameCodePageTests: XCTestCase {
         XCTAssertEqual(SZSettings.archiveNameCodePage(forLanguage: "ko"), 949)
         XCTAssertEqual(SZSettings.archiveNameCodePage(forLanguage: "xx"), 437)
         XCTAssertEqual(SZSettings.archiveNameCodePage(forLanguage: ""), 437)
-        for cp: UInt32 in [437, 737, 775, 850, 852, 857, 862, 866, 874, 932, 936, 949, 950, 1258] {
+        for cp: UInt32 in [437, 737, 775, 850, 852, 855, 857, 862, 866, 874, 932, 936, 949, 950, 1258] {
             XCTAssertTrue(SZSettings.isArchiveNameCodePageSupported(cp), "code page \(cp)")
         }
         XCTAssertFalse(SZSettings.isArchiveNameCodePageSupported(0))
@@ -166,8 +166,11 @@ final class NameCodePageTests: XCTestCase {
             ("zh-Hans-TW", 936), ("zh-Hans-HK", 936), ("zh-Hant", 950), ("zh-Hant-CN", 950),
             ("zh-TW", 950), ("zh-MO", 950), ("zh_TW", 950), ("zh-CN", 936), ("zh", 936),
             ("zh-Hans", 936), ("ZH-hant-tw", 950),
-            ("sr", 866), ("sr-Cyrl", 866), ("sr-Latn", 852), ("sr-Latn-RS", 852), ("sr-RS", 866),
-            ("bs-Cyrl", 866), ("bs-Latn", 852), ("az-Cyrl-AZ", 866), ("az-Latn", 857),
+            // Windows' LOCALE_IDEFAULTCODEPAGE for the two-script languages.
+            ("sr", 855), ("sr-Cyrl", 855), ("sr-Latn", 852), ("sr-Latn-RS", 852), ("sr-RS", 855),
+            ("bs", 852), ("bs-Cyrl", 855), ("bs-Latn", 852),
+            ("az", 857), ("az-Cyrl-AZ", 866), ("az-Latn", 857),
+            ("uz", 857), ("uz-Cyrl", 866), ("uz-Latn-UZ", 857),
             ("de-TW", 850), ("en-Hant", 437), ("zh-419", 936), ("zh-Hantx-TW", 936),
         ]
         for (tag, cp) in cases {
