@@ -1,5 +1,5 @@
 // LaunchStateTests.swift -- what the app shows when it comes up, read and not touched: the second
-// read-only shard (`7-Zip-Probe2`, bundle id `io.github.eggi36.zipwerk-p2`).
+// read-only shard (`Zipwerk-Probe2`, bundle id `io.github.eggi36.zipwerk-p2`).
 //
 // From `SmokeTests`, which is otherwise a click-driven class. These two cases synthesize nothing:
 // they launch with a known settings domain and compare the accessibility tree against it, so they

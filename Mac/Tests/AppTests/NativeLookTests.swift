@@ -77,6 +77,22 @@ final class NativeLookTests: AppHostTestCase {
         XCTAssertTrue(wait(for: "folder listed") { done && !panel.rows.isEmpty })
     }
 
+    /// A folder of plain files, `<scratch>/Apps` with a `Utilities` subfolder, for the tests that
+    /// only need some folder to list. They listed /Applications before: loading the icons of real
+    /// apps (`NSWorkspace.icon(forFile:)`) makes macOS check "App Management"
+    /// (kTCCServiceSystemPolicyAppBundles) for the test host, and every rebuild of the ad-hoc
+    /// signed host showed the "prevented from modifying apps" notification.
+    private func plainFolder() throws -> String {
+        let root = (TestPaths.artifacts as NSString).appendingPathComponent("nativelook-\(UUID().uuidString)")
+        let apps = root + "/Apps"
+        try FileManager.default.createDirectory(atPath: apps + "/Utilities", withIntermediateDirectories: true)
+        for name in ["a.txt", "b.txt", "c.txt", "Utilities/d.txt"] {
+            try Data("\(name)\n".utf8).write(to: URL(fileURLWithPath: apps).appendingPathComponent(name))
+        }
+        addTeardownBlock { try? FileManager.default.removeItem(atPath: root) }
+        return apps
+    }
+
     func testMacLookKeepsEveryToolbarCommand() throws {
         let controller = try openWindow()
         let window = try XCTUnwrap(controller.window)
@@ -182,7 +198,7 @@ final class NativeLookTests: AppHostTestCase {
 
     func testMacLookClickAnywhereInTheRowSelects() throws {
         let controller = try openWindow()
-        show(controller, "/Applications")
+        show(controller, try plainFolder())
         let table = controller.focusedPanel.tableView
         table.layoutSubtreeIfNeeded()
         let rowRect = table.rect(ofRow: 0)
@@ -193,11 +209,12 @@ final class NativeLookTests: AppHostTestCase {
 
     func testMacLookTitleNamesTheFolder() throws {
         let controller = try openWindow()
-        show(controller, "/Applications")
+        let folder = try plainFolder()
+        show(controller, folder)
         let window = try XCTUnwrap(controller.window)
-        XCTAssertTrue(wait(for: "title") { window.title == "Applications" })
+        XCTAssertTrue(wait(for: "title") { window.title == "Apps" })
         XCTAssertEqual(window.subtitle, "", "no path under the name: the address bar has it")
-        XCTAssertEqual(window.representedURL?.path, "/Applications")
+        XCTAssertEqual(window.representedURL?.path, folder)
     }
 
     func testRenderMacLook() throws {
@@ -291,7 +308,7 @@ final class NativeLookTests: AppHostTestCase {
     func testSpaceOpensQuickLookInTheMacLook() throws {
         closeQuickLook()
         let controller = try openWindow()
-        show(controller, "/Applications")
+        show(controller, try plainFolder())
         let panel = controller.focusedPanel
         let window = try XCTUnwrap(controller.window)
         try makeListKey(controller)
@@ -309,7 +326,7 @@ final class NativeLookTests: AppHostTestCase {
 
     func testArrowKeysInQuickLookMoveThroughTheList() throws {
         let controller = try openWindow()
-        show(controller, "/Applications")
+        show(controller, try plainFolder())
         let panel = controller.focusedPanel
         let window = try XCTUnwrap(controller.window)
         try makeListKey(controller)
@@ -455,20 +472,21 @@ final class NativeLookTests: AppHostTestCase {
         MacPathBar.isShown = true
 
         let controller = try openWindow()
-        show(controller, "/Applications/Utilities")
+        let apps = try plainFolder()
+        show(controller, apps + "/Utilities")
         let panel = controller.focusedPanel
         let bar = panel.pathControlBar
         XCTAssertFalse(bar.isHidden)
-        XCTAssertEqual(bar.shownPaths.last, "/Applications/Utilities")
+        XCTAssertEqual(bar.shownPaths.last, apps + "/Utilities")
         XCTAssertEqual(bar.control.pathItems.last?.title, "Utilities")
         XCTAssertEqual(bar.control.pathItems.first?.title, FileManager.default.displayName(atPath: "/"))
         controller.window?.layoutIfNeeded()
         XCTAssertEqual(bar.frame.height, PanelPathControlBar.height)
 
-        // A click on "Applications" opens it, with Utilities selected.
-        let index = try XCTUnwrap(bar.shownPaths.firstIndex(of: "/Applications"))
+        // A click on "Apps" opens it, with Utilities selected.
+        let index = try XCTUnwrap(bar.shownPaths.firstIndex(of: apps))
         bar.openPart(at: index)
-        XCTAssertTrue(wait(for: "Applications listed") { panel.snapshot?.fullPath.hasPrefix("/Applications/Utilities") == false
+        XCTAssertTrue(wait(for: "Apps listed") { panel.snapshot?.fullPath.hasPrefix(apps + "/Utilities") == false
             && panel.rows.contains { $0.name == "Utilities" } })
         XCTAssertEqual(panel.focusedRow()?.name, "Utilities")
 
@@ -546,7 +564,7 @@ final class NativeLookTests: AppHostTestCase {
     func testMacDialogsAreSheetsOfTheirWindow() throws {
         defer { while NSApp.modalWindow != nil { NSApp.abortModal() } }
         let controller = try openWindow()
-        show(controller, "/Applications")
+        show(controller, try plainFolder())
         let window = try XCTUnwrap(controller.window)
         window.makeKeyAndOrderFront(nil)
         var parent: NSWindow?

@@ -660,31 +660,31 @@ targets:
 
   # ---------------------------------------------------------------------------
   # fastui scope: the test-only app copies (see the SevenZipTestApp template).
-  #   7-Zip-Host    hosts SevenZipAppTests, so the app-hosted unit tests run in
+  #   7-Zip-Host    (product Zipwerk-Host) hosts SevenZipAppTests, so the app-hosted unit tests run in
   #                 a process no XCUITest shard will terminate.
-  #   7-Zip-Probe1  the first read-only XCUITest shard.
-  #   7-Zip-Probe2  the second.
+  #   7-Zip-Probe1  (product Zipwerk-Probe1) the first read-only XCUITest shard.
+  #   7-Zip-Probe2  (product Zipwerk-Probe2) the second.
   # The input shard drives the real `7-Zip` target, so `run.sh`, the packaging
   # scope and the Finder extension registration are untouched.
   # ---------------------------------------------------------------------------
   7-Zip-Host:
     templates: [SevenZipTestApp]
     templateAttributes:
-      productName: 7-Zip-Host
+      productName: Zipwerk-Host
       moduleName: SevenZipAppHost
       bundleId: io.github.eggi36.zipwerk-host
 
   7-Zip-Probe1:
     templates: [SevenZipTestApp]
     templateAttributes:
-      productName: 7-Zip-Probe1
+      productName: Zipwerk-Probe1
       moduleName: SevenZipAppProbe1
       bundleId: io.github.eggi36.zipwerk-p1
 
   7-Zip-Probe2:
     templates: [SevenZipTestApp]
     templateAttributes:
-      productName: 7-Zip-Probe2
+      productName: Zipwerk-Probe2
       moduleName: SevenZipAppProbe2
       bundleId: io.github.eggi36.zipwerk-p2
 
@@ -980,7 +980,7 @@ targets:
         PRODUCT_MODULE_NAME: SevenZipAppTests
         PRODUCT_BUNDLE_IDENTIFIER: io.github.eggi36.zipwerk.AppTests
         INFOPLIST_FILE: Tests/AppTests/Info.plist
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/7-Zip-Host.app/Contents/MacOS/7-Zip-Host"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Zipwerk-Host.app/Contents/MacOS/Zipwerk-Host"
         BUNDLE_LOADER: "$(TEST_HOST)"
         SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
         LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/../Frameworks", "@loader_path/../Frameworks"]
@@ -1017,7 +1017,7 @@ targets:
       bundleId: io.github.eggi36.zipwerk.UITestsProbe1
       casesPath: Tests/UIProbe1
       appTarget: 7-Zip-Probe1
-      appName: 7-Zip-Probe1
+      appName: Zipwerk-Probe1
       appBundleId: io.github.eggi36.zipwerk-p1
       shardName: probe1
 
@@ -1029,7 +1029,7 @@ targets:
       bundleId: io.github.eggi36.zipwerk.UITestsProbe2
       casesPath: Tests/UIProbe2
       appTarget: 7-Zip-Probe2
-      appName: 7-Zip-Probe2
+      appName: Zipwerk-Probe2
       appBundleId: io.github.eggi36.zipwerk-p2
       shardName: probe2
 
