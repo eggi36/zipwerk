@@ -438,6 +438,53 @@ final class MacMetadataExtractTests: XCTestCase {
         XCTAssertTrue(fm.fileExists(atPath: src + "/P/L/.DS_Store"), "L cannot be removed from a locked P")
     }
 
+    /// The parent is judged by what it points to: under a symlinked parent whose target is
+    /// append-only (writable, but nothing can be removed from it) the folder cannot be
+    /// removed, so its `.DS_Store` stays. (The link itself carries no flags.)
+    func testAMoveJudgesASymlinkedParentByItsTarget() throws {
+        let src = try tempDir("move3")
+        try fm.createDirectory(atPath: src + "/Locked/L", withIntermediateDirectories: true)
+        try "l".write(toFile: src + "/Locked/L/l.txt", atomically: true, encoding: .utf8)
+        try "ds".write(toFile: src + "/Locked/L/.DS_Store", atomically: true, encoding: .utf8)
+        try fm.createSymbolicLink(atPath: src + "/Link", withDestinationPath: src + "/Locked")
+        XCTAssertEqual(chflags(src + "/Locked", UInt32(UF_APPEND)), 0)
+        addTeardownBlock { _ = chflags(src + "/Locked", 0) }
+        let result = try move([SZPathSpec.literal(src + "/Link/L")])
+        XCTAssertTrue(result.deletedPaths.contains(src + "/Link/L/l.txt"), "\(result.deletedPaths)")
+        XCTAssertTrue(fm.fileExists(atPath: src + "/Locked/L/.DS_Store"), "L cannot go: its .DS_Store stays")
+    }
+
+    /// A `.DS_Store` that is in the list twice -- inside the picked folder `A` and picked itself --
+    /// is archived, so the cleanup does not count it as left out: changed during the move, it
+    /// is kept by the engine and stays.
+    func testAMoveKeepsADSStoreAlsoPickedItself() throws {
+        let src = try tempDir("move4")
+        try fm.createDirectory(atPath: src + "/A", withIntermediateDirectories: true)
+        try "a".write(toFile: src + "/A/a.txt", atomically: true, encoding: .utf8)
+        try "ds".write(toFile: src + "/A/.DS_Store", atomically: true, encoding: .utf8)
+        let changer = ChangeFileWhenArchiving(path: src + "/A/.DS_Store")
+        let archive = try tempDir("moved4") + "/moved.7z"
+        _ = try move([SZPathSpec.literal(src + "/A"), SZPathSpec.literal(src + "/A/.DS_Store")],
+                     to: archive, progress: changer)
+        XCTAssertTrue(changer.changed)
+        // The list holds the file twice (in A, and picked); by its path both copies are the pick,
+        // so both are archived and neither counts as left out.
+        XCTAssertEqual(try storedPaths(archive), [".DS_Store", "A", "A/.DS_Store", "A/a.txt"])
+        XCTAssertFalse(fm.fileExists(atPath: src + "/A/a.txt"), "moved")
+        XCTAssertTrue(fm.fileExists(atPath: src + "/A/.DS_Store"), "archived, changed, kept")
+    }
+
+    /// A move (delete after compressing) of `specs` into a new 7z archive, Mac files left out.
+    private func move(_ specs: [SZPathSpec], to archive: String? = nil,
+                      progress: SZProgressDelegate? = nil) throws -> SZUpdateResult {
+        let path = try archive ?? (tempDir("moved") + "/moved.7z")
+        let options = SZUpdateOptions(archivePath: path)
+        options.formatName = "7z"
+        options.excludeMacMetadata = true
+        options.deleteAfterCompressing = true
+        return try onWorker { try SZUpdater.update(with: options, pathSpecs: specs, progress: progress) }
+    }
+
     /// With -r a name matched inside Mac content is part of it: `7zG a -r arc.7z ._notes` leaves
     /// out `__MACOSX/sub/._notes` and keeps `./._notes`.
     func testARecursiveMacNameInsideMacContentIsLeftOut() throws {

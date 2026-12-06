@@ -394,6 +394,14 @@ static void Apple_Update_FilterDirItems(CDirItems &dirItems)
       t_Compress->LeftOutDSStores.insert(std::string(dirItems.GetPhyPath(i).Ptr()));
     RemoveItem(dirItems, i);
   }
+  // One file can be in the list twice (the folder `A` and the pick `A/.DS_Store`). Matched by
+  // physical path both copies are the pick, but whatever is archived in any copy is the engine's
+  // to keep or delete, so it never counts as "left out".
+  if (t_Compress->LeftOutDSStores.empty())
+    return;
+  FOR_VECTOR (i, dirItems.Items)
+    if (!dirItems.Items[i].IsDir())
+      t_Compress->LeftOutDSStores.erase(std::string(dirItems.GetPhyPath(i).Ptr()));
 }
 
 // The only entry of `dir` (lstat: not followed) when it is a regular `.DS_Store`; "" otherwise.
@@ -434,8 +442,8 @@ static bool CanRemoveDir(const std::string &dir, const struct stat &dirSt)
 {
   const size_t slash = dir.rfind('/');
   const std::string parent = slash == std::string::npos ? "." : (slash == 0 ? "/" : dir.substr(0, slash));
-  struct stat parentSt;
-  if (lstat(parent.c_str(), &parentSt) != 0)
+  struct stat parentSt;     // followed: a symlinked parent (/tmp) is judged by its target
+  if (stat(parent.c_str(), &parentSt) != 0)
     return false;
   if (access(parent.c_str(), W_OK | X_OK) != 0 || access(dir.c_str(), W_OK | X_OK) != 0)
     return false;
