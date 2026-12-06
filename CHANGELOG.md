@@ -7,6 +7,11 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
 ## [Unreleased]
 
+### Added
+
+- File ▸ Open Recent lists the last ten archives you opened, newest first, and opens one in a
+  window of its own. They also appear in the Dock menu and under Apple menu ▸ Recent Items.
+
 ### Changed
 
 - A disc image's only data track is named after the image: opening `Game.cue` lists `Game.iso`

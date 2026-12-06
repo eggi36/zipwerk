@@ -629,6 +629,10 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
 
     func apply(_ snap: PanelSnapshot, selectNames: [String], focusName: String? = nil, keepScroll: Bool = false) {
         let previousPath = snapshot?.fullPath
+        // File > Open Recent: the outermost archive file, when the panel has just entered it.
+        if snap.isArchive, !snap.archivePath.isEmpty, snap.archivePath != snapshot?.archivePath {
+            RecentArchives.note(snap.archivePath)
+        }
         // A new listing may show changed items (another folder, a reload after an update): the
         // Quick Look copies of the old one go (PanelArchivePreview.swift).
         ArchivePreviewStore.shared.remove(for: self)

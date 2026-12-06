@@ -139,6 +139,12 @@ enum MainMenu {
         // native-look: window tabs (HIG "Windows": tabs), Cmd+T as in Finder and Safari.
         menu.addItem(NSMenuItem(title: MacTerm.newTab.title, action: #selector(NSResponder.newWindowForTab(_:)),
                                 keyEquivalent: "t"))
+        // macOS addition (no IDM_*): File > Open Recent, the archives opened last (RecentArchives).
+        let recent = NSMenuItem(title: MacTerm.openRecent.title, action: nil, keyEquivalent: "")
+        let recentMenu = NSMenu(title: recent.title)
+        recentMenu.delegate = RecentArchivesMenuDelegate.shared
+        recent.submenu = recentMenu
+        menu.addItem(recent)
         menu.addItem(.separator())
         addFileCommands(to: menu)
         // The 7-Zip Explorer commands (CPanel::CreateSevenZipMenu) are not a fixed part of this
