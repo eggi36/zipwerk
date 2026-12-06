@@ -98,11 +98,12 @@ enum ItemOpenCommands {
             cannotStartEditor(parent: context.window)
         }
         // The diff tool only reads the files; 7zFM keeps the temp folders until the app quits, so
-        // the sessions are tracked without a write-back offer.
+        // the sessions are tracked without a write-back: a save (a merge tool) is ignored and the
+        // folders go silently at quit.
         let displayPath = context.displayPath
         for file in extracted {
             let session = TempOpenSession(tempFile: file, folder: context.folder,
-                                          archiveIsReadOnly: true, displayPath: displayPath,
+                                          writeBack: .ignored, displayPath: displayPath,
                                           window: context.window)
             TempOpenManager.shared.track(session)
             session.startWatching(launchedApplication: nil)
@@ -131,7 +132,7 @@ enum ItemOpenCommands {
         if file.isDirectory {
             // OpenFolderExternal: show the extracted subtree in Finder.
             NSWorkspace.shared.open(URL(fileURLWithPath: file.filePath))
-            trackSession(file: file, context: context, application: nil)
+            trackSession(file: file, context: context, editMode: editMode, application: nil)
             return
         }
         if SuspiciousName.looksDangerous(name), !SuspiciousName.confirm(name, parent: context.window) {
@@ -142,12 +143,12 @@ enum ItemOpenCommands {
         let started: Bool
         if useSystemDefault {
             started = ExternalTool.openWithSystemDefault([URL(fileURLWithPath: file.filePath)]) { app in
-                trackSession(file: file, context: context, application: app)
+                trackSession(file: file, context: context, editMode: editMode, application: app)
             }
         } else {
             started = start([file.filePath], useEditor: editMode, checkName: nil,
                             parent: context.window) { app in
-                trackSession(file: file, context: context, application: app)
+                trackSession(file: file, context: context, editMode: editMode, application: app)
             }
         }
         if !started {
@@ -156,10 +157,12 @@ enum ItemOpenCommands {
         }
     }
 
-    private static func trackSession(file: SZTempFile, context: OperationContext,
+    private static func trackSession(file: SZTempFile, context: OperationContext, editMode: Bool,
                                      application: NSRunningApplication?) {
-        let session = TempOpenSession(tempFile: file, folder: context.folder,
-                                      archiveIsReadOnly: context.folder.isReadOnly,
+        // In a read-only archive an edit-mode open already showed 3010 (openInsideArchive).
+        let writeBack: TempOpenSession.WriteBack =
+            context.folder.isReadOnly ? .readOnly(warned: editMode) : .offered
+        let session = TempOpenSession(tempFile: file, folder: context.folder, writeBack: writeBack,
                                       displayPath: context.displayPath, window: context.window)
         TempOpenManager.shared.track(session)
         session.startWatching(launchedApplication: application)

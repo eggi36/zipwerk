@@ -212,9 +212,24 @@ enum SuspiciousName {
 /// CTempFileInfo + the watcher thread of PanelItemOpen.cpp, as one object.
 final class TempOpenSession: NSObject {
 
+    /// What happens to a save of the item.
+    enum WriteBack {
+        /// IDS_WANT_UPDATE_MODIFIED_FILE 3009: the user is asked, Yes updates the archive.
+        case offered
+        /// The archive cannot take the change (step 3 of OpenItemInArchive). IDS_CANNOT_UPDATE_FILE
+        /// 3010 is shown once per session -- `warned` when the open already showed it -- and once
+        /// more with the path of the kept file when the session ends.
+        case readOnly(warned: Bool)
+        /// Diff (IDM_DIFF): the tool only reads the copies. Saves are ignored and the session ends
+        /// silently, its folder removed.
+        case ignored
+    }
+
     let tempFile: SZTempFile
     private let folder: SZFolder
-    private let archiveIsReadOnly: Bool
+    private let writeBack: WriteBack
+    /// `.readOnly`: 3010 was shown in this session (at open or at a save).
+    private var readOnlyWarned = false
     private let displayPath: String
     private weak var window: NSWindow?
 
@@ -228,12 +243,13 @@ final class TempOpenSession: NSObject {
     private var retryTimer: Timer?
     private var retryFinishes = false
 
-    init(tempFile: SZTempFile, folder: SZFolder, archiveIsReadOnly: Bool,
+    init(tempFile: SZTempFile, folder: SZFolder, writeBack: WriteBack,
          displayPath: String, window: NSWindow?) {
         // NSObject so the change-coalescing perform(_:with:afterDelay:) is available.
         self.tempFile = tempFile
         self.folder = folder
-        self.archiveIsReadOnly = archiveIsReadOnly
+        self.writeBack = writeBack
+        if case .readOnly(let warned) = writeBack { readOnlyWarned = warned }
         self.displayPath = displayPath
         self.window = window
         super.init()
@@ -303,11 +319,19 @@ final class TempOpenSession: NSObject {
     /// ends (`finishAfterwards`) without the edit having gone in: a read-only archive, a failed
     /// or cancelled update.
     func offerUpdate(finishAfterwards: Bool, atShutdown: Bool = false) {
-        if archiveIsReadOnly {
-            // Step 3 of OpenItemInArchive: a read-only archive cannot take the change back.
+        switch writeBack {
+        case .offered:
+            break
+        case .ignored:
+            if finishAfterwards { finish() }
+            return
+        case .readOnly:
+            // Step 3 of OpenItemInArchive: a read-only archive cannot take the change back. Said
+            // once per session; the end of the session says where the edit was kept.
             if finishAfterwards {
                 keepFileAndTell()
-            } else {
+            } else if !readOnlyWarned {
+                readOnlyWarned = true
                 showError(Lang.format(Lang.text(3010, "Cannot update file '{0}'"), tempFile.itemName))
             }
             return
@@ -424,7 +448,9 @@ final class TempOpenSession: NSObject {
 
     /// Called at quit: 7zFM waits for every watcher before the window closes (01 §1.1).
     func finishAtShutdown() {
-        if !finished, tempFile.wasModified {        // read-only too: the file is kept (offerUpdate)
+        if case .ignored = writeBack {
+            finish()
+        } else if !finished, tempFile.wasModified {  // read-only too: the file is kept (offerUpdate)
             offerUpdate(finishAfterwards: true, atShutdown: true)
         } else {
             finish()

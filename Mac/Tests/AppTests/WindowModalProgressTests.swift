@@ -1000,7 +1000,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             Thread.sleep(forTimeInterval: 1.1)                  // a later modification time
             try Data("edited\n".utf8).write(to: URL(fileURLWithPath: temp.filePath))
             XCTAssertTrue(temp.wasModified)
-            let session = TempOpenSession(tempFile: temp, folder: archiveFolder, archiveIsReadOnly: false,
+            let session = TempOpenSession(tempFile: temp, folder: archiveFolder, writeBack: .offered,
                                           displayPath: folder + "/test.7z", window: b.window)
             TempOpenManager.shared.track(session)
             addTeardownBlock { session.finish(removingFile: false) }
@@ -1041,7 +1041,8 @@ final class WindowModalProgressTests: AppHostTestCase {
 
     /// An item of `archive` (shown in `panel`) extracted to a temp folder and edited, with its
     /// session tracked.
-    private func editedSession(in panel: PanelViewController, archive: String, readOnly: Bool = false,
+    private func editedSession(in panel: PanelViewController, archive: String,
+                               writeBack: TempOpenSession.WriteBack = .offered,
                                window: NSWindow?) throws -> TempOpenSession {
         let archiveFolder = try XCTUnwrap(panel.currentFolderForContext())
         let temp: SZTempFile = try panel.queue.sync {
@@ -1055,7 +1056,7 @@ final class WindowModalProgressTests: AppHostTestCase {
         Thread.sleep(forTimeInterval: 1.1)                      // a later modification time
         try Data("edited\n".utf8).write(to: URL(fileURLWithPath: temp.filePath))
         XCTAssertTrue(temp.wasModified)
-        let session = TempOpenSession(tempFile: temp, folder: archiveFolder, archiveIsReadOnly: readOnly,
+        let session = TempOpenSession(tempFile: temp, folder: archiveFolder, writeBack: writeBack,
                                       displayPath: archive, window: window)
         TempOpenManager.shared.track(session)
         addTeardownBlock { session.finish(removingFile: false) }
@@ -1091,7 +1092,7 @@ final class WindowModalProgressTests: AppHostTestCase {
         try FileManager.default.copyItem(atPath: TestPaths.fixtures + "/test.7z", toPath: archive)
         let panel = b.focusedPanel
         bind(panel, to: archive)
-        let readOnly = try editedSession(in: panel, archive: archive, readOnly: true, window: b.window)
+        let readOnly = try editedSession(in: panel, archive: archive, writeBack: .readOnly(warned: false), window: b.window)
         let failing = try editedSession(in: panel, archive: archive, window: b.window)
         let (answerer, seen) = answerBoxes(update: { true })
         defer { answerer.invalidate() }
@@ -1132,6 +1133,52 @@ final class WindowModalProgressTests: AppHostTestCase {
         }
         XCTAssertEqual(seen().filter { $0.contains("was modified") }.count, 1, "\(seen())")
         XCTAssertTrue(FileManager.default.fileExists(atPath: session.tempFile.filePath), "No keeps the session")
+    }
+
+    /// Diff copies take no write-back: a save (a merge tool) asks nothing and says nothing, and
+    /// the session ends silently with its folder removed (review 5, finding 2).
+    func testADiffCopyIsNeverWrittenBack() throws {
+        let b = makeWindow()
+        let folder = try scratchFolder()
+        let archive = folder + "/test.7z"
+        try FileManager.default.copyItem(atPath: TestPaths.fixtures + "/test.7z", toPath: archive)
+        let panel = b.focusedPanel
+        bind(panel, to: archive)
+        let session = try editedSession(in: panel, archive: archive, writeBack: .ignored, window: b.window)
+        let (answerer, seen) = answerBoxes(update: { true })
+        defer { answerer.invalidate() }
+
+        session.offerUpdate(finishAfterwards: false)
+        session.finishAtShutdown()
+        XCTAssertEqual(seen(), [], "nothing is shown")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: session.tempFile.directoryPath), "the folder goes")
+    }
+
+    /// In a read-only archive 3010 is shown once per session -- at the open, or at the first save
+    /// when the open did not show it -- and once more with the path at the end (review 5, finding 4).
+    func testAReadOnlyArchiveSaysSoOncePerSession() throws {
+        let b = makeWindow()
+        let folder = try scratchFolder()
+        let archive = folder + "/test.7z"
+        try FileManager.default.copyItem(atPath: TestPaths.fixtures + "/test.7z", toPath: archive)
+        let panel = b.focusedPanel
+        bind(panel, to: archive)
+        let opened = try editedSession(in: panel, archive: archive, writeBack: .readOnly(warned: false),
+                                       window: b.window)
+        let edited = try editedSession(in: panel, archive: archive, writeBack: .readOnly(warned: true),
+                                       window: b.window)
+        let (answerer, seen) = answerBoxes(update: { true })
+        defer { answerer.invalidate() }
+        let cannot = { seen().filter { $0.contains("Cannot update") } }
+
+        opened.offerUpdate(finishAfterwards: false)
+        opened.offerUpdate(finishAfterwards: false)
+        XCTAssertEqual(cannot().count, 1, "the first save says it, the second does not: \(seen())")
+        edited.offerUpdate(finishAfterwards: false)
+        XCTAssertEqual(cannot().count, 1, "the open already said it: \(seen())")
+        edited.finishAtShutdown()
+        XCTAssertEqual(cannot().count, 2, "the end says where the edit is: \(seen())")
+        XCTAssertTrue(cannot().last?.contains("readme.txt") ?? false)
     }
 }
 
