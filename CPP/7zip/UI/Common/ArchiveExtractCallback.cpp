@@ -2353,6 +2353,26 @@ static bool Apple_CheckLinkPath_in_FS(
   target += us2fs(link.LinkPath);
   return Apple_PathResolvesInside(rootReal, target);
 }
+
+// The folder a relative link's target is relative to, as SetLink2 computes it; empty for an
+// absolute link.
+static UString Apple_RelativePathPrefix(const CPostLink &postLink)
+{
+  UString path;
+  if (!postLink.LinkInfo.isRelative)
+    return path;
+  UStringVector v = postLink.item_PathParts;
+  while (!v.IsEmpty())
+  {
+    const unsigned len = v.Back().Len();
+    v.DeleteBack();
+    if (len)
+      break;
+  }
+  path = MakePathFromParts(v);
+  NName::NormalizeDirPathPrefix(path);
+  return path;
+}
 #endif
 
 HRESULT CArchiveExtractCallback::CreateHardLink2(
@@ -3284,6 +3304,9 @@ bool CFiTimesCAM::SetLinkFileTime_to_FS(CFSTR path) const
 
 HRESULT CArchiveExtractCallback::SetPostLinks() const
 {
+#ifdef __APPLE__
+  CRecordVector<unsigned> setSymLinks;
+#endif
   FOR_VECTOR (i, _postLinks)
   {
     const CPostLink &link = _postLinks[i];
@@ -3291,6 +3314,10 @@ HRESULT CArchiveExtractCallback::SetPostLinks() const
     RINOK(SetLink2(*this, link, linkWasSet))
     if (linkWasSet)
     {
+#ifdef __APPLE__
+      if (!link.LinkInfo.Is_HardLink())
+        setSymLinks.Add(i);
+#endif
       // we set timestamps before SetAttrib(),
       // because windows doesn't set timestamps, if file has read-only attribute
       CFiTimesCAM pt;
@@ -3322,6 +3349,40 @@ HRESULT CArchiveExtractCallback::SetPostLinks() const
 #endif
     }
   }
+#ifdef __APPLE__
+  /*
+  Each link was checked when it was set, through the links that existed then; a link set
+  later was still a placeholder file, taken as a plain folder name. With every link in place,
+  check them all again, now resolved through each other: a link that leads out of the output
+  folder after all (Q -> P/ext/x checked before P -> sub, with sub/ext an existing link out;
+  or Q -> P/../x before P -> . at -snld6..9) is removed again. Repeat until nothing changes,
+  since a removed link can change what others resolve to.
+  */
+  if (_ntOptions.SymLinks_DangerousLevel <= k_DangLevel_MAX_for_Link_over_Link)
+  {
+    CBoolVector removed;
+    removed.ClearAndSetSize(setSymLinks.Size());
+    FOR_VECTOR (k, removed)
+      removed[k] = false;
+    for (bool again = true; again;)
+    {
+      again = false;
+      FOR_VECTOR (k, setSymLinks)
+      {
+        if (removed[k])
+          continue;
+        const CPostLink &link = _postLinks[setSymLinks[k]];
+        if (Apple_CheckLinkPath_in_FS(_dirPathPrefix_Full, link, Apple_RelativePathPrefix(link)))
+          continue;
+        removed[k] = true;
+        again = true;
+        unlink(link.fullProcessedPath_from.Ptr());
+        RINOK(SendMessageError2(0, "Dangerous link via another link was removed",
+            us2fs(link.item_Path), us2fs(link.LinkInfo.LinkPath)))
+      }
+    }
+  }
+#endif
   return S_OK;
 }
 
