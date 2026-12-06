@@ -22,6 +22,8 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
   Cyrillic names are no longer garbled. Zipwerk uses the code page that goes with the first
   preferred language; Options ▸ Settings ▸ "File names in old archives" picks another one, for an
   archive from another country. Names that are valid UTF-8 are not affected.
+- File ▸ Open Recent lists the last ten archives you opened, newest first, and opens one in a
+  window of its own. They also appear in the Dock menu and under Apple menu ▸ Recent Items.
 
 ### Changed
 

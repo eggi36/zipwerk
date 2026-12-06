@@ -13,6 +13,7 @@ enum MacTerm: String {
     case go, enclosingFolder, sortBy, customizeToolbar, showToolbar, showPathBar, hidePathBar, help
     case excludeMacFilesCompressing, excludeMacFilesExtracting
     case archiveNames, automatic, utf8Only
+    case openRecent, clearMenu
 
     private var table: [String: String] {
         switch self {
@@ -31,6 +32,8 @@ enum MacTerm: String {
         case .showToolbar: return ["en": "Show Toolbar", "de": "Symbolleiste einblenden"]
         case .showPathBar: return ["en": "Show Path Bar", "de": "Pfadleiste einblenden"]
         case .hidePathBar: return ["en": "Hide Path Bar", "de": "Pfadleiste ausblenden"]
+        case .openRecent: return ["en": "Open Recent", "de": "Zuletzt geöffnet"]
+        case .clearMenu: return ["en": "Clear Menu", "de": "Einträge löschen"]
         case .help: return ["en": "\(SevenZipBundle.productName) Help", "de": "\(SevenZipBundle.productName)-Hilfe"]
         // Options > Settings (OptionsMacSettings.swift): no Windows counterpart.
         case .excludeMacFilesCompressing:
