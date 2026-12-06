@@ -2329,6 +2329,24 @@ static bool Apple_PathResolvesInside(const AString &rootReal, const AString &pat
 }
 
 static bool Apple_CheckLinkPath_in_FS(
+    const AString &rootReal,
+    const FString &pathPrefix_in_FS,
+    const CPostLink &postLink,
+    const UString &relative_item_PathPrefix);
+
+static bool Apple_CheckLinkPath_in_FS(
+    const FString &pathPrefix_in_FS,
+    const CPostLink &postLink,
+    const UString &relative_item_PathPrefix)
+{
+  char buf[PATH_MAX];
+  if (!realpath(pathPrefix_in_FS.Ptr(), buf))
+    return false;
+  return Apple_CheckLinkPath_in_FS(AString(buf), pathPrefix_in_FS, postLink, relative_item_PathPrefix);
+}
+
+static bool Apple_CheckLinkPath_in_FS(
+    const AString &rootReal,
     const FString &pathPrefix_in_FS,
     const CPostLink &postLink,
     const UString &relative_item_PathPrefix)
@@ -2336,10 +2354,6 @@ static bool Apple_CheckLinkPath_in_FS(
   const CLinkInfo &link = postLink.LinkInfo;
   if (postLink.item_PathParts.IsEmpty() || link.LinkPath.IsEmpty())
     return false;
-  char buf[PATH_MAX];
-  if (!realpath(pathPrefix_in_FS.Ptr(), buf))
-    return false;
-  const AString rootReal (buf);
   // where the link is created: its folder must not lead out of the output folder
   UStringVector dirParts = postLink.item_PathParts;
   dirParts.DeleteBack();
@@ -2373,6 +2387,67 @@ static UString Apple_RelativePathPrefix(const CPostLink &postLink)
   NName::NormalizeDirPathPrefix(path);
   return path;
 }
+
+/*
+Each link was checked when it was set, through the links that existed then; a link set
+later was still a placeholder file, taken as a plain folder name. With the links in place,
+check every symbolic link this run set once more, now resolved through each other: one that
+leads out of the output folder after all (a -> z/ext/x checked before z -> sub, with sub/ext
+an existing link out; or a -> z/../x before z -> . at -snld6..9) is removed. Repeat until
+nothing changes, since a removed link can change what others resolve to. It runs when
+SetPostLinks ends in any way, a cancel or an error included, and a message that answers
+E_ABORT (the user cancelled) does not stop it.
+*/
+static void Apple_RecheckPostLinks(const CArchiveExtractCallback &callback,
+    const CObjectVector<CPostLink> &postLinks)
+{
+  if (callback._ntOptions.SymLinks_DangerousLevel > k_DangLevel_MAX_for_Link_over_Link)
+    return;
+  char buf[PATH_MAX];
+  if (!realpath(callback._dirPathPrefix_Full.Ptr(), buf))
+    return;
+  const AString rootReal (buf);
+  CRecordVector<unsigned> links; // the symbolic links this run set (a refused one is still its placeholder file)
+  FOR_VECTOR (i, postLinks)
+  {
+    const CPostLink &link = postLinks[i];
+    struct stat st;
+    if (!link.LinkInfo.Is_HardLink()
+        && lstat(link.fullProcessedPath_from.Ptr(), &st) == 0 && S_ISLNK(st.st_mode))
+      links.Add(i);
+  }
+  CBoolVector done;
+  done.ClearAndSetSize(links.Size());
+  FOR_VECTOR (k, done)
+    done[k] = false;
+  for (bool again = true; again;)
+  {
+    again = false;
+    FOR_VECTOR (k, links)
+    {
+      if (done[k])
+        continue;
+      const CPostLink &link = postLinks[links[k]];
+      if (Apple_CheckLinkPath_in_FS(rootReal, callback._dirPathPrefix_Full, link, Apple_RelativePathPrefix(link)))
+        continue;
+      done[k] = true;
+      again = true;
+      if (unlink(link.fullProcessedPath_from.Ptr()) == 0)
+        callback.SendMessageError2(0, "Dangerous link via another link was removed",
+            us2fs(link.item_Path), us2fs(link.LinkInfo.LinkPath));
+      else
+        callback.SendMessageError2_with_LastError("Dangerous link via another link could not be removed",
+            link.fullProcessedPath_from, us2fs(link.LinkInfo.LinkPath));
+    }
+  }
+}
+
+struct CApple_PostLinksRecheck
+{
+  const CArchiveExtractCallback &Callback;
+  const CObjectVector<CPostLink> &Links;
+  ~CApple_PostLinksRecheck() { Apple_RecheckPostLinks(Callback, Links); }
+};
 #endif
 
 HRESULT CArchiveExtractCallback::CreateHardLink2(
@@ -3305,7 +3380,7 @@ bool CFiTimesCAM::SetLinkFileTime_to_FS(CFSTR path) const
 HRESULT CArchiveExtractCallback::SetPostLinks() const
 {
 #ifdef __APPLE__
-  CRecordVector<unsigned> setSymLinks;
+  const CApple_PostLinksRecheck recheck = { *this, _postLinks };
 #endif
   FOR_VECTOR (i, _postLinks)
   {
@@ -3314,10 +3389,6 @@ HRESULT CArchiveExtractCallback::SetPostLinks() const
     RINOK(SetLink2(*this, link, linkWasSet))
     if (linkWasSet)
     {
-#ifdef __APPLE__
-      if (!link.LinkInfo.Is_HardLink())
-        setSymLinks.Add(i);
-#endif
       // we set timestamps before SetAttrib(),
       // because windows doesn't set timestamps, if file has read-only attribute
       CFiTimesCAM pt;
@@ -3349,40 +3420,6 @@ HRESULT CArchiveExtractCallback::SetPostLinks() const
 #endif
     }
   }
-#ifdef __APPLE__
-  /*
-  Each link was checked when it was set, through the links that existed then; a link set
-  later was still a placeholder file, taken as a plain folder name. With every link in place,
-  check them all again, now resolved through each other: a link that leads out of the output
-  folder after all (Q -> P/ext/x checked before P -> sub, with sub/ext an existing link out;
-  or Q -> P/../x before P -> . at -snld6..9) is removed again. Repeat until nothing changes,
-  since a removed link can change what others resolve to.
-  */
-  if (_ntOptions.SymLinks_DangerousLevel <= k_DangLevel_MAX_for_Link_over_Link)
-  {
-    CBoolVector removed;
-    removed.ClearAndSetSize(setSymLinks.Size());
-    FOR_VECTOR (k, removed)
-      removed[k] = false;
-    for (bool again = true; again;)
-    {
-      again = false;
-      FOR_VECTOR (k, setSymLinks)
-      {
-        if (removed[k])
-          continue;
-        const CPostLink &link = _postLinks[setSymLinks[k]];
-        if (Apple_CheckLinkPath_in_FS(_dirPathPrefix_Full, link, Apple_RelativePathPrefix(link)))
-          continue;
-        removed[k] = true;
-        again = true;
-        unlink(link.fullProcessedPath_from.Ptr());
-        RINOK(SendMessageError2(0, "Dangerous link via another link was removed",
-            us2fs(link.item_Path), us2fs(link.LinkInfo.LinkPath)))
-      }
-    }
-  }
-#endif
   return S_OK;
 }
 
