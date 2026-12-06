@@ -568,8 +568,12 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
             let first = !released_
             released_ = true
             lock.unlock()
-            guard first else { return }
-            for _ in panels { released.signal() }
+            if first {
+                for _ in panels { released.signal() }
+            }
+            if Thread.isMainThread {                        // the main-side call drops the panels' references
+                for panel in panels { panel.parkings.removeAll { $0 === self } }
+            }
         }
     }
 
