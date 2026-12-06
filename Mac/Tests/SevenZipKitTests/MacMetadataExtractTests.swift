@@ -99,4 +99,155 @@ final class MacMetadataExtractTests: XCTestCase {
         XCTAssertTrue(result.isOK, "\(result.messages)")
         XCTAssertEqual(tree(out), ["Foo", "Foo/a.txt"])
     }
+
+    /// Without the excludes `__MACOSX` is a second root, so nothing is eliminated (the Extract.cpp
+    /// hunk only skips items an exclude entry matches; an item that is merely not included still
+    /// counts, as upstream -- checked with the console 7zz and `-i`, which the app never passes).
+    func testWithoutTheExcludesTheMacFolderStillCountsAsARoot() throws {
+        let archive = try finderZip()
+        let out = try tempDir("elim-off")
+        let result = try extract(archive) {
+            $0.outputDirectory = out + "/*"
+            $0.outDirMode = .replaceAsterisk
+            $0.eliminateDuplicateRoot = NSNumber(value: true)
+            $0.excludeMacMetadata = false
+        }
+        XCTAssertTrue(result.isOK, "\(result.messages)")
+        XCTAssertTrue(fm.fileExists(atPath: out + "/Foo/Foo/a.txt"))
+        XCTAssertTrue(fm.fileExists(atPath: out + "/Foo/__MACOSX"))
+    }
+
+    // MARK: - the archive-folder paths (the Agent's CopyTo / Extract / CopyFrom, guarded hooks)
+
+    /// The Mac files of a folder on disk: `.DS_Store`, an AppleDouble `._a.txt` and a `__MACOSX`
+    /// folder next to the user's own `a.txt`.
+    private func sourceWithMacFiles() throws -> String {
+        let src = try tempDir("addsrc")
+        let foo = src + "/Foo"
+        try fm.createDirectory(atPath: foo + "/__MACOSX/Foo", withIntermediateDirectories: true)
+        try "a\n".write(toFile: foo + "/a.txt", atomically: true, encoding: .utf8)
+        try "ds".write(toFile: foo + "/.DS_Store", atomically: true, encoding: .utf8)
+        try "ad".write(toFile: foo + "/._a.txt", atomically: true, encoding: .utf8)
+        try "m".write(toFile: foo + "/__MACOSX/Foo/._a.txt", atomically: true, encoding: .utf8)
+        return src
+    }
+
+    /// Everything in the archive, extracted without any exclusion.
+    private func contents(of archive: String) throws -> String {
+        let out = try tempDir("contents")
+        XCTAssertTrue(try extract(archive) { $0.outputDirectory = out }.isOK)
+        return out
+    }
+
+    private func macFilesThere(_ root: String) -> [String] {
+        ["Foo/.DS_Store", "Foo/._a.txt", "Foo/__MACOSX"].filter { fm.fileExists(atPath: root + "/" + $0) }
+    }
+
+    private func onWorker<T>(_ body: @escaping () throws -> T) throws -> T {
+        let outcome: Result<T, Error> = offMain {
+            do { return .success(try body()) } catch { return .failure(error) }
+        }
+        return try outcome.get()
+    }
+
+    /// An archive with `Sub/keep.txt`, made by the updater.
+    private func archiveWithSubfolder() throws -> String {
+        let src = try tempDir("subsrc")
+        try fm.createDirectory(atPath: src + "/Sub", withIntermediateDirectories: true)
+        try "k".write(toFile: src + "/Sub/keep.txt", atomically: true, encoding: .utf8)
+        let archive = (try tempDir("dest") as NSString).appendingPathComponent("dest.zip")
+        let options = SZUpdateOptions(archivePath: archive)
+        options.formatName = "zip"
+        _ = try onWorker { try SZUpdater.update(with: options, sourcePaths: [src + "/Sub"], progress: nil) }
+        return archive
+    }
+
+    /// CopyFrom into a folder of an open archive (a drop, File > Add, F5 from the other panel)
+    /// leaves the Mac files out when asked, at any depth of the added folder, and keeps them
+    /// otherwise.
+    func testCopyFromIntoAnArchiveFolderLeavesOutMacFiles() throws {
+        let src = try sourceWithMacFiles()
+        for exclude in [true, false] {
+            let archive = try archiveWithSubfolder()
+            try onWorker {
+                let root = try SZFolder.folder(forPath: archive, passwordDelegate: nil)
+                let sub = try root.bindToFolder(named: "Sub")
+                try sub.copyItems(named: ["Foo"], fromFolderPath: src, moveMode: false,
+                                  excludeMacMetadata: exclude, progress: nil)
+            }
+            let out = try contents(of: archive)
+            XCTAssertTrue(fm.fileExists(atPath: out + "/Sub/Foo/a.txt"), "exclude \(exclude)")
+            XCTAssertTrue(fm.fileExists(atPath: out + "/Sub/keep.txt"))
+            XCTAssertEqual(macFilesThere(out + "/Sub"),
+                           exclude ? [] : ["Foo/.DS_Store", "Foo/._a.txt", "Foo/__MACOSX"])
+        }
+    }
+
+    /// The same at the archive root, and a move keeps on disk what it left out of the archive.
+    func testCopyFromAtTheRootAndAMoveKeepTheLeftOutFiles() throws {
+        let src = try sourceWithMacFiles()
+        let archive = try archiveWithSubfolder()
+        try onWorker {
+            let root = try SZFolder.folder(forPath: archive, passwordDelegate: nil)
+            try root.copyItems(named: ["Foo"], fromFolderPath: src, moveMode: true,
+                               excludeMacMetadata: true, progress: nil)
+        }
+        let out = try contents(of: archive)
+        XCTAssertTrue(fm.fileExists(atPath: out + "/Foo/a.txt"))
+        XCTAssertEqual(macFilesThere(out), [])
+        XCTAssertFalse(fm.fileExists(atPath: src + "/Foo/a.txt"), "the stored file was moved")
+        XCTAssertTrue(fm.fileExists(atPath: src + "/Foo/.DS_Store"), "a file left out is not deleted")
+        XCTAssertTrue(fm.fileExists(atPath: src + "/Foo/._a.txt"))
+    }
+
+    /// The updater's own add (the panel at an archive root) takes the same excludes as censor
+    /// entries: `SZUpdater.addPathSpecs`.
+    func testAddPathSpecsWithTheExcludes() throws {
+        let src = try sourceWithMacFiles()
+        let archive = try archiveWithSubfolder()
+        let excludes = ["._*", ".DS_Store", "__MACOSX"].map {
+            SZPathSpec.spec(path: $0, include: false, recursedType: .recursed, wildcardMatching: true,
+                            markMode: .fileOrDir)
+        }
+        _ = try onWorker {
+            try SZUpdater.addPathSpecs([SZPathSpec.literal(src + "/Foo")] + excludes, toArchiveAt: archive,
+                                       options: nil, progress: nil)
+        }
+        let out = try contents(of: archive)
+        XCTAssertTrue(fm.fileExists(atPath: out + "/Foo/a.txt"))
+        XCTAssertEqual(macFilesThere(out), [])
+    }
+
+    /// Copying (CopyTo) or extracting (IArchiveFolder::Extract) out of an archive folder leaves
+    /// the Mac files out only when asked: a temp-open or Quick Look still gets every item.
+    func testCopyAndExtractOutOfAnArchiveFolder() throws {
+        let archive = try finderZip()
+        for exclude in [true, false] {
+            let copied = try tempDir("copied")
+            let extracted = try tempDir("extracted")
+            try onWorker {
+                let root = try SZFolder.folder(forPath: archive, passwordDelegate: nil)
+                let all = (0..<root.itemCount).map { NSNumber(value: $0) }
+                try root.copyItems(at: all, toPath: copied, zoneMode: .none, zoneSourcePath: nil,
+                                   excludeMacMetadata: exclude, progress: nil)
+                _ = try root.extractItems(at: all, toPath: extracted, pathMode: .curPaths,
+                                          overwriteMode: .overwrite, testMode: false, zoneMode: .none,
+                                          zoneSourcePath: nil, excludeMacMetadata: exclude, progress: nil)
+            }
+            for out in [copied, extracted] {
+                XCTAssertTrue(fm.fileExists(atPath: out + "/Foo/a.txt"))
+                XCTAssertEqual(fm.fileExists(atPath: out + "/Foo/.DS_Store"), !exclude, "exclude \(exclude)")
+                XCTAssertEqual(fm.fileExists(atPath: out + "/__MACOSX/Foo/._a.txt"), !exclude, "exclude \(exclude)")
+            }
+        }
+        // The plain call (temp-open, Quick Look) extracts everything.
+        let plain = try tempDir("plain")
+        try onWorker {
+            let root = try SZFolder.folder(forPath: archive, passwordDelegate: nil)
+            let all = (0..<root.itemCount).map { NSNumber(value: $0) }
+            _ = try root.extractItems(at: all, toPath: plain, pathMode: .curPaths, overwriteMode: .overwrite,
+                                      testMode: false, progress: nil)
+        }
+        XCTAssertTrue(fm.fileExists(atPath: plain + "/__MACOSX/Foo/._a.txt"))
+    }
 }

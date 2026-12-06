@@ -252,6 +252,15 @@ struct CDirItemsCallback_AgentOut Z7_final: public IDirItemsCallback
 };
 
   
+#ifdef __APPLE__
+/* Zipwerk: Options > Settings "Leave out Mac files when compressing" for adding files to an open
+   archive (CopyFrom; Mac/Core/Platform/MacMetadataFiles.cpp, Mac/docs/upstream-patches.md). The
+   hook removes `__MACOSX`, `._*` and `.DS_Store` items from the enumerated list when the app asked
+   for it; it stays NULL in builds without the Mac layer, which add as upstream. */
+extern void (*g_Apple_Agent_FilterDirItems)(CDirItems &dirItems, const UString &logPrefix);
+void (*g_Apple_Agent_FilterDirItems)(CDirItems &dirItems, const UString &logPrefix) = NULL;
+#endif
+
 Z7_COM7F_IMF(CAgent::DoOperation(
     FStringVector *requestedPaths,
     FStringVector *processedPaths,
@@ -289,6 +298,10 @@ Z7_COM7F_IMF(CAgent::DoOperation(
       NFile::NName::NormalizeDirPathPrefix(folderPrefix);
     
     RINOK(dirItems.EnumerateItems2(folderPrefix, _updatePathPrefix, _names, requestedPaths))
+   #ifdef __APPLE__
+    if (g_Apple_Agent_FilterDirItems)
+      g_Apple_Agent_FilterDirItems(dirItems, _updatePathPrefix);
+   #endif
 
     if (_updatePathPrefix_is_AltFolder)
     {

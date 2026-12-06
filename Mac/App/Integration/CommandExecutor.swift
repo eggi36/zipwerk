@@ -220,8 +220,10 @@ enum CommandExecutor {
 
         let options = SZExtractOptions()
         options.testMode = command.command.isTestCommand
-        // macOS: no __MACOSX, ._* or .DS_Store in the output (Options > Settings); a test reads all.
-        options.excludeMacMetadata = !options.testMode && Settings.extractExcludeMacMetadata
+        // macOS: no __MACOSX, ._* or .DS_Store in the output (Options > Settings), unless an
+        // archive is itself one (`._x.gz`, MacMetadataFiles); a test reads all.
+        options.excludeMacMetadata = !options.testMode
+            && MacMetadataFiles.leaveOutWhenExtracting(archivePaths: archives)
         options.outDirMode = .replaceAsterisk                 // 7zG's default, `*` per archive
         options.pathMode = SZExtractPathMode(rawValue: command.command.defaultExtractPathMode) ?? .fullPaths
         if let full = command.fullPathMode {

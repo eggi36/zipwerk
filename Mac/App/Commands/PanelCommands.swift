@@ -109,7 +109,7 @@ extension MainWindowController {
             source.showError(message: "Cannot copy files onto itself")    // not a lang string on Windows
             return
         }
-        if source.copyItemsOut(rowIndices: rowIndices, to: finalPath, move: move) {
+        if source.copyItemsOut(rowIndices: rowIndices, to: finalPath, move: move, leavingOutMacFiles: true) {
             Settings.addToCopyHistory(finalPath)
             destinationPanel?.refreshAfterOperation()
             if numPanels == 1 { source.refreshAfterOperation() }
@@ -125,7 +125,8 @@ extension MainWindowController {
         guard source.copyItemsOut(rowIndices: rowIndices, to: temp + "/", move: false) else { return }
         let names = (try? FileManager.default.contentsOfDirectory(atPath: temp)) ?? []
         let paths = names.map { (temp as NSString).appendingPathComponent($0) }
-        guard destination.copyItemsIn(paths: paths, move: false) else { return }
+        // Archive to archive is a transfer, not compressing: every item goes across.
+        guard destination.copyItemsIn(paths: paths, move: false, leavingOutMacFiles: false) else { return }
         if move {
             // copyItemsOut killed the selection, so the rows captured before the copy are used.
             source.deleteItems(rowIndices: rowIndices, toTrash: false, confirm: false)

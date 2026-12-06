@@ -36,6 +36,7 @@
 #include "../../CPP/7zip/Common/FileStreams.h"
 #include "Handlers/DiscRaw.h"          // SZIsXboxDiscImage
 #include "Platform/MacCodePage.h"      // MacCodePage_Invalidate
+#include "Platform/MacMetadataFiles.h"  // MacMetadata_AddExcludes
 #pragma pop_macro("BOOL")
 
 #import "Internal/SZHashBundleBridge.h"
@@ -880,14 +881,7 @@ HRESULT CSZExtractUICallback::Open_CryptoGetTextPassword(BSTR *password)
     NWildcard::CCensor censor;
     censor.AddPreItem_Wildcard();
     if (options.excludeMacMetadata)
-    {
-      // -xr!__MACOSX -xr!._* -xr!.DS_Store (the same names CompressMacMetadata leaves out).
-      NWildcard::CCensorPathProps props;
-      props.Recursive = true;
-      censor.AddPreItem(false, UString(L"__MACOSX"), props);
-      censor.AddPreItem(false, UString(L"._*"), props);
-      censor.AddPreItem(false, UString(L".DS_Store"), props);
-    }
+      MacMetadata_AddExcludes(censor);   // -xr!__MACOSX -xr!._* -xr!.DS_Store (MacMetadataFiles.h)
     censor.AddPathsToCensor(NWildcard::k_RelatPath);
     censor.ExtendExclude();
 

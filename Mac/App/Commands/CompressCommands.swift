@@ -156,7 +156,7 @@ enum CompressCommands {
     // MARK: - Adding to an archive the panel is inside
 
     /// Asks for files and adds them to the archive the active panel shows. At the archive root
-    /// this is `SZUpdater.addPaths(_:toArchiveAt:)` (the engine's in-place update); inside a
+    /// this is `SZUpdater.addPathSpecs(_:toArchiveAt:)` (the engine's in-place update); inside a
     /// sub-folder it is the Agent's `IFolderOperations::CopyFrom`, which is what 7zFM's
     /// drag-into-an-archive does (01 section 3.10).
     static func addFilesToOpenArchive() {
@@ -192,14 +192,21 @@ enum CompressCommands {
 
         let folder = context.folder
         let outcome: Result<Void, Error>
+        // "Leave out Mac files when compressing" (Options > Settings) reaches this path too: at
+        // the root as the censor's excludes, below it through the Agent's CopyFrom hook.
+        let leaveOut = MacMetadataFiles.leaveOutWhenCompressing
         // The panels showing this archive are parked while the worker rewrites it / uses its folder.
         let parking = PanelViewController.parkPanels(showing: folder)
         defer { parking.release() }
         if internalPath.isEmpty {
+            let updateOptions = SZUpdateOptions(archivePath: archivePath)
+            CompressMacMetadata.apply(to: updateOptions, exclude: leaveOut)
+            let specs = CompressMacMetadata.pathSpecs(items: paths.map { SZPathSpec.literal($0) },
+                                                      exclude: leaveOut)
             outcome = OperationRunner.run(options) { runner in
                 parking.waitUntilParked()
-                _ = try SZUpdater.addPaths(paths, toArchiveAt: archivePath, options: nil,
-                                           progress: runner)
+                _ = try SZUpdater.addPathSpecs(specs, toArchiveAt: archivePath, options: updateOptions,
+                                               progress: runner)
             }
         } else {
             // CopyFrom wants names relative to one folder; group by parent directory.
@@ -208,7 +215,8 @@ enum CompressCommands {
                 parking.waitUntilParked()
                 for (directory, members) in groups {
                     try folder.copyItems(named: members.map { ($0 as NSString).lastPathComponent },
-                                         fromFolderPath: directory, moveMode: false, progress: runner)
+                                         fromFolderPath: directory, moveMode: false,
+                                         excludeMacMetadata: leaveOut, progress: runner)
                 }
             }
         }

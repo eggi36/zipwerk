@@ -1228,6 +1228,19 @@ static BOOL SZLooksLikeSFXStub(NSString *path)
                              progress:(nullable id<SZProgressDelegate>)progress
                                 error:(NSError **)error
 {
+  NSMutableArray<SZPathSpec *> *specs = [NSMutableArray arrayWithCapacity:sourcePaths.count];
+  for (NSString *path in sourcePaths)
+    [specs addObject:[SZPathSpec literalSpecWithPath:path]];
+  return [self addPathSpecs:specs toArchiveAtPath:archivePath options:options
+                   progress:progress error:error];
+}
+
++ (nullable SZUpdateResult *)addPathSpecs:(NSArray<SZPathSpec *> *)pathSpecs
+                          toArchiveAtPath:(NSString *)archivePath
+                                  options:(nullable SZUpdateOptions *)options
+                                 progress:(nullable id<SZProgressDelegate>)progress
+                                    error:(NSError **)error
+{
   SZUpdateOptions *o = [(options ?: [SZUpdateOptions optionsWithArchivePath:archivePath]) copy];
   o.archivePath = archivePath;
   o.formatIndex = -1;
@@ -1235,7 +1248,8 @@ static BOOL SZLooksLikeSFXStub(NSString *path)
   o.nameMode = SZArchiveNameModeExact;   // never rewrite the extension of an existing archive
   o.updateMode = SZUpdateModeAdd;
   o.volumeSizes = @[];                   // "Splitting to volumes is not supported" when updating
-  return [self updateWithOptions:o sourcePaths:sourcePaths progress:progress error:error];
+  return [self runUpdateWithOptions:o pathSpecs:pathSpecs renamePairs:@[]
+                           progress:progress error:error];
 }
 
 + (nullable SZUpdateResult *)deleteItemsWithSpecs:(NSArray<SZPathSpec *> *)itemSpecs

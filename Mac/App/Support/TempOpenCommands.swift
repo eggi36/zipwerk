@@ -257,13 +257,16 @@ enum ArchiveDragOut {
     ///   - password: the password the caller has already been given for this archive chain
     ///     (7zFM remembers it per `CFolderLink`), so dragging out of an archive the panel has
     ///     unlocked does not ask a second time. nil = ask if the engine needs one.
+    ///   - macFilesDragNames: for a drag to Finder, the names of every item the user dragged:
+    ///     "Leave out Mac files when extracting" then applies inside these items
+    ///     (`MacMetadataFiles`). nil (temp-open, Quick Look) extracts everything.
     /// - Returns: the destination directory and the extracted top-level paths, or nil when the
     ///   user cancelled (the runner has already reported any error).
     @discardableResult
     static func extract(indices: [Int], from folder: SZFolder, to directory: String? = nil,
                         archiveDisplayPath: String = "", parentWindow: NSWindow? = nil,
                         overwriteMode: SZOverwriteMode = .overwrite,
-                        password: String? = nil)
+                        password: String? = nil, macFilesDragNames: [String]? = nil)
         -> (directory: String, paths: [String])? {
 
         let destination: String
@@ -284,8 +287,14 @@ enum ArchiveDragOut {
         runnerOptions.password = password       // PasswordIsDefined: the runner answers without asking
         let numbers = indices.map { NSNumber(value: $0) }
         let result = OperationRunner.run(runnerOptions) { runner -> SZOperationSummary in
-            try folder.extractItems(at: numbers, toPath: destination, pathMode: .curPaths,
-                                    overwriteMode: overwriteMode, testMode: false, progress: runner)
+            let leaveOut = macFilesDragNames.map {
+                MacMetadataFiles.leaveOutWhenExtracting(itemNames: $0, folderPath: folder.path)
+            } ?? false
+            // PanelDrag.cpp:2887 passes no zone for a drag, as the plain variant does.
+            return try folder.extractItems(at: numbers, toPath: destination, pathMode: .curPaths,
+                                           overwriteMode: overwriteMode, testMode: false,
+                                           zoneMode: .none, zoneSourcePath: nil,
+                                           excludeMacMetadata: leaveOut, progress: runner)
         }
         switch result {
         case .success:

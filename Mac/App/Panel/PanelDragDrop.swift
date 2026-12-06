@@ -133,12 +133,30 @@ extension PanelViewController {
         if !item.fullPath.isEmpty {
             return NSURL(fileURLWithPath: item.fullPath)
         }
+        // The rows the list control drags: the selection when it holds this row, else this row.
+        let selected = listSelectedIndexes
+        let dragged = selected.contains(row) ? Array(selected) : [row]
+        let dragNames = dragged.filter { $0 < rows.count && !rows[$0].isParentRow }.map { rows[$0].name }
+        // "Leave out Mac files when extracting": a `__MACOSX` dragged out with other items is not
+        // promised at all (Finder would wait for a file that is never written); inside the others
+        // the extraction leaves them out (ArchiveDragOut, MacMetadataFiles).
+        if snap.isArchive, MacMetadataFiles.isMacFileName(item.name),
+           MacMetadataFiles.leaveOutWhenExtracting(itemNames: dragNames,
+                                                   folderPath: Self.archiveInnerPath(snap)) {
+            return nil
+        }
         let type: UTType = item.isDirectory
             ? .folder
             : (UTType(filenameExtension: item.pathExtension) ?? .data)
         let provider = NSFilePromiseProvider(fileType: type.identifier, delegate: self)
-        provider.userInfo = ["name": item.name, "index": item.engineIndex]
+        provider.userInfo = ["name": item.name, "index": item.engineIndex, "dragNames": dragNames]
         return provider
+    }
+
+    /// The in-archive part of an archive folder's address ("sub/" of "/x/a.zip/sub/").
+    static func archiveInnerPath(_ snap: PanelSnapshot) -> String {
+        guard snap.isArchive, snap.fullPath.hasPrefix(snap.archivePath) else { return "" }
+        return String(snap.fullPath.dropFirst(snap.archivePath.count))
     }
 
     func dragSessionWillBegin(_ session: NSDraggingSession, rowIndexes: IndexSet) {
@@ -280,13 +298,16 @@ extension PanelViewController {
                     guard source.copyItemsOut(rowIndices: rowIndices, to: temp + "/", move: false) else { return false }
                     let names = (try? FileManager.default.contentsOfDirectory(atPath: temp)) ?? []
                     let extracted = names.map { (temp as NSString).appendingPathComponent($0) }
-                    guard !extracted.isEmpty, copyItemsIn(paths: extracted, move: false) else { return false }
+                    // A transfer between archives, not compressing: every item goes across.
+                    guard !extracted.isEmpty,
+                          copyItemsIn(paths: extracted, move: false, leavingOutMacFiles: false) else { return false }
                     if move { source.deleteItems(rowIndices: rowIndices, toTrash: false, confirm: false) }
                     return true
                 }
                 return copyItemsIn(paths: paths, move: move)
             }
-            let ok = source.copyItemsOut(rowIndices: session.rowIndices, to: targetPath, move: move)
+            let ok = source.copyItemsOut(rowIndices: session.rowIndices, to: targetPath, move: move,
+                                         leavingOutMacFiles: true)
             if ok { refreshAfterOperation() }
             return ok
         }
@@ -335,6 +356,7 @@ extension PanelViewController: NSFilePromiseProviderDelegate {
             completionHandler(SZErrors.error(with: .invalidArgument, message: "no item"))
             return
         }
+        let dragNames = info["dragNames"] as? [String] ?? []
         // This runs on `promiseQueue`, off the main thread. Park the panel queue from *here*
         // (never from the main thread, which the extraction itself needs) so exactly one thread
         // touches the folder while ArchiveDragOut runs -- the ownership rule of
@@ -342,7 +364,7 @@ extension PanelViewController: NSFilePromiseProviderDelegate {
         let directory = url.deletingLastPathComponent().path
         var ok = false
         if Thread.isMainThread {
-            ok = extractForPromise(engineIndex: index, toDirectory: directory)   // cannot park
+            ok = extractForPromise(engineIndex: index, toDirectory: directory, dragNames: dragNames)   // cannot park
         } else {
             let parked = DispatchSemaphore(value: 0)
             let release = DispatchSemaphore(value: 0)
@@ -352,7 +374,9 @@ extension PanelViewController: NSFilePromiseProviderDelegate {
             // dialog, maybe a password question from its worker), and a main-queue block is not
             // re-entered by the nested run loop, so a worker question would wait for ever
             // (requests.md, navgaps -> every scope).
-            Self.performOnMainRunLoop { ok = self.extractForPromise(engineIndex: index, toDirectory: directory) }
+            Self.performOnMainRunLoop {
+                ok = self.extractForPromise(engineIndex: index, toDirectory: directory, dragNames: dragNames)
+            }
             release.signal()
         }
         completionHandler(ok ? nil : SZErrors.error(with: .engine, message: "extraction failed"))
@@ -378,14 +402,16 @@ extension PanelViewController: NSFilePromiseProviderDelegate {
     /// (CFolderLink, PanelNavigation.passwordForArchive); passing it means a drag out of an
     /// archive that is already unlocked does not raise a second prompt (ai/requests.md,
     /// `cleanup` -> `extract`).
-    func extractForPromise(engineIndex: Int, toDirectory directory: String) -> Bool {
+    /// `dragNames`: every item of the drag, for "Leave out Mac files when extracting".
+    func extractForPromise(engineIndex: Int, toDirectory directory: String, dragNames: [String] = []) -> Bool {
         guard let folder = currentFolderForContext() else { return false }
         let destination = directory.hasSuffix("/") ? directory : directory + "/"
         return ArchiveDragOut.extract(indices: [engineIndex], from: folder, to: destination,
                                       archiveDisplayPath: currentPath,
                                       parentWindow: view.window,
                                       overwriteMode: .overwrite,
-                                      password: rememberedPassword) != nil
+                                      password: rememberedPassword,
+                                      macFilesDragNames: dragNames) != nil
     }
 }
 

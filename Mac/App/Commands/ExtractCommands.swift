@@ -136,7 +136,8 @@ enum ExtractCommands {
         options.pathMode = SZExtractPathMode(rawValue: Settings.extractPathModeValue) ?? .curPaths
         options.overwriteMode = SZOverwriteMode(rawValue: Settings.extractOverwriteModeValue) ?? .ask
         options.outputDirectory = outputDirectory
-        options.excludeMacMetadata = Settings.extractExcludeMacMetadata   // macOS: no __MACOSX
+        // macOS: no __MACOSX, ._* or .DS_Store, unless an archive is itself one (MacMetadataFiles).
+        options.excludeMacMetadata = MacMetadataFiles.leaveOutWhenExtracting(archivePaths: archives)
 
         if showDialog {
             var dialogOptions = ExtractDialog.Options()
@@ -225,6 +226,7 @@ enum ExtractCommands {
         // requests.md navgaps -> extract): the archive level's own password, per level.
         runnerOptions.password = answer.password.isEmpty ? folder.archive?.password : answer.password
         let indices = context.indices.map { NSNumber(value: $0) }
+        let names = context.names
         // The panel showing this archive is parked while the worker uses its folder.
         let parking = PanelViewController.parkPanels(showing: folder)
         OperationRunner.run(runnerOptions) { runner -> SZOperationSummary in
@@ -232,10 +234,13 @@ enum ExtractCommands {
             defer { PanelViewController.rememberPassword(of: runner, in: folder) }
             // CPanel::CopyTo with NeedRegistryZone (PanelCopy.cpp:188-198): the quarantine of
             // the archive is propagated per Options.WriteZoneIdExtract (01 §9 #23, opsgaps).
+            // "Leave out Mac files when extracting" (MacMetadataFiles).
+            let leaveOut = MacMetadataFiles.leaveOutWhenExtracting(itemNames: names, folderPath: folder.path)
             return try folder.extractItems(at: indices, toPath: answer.directoryPath,
                                            pathMode: answer.pathMode, overwriteMode: answer.overwriteMode,
                                            testMode: false, zoneMode: SZFolder.registryZoneMode,
-                                           zoneSourcePath: nil, progress: runner)
+                                           zoneSourcePath: nil, excludeMacMetadata: leaveOut,
+                                           progress: runner)
         }
         parking.release()
         ActiveContext.refresh()

@@ -273,6 +273,15 @@ typedef NS_ENUM(NSInteger, SZWildcardMarkMode) {
                             error:(NSError **)error
     NS_SWIFT_NAME(addPaths(_:toArchiveAt:options:progress:));
 
+/// `addPaths` with the censor entries spelled out: the paths as `SZPathSpec.literal` plus, for
+/// "Leave out Mac files when compressing", the recursive excludes (`CompressMacMetadata`).
++ (nullable SZUpdateResult *)addPathSpecs:(NSArray<SZPathSpec *> *)pathSpecs
+                          toArchiveAtPath:(NSString *)archivePath
+                                  options:(nullable SZUpdateOptions *)options
+                                 progress:(nullable id<SZProgressDelegate>)progress
+                                    error:(NSError **)error
+    NS_SWIFT_NAME(addPathSpecs(_:toArchiveAt:options:progress:));
+
 /// `deleteItemsNamed:` with the censor entries spelled out, so `d -x!…` and a wildcard in a
 /// positional name reach the engine unexpanded. `itemSpecs` with **no include entry** is refused
 /// with `SZErrorCodeInvalidArgument`: the update core would otherwise fall back to the universal
