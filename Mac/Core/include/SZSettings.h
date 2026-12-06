@@ -69,7 +69,9 @@ FOUNDATION_EXPORT NSString * const SZSettingsStateDirectoryEnvironmentVariable; 
 
 /// Names in legacy archives -- entries without a UTF-8 mark (MacCodePage.cpp). The value is a
 /// Windows code page number: 0 = automatic (the OEM code page of the first preferred language, as
-/// on Windows), 65001 = UTF-8 only. Names that are ASCII or valid UTF-8 are read as UTF-8 always.
+/// on Windows), 65001 = UTF-8 only. In the automatic case names that are ASCII or valid UTF-8 are
+/// read as UTF-8; a code page the archive or the command names (`-mcp`, the zip `cp` property) is
+/// used as given.
 FOUNDATION_EXPORT NSString * const SZSettingsKeyArchiveNameCodePage;   // "Options.ArchiveNameCodePage"
 
 @interface SZSettings : NSObject
@@ -80,6 +82,11 @@ FOUNDATION_EXPORT NSString * const SZSettingsKeyArchiveNameCodePage;   // "Optio
 + (uint32_t)archiveNameCodePageForLanguage:(NSString *)language NS_SWIFT_NAME(archiveNameCodePage(forLanguage:));
 /// Whether macOS can decode names in this Windows code page.
 + (BOOL)isArchiveNameCodePageSupported:(uint32_t)codePage NS_SWIFT_NAME(isArchiveNameCodePageSupported(_:));
+/// An archive entry's name bytes as the engine reads them with `codePage`
+/// (`MultiByteToUnicodeString`): 1 (CP_OEMCP) is the automatic case, anything else an explicit
+/// code page. For tests and diagnostics.
++ (NSString *)archiveNameFromBytes:(NSData *)bytes codePage:(uint32_t)codePage
+    NS_SWIFT_NAME(archiveName(fromBytes:codePage:));
 
 /// The domain actually in use right now.
 @property (class, nonatomic, readonly) NSString *applicationID;

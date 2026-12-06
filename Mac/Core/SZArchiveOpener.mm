@@ -15,6 +15,7 @@
 
 #include "../../CPP/7zip/Common/FileStreams.h"
 #include "Handlers/DiscRaw.h"          // SZIsXboxDiscImage
+#include "Platform/MacCodePage.h"      // MacCodePage_Invalidate
 
 // ---------------------------------------------------------------------------
 // The open callback handed to CAgent::Open is the engine's own COpenCallbackImp, exactly as 7zFM
@@ -729,6 +730,10 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
 {
   if (![SZCodecs loadCodecs:error])
     return nil;
+
+  // Names without a UTF-8 mark are read with the code page set now (Options > Settings, maybe
+  // changed by another process since the last archive).
+  MacCodePage_Invalidate();
 
   CAgent *agentSpec = new CAgent;
   CMyComPtr<IInFolderArchive> agent = agentSpec;

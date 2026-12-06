@@ -52,6 +52,14 @@ void Remove(const char *key);
 void ListKeys(const char *prefix, AStringVector &keys);
 void Sync();
 
+// A counter that changes whenever this process writes a value (Set*, Remove) or the domain
+// changes, and on NoteExternalChange(): a cache of a value read from here is still good while
+// the counter is the same. Writes by another process (the app while Quick Look reads an
+// archive) are not seen; callers that care call NoteExternalChange() at a natural boundary,
+// such as opening an archive (MacCodePage_Invalidate).
+UInt32 ChangeCount();
+void NoteExternalChange();
+
 // fix112: while suspended, every Set*, Remove and Sync is a no-op (Reset All Settings: the quitting
 // instance must not save its state into the emptied domain). Reads still work.
 void SetWritesSuspended(bool suspended);

@@ -35,6 +35,7 @@
 #include "../../CPP/7zip/UI/Common/HashCalc.h"
 #include "../../CPP/7zip/Common/FileStreams.h"
 #include "Handlers/DiscRaw.h"          // SZIsXboxDiscImage
+#include "Platform/MacCodePage.h"      // MacCodePage_Invalidate
 #pragma pop_macro("BOOL")
 
 #import "Internal/SZHashBundleBridge.h"
@@ -608,6 +609,7 @@ static void SZOpenResultText(UString &s, const CCodecs *codecs, const CArchiveLi
 HRESULT CSZExtractUICallback::BeforeOpen(const wchar_t *name, bool /* testMode */)
 {
   // CExtractCallbackImp::BeforeOpen (ExtractCallback.cpp:415-424)
+  MacCodePage_Invalidate();    // the name code page as set now (Options > Settings)
   _currentArchivePath = name ? name : L"";
   _needWriteArchivePath = true;
   if (!Fae)

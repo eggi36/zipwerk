@@ -25,6 +25,7 @@
 #include "../../CPP/7zip/UI/Common/Update.h"
 #include "../../CPP/7zip/UI/Common/UpdateAction.h"
 #include "../../CPP/7zip/UI/Common/WorkDir.h"
+#include "Platform/MacCodePage.h"      // MacCodePage_Invalidate
 #pragma pop_macro("BOOL")
 
 using namespace NWindows;
@@ -547,7 +548,11 @@ HRESULT CSZUpdateUICallback::FinishScanning(const CDirItemsStat &st)
   return S_OK;
 }
 
-HRESULT CSZUpdateUICallback::StartOpenArchive(const wchar_t * /* name */) { return S_OK; }
+HRESULT CSZUpdateUICallback::StartOpenArchive(const wchar_t * /* name */)
+{
+  MacCodePage_Invalidate();    // the name code page as set now (Options > Settings)
+  return S_OK;
+}
 
 HRESULT CSZUpdateUICallback::StartArchive(const wchar_t *name, bool /* updating */)
 {

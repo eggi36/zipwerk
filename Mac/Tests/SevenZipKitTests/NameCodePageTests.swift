@@ -1,6 +1,7 @@
 // NameCodePageTests.swift -- names in legacy archives (no UTF-8 flag) are read with an OEM code
 // page, as on Windows: the one of the first preferred language, or the one set in
-// "Options.ArchiveNameCodePage". ASCII and valid UTF-8 names stay UTF-8. The engine hook is
+// "Options.ArchiveNameCodePage". In that automatic case ASCII and valid UTF-8 names stay UTF-8;
+// an explicit code page (-mcp, the zip "cp" property) is used as given. The engine hook is
 // `g_Apple_MultiByteToUnicode` in CPP/Common/StringConvert.cpp, implemented in
 // Mac/Core/Platform/MacCodePage.cpp (Mac/docs/upstream-patches.md).
 
@@ -150,10 +151,58 @@ final class NameCodePageTests: XCTestCase {
         XCTAssertEqual(SZSettings.archiveNameCodePage(forLanguage: "ja-JP"), 932)
         XCTAssertEqual(SZSettings.archiveNameCodePage(forLanguage: "ko"), 949)
         XCTAssertEqual(SZSettings.archiveNameCodePage(forLanguage: "xx"), 437)
+        XCTAssertEqual(SZSettings.archiveNameCodePage(forLanguage: ""), 437)
         for cp: UInt32 in [437, 737, 775, 850, 852, 857, 862, 866, 874, 932, 936, 949, 950, 1258] {
             XCTAssertTrue(SZSettings.isArchiveNameCodePageSupported(cp), "code page \(cp)")
         }
         XCTAssertFalse(SZSettings.isArchiveNameCodePageSupported(0))
         XCTAssertFalse(SZSettings.isArchiveNameCodePageSupported(65001))
+    }
+
+    /// BCP 47 subtags, not substrings: the script subtag wins over the region, and "TW" only
+    /// counts as the region subtag.
+    func testLanguageTagsAreParsedBySubtag() {
+        let cases: [(String, UInt32)] = [
+            ("zh-Hans-TW", 936), ("zh-Hans-HK", 936), ("zh-Hant", 950), ("zh-Hant-CN", 950),
+            ("zh-TW", 950), ("zh-MO", 950), ("zh_TW", 950), ("zh-CN", 936), ("zh", 936),
+            ("zh-Hans", 936), ("ZH-hant-tw", 950),
+            ("sr", 866), ("sr-Cyrl", 866), ("sr-Latn", 852), ("sr-Latn-RS", 852), ("sr-RS", 866),
+            ("bs-Cyrl", 866), ("bs-Latn", 852), ("az-Cyrl-AZ", 866), ("az-Latn", 857),
+            ("de-TW", 850), ("en-Hant", 437), ("zh-419", 936), ("zh-Hantx-TW", 936),
+        ]
+        for (tag, cp) in cases {
+            XCTAssertEqual(SZSettings.archiveNameCodePage(forLanguage: tag), cp, tag)
+        }
+    }
+
+    /// An explicit code page is used for every name, also for bytes that happen to be valid
+    /// UTF-8: C3 A9 is "Ã©" in Windows-1252 (as 7-Zip for Windows reads it with -mcp=1252).
+    /// Only the automatic case (CP_OEMCP = 1) keeps valid UTF-8 as UTF-8.
+    func testAnExplicitCodePageIsUsedAsGiven() {
+        select(850)
+        let bytes = Data([0x43, 0x61, 0x66, 0xC3, 0xA9, 0x2E, 0x74, 0x78, 0x74])   // "Café.txt" in UTF-8
+        XCTAssertEqual(SZSettings.archiveName(fromBytes: bytes, codePage: 1252), "CafÃ©.txt")
+        XCTAssertEqual(SZSettings.archiveName(fromBytes: bytes, codePage: 1), "Café.txt")
+        XCTAssertEqual(SZSettings.archiveName(fromBytes: bytes, codePage: 65001), "Café.txt")
+        // An explicit 866 reads the same bytes as Cyrillic, not as UTF-8 either.
+        XCTAssertEqual(SZSettings.archiveName(fromBytes: Data([0xC3, 0xA9]), codePage: 866), "├й")
+        // Not UTF-8: automatic uses the selected 850, explicit 1252 its own table.
+        let dos = Data([0x42, 0x81, 0x63, 0x68])                                   // "Büch" in 850
+        XCTAssertEqual(SZSettings.archiveName(fromBytes: dos, codePage: 1), "Büch")
+        XCTAssertEqual(SZSettings.archiveName(fromBytes: Data([0x42, 0xFC]), codePage: 1252), "Bü")
+    }
+
+    /// The selected code page is cached, but a change through the settings is seen at once.
+    func testAChangedSelectionIsSeenWithoutReopening() {
+        let dos = Data([0x42, 0x81, 0x63, 0x68])
+        select(850)
+        XCTAssertEqual(SZSettings.archiveName(fromBytes: dos, codePage: 1), "Büch")
+        select(437)
+        XCTAssertEqual(SZSettings.archiveName(fromBytes: dos, codePage: 1), "Büch")   // 0x81 is ü in 437 too
+        select(866)
+        XCTAssertEqual(SZSettings.archiveName(fromBytes: dos, codePage: 1), "BБch")
+        SZSettings.removeKey(SZSettingsKeyArchiveNameCodePage)
+        select(65001)
+        XCTAssertNotEqual(SZSettings.archiveName(fromBytes: dos, codePage: 1), "BБch")
     }
 }
