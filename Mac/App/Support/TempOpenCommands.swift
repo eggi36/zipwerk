@@ -186,7 +186,7 @@ enum ItemOpenCommands {
         let zoneMode: SZZoneIDMode = Settings.writeZoneIdExtract == 0 ? .none : .all
 
         runnerOptions.password = folder.archive?.password        // fl.Password of this level
-        let parking = PanelViewController.parkPanels(showing: folder)
+        guard let parking = PanelViewController.parkPanels(showing: folder) else { return nil }
         defer { parking.release() }
         let result = OperationRunner.run(runnerOptions) { runner -> SZTempFile in
             parking.waitUntilParked()

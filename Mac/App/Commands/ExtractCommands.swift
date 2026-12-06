@@ -226,7 +226,7 @@ enum ExtractCommands {
         runnerOptions.password = answer.password.isEmpty ? folder.archive?.password : answer.password
         let indices = context.indices.map { NSNumber(value: $0) }
         // The panel showing this archive is parked while the worker uses its folder.
-        let parking = PanelViewController.parkPanels(showing: folder)
+        guard let parking = PanelViewController.parkPanels(showing: folder) else { return }
         OperationRunner.run(runnerOptions) { runner -> SZOperationSummary in
             parking.waitUntilParked()
             defer { parking.release() }       // the work is over: the queues are free
@@ -254,7 +254,7 @@ enum ExtractCommands {
         runnerOptions.password = folder.archive?.password        // fl.Password, as for Extract
         let indices = context.indices.isEmpty ? nil : context.indices.map { NSNumber(value: $0) }
         let window = context.window
-        let parking = PanelViewController.parkPanels(showing: folder)
+        guard let parking = PanelViewController.parkPanels(showing: folder) else { return }
         let result = OperationRunner.run(runnerOptions) { runner -> SZOperationSummary in
             parking.waitUntilParked()
             defer { parking.release() }       // the work is over: the queues are free

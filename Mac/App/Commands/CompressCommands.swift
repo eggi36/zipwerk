@@ -193,7 +193,7 @@ enum CompressCommands {
         let folder = context.folder
         let outcome: Result<Void, Error>
         // The panels showing this archive are parked while the worker rewrites it / uses its folder.
-        let parking = PanelViewController.parkPanels(showing: folder)
+        guard let parking = PanelViewController.parkPanels(showing: folder) else { return }
         defer { parking.release() }
         if internalPath.isEmpty {
             outcome = OperationRunner.run(options) { runner in

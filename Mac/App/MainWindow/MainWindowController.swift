@@ -237,11 +237,23 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSSplitV
 
     /// The window of a running operation does not close (7zFM's window is disabled behind its
     /// progress dialog); its progress window comes forward instead.
+    ///
+    /// Nor does a window one of whose panels another window's operation has parked (it shows the
+    /// same archive, `PanelViewController.parkPanels`): closing runs the nested-archive write-back,
+    /// which waits for the panel queue with `queue.sync`, while that operation's worker may be
+    /// waiting for the main thread (a question) -- a deadlock.
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        guard OperationRunner.isBlocked(sender) else { return true }
-        NSSound.beep()
-        OperationRunner.bringProgressForward(of: sender)
-        return false
+        if OperationRunner.isBlocked(sender) {
+            NSSound.beep()
+            OperationRunner.bringProgressForward(of: sender)
+            return false
+        }
+        if panels.contains(where: { $0.isOperating }) {
+            NSSound.beep()
+            OperationRunner.bringAnyProgressForward()
+            return false
+        }
+        return true
     }
 
     /// After every event: the toolbar's view switcher shows the focused panel's mode (MacToolbar.swift).

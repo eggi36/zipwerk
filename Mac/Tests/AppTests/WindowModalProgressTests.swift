@@ -786,6 +786,70 @@ final class WindowModalProgressTests: AppHostTestCase {
         box.orderOut(nil)
         XCTAssertTrue(duringBox === b.window, "past the deadline the pin is gone")
     }
+
+    // MARK: - a window whose panel another window's operation parked (review 2, finding 5)
+
+    /// An operation started in window A parks window B's panel, which shows the same archive.
+    /// While A's work runs, window B refuses a second operation on that archive (it used to get
+    /// the park after a 2 s timeout and use the archive alongside A's worker), refuses one on its
+    /// panel, and does not close (closing waits for the panel queue with `queue.sync`).
+    func testAWindowWhosePanelAnotherOperationParkedRefusesAndStaysOpen() throws {
+        let a = makeWindow()
+        let b = makeWindow()
+        let windowA = try XCTUnwrap(a.window)
+        let windowB = try XCTUnwrap(b.window)
+        let folder = try scratchFolder()
+        try FileManager.default.copyItem(atPath: TestPaths.fixtures + "/test.7z", toPath: folder + "/test.7z")
+        let panelB = b.focusedPanel
+        bind(panelB, to: folder + "/test.7z")
+        XCTAssertTrue(panelB.snapshot?.isArchive ?? false, "B shows the archive")
+        let archiveFolder = try XCTUnwrap(panelB.currentFolderForContext())
+
+        let parking = try XCTUnwrap(PanelViewController.parkPanels(showing: archiveFolder))
+        var checked = false
+        var bBlocked = true, bOperating = false, secondPark = true, panelRefused = false, bCloses = true
+        let probe = Timer(timeInterval: 0.05, repeats: true) { timer in
+            guard OperationRunner.isBlocked(windowA), !checked else { return }
+            checked = true
+            timer.invalidate()
+            bBlocked = OperationRunner.isBlocked(windowB)
+            bOperating = panelB.isOperating
+            let again = PanelViewController.parkPanels(showing: archiveFolder)
+            secondPark = again != nil
+            again?.release()
+            var options = OperationRunner.Options(title: "Second")
+            options.waitMode = false
+            panelRefused = panelB.runFolderOperation(options) { _, _ in true } == nil
+            bCloses = b.windowShouldClose(windowB)
+            OperationRunner.cancelActiveOperations()
+        }
+        RunLoop.main.add(probe, forMode: .common)
+        defer { probe.invalidate() }
+
+        var options = OperationRunner.Options(title: "A")
+        options.waitMode = false
+        options.parentWindow = windowA
+        let gate = DispatchSemaphore(value: 0)
+        OperationRunner.run(options) { runner -> Bool in
+            parking.waitUntilParked()
+            defer { parking.release() }
+            try Self.hold(gate, runner)
+            return true
+        }
+        parking.release()
+
+        XCTAssertTrue(checked)
+        XCTAssertFalse(bBlocked, "B itself is not blocked")
+        XCTAssertTrue(bOperating, "but its panel is parked")
+        XCTAssertFalse(secondPark, "a second operation on the archive is refused")
+        XCTAssertTrue(panelRefused, "and one on the parked panel")
+        XCTAssertFalse(bCloses, "B does not close meanwhile")
+        XCTAssertFalse(panelB.isOperating)
+        XCTAssertTrue(b.windowShouldClose(windowB), "afterwards it closes")
+        let after = PanelViewController.parkPanels(showing: archiveFolder)
+        XCTAssertNotNil(after, "and takes operations again")
+        after?.release()
+    }
 }
 
 /// Just enough of a drag for the drop handlers: a pasteboard, nothing else.

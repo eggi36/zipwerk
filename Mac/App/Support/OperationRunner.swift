@@ -429,6 +429,12 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     /// True while any window is blocked by an operation.
     static var blocksAnyWindow: Bool { !blockedWindows.isEmpty }
 
+    /// Brings forward the newest progress window on screen (a window that is busy because another
+    /// window's operation parked one of its panels).
+    static func bringAnyProgressForward() {
+        liveRunners.last { $0.dialog?.window.isVisible == true }?.dialog?.window.makeKeyAndOrderFront(nil)
+    }
+
     /// Brings forward the progress window of the operation that blocks `window`; when that one is
     /// done and only waits for an operation started after it (nested in its loop, see
     /// `endWindowModal`), the progress window of that one.

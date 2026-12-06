@@ -487,6 +487,13 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         // A window an operation blocks takes none (OperationRunner.isBlocked): its menus, toolbar,
         // keys and drops are refused already; this is the backstop for any other way in.
         guard !OperationRunner.isBlocked(view.window) else { NSSound.beep(); return nil }
+        // Nor a panel another window's operation has parked (`parkPanels`): it would wait for that
+        // operation's work to end behind a progress window of its own.
+        guard !isOperating else {
+            NSSound.beep()
+            OperationRunner.bringAnyProgressForward()
+            return nil
+        }
         guard let folder else { return nil }
         // The park block only *enqueues* behind whatever the panel queue is already running, so
         // the worker waits until it is actually parked before it touches the folder.
@@ -583,7 +590,12 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     /// folder of the same archive while the operation's worker does (opsinfra api §1; the
     /// engine's COM reference counts are not atomic). A file-system folder needs nothing: it is
     /// not shared with the panel's own objects. Main thread only.
-    static func parkPanels(showing folder: SZFolder) -> FolderParking {
+    ///
+    /// nil -- with a beep, and the running operation's progress window brought forward -- when
+    /// one of those panels is parked by an operation that is still working (`isOperating`): the
+    /// new operation would only get the park after the 2 s timeout and then use the archive
+    /// alongside that operation's worker. The caller does nothing then, as in a blocked window.
+    static func parkPanels(showing folder: SZFolder) -> FolderParking? {
         guard let archive = folder.archive else { return FolderParking(panels: []) }
         let panels = NSApp.windows
             .compactMap { $0.windowController as? MainWindowController }
@@ -599,6 +611,11 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
                 }
                 return false
             }
+        if panels.contains(where: { $0.isOperating }) {
+            NSSound.beep()
+            OperationRunner.bringAnyProgressForward()
+            return nil
+        }
         return FolderParking(panels: panels)
     }
 

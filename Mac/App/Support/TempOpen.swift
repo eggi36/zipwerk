@@ -317,7 +317,12 @@ final class TempOpenSession: NSObject {
         let path = tempFile.filePath
         // The panels inside this archive chain are parked: the folder captured when the item was
         // opened belongs to the same archive objects the panel may be using right now.
-        let parking = PanelViewController.parkPanels(showing: folder)
+        guard let parking = PanelViewController.parkPanels(showing: folder) else {
+            // Another operation is using this archive right now: the change cannot go in.
+            showError(Lang.format(Lang.text(3010, "Cannot update file '{0}'"), tempFile.itemName))
+            if finishAfterwards { finish() }
+            return
+        }
         let result = OperationRunner.run(runnerOptions) { runner -> Void in
             parking.waitUntilParked()
             defer { parking.release() }       // the work is over: the queues are free
