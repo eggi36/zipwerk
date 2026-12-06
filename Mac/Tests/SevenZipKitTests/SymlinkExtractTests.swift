@@ -119,4 +119,49 @@ final class SymlinkExtractTests: XCTestCase {
                       "\(result.messages)")
         XCTAssertNil(linkTarget((out as NSString).appendingPathComponent("escape")), "no link may be created")
     }
+
+    /// The same through a pre-existing link that points nowhere yet: `realpath` cannot resolve
+    /// it, so it must not be taken as a folder still to be created (upstream-patches.md).
+    func testALinkThroughADanglingExistingLinkIsRefused() throws {
+        let src = try tempDir("dangling-src")
+        let link = (src as NSString).appendingPathComponent("escape")
+        try fm.createSymbolicLink(atPath: link, withDestinationPath: "door/secret")
+        let archive = (try tempDir("dangling-arc") as NSString).appendingPathComponent("evil.zip")
+        try zip([link], to: archive)
+
+        let outside = (try tempDir("dangling-outside") as NSString).appendingPathComponent("not-yet")
+        let out = try tempDir("dangling-out")
+        try fm.createSymbolicLink(atPath: (out as NSString).appendingPathComponent("door"), withDestinationPath: outside)
+
+        let result = try extract(archive, to: out)
+        XCTAssertFalse(result.isOK)
+        XCTAssertTrue(result.messages.contains { $0.contains("Dangerous link via another link was ignored") },
+                      "\(result.messages)")
+        XCTAssertNil(linkTarget((out as NSString).appendingPathComponent("escape")), "no link may be created")
+    }
+
+    /// A link checked while a later link was still a placeholder (`a -> z/ext/secret` before
+    /// `z -> sub`) leads out through a link already in the folder (`sub/ext`) once `z` is set:
+    /// the final check removes it again (upstream-patches.md).
+    func testALinkThatLeavesThroughALaterLinkIsRemovedAgain() throws {
+        let src = try tempDir("order-src")
+        let first = (src as NSString).appendingPathComponent("a")
+        let second = (src as NSString).appendingPathComponent("z")
+        try fm.createSymbolicLink(atPath: first, withDestinationPath: "z/ext/secret")
+        try fm.createSymbolicLink(atPath: second, withDestinationPath: "sub")
+        let archive = (try tempDir("order-arc") as NSString).appendingPathComponent("order.zip")
+        try zip([first, second], to: archive)
+
+        let outside = try tempDir("order-outside")
+        let out = try tempDir("order-out")
+        try fm.createDirectory(atPath: (out as NSString).appendingPathComponent("sub"), withIntermediateDirectories: true)
+        try fm.createSymbolicLink(atPath: (out as NSString).appendingPathComponent("sub/ext"), withDestinationPath: outside)
+
+        let result = try extract(archive, to: out)
+        XCTAssertFalse(result.isOK)
+        XCTAssertTrue(result.messages.contains { $0.contains("Dangerous link via another link was removed") },
+                      "\(result.messages)")
+        XCTAssertNil(linkTarget((out as NSString).appendingPathComponent("a")), "the escaping link must be gone")
+        XCTAssertEqual(linkTarget((out as NSString).appendingPathComponent("z")), "sub", "the harmless link stays")
+    }
 }

@@ -43,7 +43,10 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
     private let elapsedValue = DialogKit.label("", alignment: .right)   // IDT_BENCH_ELAPSED_VAL 140
     private let passesValue = DialogKit.label("", alignment: .right)    // IDT_BENCH_PASSES_VAL 142
     private let errorMessage = DialogKit.label("", alignment: .right)   // IDT_BENCH_ERROR_MESSAGE 161
-    private let logLabel = NSTextField(wrappingLabelWithString: "")   // IDT_BENCH_LOG 160 (a static)
+    private let logView = NSTextView()                                  // IDT_BENCH_LOG 160 (a static)
+    private let logScroll = NSScrollView()
+    /// The results layout, refitted when the log appears or goes.
+    private var resultsBody: NSStackView?
     private let consoleEdit = NSTextView()                    // IDE_BENCH2_EDIT 100
     private let consoleScroll = NSScrollView()
     private let restartButton: NSButton                       // IDB_RESTART 443
@@ -128,6 +131,7 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
         threadsCombo.selectItem(at: min(selected, threadCounts.count - 1))
         threadsCombo.target = self
         threadsCombo.action = #selector(comboChanged)
+        threadsCombo.setAccessibilityIdentifier("benchThreads")
 
         // ----- Dictionary size (:585-604): 2*2^n and 3*2^n from 256 KB to 4 GB
         let ramKnown = SZBenchmark.ramSize != 0
@@ -168,6 +172,7 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
         dictionaryCombo.selectItem(at: dictSelected)
         dictionaryCombo.target = self
         dictionaryCombo.action = #selector(comboChanged)
+        dictionaryCombo.setAccessibilityIdentifier("benchDictionary")
 
         // ----- Passes (:609-633): 1, 2, 5, 10, 20, 50 ... 10000000
         var pass: UInt32 = 1
@@ -230,6 +235,7 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
             return
         }
         let body = buildResultsView()
+        resultsBody = body
         DialogKit.install(body, in: window, parent: parent, minimumWidth: 600)
     }
 
@@ -296,9 +302,9 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
         MacForm.width(passesCombo, 110)
         errorMessage.alignment = .left                                                                // IDT 161
 
-        // The machine (IDT_BENCH_CPU 106, _VER 105, _CPU_FEATURE 109, _SYS1 107, _SYS2 108) and the
-        // log (IDT_BENCH_LOG 160) as notes that wrap with the window's width.
-        for label in [cpuLabel, versionLabel, featureLabel, sys1Label, sys2Label, logLabel] {
+        // The machine (IDT_BENCH_CPU 106, _VER 105, _CPU_FEATURE 109, _SYS1 107, _SYS2 108) as notes
+        // that wrap with the window's width.
+        for label in [cpuLabel, versionLabel, featureLabel, sys1Label, sys2Label] {
             label.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
             label.textColor = .secondaryLabelColor
             label.alignment = .left
@@ -308,19 +314,47 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
             label.isSelectable = true
             label.setContentCompressionResistancePriority(.init(250), for: .horizontal)
         }
-        logLabel.font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
+        // The log (IDT_BENCH_LOG 160): a line per pass under the frequency lines and the column
+        // header, so it scrolls in a fixed height, its lines unwrapped, and follows the newest
+        // pass; the header stays a scroll away. Windows clips the static to the client area
+        // (BenchmarkDialog.cpp:650-659) instead.
+        logView.isEditable = false
+        logView.isSelectable = true
+        logView.drawsBackground = false
+        logView.font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
+        logView.textColor = .secondaryLabelColor
+        logView.textContainerInset = .zero
+        logView.textContainer?.lineFragmentPadding = 0
+        logView.isVerticallyResizable = true
+        logView.isHorizontallyResizable = true
+        logView.autoresizingMask = [.width]
+        logView.minSize = .zero
+        logView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        logView.textContainer?.widthTracksTextView = false
+        logView.textContainer?.containerSize = NSSize(width: CGFloat.greatestFiniteMagnitude,
+                                                      height: CGFloat.greatestFiniteMagnitude)
+        logView.setAccessibilityLabel(MacTerm.benchmarkLog.title)
+        logScroll.documentView = logView
+        logScroll.drawsBackground = false
+        logScroll.borderType = .noBorder
+        logScroll.hasVerticalScroller = true
+        logScroll.hasHorizontalScroller = true
+        logScroll.autohidesScrollers = true
+        logScroll.translatesAutoresizingMaskIntoConstraints = false
+        logScroll.heightAnchor.constraint(equalToConstant: 120).isActive = true
+        logScroll.isHidden = true
         let machine = MacForm.column([cpuLabel, versionLabel, featureLabel, sys1Label, sys2Label], spacing: 2)
 
         let buttons = MacForm.buttonRow(leading: [helpButton],                                        // IDHELP
                                         trailing: [restartButton, stopButton, cancelButton])         // 443 / 442 / IDCANCEL
-        let body = MacForm.body([settings, table, progress, errorMessage, logLabel, machine], buttons: buttons)
+        let body = MacForm.body([settings, table, progress, errorMessage, logScroll, machine], buttons: buttons)
         body.setCustomSpacing(20, after: settings)
         body.setCustomSpacing(20, after: table)
         body.setCustomSpacing(8, after: progress)
-        for view in [logLabel, machine, cpuLabel, versionLabel, featureLabel, sys1Label, sys2Label, errorMessage] {
+        for view in [machine, cpuLabel, versionLabel, featureLabel, sys1Label, sys2Label, errorMessage] {
             view.widthAnchor.constraint(lessThanOrEqualTo: body.widthAnchor).isActive = true
         }
-        MacForm.fullWidth(logLabel, in: body)
+        MacForm.fullWidth(logScroll, in: body)
         MacForm.fullWidth(errorMessage, in: body)
         MacForm.fullWidth(machine, in: body)
         return body
@@ -372,7 +406,7 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
         for field in compressCurrent + compressResulting + decompressCurrent + decompressResulting + totalValues {
             field.stringValue = Self.processingString
         }
-        logLabel.stringValue = ""
+        showLog("")
         elapsedValue.stringValue = ""
         passesValue.stringValue = ""
         passesFinishedPrevious = UInt32.max
@@ -564,7 +598,41 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
                 totalValues[2].stringValue = total.ratingString
             }
         }
-        logLabel.stringValue = bench.logText
+        showLog(bench.logText)
+    }
+
+    /// The log text, shown once there is any, scrolled to its newest line unless the user has
+    /// scrolled up to read.
+    private func showLog(_ text: String) {
+        guard logView.string != text else { return }
+        let clip = logScroll.contentView
+        let atEnd = clip.bounds.maxY >= logView.frame.height - 2
+        logView.string = text
+        // Shown with the first pass and kept through restarts, so the window does not shrink and
+        // grow again each time; it grows only when it is shorter than the log needs, keeping a
+        // height the user gave it.
+        if logScroll.isHidden, !text.isEmpty {
+            logScroll.isHidden = false
+            if let body = resultsBody, let host = window.contentView {
+                host.layoutSubtreeIfNeeded()
+                let needed = body.fittingSize.height + 2 * DialogKit.margin
+                if host.frame.height < needed {
+                    MacForm.refit(window, content: body, minimumWidth: 600)
+                } else {
+                    window.contentMinSize.height = max(window.contentMinSize.height, needed)
+                }
+            }
+        }
+        guard atEnd, let layout = logView.layoutManager, let container = logView.textContainer else { return }
+        // To the last line, keeping the horizontal position (scrollToEndOfDocument would also
+        // scroll right to the end of a long line); tiled first, so a horizontal scroller that a
+        // long line brings up is already taken off the visible height.
+        logScroll.tile()
+        layout.ensureLayout(for: container)
+        let height = layout.usedRect(for: container).height
+        let y = max(0, height - clip.bounds.height)
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: y))
+        logScroll.reflectScrolledClipView(clip)
     }
 
     /// PrintBenchRes (:1139-1170): [usage, speed, rpu, rating, size].

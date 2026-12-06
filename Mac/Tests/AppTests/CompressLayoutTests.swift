@@ -1,6 +1,6 @@
 // CompressLayoutTests.swift -- IDD_COMPRESS 4000 laid out the Mac way: name, place, format, level,
 // password and the Mac-files box in view, every technical control under "More Options"
-// (remembered), the confirming button named "Create" (01b §4.19).
+// (remembered), the confirming button named "Create", or "Add" for an archive that is there (01b §4.19).
 
 import AppKit
 import SevenZipKit
@@ -36,7 +36,8 @@ final class CompressLayoutTests: AppHostTestCase {
     func testBasicsInViewAndTheRestUnderMoreOptions() {
         present { window in
             let basics = self.texts(self.shown(window))
-            for text in ["Save As:", "Where:", "Format:", "Level:", "Password:", "Choose…", "Create", "Cancel",
+            // fixtures/test.7z is there already, so the confirming button says Add, not Create.
+            for text in ["Save As:", "Where:", "Format:", "Level:", "Password:", "Choose…", "Add", "Cancel",
                          "More Options", CompressDialogController.excludeMacResourceForksTitle] {
                 XCTAssertTrue(basics.contains(text), "\(text) in \(basics)")
             }

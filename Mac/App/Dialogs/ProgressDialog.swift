@@ -322,6 +322,7 @@ final class ProgressDialog: NSObject, NSWindowDelegate {
         statusLabel.stringValue = snapshot.status == .none
             ? "" : Lang.text(snapshot.status.rawValue, ProgressDialog.fallbackStatus(snapshot.status))
         fileNameLabel.stringValue = ProgressFormatting.reduce(snapshot.filePath, limit: ProgressDialog.fileNameSizeLimit)
+        if fileNameLabel.toolTip != snapshot.filePath { fileNameLabel.toolTip = snapshot.filePath }
 
         if let total = snapshot.totalBytes, total > 0 {
             progressBar.isIndeterminate = false

@@ -75,11 +75,17 @@ private final class CopyMoveDialogController: NSObject {
         infoField.cell?.wraps = false
         infoField.lineBreakMode = .byTruncatingMiddle
         infoField.isHidden = info.isEmpty
+        // each line shortened in the middle at the dialog's width, never widening it
+        infoField.setContentCompressionResistancePriority(.init(250), for: .horizontal)
+        infoField.translatesAutoresizingMaskIntoConstraints = false
+        infoField.widthAnchor.constraint(lessThanOrEqualToConstant: 520).isActive = true
+        infoField.toolTip = info
         let buttons = MacForm.buttonRow(trailing: [
             MacForm.cancelButton(target: self, action: #selector(cancelClicked)),                    // IDCANCEL
             MacForm.confirmButton(confirm ?? Lang.text(401, "OK"), target: self, action: #selector(okClicked)), // IDOK
         ])
         let body = MacForm.body([grid, infoField], buttons: buttons)
+        MacForm.stretch(grid, in: body)
         DialogKit.install(body, in: window, parent: parent, minimumWidth: 560)
         window.initialFirstResponder = combo
     }

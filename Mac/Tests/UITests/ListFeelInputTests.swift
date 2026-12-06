@@ -29,9 +29,9 @@ final class ListFeelInputTests: SevenZipUITestCase {
         return base
     }
 
-    /// The status bar's first part without its bidi isolation marks ("4 / 6 object(s) selected").
+    /// The status sentence's selection count, "4 / 6" (`SevenZipPanel.selection`).
     private func selected(_ panel: SevenZipPanel) -> String {
-        panel.status.filter { $0.isASCII }
+        panel.selection
     }
 
     private func cells(of row: XCUIElement) -> [XCUIElement] {

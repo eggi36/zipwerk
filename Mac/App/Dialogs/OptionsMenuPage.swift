@@ -99,8 +99,21 @@ final class OptionsMenuPage: OptionsPageBase, NSTableViewDataSource, NSTableView
 
         // IDD_MENU the Mac way (MacForm): the boxes in one column, the Zone.Id pop-up beside
         // its label, the item list across the page.
+        // Compact rows, so the 14 items fit without a scroll bar and the page fits its 481 pt
+        // (finding 15): the list takes what is left under the boxes, never less than 160 pt.
+        itemsTable.style = .plain
+        itemsTable.rowHeight = 18
         itemsScroll.translatesAutoresizingMaskIntoConstraints = false
-        itemsScroll.heightAnchor.constraint(equalToConstant: 350).isActive = true
+        // 14 rows with their spacing, in the scroll view's bezel.
+        let rows = CGFloat(14) * (itemsTable.rowHeight + itemsTable.intercellSpacing.height)
+        let listFrame = NSScrollView.frameSize(forContentSize: NSSize(width: 100, height: rows),
+                                               horizontalScrollerClass: nil, verticalScrollerClass: nil,
+                                               borderType: itemsScroll.borderType, controlSize: .regular,
+                                               scrollerStyle: itemsScroll.scrollerStyle)
+        let listHeight = itemsScroll.heightAnchor.constraint(equalToConstant: ceil(listFrame.height))
+        listHeight.priority = .defaultLow
+        listHeight.isActive = true
+        itemsScroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 160).isActive = true
         let content = MacForm.column([
             integrateCheckbox,                                    // IDX_SYSTEM_INTEGRATE_TO_MENU 2301
             MacForm.column([cascadedCheckbox,                     // IDX_SYSTEM_CASCADED_MENU 2302
@@ -109,7 +122,7 @@ final class OptionsMenuPage: OptionsPageBase, NSTableViewDataSource, NSTableView
             MacForm.row([zoneLabel, zoneCombo]),                  // IDT_SYSTEM_ZONE 3440 / IDC_SYSTEM_ZONE 101
             itemsLabel,                                           // IDT_SYSTEM_CONTEXT_MENU_ITEMS 2303
             itemsScroll,                                          // IDL_SYSTEM_OPTIONS 100
-        ], spacing: 12)
+        ], spacing: 10)
         content.setCustomSpacing(6, after: itemsLabel)
         itemsScroll.widthAnchor.constraint(equalTo: content.widthAnchor).isActive = true
         installMac(content)
@@ -311,9 +324,13 @@ final class OptionsMenuPage: OptionsPageBase, NSTableViewDataSource, NSTableView
         box.font = PanelMetrics.listFont
         box.controlSize = .small
         let cell = NSTableCellView()
-        box.frame = NSRect(x: 4, y: 0, width: 196, height: 17)
-        box.autoresizingMask = [.width]
+        box.translatesAutoresizingMaskIntoConstraints = false
         cell.addSubview(box)
+        NSLayoutConstraint.activate([                       // centred in the row, whatever its height
+            box.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 4),
+            box.trailingAnchor.constraint(lessThanOrEqualTo: cell.trailingAnchor),
+            box.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+        ])
         return cell
     }
 

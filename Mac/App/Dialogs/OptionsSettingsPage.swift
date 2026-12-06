@@ -7,7 +7,7 @@
 // macOS it adds Finder's own commands to the panel context menu (01 section 9 #2). The page is
 // laid out the Mac way (MacForm), not on the template's rects.
 //
-// Under the template's controls the macOS additions that used to be a tab of their own (the
+// Under the Windows rows the macOS additions that used to be a tab of their own (the
 // user's request; OptionsMacSettings.swift): Theme, "Quick Look preview for archives" and Reset
 // All Settings....
 

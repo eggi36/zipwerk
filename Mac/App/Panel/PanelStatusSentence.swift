@@ -70,7 +70,11 @@ struct PanelStatusFacts {
         guard let t = table else {
             parts.append(windowsSelectedText)
             if selected > 0 { parts.append(StatusTerm.bytes(selectedSize)) }
-            if let available, !isArchive { parts.append(StatusTerm.bytes(available)) }
+            // Named, so it is not read as a second size: the lang file's property name
+            // (IDS_PROP_FREE_SPACE 1057), as the Info box shows it.
+            if let available, !isArchive {
+                parts.append(Bidi.labelValue(Lang.text(1057, "Free Space"), StatusTerm.bytes(available)))
+            }
             return parts.joined(separator: " · ")
         }
         if selected > 0 {
@@ -101,8 +105,39 @@ struct PanelStatusFacts {
 
 extension PanelViewController {
 
+    /// What a free-space read is keyed by, without touching the disk: the mount point for a
+    /// path under /Volumes (one read per mounted volume), the server under /net and
+    /// /Network/Servers, else the path itself, so a hung mount blocks only itself and never the
+    /// startup volume.
+    static func volumeKey(_ path: String) -> String {
+        let parts = path.split(separator: "/", omittingEmptySubsequences: true)
+        if parts.count >= 2, parts[0] == "Volumes" { return "/Volumes/" + parts[1] }
+        // The automounted network roots: one key per server.
+        if parts.count >= 2, parts[0] == "net" { return "/net/" + parts[1] }
+        if parts.count >= 3, parts[0] == "Network", parts[1] == "Servers" { return "/Network/Servers/" + parts[2] }
+        return path
+    }
+
+    /// `refreshAvailableSpace` at most every two seconds; a request inside that time is not
+    /// dropped but runs when the two seconds are over (the Trash emptied right after a copy).
+    func refreshAvailableSpaceThrottled() {
+        guard let last = spaceReadAt else { return refreshAvailableSpace() }
+        let wait = 2 - Date().timeIntervalSince(last)
+        if wait <= 0 { return refreshAvailableSpace() }
+        guard !spaceRefreshScheduled else { return }
+        spaceRefreshScheduled = true
+        let path = snapshot?.fullPath
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+            guard let self else { return }
+            self.spaceRefreshScheduled = false
+            // Another folder since: its own read ran when it was opened.
+            if self.snapshot?.fullPath == path { self.refreshAvailableSpace() }
+        }
+    }
+
     /// The free space of the volume a file-system folder is on, read off the main thread when the
-    /// folder changes; nil inside an archive and for the virtual roots.
+    /// folder changes or reloads (one read per volume at a time); nil inside an archive and the
+    /// virtual roots.
     func refreshAvailableSpace() {
         guard let snap = snapshot, snap.isFileSystem, !snap.isVolumesFolder,
               snap.fullPath.hasPrefix("/") else {
@@ -110,13 +145,29 @@ extension PanelViewController {
             return
         }
         let path = snap.fullPath
+        let volume = Self.volumeKey(path)
+        // A read of this volume is under way and may have started before the change: read again
+        // when it ends.
+        guard !spaceReadsInFlight.contains(volume) else {
+            spaceReadPending.insert(volume)
+            return
+        }
+        spaceReadsInFlight.insert(volume)
         DispatchQueue.global(qos: .utility).async { [weak self] in
             let values = try? URL(fileURLWithPath: path).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
             let free = values?.volumeAvailableCapacityForImportantUsage.map { UInt64(max(0, $0)) }
             DispatchQueue.main.async {
-                guard let self, self.snapshot?.fullPath == path else { return }
+                guard let self else { return }
+                self.spaceReadsInFlight.remove(volume)
+                let again = self.spaceReadPending.remove(volume) != nil
+                guard self.snapshot?.fullPath == path else {
+                    if again { self.refreshAvailableSpace() }
+                    return
+                }
+                self.spaceReadAt = Date()          // also when the volume did not answer: no retry storm
                 self.availableSpace = free
                 self.refreshStatusBar()
+                if again { self.refreshAvailableSpace() }
             }
         }
     }

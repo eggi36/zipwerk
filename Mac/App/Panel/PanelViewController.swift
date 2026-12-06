@@ -166,6 +166,15 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     let statusSentence = NSTextField(labelWithString: "")
     /// Free space of the listed folder's volume (`refreshAvailableSpace`).
     var availableSpace: UInt64?
+    /// The volumes (or folders) whose free space is being read right now (`volumeKey`): one
+    /// read per key at a time, so a hung network volume does not pile up blocked reads. A
+    /// request for a volume already being read is remembered in `spaceReadPending` and runs when
+    /// that read ends; `spaceReadAt` is when the last read finished, `spaceRefreshScheduled` a
+    /// throttled refresh waiting to run.
+    var spaceReadsInFlight: Set<String> = []
+    var spaceReadPending: Set<String> = []
+    var spaceReadAt: Date?
+    var spaceRefreshScheduled = false
 
     init(index: Int) {
         panelIndex = index
@@ -715,8 +724,14 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         updateAddressBar(snap)
         if previousPath != snap.fullPath { noteFolderVisited(snap.fullPath, previous: previousPath) }
         // A new folder, or a panel that has none yet (a window restored on the folder it shows).
-        if previousPath != snap.fullPath { availableSpace = nil }
-        if availableSpace == nil { refreshAvailableSpace() }
+        // Another folder: read its volume's space. The same folder reloaded (files were added,
+        // the Trash emptied): read it again, at most every two seconds, keeping the old value on
+        // screen until the new one is there -- as Finder's status bar follows the disk.
+        if previousPath != snap.fullPath {
+            availableSpace = nil
+            spaceReadAt = nil
+        }
+        refreshAvailableSpaceThrottled()
         updateSortIndicator()
         refreshStatusBar()
         delegate?.panelDidChangeFolder(self)
@@ -1155,6 +1170,10 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         statusSentence.stringValue = Bidi.isolate(statusFacts(
             operated: operated, total: total,
             windowsText: Lang.format(template, "\(operated.count) / \(total)")).sentence())
+        // 7zFM's four parts (01 §1.2), the focused item's size and time among them, stay one
+        // hover away: the sentence's tooltip, one part per line.
+        let tip = statusBarTexts.filter { !$0.isEmpty }.joined(separator: "\n")
+        if statusSentence.toolTip != tip { statusSentence.toolTip = tip }
     }
 
     /// A section that starts beyond a narrow panel's edge is not there at all (a Win32 status bar

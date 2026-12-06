@@ -33,8 +33,11 @@
 #endif
 
 #ifdef __APPLE__
+#include <errno.h>
 #include <limits.h>
 #include <stdlib.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #endif
 
 #include "../../Common/FilePathAutoRename.h"
@@ -2252,6 +2255,7 @@ static bool Apple_PathResolvesInside(const AString &rootReal, const AString &pat
   AString prefix = path;
   AString rest;
   AString resolved;
+  unsigned linksFollowed = 0;
   for (;;)
   {
     char buf[PATH_MAX];
@@ -2259,6 +2263,36 @@ static bool Apple_PathResolvesInside(const AString &rootReal, const AString &pat
     {
       resolved = buf;
       break;
+    }
+    // A part that is missing (ENOENT), or a file in the middle of the path (ENOTDIR: the
+    // placeholder of a link set later, itself checked), is taken as plain text. Any other
+    // error (EACCES, ELOOP, ...) leaves the path unknown: refused.
+    if (errno != ENOENT && errno != ENOTDIR)
+      return false;
+    struct stat st;
+    if (lstat(prefix.Ptr(), &st) == 0 && S_ISLNK(st.st_mode))
+    {
+      // A link whose target does not exist yet (one already in the folder, or Versions/Current
+      // before Versions/A is written): a write would follow it, so its target takes its place,
+      // as the kernel does.
+      if (++linksFollowed > 40)
+        return false;
+      char target[PATH_MAX];
+      const ssize_t len = readlink(prefix.Ptr(), target, sizeof(target) - 1);
+      if (len <= 0)
+        return false;
+      target[len] = 0;
+      if (target[0] == '/')
+        prefix = target;
+      else
+      {
+        const int dirSlash = prefix.ReverseFind('/');
+        if (dirSlash < 0)
+          return false;
+        prefix.DeleteFrom((unsigned)dirSlash + 1);
+        prefix += target;
+      }
+      continue;
     }
     const int slash = prefix.ReverseFind('/');
     if (slash <= 0)
@@ -2295,6 +2329,24 @@ static bool Apple_PathResolvesInside(const AString &rootReal, const AString &pat
 }
 
 static bool Apple_CheckLinkPath_in_FS(
+    const AString &rootReal,
+    const FString &pathPrefix_in_FS,
+    const CPostLink &postLink,
+    const UString &relative_item_PathPrefix);
+
+static bool Apple_CheckLinkPath_in_FS(
+    const FString &pathPrefix_in_FS,
+    const CPostLink &postLink,
+    const UString &relative_item_PathPrefix)
+{
+  char buf[PATH_MAX];
+  if (!realpath(pathPrefix_in_FS.Ptr(), buf))
+    return false;
+  return Apple_CheckLinkPath_in_FS(AString(buf), pathPrefix_in_FS, postLink, relative_item_PathPrefix);
+}
+
+static bool Apple_CheckLinkPath_in_FS(
+    const AString &rootReal,
     const FString &pathPrefix_in_FS,
     const CPostLink &postLink,
     const UString &relative_item_PathPrefix)
@@ -2302,10 +2354,6 @@ static bool Apple_CheckLinkPath_in_FS(
   const CLinkInfo &link = postLink.LinkInfo;
   if (postLink.item_PathParts.IsEmpty() || link.LinkPath.IsEmpty())
     return false;
-  char buf[PATH_MAX];
-  if (!realpath(pathPrefix_in_FS.Ptr(), buf))
-    return false;
-  const AString rootReal (buf);
   // where the link is created: its folder must not lead out of the output folder
   UStringVector dirParts = postLink.item_PathParts;
   dirParts.DeleteBack();
@@ -2319,6 +2367,126 @@ static bool Apple_CheckLinkPath_in_FS(
   target += us2fs(link.LinkPath);
   return Apple_PathResolvesInside(rootReal, target);
 }
+
+// The folder a relative link's target is relative to, as SetLink2 computes it; empty for an
+// absolute link.
+static UString Apple_RelativePathPrefix(const CPostLink &postLink)
+{
+  UString path;
+  if (!postLink.LinkInfo.isRelative)
+    return path;
+  UStringVector v = postLink.item_PathParts;
+  while (!v.IsEmpty())
+  {
+    const unsigned len = v.Back().Len();
+    v.DeleteBack();
+    if (len)
+      break;
+  }
+  path = MakePathFromParts(v);
+  NName::NormalizeDirPathPrefix(path);
+  return path;
+}
+
+/*
+Each link was checked when it was set, through the links that existed then; a link set
+later was still a placeholder file, taken as a plain folder name. With the links in place,
+check every symbolic link this run set (as SetLink2 reported it, not whatever is on disk at
+that path) once more, now resolved through each other: one that
+leads out of the output folder after all (a -> z/ext/x checked before z -> sub, with sub/ext
+an existing link out; or a -> z/../x before z -> . at -snld6..9) is removed. Repeat until
+nothing changes, since a removed link can change what others resolve to. It runs when
+SetPostLinks ends in any way, a cancel or an error included, and a message that answers
+E_ABORT (the user cancelled) does not stop it.
+*/
+static void Apple_RecheckPostLinks(const CArchiveExtractCallback &callback,
+    const CObjectVector<CPostLink> &postLinks, const CBoolVector &wasSet)
+{
+  if (callback._ntOptions.SymLinks_DangerousLevel > k_DangLevel_MAX_for_Link_over_Link)
+    return;
+  char buf[PATH_MAX];
+  if (!realpath(callback._dirPathPrefix_Full.Ptr(), buf))
+    return;
+  const AString rootReal (buf);
+  CRecordVector<unsigned> links; // the symbolic links this run set, as SetLink2 reported them
+  FOR_VECTOR (i, postLinks)
+    if (wasSet[i] && !postLinks[i].LinkInfo.Is_HardLink())
+      links.Add(i);
+  CBoolVector done;
+  done.ClearAndSetSize(links.Size());
+  FOR_VECTOR (k, done)
+    done[k] = false;
+  for (bool again = true; again;)
+  {
+    again = false;
+    FOR_VECTOR (k, links)
+    {
+      if (done[k])
+        continue;
+      const CPostLink &link = postLinks[links[k]];
+      if (Apple_CheckLinkPath_in_FS(rootReal, callback._dirPathPrefix_Full, link, Apple_RelativePathPrefix(link)))
+        continue;
+      done[k] = true;
+      again = true;
+      if (unlink(link.fullProcessedPath_from.Ptr()) == 0)
+        callback.SendMessageError2(0, "Dangerous link via another link was removed",
+            us2fs(link.item_Path), us2fs(link.LinkInfo.LinkPath));
+      else
+        callback.SendMessageError2_with_LastError("Dangerous link via another link could not be removed",
+            link.fullProcessedPath_from, us2fs(link.LinkInfo.LinkPath));
+    }
+  }
+}
+
+struct CApple_PostLinksRecheck
+{
+  const CArchiveExtractCallback &Callback;
+  const CObjectVector<CPostLink> &Links;
+  CBoolVector WasSet;              // [i]: SetLink2 set Links[i]
+  CBoolVector Known;               // [i]: Dev / Ino hold the link it set, as lstat found it then
+  CRecordVector<dev_t> Dev;
+  CRecordVector<ino_t> Ino;
+  CApple_PostLinksRecheck(const CArchiveExtractCallback &callback, const CObjectVector<CPostLink> &links):
+      Callback(callback), Links(links)
+  {
+    WasSet.ClearAndSetSize(links.Size());
+    Known.ClearAndSetSize(links.Size());
+    Dev.ClearAndSetSize(links.Size());
+    Ino.ClearAndSetSize(links.Size());
+    FOR_VECTOR (i, WasSet)
+    {
+      WasSet[i] = false;
+      Known[i] = false;
+    }
+  }
+  void NoteSet(unsigned i)
+  {
+    // Checked in any case; without its identity (lstat failed) it is never taken as replaced.
+    WasSet[i] = true;
+    struct stat st;
+    if (lstat(Links[i].fullProcessedPath_from.Ptr(), &st) != 0)
+      return;
+    Known[i] = true;
+    Dev[i] = st.st_dev;
+    Ino[i] = st.st_ino;
+  }
+  ~CApple_PostLinksRecheck()
+  {
+    // Only a link that is still the one this entry set counts: a later entry of the same path
+    // (a tar with appended items, "Link" then "link" on a case-insensitive volume) replaced it,
+    // and that link or hard link must not be checked or removed for this entry.
+    FOR_VECTOR (i, WasSet)
+    {
+      if (!WasSet[i] || !Known[i])
+        continue;
+      struct stat st;
+      if (lstat(Links[i].fullProcessedPath_from.Ptr(), &st) != 0
+          || st.st_dev != Dev[i] || st.st_ino != Ino[i])
+        WasSet[i] = false;
+    }
+    Apple_RecheckPostLinks(Callback, Links, WasSet);
+  }
+};
 #endif
 
 HRESULT CArchiveExtractCallback::CreateHardLink2(
@@ -3250,6 +3418,9 @@ bool CFiTimesCAM::SetLinkFileTime_to_FS(CFSTR path) const
 
 HRESULT CArchiveExtractCallback::SetPostLinks() const
 {
+#ifdef __APPLE__
+  CApple_PostLinksRecheck recheck(*this, _postLinks);
+#endif
   FOR_VECTOR (i, _postLinks)
   {
     const CPostLink &link = _postLinks[i];
@@ -3257,6 +3428,9 @@ HRESULT CArchiveExtractCallback::SetPostLinks() const
     RINOK(SetLink2(*this, link, linkWasSet))
     if (linkWasSet)
     {
+#ifdef __APPLE__
+      recheck.NoteSet(i);
+#endif
       // we set timestamps before SetAttrib(),
       // because windows doesn't set timestamps, if file has read-only attribute
       CFiTimesCAM pt;

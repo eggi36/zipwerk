@@ -92,6 +92,7 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
     private var window: NSWindow!
     private let folderLabel = DialogKit.label("")                     // IDT_COMPRESS_ARCHIVE_FOLDER 130
     private let archiveCombo = WinComboBox()                         // IDC_COMPRESS_ARCHIVE 100
+    private weak var confirmButton: NSButton?                         // IDOK 1 (`updateConfirmTitle`)
     private let browseButton = NSButton()                             // IDB_COMPRESS_SET_ARCHIVE 101
     private let formatCombo = NSPopUpButton()                         // IDC_COMPRESS_FORMAT 104
     private let levelCombo = NSPopUpButton()                          // IDC_COMPRESS_LEVEL 102
@@ -125,8 +126,6 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
     /// `.DS_Store` / `__MACOSX` and no resource-fork or extended-attribute streams.
     private let excludeMacBox = NSButton()
     private var encryptionGroupViews: [NSView] = []
-    private let optionsGroup = WinGroupBox(title: "")                 // IDG_COMPRESS_OPTIONS 4011
-    private let encryptionGroup = WinGroupBox(title: "")              // IDG_COMPRESS_ENCRYPTION 4014
     private let enterLabel = DialogKit.label("")                      // IDT_PASSWORD_ENTER 3801
 
     // Labels that need enabling/hiding with their control.
@@ -207,11 +206,6 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
     /// The caption of the macOS-only checkbox (no lang id: no language file has it).
     static let excludeMacResourceForksTitle = "Exclude Mac resource forks"
 
-    /// The extra checkbox takes one more checkbox row (16 DLU) in the Options group, so the
-    /// group and everything in the Encryption group below it move down by that much; the
-    /// Encryption group still ends 16 DLU above the button row.
-    static let macRowDLU = 16
-
     private func buildWindow() {
         window = DialogKit.window(title: Lang.text(4000, "Add to Archive"), resizable: false)
 
@@ -274,8 +268,6 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
         memoryDeLabel.stringValue = Lang.text(4018, "Memory usage for Decompressing:")
         enterLabel.stringValue = Lang.dialogText(4000, 3801, "Enter password:")
         password2Label.stringValue = Lang.text(3802, "Reenter password:")
-        optionsGroup.title = Lang.text(4011, "Options")
-        encryptionGroup.title = Lang.text(4014, "Encryption")
         // The secure field and the plain one share IDE_COMPRESS_PASSWORD1's rect; "Show Password"
         // swaps them (UpdatePasswordControl clears the password char on Windows).
         password1Plain.isHidden = true
@@ -415,6 +407,7 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
         let ok = DialogKit.button(MacTerm.create.title(windows: Lang.text(401, "OK")), target: self,
                                   action: #selector(okPressed(_:)), key: "\r")
         ok.setAccessibilityIdentifier("compressOK")
+        confirmButton = ok
         let spacer = NSView()
         spacer.setContentHuggingPriority(.init(1), for: .horizontal)
         let buttons = NSStackView(views: [help, spacer, cancel, ok])
@@ -431,6 +424,7 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
 
         encryptionGroupViews = [enterLabel, password1Field, password1Plain, password2Label,
                                 password2Field, showPasswordBox, encryptionMethodCombo]
+        updateConfirmTitle(waitBriefly: true)
         DialogKit.install(content, in: window, parent: input.parentWindow, minimumWidth: 560)
         window.initialFirstResponder = archiveCombo
     }
@@ -454,6 +448,7 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
         moreView?.isHidden = moreDisclosure.state != .on
         Settings.setBool(moreDisclosure.state == .on, Self.moreOptionsKey)
         fitWindow()
+        DialogKit.refreshKeyViewLoop(window)
     }
 
     /// The window takes the content's size, its top edge staying where it is.
@@ -684,7 +679,6 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
     /// The encryption group (`FormatChanged` :747-762 + `SetEncryptionMethod`).
     private func updateEncryptionControls(storedMethod: String) {
         let encrypt = model.staticFormat.flags.contains(.encrypt)
-        encryptionGroup.isEnabled = encrypt               // EnableItem(IDG_COMPRESS_ENCRYPTION)
         for v in encryptionGroupViews { (v as? NSControl)?.isEnabled = encrypt }
         enterLabel.textColor = encrypt ? .labelColor : .disabledControlTextColor
         password2Label.textColor = encrypt ? .labelColor : .disabledControlTextColor
@@ -717,6 +711,7 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
         password2Label.isHidden = show                    // ShowItem_Bool(IDT_PASSWORD_REENTER)
         password2Field.isHidden = show
         reenterRow?.isHidden = show
+        DialogKit.refreshKeyViewLoop(window)
     }
 
     private var currentPassword: String {
@@ -776,6 +771,7 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
         archiveCombo.stringValue = fileName
         previousFormatIndexInList = formatIndexInList
         previousWasSFX = model.sfxMode
+        updateConfirmTitle()
     }
 
     /// `Info.KeepName` = `!oneFile`: with several items the name is not stripped.
@@ -811,6 +807,74 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
             archiveCombo.stringValue = (typed as NSString).lastPathComponent
         }
         folderLabel.stringValue = directoryPrefix
+        updateConfirmTitle()
+    }
+
+    /// IDOK 1 named after what it does (HIG): Create for a new archive, Add when the name is an
+    /// archive that is there already (UpdateCallback adds to it; Windows says OK for both).
+    /// A folder of that name is not an archive to add to. The lookup runs off the main thread
+    /// (any path can lead to a hung network volume, through a symlink or a mount anywhere), at
+    /// most `maxConfirmLookups` at a time, so a hung volume neither stalls typing nor piles up
+    /// blocked threads nor holds up the lookup of a healthy path; the newest result wins. When
+    /// the dialog is built it waits up to 0.1 s for the answer, so the button does not open as
+    /// Create and then turn into Add.
+    private func updateConfirmTitle(waitBriefly: Bool = false) {
+        guard confirmButton != nil else { return }
+        confirmTitleGeneration &+= 1
+        let generation = confirmTitleGeneration
+        guard let path = finalArchivePath() else { return setConfirmTitle(exists: false) }
+        guard confirmLookups < Self.maxConfirmLookups else {
+            // Every slot waits on a hung volume: no answer may come, so the button falls back to
+            // Create (what IDOK does for a name that is not an archive yet) instead of keeping the
+            // answer for an earlier name; a slot that frees looks the current name up.
+            confirmLookupPending = true
+            return setConfirmTitle(exists: false)
+        }
+        confirmLookups += 1
+        let answer = ConfirmLookupAnswer()
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let exists = Self.isArchiveFile(path)
+            answer.set(exists)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.confirmLookups -= 1
+                if self.confirmTitleGeneration == generation { self.setConfirmTitle(exists: exists) }
+                if self.confirmLookupPending {
+                    self.confirmLookupPending = false
+                    self.updateConfirmTitle()
+                }
+            }
+        }
+        if waitBriefly, answer.wait(seconds: 0.1), let exists = answer.value { setConfirmTitle(exists: exists) }
+    }
+
+    private static let maxConfirmLookups = 4
+    private var confirmTitleGeneration = 0
+    private var confirmLookups = 0
+    private var confirmLookupPending = false
+
+    /// One lookup's answer, handed from the worker to a main thread that waits briefly for it.
+    private final class ConfirmLookupAnswer: @unchecked Sendable {
+        private let lock = NSLock()
+        private let done = DispatchSemaphore(value: 0)
+        private var stored: Bool?
+        func set(_ value: Bool) {
+            lock.lock(); stored = value; lock.unlock()
+            done.signal()
+        }
+        func wait(seconds: Double) -> Bool { done.wait(timeout: .now() + seconds) == .success }
+        var value: Bool? { lock.lock(); defer { lock.unlock() }; return stored }
+    }
+
+    private static func isArchiveFile(_ path: String) -> Bool {
+        var isDirectory: ObjCBool = false
+        return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && !isDirectory.boolValue
+    }
+
+    private func setConfirmTitle(exists: Bool) {
+        guard let confirmButton else { return }
+        let title = (exists ? MacTerm.addAction : MacTerm.create).title(windows: Lang.text(401, "OK"))
+        if confirmButton.title != title { confirmButton.title = title }
     }
 
     /// "~" and "~/..." mean the home folder, as in every Mac save panel (a macOS addition).
@@ -926,6 +990,7 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
         if model.sfxMode {
             if let dot = extensionDotIndex(fileName) { fileName = String(fileName[fileName.startIndex..<dot]) }
             archiveCombo.stringValue = fileName + ".exe"
+            updateConfirmTitle()
         } else {
             if let dot = extensionDotIndex(fileName),
                String(fileName[dot...]).caseInsensitiveCompare(".exe") == .orderedSame {
@@ -988,6 +1053,7 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
         // The name now carries this format's extension: the next format switch strips that one.
         previousFormatIndexInList = formatIndexInList
         previousWasSFX = model.sfxMode
+        updateConfirmTitle()
     }
 
     /// The filter list of OnButtonSetArchive for the current format list and SFX state, installed

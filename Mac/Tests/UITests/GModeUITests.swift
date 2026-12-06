@@ -138,13 +138,13 @@ final class GModeUITests: SevenZipUITestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: scratch + "/one.7z"))
     }
 
-    /// The same with OK: the archive is written, then the app quits; still no file-manager window.
+    /// The same with Create: the archive is written, then the app quits; still no file-manager window.
     func testColdAddToArchiveOKCompressesAndQuits() throws {
         try deliver(addToArchiveURL(), cold: true)
         let app = target
         let dialog = try XCTUnwrap(window(app, titled: "Add to Archive"), "IDD_COMPRESS did not appear")
         XCTAssertEqual(managerWindows(app).count, 0)
-        XCTAssertTrue(sevenZip.dismissDialog(dialog, button: "OK"))
+        XCTAssertTrue(sevenZip.dismissDialog(dialog, button: "Create"))
         XCTAssertTrue(waitForExitWithoutManagerWindow(app, timeout: 60), "the app did not quit after the operation")
         XCTAssertTrue(FileManager.default.fileExists(atPath: scratch + "/one.7z"), "no archive was written")
     }
@@ -190,7 +190,7 @@ final class GModeUITests: SevenZipUITestCase {
                        "the file-manager windows moved or changed order")
         assertCentredOnWorkArea(dialog.frame)
         attach(dialog, "03-warm-add-to-archive")
-        XCTAssertTrue(sevenZip.dismissDialog(dialog, button: "OK"))
+        XCTAssertTrue(sevenZip.dismissDialog(dialog, button: "Create"))
 
         XCTAssertTrue(waitFor("the archive", timeout: 60) { FileManager.default.fileExists(atPath: scratch + "/one.7z") })
         XCTAssertTrue(sevenZip.panel(0).waitForRow(named: "one.7z"), "the panel was not refreshed")

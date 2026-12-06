@@ -56,7 +56,7 @@ final class InfoHangUITests: SevenZipUITestCase {
 
         for way in ["OK", "Escape", "close button", "Cmd+W"] {
             panel.nameCell(named: "one.txt").click()
-            XCTAssertTrue(waitFor("one row selected before Info") { panel.status.contains("1 / 3") },
+            XCTAssertTrue(waitFor("one row selected before Info") { panel.selection == "1 / 3" },
                           "\(way): status \(panel.status)")
             info.click()
             guard let dialog = sevenZip.waitForDialog(title: "Properties", timeout: 15) else {
@@ -79,11 +79,11 @@ final class InfoHangUITests: SevenZipUITestCase {
 
             // Still responsive: a menu command reaches the panel ...
             XCTAssertTrue(sevenZip.selectMenuItem("Edit", "Select All"), "\(way): Edit > Select All")
-            XCTAssertTrue(waitFor("Select All after \(way)") { panel.status.contains("3 / 3") },
+            XCTAssertTrue(waitFor("Select All after \(way)") { panel.selection == "3 / 3" },
                           "\(way): the menu no longer reaches the panel (status \(panel.status))")
             // ... and so does a click on a row.
             panel.nameCell(named: "two.txt").click()
-            XCTAssertTrue(waitFor("click after \(way)") { panel.status.contains("1 / 3") },
+            XCTAssertTrue(waitFor("click after \(way)") { panel.selection == "1 / 3" },
                           "\(way): a click on a row was refused (status \(panel.status))")
         }
         screenshot("responsive-after-close")

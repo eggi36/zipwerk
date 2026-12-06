@@ -68,6 +68,7 @@ final class LinkDialog: NSObject {
             fromCombo.stringValue = filePath
             toCombo.stringValue = linkTarget ?? filePath
             currentTarget.stringValue = linkTarget ?? ""
+            currentTarget.toolTip = linkTarget
         } else {
             fromCombo.stringValue = anotherPath
             toCombo.stringValue = filePath
@@ -122,14 +123,33 @@ final class LinkDialog: NSObject {
             MacForm.confirmButton(Lang.text(7701, "Link"), target: self, action: #selector(linkClicked)),            // IDB_LINK_LINK 7701
         ])
         let body = MacForm.body([grid], buttons: buttons)
+        MacForm.stretch(grid, in: body, fixedRows: [2, 3])
         DialogKit.install(body, in: window, parent: parent, minimumWidth: 600)
-        // The radio group is one Tab stop (the arrow keys move inside it): Tab leaves the first
-        // radio for what follows the last.
-        hardRadio.nextKeyView = symDirRadio.nextKeyView
+        // The radio group is one Tab stop (the arrow keys move inside it): Tab from whichever
+        // radio has the focus goes to what follows the group, and Tab or Shift-Tab into the
+        // group lands on the chosen radio (`chainRadios`).
+        beforeRadios = hardRadio.previousKeyView
+        afterRadios = symDirRadio.nextKeyView
+        chainRadios()
         window.initialFirstResponder = fromCombo
     }
 
-    @objc private func linkTypeChanged(_ sender: Any?) {}
+    private weak var beforeRadios: NSView?
+    private weak var afterRadios: NSView?
+
+    /// Links the chosen radio between the views around the group; the other two lead on to the
+    /// view after it. The chosen one is linked last, so it is the next view's previous key view.
+    private func chainRadios() {
+        let radios = [hardRadio, symFileRadio, symDirRadio]
+        let chosen = radios.first { $0.state == .on } ?? hardRadio
+        for radio in radios where radio !== chosen { radio.nextKeyView = afterRadios }
+        beforeRadios?.nextKeyView = chosen
+        chosen.nextKeyView = afterRadios
+    }
+
+    @objc private func linkTypeChanged(_ sender: Any?) {
+        chainRadios()
+    }
 
     private var selectedType: LinkType {
         if hardRadio.state == .on { return .hard }

@@ -69,8 +69,18 @@ extension OptionsSettingsPage {
         resetButton.bezelStyle = .rounded
         resetButton.setAccessibilityIdentifier("optionsMacResetAll")
         // Theme: and File names in old archives: with their pop-ups (9900 / 9910, 9901 / 9911),
-        // the Quick Look and Mac-files boxes (9935, 9936, 9937), Reset All Settings... (9940).
-        // each pop-up right after its own label, as "Theme:" was (FeedbackTests)
+        // the Quick Look and Mac-files boxes (9935, 9936, 9937), Reset All Settings... (9940);
+        // the IDs are the controls' tags. Each row starts at the margin with its pop-up right after
+        // its own label, as asked for "Theme:" (FeedbackTests), so the two pop-ups do not line up.
+        for (view, id) in [(themeLabel, OptionsMacSettings.themeLabel), (namesLabel, OptionsMacSettings.namesLabel)] {
+            view.tag = id
+        }
+        themePopup.tag = OptionsMacSettings.themeCombo
+        namesPopup.tag = OptionsMacSettings.namesCombo
+        quickLookBox.tag = OptionsMacSettings.quickLook
+        excludeMacCompressBox.tag = OptionsMacSettings.excludeMacCompress
+        excludeMacExtractBox.tag = OptionsMacSettings.excludeMacExtract
+        resetButton.tag = OptionsMacSettings.resetAll
         let popups = MacForm.column([MacForm.row([themeLabel, themePopup]), MacForm.row([namesLabel, namesPopup])])
         content.addArrangedSubview(popups)
         let boxes = MacForm.column([quickLookBox, excludeMacCompressBox, excludeMacExtractBox], spacing: 6)

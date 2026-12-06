@@ -20,10 +20,15 @@ enum MacTerm: String {
     case combine, split
     case links, defaultValue
     case replace, skip, keepBoth, applyToAll, alreadyExists, existingItem, newItem
+    case benchmarkLog, addAction, keepBothAll
 
     private var table: [String: String] {
         switch self {
         case .settings: return ["en": "Settings…", "de": "Einstellungen …"]
+        case .benchmarkLog: return ["en": "Log", "de": "Protokoll"]
+        case .addAction: return ["en": "Add", "de": "Hinzufügen"]
+        case .keepBothAll: return ["en": "Keeps both files, for this and every later conflict",
+                                   "de": "Behält beide Dateien, für diesen und jeden weiteren Konflikt"]
         case .newTab: return ["en": "New Tab", "de": "Neuer Tab"]
         case .newFolder: return ["en": "New Folder", "de": "Neuer Ordner"]
         case .newFile: return ["en": "New File", "de": "Neue Datei"]
@@ -57,14 +62,14 @@ enum MacTerm: String {
         // the Extract dialog's Mac labels (01b §4.25; the Windows texts are 3401, 3410, 3420, OK)
         case .destination: return ["en": "Destination:", "de": "Ziel:"]
         case .choose: return ["en": "Choose…", "de": "Wählen …"]
-        case .intoNewFolder: return ["en": "Into new folder:", "de": "In neuen Ordner:"]
+        case .intoNewFolder: return ["en": "Into new folder", "de": "In neuen Ordner"]
         case .pathsLabel: return ["en": "Paths:", "de": "Pfade:"]
-        case .existingFiles: return ["en": "Existing files:", "de": "Vorhandene:"]
+        case .existingFiles: return ["en": "Existing files:", "de": "Vorhandene Dateien:"]
         case .extractAction: return ["en": "Extract", "de": "Entpacken"]
         case .showShort: return ["en": "Show", "de": "Zeigen"]
         // the Add to Archive dialog's Mac labels (01b §4.19; the Windows texts are 4001, 4003, 4004,
         // 3801, 3802 and OK)
-        case .saveAs: return ["en": "Save As:", "de": "Sichern als:"]
+        case .saveAs: return ["en": "Save As:", "de": "Sichern unter:"]
         case .whereLabel: return ["en": "Where:", "de": "Ort:"]
         case .formatLabel: return ["en": "Format:", "de": "Format:"]
         case .levelLabel: return ["en": "Level:", "de": "Stärke:"]

@@ -132,21 +132,18 @@ final class GapsInputTests: SevenZipUITestCase {
         XCTAssertTrue(panel.waitForPath(TestPaths.fixtures))
     }
 
-    // MARK: - navgaps: the four-part status bar (01 §1.2)
+    // MARK: - navgaps: the status bar (01 §1.2)
 
-    /// Selecting a file fills sections 1-3 (selected size, focused size, focused time) after the
-    /// "N / M object(s) selected" section; a click on the item is what selects it.
+    /// Selecting a file shows the selection count and its size in the status sentence; a click on
+    /// the item is what selects it. The four hidden 7zFM sections (selected size, focused size and
+    /// time) are checked by the unit tests on `statusBarTexts`; the sentence's tooltip carries them.
     func testStatusBarSectionsFollowAClickedItem() throws {
         let scratch = try makeScratch("status")
         launch(seed: .values([SettingsDomain.Key.panelPath0: scratch]))
         let panel = sevenZip.panel(0)
         XCTAssertTrue(panel.waitForRow(named: "alpha.txt"))
         panel.select("alpha.txt")
-        XCTAssertTrue(waitFor("section 0") { panel.statusParts.first?.contains("1 / 4") == true },
-                      "status: \(panel.statusParts)")
-        XCTAssertTrue(waitFor("sizes") { panel.statusParts.count >= 3 && panel.statusParts[1] == "5" },
-                      "status: \(panel.statusParts)")
-        XCTAssertEqual(panel.statusParts.count >= 3 ? panel.statusParts[2] : nil, "5",
-                       "the focused item's size: \(panel.statusParts)")
+        XCTAssertTrue(waitFor("selection") { panel.selection == "1 / 4" }, "status: \(panel.status)")
+        XCTAssertTrue(waitFor("size") { panel.status.contains("5 bytes") }, "status: \(panel.status)")
     }
 }

@@ -179,10 +179,16 @@ final class DlgFeelTests: AppHostTestCase {
 
     // MARK: - Add to Archive (findings 25, 28)
 
-    func testAddToArchiveHasTheExcludeBoxUncheckedInTheOptionsGroup() throws {
+    func testAddToArchiveHasTheExcludeBoxUncheckedAmongTheBasics() throws {
         let saved = Settings.compressExcludeMacResourceForks
         Settings.compressExcludeMacResourceForks = false
-        defer { Settings.compressExcludeMacResourceForks = saved }
+        // "More Options" closed, so "among the basics" means visible without it.
+        let savedMore = Settings.bool(CompressDialogController.moreOptionsKey)
+        Settings.setBool(false, CompressDialogController.moreOptionsKey)
+        defer {
+            Settings.compressExcludeMacResourceForks = saved
+            Settings.setBool(savedMore, CompressDialogController.moreOptionsKey)
+        }
         var input = CompressDialogInput()
         input.directoryPrefix = fixtures + "/"
         input.archiveBaseName = "a"

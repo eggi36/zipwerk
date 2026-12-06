@@ -642,6 +642,15 @@ enum DialogKit {
         center(window, over: parent)
     }
 
+    /// After a control is shown or hidden: a stack view takes a hidden view out of the window,
+    /// so the loop built at install time misses a control that appears later (More Options,
+    /// Show password, the new-folder name). Rebuilds the Tab order from the layout as it is now.
+    static func refreshKeyViewLoop(_ window: NSWindow?) {
+        guard let window, let host = window.contentView else { return }
+        host.layoutSubtreeIfNeeded()
+        window.recalculateKeyViewLoop()
+    }
+
     // MARK: placement
 
     /// The window a dialog belongs to: `parent` when it is on screen, else the key window, else the

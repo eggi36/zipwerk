@@ -26,7 +26,14 @@ final class NativeDialogsTests: AppHostTestCase {
             XCTAssertFalse(buttons.contains { $0.title == "..." }, "page \(index) has a \"...\" button")
             XCTAssertFalse(views.contains { $0 is WinGroupBox && !$0.isHidden }, "page \(index) has a group box")
             // Every visible control lies inside the window.
-            for view in views where !view.isHiddenOrHasHiddenAncestor && view is NSControl
+            // The page's content needs no more height than the page has (the 7-Zip page was
+            // squeezed until its rows overlapped).
+            if let tab = views.compactMap({ $0 as? NSTabView }).first, let page = tab.selectedTabViewItem?.view,
+               let form = page.subviews.first {
+                XCTAssertLessThanOrEqual(form.fittingSize.height + 12, page.bounds.height + 0.5,
+                                         "page \(index): its content is taller than the page")
+            }
+            for view in views where !view.isHiddenOrHasHiddenAncestor && (view is NSControl || view is NSScrollView)
                 && view.enclosingScrollView == nil {
                 let frame = view.convert(view.bounds, to: nil)
                 XCTAssertTrue(content.bounds.insetBy(dx: -1, dy: -1).contains(frame),
@@ -87,5 +94,73 @@ final class NativeDialogsTests: AppHostTestCase {
         XCTAssertLessThanOrEqual(width { _ = CopyMoveDialog.run(move: false, value: "/tmp/", history: [],
                                                                 info: longPath, parent: nil) }, 640, "Copy")
     }
-}
 
+    /// The free-space read is one per mounted volume at a time: the key is the mount point under
+    /// /Volumes, else the folder itself (a hung /net mount must not block the startup volume).
+    func testFreeSpaceReadsAreKeyedByVolume() {
+        XCTAssertEqual(PanelViewController.volumeKey("/Volumes/nas/a/b"), "/Volumes/nas")
+        XCTAssertEqual(PanelViewController.volumeKey("/Volumes/nas"), "/Volumes/nas")
+        XCTAssertEqual(PanelViewController.volumeKey("/Users/me"), "/Users/me")
+        XCTAssertEqual(PanelViewController.volumeKey("/net/server/share/a"), "/net/server")
+        XCTAssertEqual(PanelViewController.volumeKey("/Network/Servers/nas/x"), "/Network/Servers/nas")
+    }
+
+    /// The benchmark log (IDT_BENCH_LOG 160) appears with the first pass as a scrolling text of
+    /// fixed height whose text is laid out (not a 0 pt document view), inside the window.
+    func testBenchmarkLogShowsItsLines() {
+        let appeared = ModalProbe.present(timeout: 90, { BenchmarkDialog.run(totalMode: false, parent: nil) }) { window in
+            guard let log = window.contentView.map(self.all)?.compactMap({ $0 as? NSTextView })
+                    .first(where: { $0.accessibilityLabel() == MacTerm.benchmarkLog.title }),
+                  let scroll = log.enclosingScrollView else { return XCTFail("no log view") }
+            // The smallest dictionary and one thread, so the first pass is quick under load too
+            // (a change restarts the run, BenchmarkDialog.comboChanged).
+            let popups = self.all(window.contentView!).compactMap { $0 as? NSPopUpButton }
+            XCTAssertNotNil(popups.first { $0.accessibilityIdentifier() == "benchDictionary" })
+            XCTAssertNotNil(popups.first { $0.accessibilityIdentifier() == "benchThreads" })
+            if let dictionary = popups.first(where: { $0.accessibilityIdentifier() == "benchDictionary" }) {
+                dictionary.selectItem(at: 0)
+                dictionary.sendAction(dictionary.action, to: dictionary.target)
+            }
+            if let threads = popups.first(where: { $0.accessibilityIdentifier() == "benchThreads" }) {
+                threads.selectItem(at: 0)
+                threads.sendAction(threads.action, to: threads.target)
+            }
+            let deadline = Date().addingTimeInterval(60)
+            while (scroll.isHidden || log.string.isEmpty) && Date() < deadline {
+                RunLoop.current.run(mode: .modalPanel, before: Date().addingTimeInterval(0.2))
+            }
+            XCTAssertFalse(scroll.isHidden, "the log appears with the first pass")
+            window.contentView?.layoutSubtreeIfNeeded()
+            XCTAssertGreaterThan(log.frame.height, 10, "the text view grows with its text")
+            XCTAssertGreaterThan(scroll.frame.height, 100)
+            let inWindow = scroll.convert(scroll.bounds, to: nil)
+            XCTAssertTrue(window.contentView.map { $0.bounds.contains(inWindow) } ?? false, "inside the window")
+            DlgSnap.write(window, "bench-log")
+        }
+        XCTAssertTrue(appeared, "Benchmark never came up")
+    }
+
+    /// Add to Archive names its confirming button after what it does (01b §4.19): Create for a
+    /// new archive, Add when the name is an archive that is there already.
+    func testAddToArchiveSaysCreateOrAdd() throws {
+        let folder = NSTemporaryDirectory() + "zipwerk-createoradd-\(UUID().uuidString)"
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try "x".write(toFile: folder + "/a.txt", atomically: true, encoding: .utf8)
+        func title(base: String) -> String? {
+            var input = CompressDialogInput()
+            input.directoryPrefix = folder + "/"
+            input.archiveBaseName = folder + "/" + base
+            input.itemPaths = [folder + "/a.txt"]
+            var found: String?
+            _ = ModalProbe.present(timeout: 60, { _ = CompressDialogController.run(input) }) { window in
+                found = window.contentView.map(self.all)?.compactMap { $0 as? NSButton }
+                    .first { $0.accessibilityIdentifier() == "compressOK" }?.title
+            }
+            return found
+        }
+        XCTAssertEqual(title(base: "new"), "Create")
+        try "7z".write(toFile: folder + "/old.7z", atomically: true, encoding: .utf8)
+        XCTAssertEqual(title(base: "old"), "Add")
+    }
+}

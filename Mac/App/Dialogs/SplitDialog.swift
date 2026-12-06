@@ -41,6 +41,7 @@ final class SplitDialog: NSObject {
         // the confirming button "Split".
         let heading = MacForm.section(caption + " " + (filePath as NSString).lastPathComponent)
         MacForm.shrinkable(heading, width: 520)
+        heading.toolTip = filePath
         MacForm.width(pathCombo, 340, minimum: true)
         MacForm.width(volumeCombo, 160)
         let choose = MacForm.chooseButton(target: self, action: #selector(browseClicked))      // IDB_SPLIT_PATH 101
@@ -57,6 +58,7 @@ final class SplitDialog: NSObject {
             MacForm.confirmButton(MacTerm.split.title(windows: Lang.text(401, "OK")), target: self, action: #selector(okClicked)), // IDOK
         ])
         let body = MacForm.body([heading, grid], buttons: buttons)
+        MacForm.stretch(grid, in: body, fixedRows: [1])     // the volume size keeps its width
         body.setCustomSpacing(12, after: heading)
         DialogKit.install(body, in: window, parent: parent, minimumWidth: 560)
         window.initialFirstResponder = pathCombo           // CSplitDialog: the path has the focus (recheck §6)
