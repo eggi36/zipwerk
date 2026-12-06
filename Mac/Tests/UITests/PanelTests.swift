@@ -109,9 +109,9 @@ final class PanelTests: SevenZipUITestCase {
         let panel = sevenZip.panel(0)
         XCTAssertTrue(panel.waitForRow(named: "alpha.txt"))
         XCTAssertTrue(sevenZip.selectMenuItem("Edit", "Select All"))
-        XCTAssertTrue(waitFor("all four selected") { panel.status.contains("4 / 4") }, "status: \(panel.status)")
+        XCTAssertTrue(waitFor("all four selected") { panel.selection == "4 / 4" }, "status: \(panel.status)")
         XCTAssertTrue(sevenZip.selectMenuItem("Edit", "Invert Selection"))
-        XCTAssertTrue(waitFor("nothing selected") { panel.status.contains("0 / 4") || panel.status.contains("1 / 4") },
+        XCTAssertTrue(waitFor("nothing selected") { panel.selection == "0 / 4" || panel.selection == "1 / 4" },
                       "status: \(panel.status)")
         XCTAssertTrue(sevenZip.selectMenuItem("Edit", "Select..."))
         guard let dialog = sevenZip.waitForDialog(title: "Select") else { return XCTFail("no Select dialog") }
@@ -128,8 +128,8 @@ final class PanelTests: SevenZipUITestCase {
         app.typeKey("a", modifierFlags: .command)
         app.typeText("*.txt")
         XCTAssertEqual(mask.value as? String, "*.txt", "the mask was not typed into the combo")
-        XCTAssertTrue(sevenZip.dismissDialog(dialog, button: "OK"))
-        XCTAssertTrue(waitFor("two .txt files selected") { panel.status.contains("2 / 4") }, "status: \(panel.status)")
+        XCTAssertTrue(sevenZip.dismissDialog(dialog, button: "Select"))
+        XCTAssertTrue(waitFor("two .txt files selected") { panel.selection == "2 / 4" }, "status: \(panel.status)")
     }
 
     // MARK: 3.8 navigation
@@ -184,7 +184,7 @@ final class PanelTests: SevenZipUITestCase {
         screenshot("07-copy-dialog")
         XCTAssertTrue(sevenZip.texts(of: dialog).contains { $0.contains("alpha.txt") },
                       "the info text lists the item: \(sevenZip.texts(of: dialog))")
-        XCTAssertTrue(sevenZip.dismissDialog(dialog, button: "OK"))
+        XCTAssertTrue(sevenZip.dismissDialog(dialog, button: "Copy"))
         XCTAssertTrue(waitFor("copied") { right.hasRow(named: "alpha.txt") }, "right panel: \(right.names)")
         XCTAssertTrue(FileManager.default
             .fileExists(atPath: (destination as NSString).appendingPathComponent("alpha.txt")),
@@ -210,7 +210,7 @@ final class PanelTests: SevenZipUITestCase {
         // and focused exactly as in 7zFM: typing replaces it. Clicking first would deselect it.
         XCTAssertTrue(dialog.comboBoxes.firstMatch.exists, "the name combo is missing")
         app.typeText("made-by-test")
-        XCTAssertTrue(sevenZip.dismissDialog(dialog, button: "OK"))
+        XCTAssertTrue(sevenZip.dismissDialog(dialog, button: "Create"))
         XCTAssertTrue(panel.waitForRow(named: "made-by-test"), "listing: \(panel.names)")
 
         panel.select("made-by-test")

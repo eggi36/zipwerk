@@ -606,6 +606,14 @@ public struct SevenZipPanel {
     /// The folder shown, as the address bar spells it ("" for the root folder).
     public var path: String { (addressBar.value as? String) ?? "" }
     public var status: String { (statusText.value as? String) ?? "" }
+
+    /// The selection count of the status sentence as "N / M", whichever form it has: the English
+    /// sentence "N of M selected" or the 3002 text "N / M object(s) selected" (bidi marks dropped).
+    public var selection: String {
+        let text = String(status.unicodeScalars.filter { !(0x2066...0x2069).contains($0.value) }.map(Character.init))
+        guard let match = text.firstMatch(of: /(\d+) (?:\/|of) (\d+)/) else { return "" }
+        return "\(match.1) / \(match.2)"
+    }
     public var rowCount: Int { table.tableRows.count }
     public var exists: Bool { table.exists }
 

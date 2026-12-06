@@ -135,9 +135,9 @@ final class OkCancelUITests: SevenZipUITestCase {
             guard let dialog = openVerb("Add to archive...", on: "alpha.txt", expecting: "Add to Archive") else {
                 failures.append("round \(round): no dialog"); continue
             }
-            XCTAssertTrue(click("OK", in: dialog))
+            XCTAssertTrue(click("Create", in: dialog))
             if !isGone(dialog, timeout: 10) {
-                failures.append("round \(round): OK did not close the dialog")
+                failures.append("round \(round): Create did not close the dialog")
                 screenshot("stuck-ok-\(round)")
                 dialog.buttons[XCUIIdentifierCloseWindow].click()
                 _ = isGone(dialog)
