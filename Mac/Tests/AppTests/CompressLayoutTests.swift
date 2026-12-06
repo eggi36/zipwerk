@@ -1,0 +1,79 @@
+// CompressLayoutTests.swift -- IDD_COMPRESS 4000 laid out the Mac way: name, place, format, level,
+// password and the Mac-files box in view, every technical control under "More Options"
+// (remembered), the confirming button named "Create" (01b §4.19).
+
+import AppKit
+import SevenZipKit
+import XCTest
+@testable import SevenZipAppHost
+
+final class CompressLayoutTests: AppHostTestCase {
+
+    override func tearDown() {
+        Settings.setBool(false, CompressDialogController.moreOptionsKey)
+        super.tearDown()
+    }
+
+    private func views(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
+
+    private func shown(_ window: NSWindow) -> [NSView] {
+        views(window.contentView!).filter { !$0.isHiddenOrHasHiddenAncestor && $0.visibleRect.height > 0 }
+    }
+
+    private func present(_ body: @escaping (NSWindow) -> Void) {
+        let fixtures = TestPaths.fixtures
+        var input = CompressDialogInput()
+        input.directoryPrefix = fixtures + "/"
+        input.archiveBaseName = fixtures + "/test"
+        input.itemPaths = [TestPaths.fixture("test.7z")]
+        XCTAssertTrue(ModalProbe.present(timeout: 60, { _ = CompressDialogController.run(input) }, inspect: body))
+    }
+
+    private func texts(_ views: [NSView]) -> [String] {
+        views.compactMap { ($0 as? NSTextField)?.stringValue } + views.compactMap { ($0 as? NSButton)?.title }
+    }
+
+    func testBasicsInViewAndTheRestUnderMoreOptions() {
+        present { window in
+            let basics = self.texts(self.shown(window))
+            for text in ["Save As:", "Where:", "Format:", "Level:", "Password:", "Choose…", "Create", "Cancel",
+                         "More Options", CompressDialogController.excludeMacResourceForksTitle] {
+                XCTAssertTrue(basics.contains(text), "\(text) in \(basics)")
+            }
+            XCTAssertFalse(basics.contains("OK"), "\(basics)")
+            XCTAssertFalse(basics.contains("Dictionary size:"), "technical options are folded: \(basics)")
+            XCTAssertFalse(self.views(window.contentView!).contains { $0 is WinGroupBox }, "no boxes")
+            let compact = window.frame
+            self.shot(window, "compress-mac")
+
+            let disclosure = self.views(window.contentView!).compactMap { $0 as? NSButton }
+                .first { $0.accessibilityIdentifier() == "compressMoreOptions" }!
+            disclosure.performClick(nil)
+            window.contentView?.layoutSubtreeIfNeeded()
+            XCTAssertGreaterThan(window.frame.height, compact.height + 100)
+            // the top edge stays, unless the screen has no room below: then it moves up, never down
+            XCTAssertGreaterThanOrEqual(window.frame.maxY, compact.maxY - 1, "the top edge stays")
+            let all = self.texts(self.shown(window))
+            for text in ["Compression method:", "Dictionary size:", "Word size:", "Solid Block size:",
+                         "Number of CPU threads:", "Split to volumes, bytes:", "Parameters:", "Update mode:",
+                         "Path mode:", "Encryption method:", "Create SFX archive", "Compress shared files",
+                         "Delete files after compression", "Options"] {
+                XCTAssertTrue(all.contains(text), "\(text) under More Options: \(all)")
+            }
+            XCTAssertTrue(Settings.bool(CompressDialogController.moreOptionsKey), "remembered")
+            self.shot(window, "compress-mac-more")
+        }
+        present { window in
+            XCTAssertTrue(self.texts(self.shown(window)).contains("Dictionary size:"), "opens as it was left")
+        }
+    }
+
+    private func shot(_ window: NSWindow, _ name: String) {
+        guard let frameView = window.contentView?.superview,
+              let rep = frameView.bitmapImageRepForCachingDisplay(in: frameView.bounds) else { return }
+        frameView.cacheDisplay(in: frameView.bounds, to: rep)
+        guard let png = rep.representation(using: .png, properties: [:]) else { return }
+        try? FileManager.default.createDirectory(atPath: TestPaths.screenshots, withIntermediateDirectories: true)
+        try? png.write(to: URL(fileURLWithPath: TestPaths.screenshots).appendingPathComponent("\(name).png"))
+    }
+}

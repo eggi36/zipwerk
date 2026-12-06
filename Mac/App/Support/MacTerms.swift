@@ -11,6 +11,7 @@ import SevenZipKit
 enum MacTerm: String {
     case settings, newTab, newFolder, newFile, getInfo, moveToTrash, deleteImmediately, closeWindow
     case go, enclosingFolder, sortBy, customizeToolbar, showToolbar, showPathBar, hidePathBar, help
+    case saveAs, whereLabel, formatLabel, levelLabel, passwordLabel, verifyLabel, moreOptions, create, choose
 
     private var table: [String: String] {
         switch self {
@@ -30,6 +31,17 @@ enum MacTerm: String {
         case .showPathBar: return ["en": "Show Path Bar", "de": "Pfadleiste einblenden"]
         case .hidePathBar: return ["en": "Hide Path Bar", "de": "Pfadleiste ausblenden"]
         case .help: return ["en": "\(SevenZipBundle.productName) Help", "de": "\(SevenZipBundle.productName)-Hilfe"]
+        // the Add to Archive dialog's Mac labels (01b §4.19; the Windows texts are 4001, 4003, 4004,
+        // 3801, 3802 and OK)
+        case .saveAs: return ["en": "Save As:", "de": "Sichern als:"]
+        case .whereLabel: return ["en": "Where:", "de": "Ort:"]
+        case .formatLabel: return ["en": "Format:", "de": "Format:"]
+        case .levelLabel: return ["en": "Level:", "de": "Stärke:"]
+        case .passwordLabel: return ["en": "Password:", "de": "Passwort:"]
+        case .verifyLabel: return ["en": "Verify:", "de": "Bestätigen:"]
+        case .moreOptions: return ["en": "More Options", "de": "Weitere Optionen"]
+        case .create: return ["en": "Create", "de": "Erstellen"]
+        case .choose: return ["en": "Choose…", "de": "Wählen …"]
         }
     }
 

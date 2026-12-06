@@ -280,76 +280,195 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
         // swaps them (UpdatePasswordControl clears the password char on Windows).
         password1Plain.isHidden = true
 
-        // IDD_COMPRESS 4000 (CompressDialog.rc): 416 x 336 DLU = 624 x 546 px, fixed size; every
-        // control on its template rect (RcLayout, reports/dlgfeel.md "Add to Archive").
-        let rc = RcDialog(4000)
-        let form = RcFormView()
-        form.add(folderLabel, rc, 130)
-        form.add(DialogKit.label(Lang.text(4001, "Archive:")), rc, 4001)          // IDT_COMPRESS_ARCHIVE 4001
-        form.add(archiveCombo, rc, 100)
-        form.add(browseButton, rc, 101)
-        // the left column
-        form.add(DialogKit.label(Lang.text(4003, "Archive format:")), rc, 4003)   // IDT_COMPRESS_FORMAT 4003
-        form.add(formatCombo, rc, 104)
-        form.add(DialogKit.label(Lang.text(4004, "Compression level:")), rc, 4004) // IDT_COMPRESS_LEVEL 4004
-        form.add(levelCombo, rc, 102)
-        form.add(methodLabel, rc, 4005)
-        form.add(methodCombo, rc, 106)
-        form.add(dictionaryLabel, rc, 4006)
-        form.add(dictionaryCombo, rc, 107)
-        form.add(orderLabel, rc, 4007)
-        form.add(orderCombo, rc, 108)
-        form.add(solidLabel, rc, 4008)
-        form.add(solidCombo, rc, 109)
-        form.add(threadsLabel, rc, 4009)
-        form.add(threadsCombo, rc, 110)
-        form.add(hardwareThreadsLabel, rc, 112)
-        form.add(memoryLabel, rc, 4017)
-        form.add(memUseCombo, rc, 117)
-        form.add(memoryValueLabel, rc, 113)
-        form.add(memoryDeLabel, rc, 4018)
-        form.add(memoryDeValueLabel, rc, 114)
-        form.add(DialogKit.label(Lang.dialogText(4000, 7302, "Split to volumes, bytes:")), rc, 7302) // IDT_SPLIT_TO_VOLUMES 7302
-        form.add(volumeCombo, rc, 105)
-        form.add(DialogKit.label(Lang.text(4010, "Parameters:")), rc, 4010)        // IDT_COMPRESS_PARAMETERS 4010
-        form.add(parametersField, rc, 111)
-        form.add(optionsButton, rc, 2100)
-        form.add(optionsSummary, rc, 141)
-        // the right column
-        form.add(DialogKit.label(Lang.text(4002, "Update mode:")), rc, 4002)       // IDT_COMPRESS_UPDATE_MODE 4002
-        form.add(updateModeCombo, rc, 103)
-        form.add(DialogKit.label(Lang.text(3410, "Path mode:")), rc, 3410)         // IDT_COMPRESS_PATH_MODE 3410
-        form.add(pathModeCombo, rc, 116)
-        let rowShift = DLU.y(Self.macRowDLU)
-        form.add(optionsGroup, rc, 4011)
-        optionsGroup.frame.size.height += rowShift
-        form.add(sfxBox, rc, 4012)
-        form.add(sharedBox, rc, 4013)
-        form.add(deleteBox, rc, 4019)
-        form.addSubview(excludeMacBox)
-        form.tabStop(excludeMacBox, rc, 4019, after: true)    // Tab: right after "Delete files after compression"
-        RcPlace.check(excludeMacBox, rc.rect(4019).offsetBy(dx: 0, dy: rowShift))
-        for (view, id) in [(encryptionGroup, 4014), (enterLabel, 3801), (password1Field, 120),
-                           (password2Label, 3802), (password2Field, 121), (showPasswordBox, 3803),
-                           (DialogKit.label(Lang.text(4015, "Encryption method:")), 4015),  // IDT_COMPRESS_ENCRYPTION_METHOD 4015
-                           (encryptionMethodCombo, 122), (encryptNamesBox, 4016)] as [(NSView, Int)] {
-            form.add(view, rc, id)
-            view.frame.origin.y += rowShift
+        // IDD_COMPRESS 4000 laid out the Mac way (the user's choice after the MacPacker
+        // comparison): name, place, format, level, password and the Mac-files box in view; the
+        // technical controls under "More Options", remembered. Every control of the .rc is there
+        // with its ID and lang text (01b §4.19); IDG_COMPRESS_OPTIONS 4011 and
+        // IDG_COMPRESS_ENCRYPTION 4014 are rows instead of boxes.
+        func label(_ text: String) -> NSTextField {
+            let field = NSTextField(labelWithString: text)
+            field.alignment = .right
+            return field
         }
-        form.addSubview(password1Plain)
-        password1Plain.frame = password1Field.frame
-        password1Plain.font = password1Field.font
-        password1Plain.controlSize = password1Field.controlSize
+        func row(_ views: [NSView], spacing: CGFloat = 8) -> NSStackView {
+            let stack = NSStackView(views: views)
+            stack.spacing = spacing
+            stack.alignment = .firstBaseline
+            return stack
+        }
+        func grid(_ rows: [[NSView]]) -> NSGridView {
+            let grid = NSGridView(views: rows)
+            grid.rowSpacing = 8
+            grid.columnSpacing = 8
+            grid.column(at: 0).xPlacement = .trailing
+            grid.rowAlignment = .firstBaseline
+            // as small as its content: a stack must not stretch a grid's columns or rows
+            grid.setContentHuggingPriority(.init(740), for: .horizontal)
+            grid.setContentHuggingPriority(.init(740), for: .vertical)
+            return grid
+        }
+        func width(_ view: NSView, _ w: CGFloat) {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            view.widthAnchor.constraint(equalToConstant: w).isActive = true
+        }
+
+        // IDC_COMPRESS_ARCHIVE 100 keeps its history and stays editable; IDB_COMPRESS_SET_ARCHIVE
+        // 101 is "Choose…"; IDT_COMPRESS_ARCHIVE_FOLDER 130 is the "Where" row with a folder icon.
+        browseButton.title = MacTerm.choose.title(windows: "...")
+        width(archiveCombo, 330)
+        let folderIcon = NSImageView(image: NSWorkspace.shared.icon(for: .folder))
+        folderIcon.translatesAutoresizingMaskIntoConstraints = false
+        folderIcon.widthAnchor.constraint(equalToConstant: 16).isActive = true
+        folderIcon.heightAnchor.constraint(equalToConstant: 16).isActive = true
+        folderLabel.lineBreakMode = .byTruncatingMiddle
+        folderLabel.textColor = .secondaryLabelColor
+        folderLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        folderLabel.translatesAutoresizingMaskIntoConstraints = false
+        folderLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 420).isActive = true
+        let whereRow = row([folderIcon, folderLabel], spacing: 4)
+        whereRow.alignment = .centerY
+        width(formatCombo, 160)
+        width(levelCombo, 220)
+        for field in [password1Field, password1Plain, password2Field] { width(field, 220) }
+        let passwordRow = row([password1Field, password1Plain, showPasswordBox], spacing: 12)
+        password2Label.stringValue = MacTerm.verifyLabel.title(windows: password2Label.stringValue)
+        password2Label.alignment = .right
+        enterLabel.stringValue = MacTerm.passwordLabel.title(windows: enterLabel.stringValue)
+        enterLabel.alignment = .right
+        let basics = grid([
+            [label(MacTerm.saveAs.title(windows: Lang.text(4001, "Archive:"))), row([archiveCombo, browseButton])], // IDT_COMPRESS_ARCHIVE 4001
+            [label(MacTerm.whereLabel.title), whereRow],
+            [label(MacTerm.formatLabel.title(windows: Lang.text(4003, "Archive format:"))), formatCombo],   // IDT_COMPRESS_FORMAT 4003 / IDC 104
+            [label(MacTerm.levelLabel.title(windows: Lang.text(4004, "Compression level:"))), levelCombo],  // IDT_COMPRESS_LEVEL 4004 / IDC 102
+            [enterLabel, passwordRow],                                                                      // IDT_PASSWORD_ENTER 3801 / IDE 120
+            [password2Label, password2Field],                                                               // IDT_PASSWORD_REENTER 3802 / IDE 121
+            [NSGridCell.emptyContentView, encryptNamesBox],                                                 // IDX_COMPRESS_ENCRYPT_FILE_NAMES 4016
+            [NSGridCell.emptyContentView, excludeMacBox],
+        ])
+        basics.row(at: 0).rowAlignment = .none
+        basics.row(at: 0).yPlacement = .center
+        basics.row(at: 1).rowAlignment = .none
+        basics.row(at: 1).yPlacement = .center
+        basics.row(at: 2).topPadding = 6
+        basics.row(at: 4).topPadding = 6
+        reenterRow = basics.row(at: 5)
+        basicsGrid = basics
+
+        // "More Options": the left column of IDD_COMPRESS, then its right column
+        hardwareThreadsLabel.alignment = .left
+        hardwareThreadsLabel.textColor = .secondaryLabelColor
+        memoryValueLabel.textColor = .secondaryLabelColor
+        memoryDeValueLabel.alignment = .left
+        for combo in [methodCombo, dictionaryCombo, orderCombo, solidCombo, threadsCombo, memUseCombo,
+                      updateModeCombo, pathModeCombo, encryptionMethodCombo] { width(combo, 170) }
+        width(volumeCombo, 170)
+        width(parametersField, 170)
+        optionsSummary.textColor = .secondaryLabelColor
+        optionsSummary.lineBreakMode = .byTruncatingTail
+        width(optionsSummary, 200)
+        let empty = NSGridCell.emptyContentView
+        let more = grid([
+            [methodLabel, methodCombo,                                                   // IDT_COMPRESS_METHOD 4005 / IDC 106
+             label(Lang.text(4002, "Update mode:")), updateModeCombo],                   // IDT_COMPRESS_UPDATE_MODE 4002 / IDC 103
+            [dictionaryLabel, dictionaryCombo,                                           // IDT_COMPRESS_DICTIONARY 4006 / IDC 107
+             label(Lang.text(3410, "Path mode:")), pathModeCombo],                       // IDT_COMPRESS_PATH_MODE 3410 / IDC 116
+            [orderLabel, orderCombo,                                                     // IDT_COMPRESS_ORDER 4007 / IDC 108
+             label(Lang.text(4015, "Encryption method:")), encryptionMethodCombo],       // IDT_COMPRESS_ENCRYPTION_METHOD 4015 / IDC 122
+            [solidLabel, solidCombo, empty, empty],                                      // IDT_COMPRESS_SOLID 4008 / IDC 109
+            [threadsLabel, row([threadsCombo, hardwareThreadsLabel]),                    // IDT_COMPRESS_THREADS 4009 / IDC 110 / IDT 112
+             empty, sfxBox],                                                             // IDX_COMPRESS_SFX 4012
+            [memoryLabel, row([memUseCombo, memoryValueLabel]),                          // IDT_COMPRESS_MEMORY 4017 / IDC 117 / IDT 113
+             empty, sharedBox],                                                          // IDX_COMPRESS_SHARED 4013
+            [memoryDeLabel, memoryDeValueLabel, empty, deleteBox],                       // IDT_COMPRESS_MEMORY_DE 4018 / IDT 114, IDX_COMPRESS_DEL 4019
+            [label(Lang.dialogText(4000, 7302, "Split to volumes, bytes:")), volumeCombo, // IDT_SPLIT_TO_VOLUMES 7302 / IDC 105
+             empty, empty],
+            [label(Lang.text(4010, "Parameters:")), parametersField,                     // IDT_COMPRESS_PARAMETERS 4010 / IDE 111
+             empty, row([optionsButton, optionsSummary])],                               // IDB_COMPRESS_OPTIONS 2100 / IDT 141
+        ])
+        more.column(at: 2).xPlacement = .trailing
+        more.column(at: 2).leadingPadding = 16
+        for l in [methodLabel, dictionaryLabel, orderLabel, solidLabel, threadsLabel, memoryLabel, memoryDeLabel] {
+            l.alignment = .right
+        }
+        moreView = more
+
+        moreDisclosure.bezelStyle = .disclosure
+        moreDisclosure.setButtonType(.pushOnPushOff)
+        moreDisclosure.title = ""
+        moreDisclosure.target = self
+        moreDisclosure.action = #selector(toggleMoreOptions(_:))
+        moreDisclosure.setAccessibilityIdentifier("compressMoreOptions")
+        let moreTitle = NSButton(title: MacTerm.moreOptions.title(windows: Lang.text(2100, "Options")),
+                                 target: self, action: #selector(toggleMoreOptionsFromTitle(_:)))
+        moreTitle.isBordered = false
+        moreDisclosure.setAccessibilityLabel(moreTitle.title)
+        let moreRow = row([moreDisclosure, moreTitle], spacing: 2)
+        moreRow.alignment = .centerY
+
+        // IDHELP 9 as the round "?"; Cancel and IDOK 1, named after what it does (HIG)
+        let help = DialogKit.button(Lang.text(409, "Help"), target: self, action: #selector(helpPressed(_:)))
+        help.setAccessibilityLabel(help.title)
+        help.toolTip = help.title
+        help.title = ""
+        help.bezelStyle = .helpButton
+        let cancel = DialogKit.button(Lang.text(402, "Cancel"), target: self, action: #selector(cancelPressed(_:)), key: "\u{1b}")
+        let ok = DialogKit.button(MacTerm.create.title(windows: Lang.text(401, "OK")), target: self,
+                                  action: #selector(okPressed(_:)), key: "\r")
+        ok.setAccessibilityIdentifier("compressOK")
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(.init(1), for: .horizontal)
+        let buttons = NSStackView(views: [help, spacer, cancel, ok])
+        buttons.spacing = 12
+
+        let content = NSStackView(views: [basics, moreRow, more, buttons])
+        content.orientation = .vertical
+        content.alignment = .leading
+        content.spacing = 16
+        buttons.widthAnchor.constraint(equalTo: content.widthAnchor).isActive = true
+        contentStack = content
+        more.isHidden = !Settings.bool(Self.moreOptionsKey)
+        moreDisclosure.state = more.isHidden ? .off : .on
+
         encryptionGroupViews = [enterLabel, password1Field, password1Plain, password2Label,
                                 password2Field, showPasswordBox, encryptionMethodCombo]
-        // the buttons
-        form.add(DialogKit.button(Lang.text(401, "OK"), target: self, action: #selector(okPressed(_:)), key: "\r"), rc, 1)
-        form.add(DialogKit.button(Lang.text(402, "Cancel"), target: self,
-                                  action: #selector(cancelPressed(_:)), key: "\u{1b}"), rc, 2)
-        form.add(DialogKit.button(Lang.text(409, "Help"), target: self, action: #selector(helpPressed(_:))), rc, 9)
-
-        RcPlace.install(form, in: window, size: rc.size, parent: input.parentWindow)
+        DialogKit.install(content, in: window, parent: input.parentWindow, minimumWidth: 560)
         window.initialFirstResponder = archiveCombo
+    }
+
+    /// "More Options" open or closed, remembered between dialogs.
+    static let moreOptionsKey = "FM.CompressMoreOptions"
+    private let moreDisclosure = NSButton(title: "", target: nil, action: nil)
+    private var moreView: NSView?
+    private var contentStack: NSStackView?
+    private var basicsGrid: NSGridView?
+    private var reenterRow: NSGridRow?
+
+    var isShowingMoreOptions: Bool { !(moreView?.isHidden ?? true) }
+
+    @objc private func toggleMoreOptionsFromTitle(_ sender: Any?) {
+        moreDisclosure.state = moreDisclosure.state == .on ? .off : .on
+        toggleMoreOptions(moreDisclosure)
+    }
+
+    @objc private func toggleMoreOptions(_ sender: Any?) {
+        moreView?.isHidden = moreDisclosure.state != .on
+        Settings.setBool(moreDisclosure.state == .on, Self.moreOptionsKey)
+        fitWindow()
+    }
+
+    /// The window takes the content's size, its top edge staying where it is.
+    private func fitWindow() {
+        guard let content = contentStack, let host = window.contentView else { return }
+        host.layoutSubtreeIfNeeded()
+        let fitting = content.fittingSize
+        let size = NSSize(width: max(560, fitting.width + 2 * DialogKit.margin), height: fitting.height + 2 * DialogKit.margin)
+        window.contentMinSize = size
+        var frame = window.frame
+        let newFrame = window.frameRect(forContentRect: NSRect(origin: .zero, size: size))
+        frame.origin.y += frame.height - newFrame.height
+        frame.origin.x += (frame.width - newFrame.width) / 2
+        frame.size = newFrame.size
+        window.setFrame(frame, display: true, animate: false)
     }
 
     // MARK: - Initial state (OnInit)
@@ -597,6 +716,7 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
         password1Plain.isHidden = !show
         password2Label.isHidden = show                    // ShowItem_Bool(IDT_PASSWORD_REENTER)
         password2Field.isHidden = show
+        reenterRow?.isHidden = show
     }
 
     private var currentPassword: String {
