@@ -79,6 +79,48 @@ final class ReleaseTests: AppHostTestCase {
                                                           modificationDate: date), [partialFolder])
     }
 
+    /// EditRecovery.keep when the rename fails (the temp folder takes no change): the item is
+    /// copied in its hidden partial folder, checked, synced and renamed under its own name; the
+    /// partial folder is gone and the original untouched. A kept folder with a symlink to a FIFO
+    /// and one to a folder is synced without blocking or following them; a FIFO inside a folder
+    /// cannot be copied, so nothing is kept and nothing is left behind.
+    func testKeepCopiesWhenTheMoveFails() throws {
+        let fm = FileManager.default
+        let root = (NSTemporaryDirectory() as NSString).appendingPathComponent("keep-\(UUID().uuidString)")
+        let recovered = root + "/Recovered Edits"
+        let temp = root + "/7zOTEST"
+        try fm.createDirectory(atPath: temp + "/notes", withIntermediateDirectories: true)
+        try Data("edit\n".utf8).write(to: URL(fileURLWithPath: temp + "/readme.txt"))
+        try Data("a\n".utf8).write(to: URL(fileURLWithPath: temp + "/notes/a.txt"))
+        XCTAssertEqual(mkfifo(root + "/outside.fifo", 0o644), 0)
+        try fm.createSymbolicLink(atPath: temp + "/notes/pipe-link", withDestinationPath: root + "/outside.fifo")
+        try fm.createSymbolicLink(atPath: temp + "/notes/folder-link", withDestinationPath: root)
+        try fm.createDirectory(atPath: temp + "/with-pipe", withIntermediateDirectories: false)
+        try Data("b\n".utf8).write(to: URL(fileURLWithPath: temp + "/with-pipe/b.txt"))
+        XCTAssertEqual(mkfifo(temp + "/with-pipe/pipe", 0o644), 0)
+        try fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: temp)   // no rename out of it
+        EditRecovery.directoryOverride = recovered
+        defer {
+            EditRecovery.directoryOverride = nil
+            try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: temp)
+            try? fm.removeItem(atPath: root)
+        }
+
+        XCTAssertEqual(EditRecovery.keep(temp + "/readme.txt"), recovered + "/readme.txt")
+        XCTAssertEqual(fm.contents(atPath: recovered + "/readme.txt"), Data("edit\n".utf8))
+        XCTAssertEqual(fm.contents(atPath: temp + "/readme.txt"), Data("edit\n".utf8), "original untouched")
+
+        XCTAssertEqual(EditRecovery.keep(temp + "/notes"), recovered + "/notes")
+        XCTAssertEqual(fm.contents(atPath: recovered + "/notes/a.txt"), Data("a\n".utf8))
+        XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: recovered + "/notes/pipe-link"), root + "/outside.fifo")
+        XCTAssertTrue(fm.fileExists(atPath: temp + "/notes/a.txt"), "original untouched")
+
+        XCTAssertNil(EditRecovery.keep(temp + "/with-pipe"), "a FIFO cannot be copied")
+        XCTAssertTrue(fm.fileExists(atPath: temp + "/with-pipe/b.txt"), "original untouched")
+        XCTAssertEqual(Set(try fm.contentsOfDirectory(atPath: recovered)), ["readme.txt", "notes"],
+                       "no partial folder is left")
+    }
+
     func testCodecsAreLoadedAfterLaunch() {
         // The window is created first and the table is built on a worker; by the time a test runs
         // it is there, and every reader sees the same full table.

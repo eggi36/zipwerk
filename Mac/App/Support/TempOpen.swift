@@ -260,7 +260,7 @@ enum EditRecovery {
             return nil
         }
         if let destination = renameIntoPlace(path) {
-            fullSync(target)
+            syncEntry(target)                       // the new entry; not the edits kept before
             return destination
         }
         // The copy goes into a hidden folder of its own: the folder's date is when the copy began
@@ -274,26 +274,37 @@ enum EditRecovery {
         else { return nil }
         // On disk before it takes the real name, and before the caller drops the marker and the
         // original: a power loss never leaves a truncated copy and no original.
-        fullSync(partial)
+        syncCopiedItem(partial)
         guard let destination = renameIntoPlace(partial) else { return nil }
-        fullSync(target)
+        syncEntry(target)
         return destination
     }
 
-    /// F_FULLFSYNC of a file, of every file and folder in a folder, or of a folder's entries.
-    static func fullSync(_ path: String) {
-        func sync(_ item: String) {
-            let fd = open(item, O_RDONLY)
-            guard fd >= 0 else { return }
-            if fcntl(fd, F_FULLFSYNC) != 0 { fsync(fd) }
-            close(fd)
-        }
-        var isFolder: ObjCBool = false
-        if FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue,
+    /// F_FULLFSYNC of one file or of one folder's entries (not what is inside them). Anything that
+    /// is not a regular file or a folder -- a symlink, a FIFO, a device -- is skipped: opening it
+    /// could follow the link or block. False when `path` is neither.
+    @discardableResult
+    static func syncEntry(_ path: String) -> Bool {
+        var info = stat()
+        guard lstat(path, &info) == 0 else { return false }
+        let type = info.st_mode & S_IFMT
+        guard type == S_IFREG || type == S_IFDIR else { return false }
+        let fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+        guard fd >= 0 else { return false }
+        if fcntl(fd, F_FULLFSYNC) != 0 { fsync(fd) }
+        close(fd)
+        return true
+    }
+
+    /// `syncEntry` of a newly copied item and, for a folder, of everything in it, never through a
+    /// symlink (the enumerator does not descend into one, and `syncEntry` skips it).
+    static func syncCopiedItem(_ path: String) {
+        var info = stat()
+        if lstat(path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR,
            let items = FileManager.default.enumerator(atPath: path) {
-            for case let item as String in items { sync((path as NSString).appendingPathComponent(item)) }
+            for case let item as String in items { syncEntry((path as NSString).appendingPathComponent(item)) }
         }
-        sync(path)
+        syncEntry(path)
     }
 
     /// The hidden folder (+ a UUID) a copy is made in until it is checked (`keep`). One left
