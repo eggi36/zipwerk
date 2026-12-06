@@ -477,22 +477,12 @@ public struct SevenZipPanel {
     public var addressBar: XCUIElement {
         splitGroup.children(matching: .comboBox).element(boundBy: ordinal(of: .comboBox))
     }
-    /// Section 0 of the panel's status bar ("N / M object(s) selected").
-    ///
-    /// Since `mac/navgaps` the status bar is four labels (01 §1.2, Panel.cpp CreateStatusBar
-    /// `{220, 320, 420, -1}`): this one, then the selected size, the focused item's size and its
-    /// time. All four are static texts of the split group, so the panel's ordinal alone no longer
-    /// names section 0; `statusOrdinal()` picks the leftmost label of the panel's bottom row.
+    /// The panel's status bar: one sentence in the middle ("1 of 4 selected · 5 bytes", or the
+    /// lang file's 3002 text "1 / 4 object(s) selected" in languages without the sentence); the
+    /// four 7zFM sections are hidden. `statusOrdinal()` picks the leftmost visible label of the
+    /// panel's bottom row.
     public var statusText: XCUIElement {
         splitGroup.children(matching: .staticText).element(boundBy: statusOrdinal())
-    }
-
-    /// The visible status-bar sections left to right (a section past a narrow panel's edge is hidden,
-    /// so there may be fewer than four). Bidi isolates (U+2066-U+2069) are stripped, so the text
-    /// compares as typed.
-    public var statusParts: [String] {
-        guard let snap = try? splitGroup.snapshot() else { return [] }
-        return statusRow(of: snap).map { Self.stripIsolates(($0.value as? String) ?? "") }
     }
 
     /// Index of this panel's `type` element among the split group's children of that type. The
@@ -524,10 +514,6 @@ public struct SevenZipPanel {
         return mine.filter { abs($0.element.frame.maxY - bottom) < 6 }
             .sorted { $0.element.frame.minX < $1.element.frame.minX }
             .map { ($0.offset, $0.element) }
-    }
-
-    private func statusRow(of snap: XCUIElementSnapshot) -> [XCUIElementSnapshot] {
-        statusRowIndexed(of: snap).map { $0.1 }
     }
 
     private func statusOrdinal() -> Int {
@@ -607,13 +593,22 @@ public struct SevenZipPanel {
     public var path: String { (addressBar.value as? String) ?? "" }
     public var status: String { (statusText.value as? String) ?? "" }
 
-    /// The selection count of the status sentence as "N / M", whichever form it has: the English
-    /// sentence "N of M selected" or the 3002 text "N / M object(s) selected" (bidi marks dropped).
+    /// The selection count of the status bar as "N / M", whichever form it shows: "N of M selected"
+    /// (English), "N von M ausgewählt" (German), the 3002 text "N / M object(s) selected", or with
+    /// nothing selected "M items" / "1 item" ("0 / M"). Thousands separators and bidi isolates
+    /// are dropped; "" when none of these forms is there.
     public var selection: String {
-        let text = String(status.unicodeScalars.filter { !(0x2066...0x2069).contains($0.value) }.map(Character.init))
-        guard let match = text.firstMatch(of: /(\d+) (?:\/|of) (\d+)/) else { return "" }
-        return "\(match.1) / \(match.2)"
+        let text = Self.stripIsolates(status)
+        let digits = { (s: Substring) in String(s.filter(\.isNumber)) }
+        if let match = text.firstMatch(of: /(\d[\d.,\u{00A0}\u{202F}']*) (?:\/|of|von) (\d[\d.,\u{00A0}\u{202F}']*)/) {
+            return "\(digits(match.1)) / \(digits(match.2))"
+        }
+        if let match = text.firstMatch(of: /^(\d[\d.,\u{00A0}\u{202F}']*) (?:items?|Objekte?)\b/) {
+            return "0 / \(digits(match.1))"
+        }
+        return ""
     }
+
     public var rowCount: Int { table.tableRows.count }
     public var exists: Bool { table.exists }
 

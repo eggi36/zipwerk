@@ -104,7 +104,13 @@ final class OptionsMenuPage: OptionsPageBase, NSTableViewDataSource, NSTableView
         itemsTable.style = .plain
         itemsTable.rowHeight = 18
         itemsScroll.translatesAutoresizingMaskIntoConstraints = false
-        let listHeight = itemsScroll.heightAnchor.constraint(equalToConstant: 14 * 18 + 8)
+        // 14 rows with their spacing, in the scroll view's bezel.
+        let rows = CGFloat(14) * (itemsTable.rowHeight + itemsTable.intercellSpacing.height)
+        let listFrame = NSScrollView.frameSize(forContentSize: NSSize(width: 100, height: rows),
+                                               horizontalScrollerClass: nil, verticalScrollerClass: nil,
+                                               borderType: itemsScroll.borderType, controlSize: .regular,
+                                               scrollerStyle: itemsScroll.scrollerStyle)
+        let listHeight = itemsScroll.heightAnchor.constraint(equalToConstant: ceil(listFrame.height))
         listHeight.priority = .defaultLow
         listHeight.isActive = true
         itemsScroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 160).isActive = true

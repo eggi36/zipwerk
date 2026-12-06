@@ -321,11 +321,11 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
             view.widthAnchor.constraint(lessThanOrEqualTo: body.widthAnchor).isActive = true
         }
         MacForm.fullWidth(logLabel, in: body)
-        // The log gains a line per pass: it is clipped at a fixed height, as Windows' OnSize
-        // clips IDT_BENCH_LOG to the client area (BenchmarkDialog.cpp:650-659), instead of
-        // growing the window past the screen.
-        logLabel.heightAnchor.constraint(lessThanOrEqualToConstant: 150).isActive = true
-        logLabel.setContentCompressionResistancePriority(.init(100), for: .vertical)
+        // The log gains a line per pass: the window grows with it up to `logLines` lines, then
+        // the label shows the newest lines (`showLog`), as Windows' OnSize keeps IDT_BENCH_LOG
+        // inside the client area (BenchmarkDialog.cpp:650-659) instead of growing past the screen.
+        logLabel.maximumNumberOfLines = Self.logLines
+        logLabel.setContentCompressionResistancePriority(.defaultHigh, for: .vertical)
         MacForm.fullWidth(errorMessage, in: body)
         MacForm.fullWidth(machine, in: body)
         return body
@@ -569,7 +569,17 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
                 totalValues[2].stringValue = total.ratingString
             }
         }
-        logLabel.stringValue = bench.logText
+        showLog(bench.logText)
+    }
+
+    /// How many log lines the dialog shows at most.
+    private static let logLines = 10
+
+    /// The log's newest `logLines` lines: the oldest scroll off the top, not the newest off the bottom.
+    private func showLog(_ text: String) {
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+        logLabel.stringValue = lines.suffix(Self.logLines).joined(separator: "\n")
+        logLabel.toolTip = lines.count > Self.logLines ? text : nil
     }
 
     /// PrintBenchRes (:1139-1170): [usage, speed, rpu, rating, size].

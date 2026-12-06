@@ -94,5 +94,13 @@ final class NativeDialogsTests: AppHostTestCase {
         XCTAssertLessThanOrEqual(width { _ = CopyMoveDialog.run(move: false, value: "/tmp/", history: [],
                                                                 info: longPath, parent: nil) }, 640, "Copy")
     }
-}
 
+    /// The free-space read is one per volume at a time: the key is the mount point under
+    /// /Volumes, else the startup volume.
+    func testFreeSpaceReadsAreKeyedByVolume() {
+        XCTAssertEqual(PanelViewController.volumeKey("/Volumes/nas/a/b"), "/Volumes/nas")
+        XCTAssertEqual(PanelViewController.volumeKey("/Volumes/nas"), "/Volumes/nas")
+        XCTAssertEqual(PanelViewController.volumeKey("/Users/me"), "/")
+        XCTAssertEqual(PanelViewController.volumeKey("/Volumes"), "/")
+    }
+}

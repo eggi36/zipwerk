@@ -101,8 +101,32 @@ struct PanelStatusFacts {
 
 extension PanelViewController {
 
+    /// The volume a path is on, as far as the path tells without touching the disk: the mount
+    /// point under /Volumes, else the startup volume ("/").
+    static func volumeKey(_ path: String) -> String {
+        let parts = path.split(separator: "/", omittingEmptySubsequences: true)
+        if parts.count >= 2, parts[0] == "Volumes" { return "/Volumes/" + parts[1] }
+        return "/"
+    }
+
+    /// `refreshAvailableSpace` at most every two seconds; a request inside that time is not
+    /// dropped but runs when the two seconds are over (the Trash emptied right after a copy).
+    func refreshAvailableSpaceThrottled() {
+        guard let last = spaceReadAt else { return refreshAvailableSpace() }
+        let wait = 2 - Date().timeIntervalSince(last)
+        if wait <= 0 { return refreshAvailableSpace() }
+        guard !spaceRefreshScheduled else { return }
+        spaceRefreshScheduled = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+            guard let self else { return }
+            self.spaceRefreshScheduled = false
+            self.refreshAvailableSpace()
+        }
+    }
+
     /// The free space of the volume a file-system folder is on, read off the main thread when the
-    /// folder changes or reloads (one read at a time); nil inside an archive and the virtual roots.
+    /// folder changes or reloads (one read per volume at a time); nil inside an archive and the
+    /// virtual roots.
     func refreshAvailableSpace() {
         guard let snap = snapshot, snap.isFileSystem, !snap.isVolumesFolder,
               snap.fullPath.hasPrefix("/") else {
@@ -110,18 +134,29 @@ extension PanelViewController {
             return
         }
         let path = snap.fullPath
-        guard spaceReadInFlight != path else { return }
-        spaceReadInFlight = path
+        let volume = Self.volumeKey(path)
+        // A read of this volume is under way and may have started before the change: read again
+        // when it ends.
+        guard !spaceReadsInFlight.contains(volume) else {
+            spaceReadPending.insert(volume)
+            return
+        }
+        spaceReadsInFlight.insert(volume)
         DispatchQueue.global(qos: .utility).async { [weak self] in
             let values = try? URL(fileURLWithPath: path).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
             let free = values?.volumeAvailableCapacityForImportantUsage.map { UInt64(max(0, $0)) }
             DispatchQueue.main.async {
                 guard let self else { return }
-                if self.spaceReadInFlight == path { self.spaceReadInFlight = nil }
-                guard self.snapshot?.fullPath == path else { return }
+                self.spaceReadsInFlight.remove(volume)
+                let again = self.spaceReadPending.remove(volume) != nil
+                guard self.snapshot?.fullPath == path else {
+                    if again { self.refreshAvailableSpace() }
+                    return
+                }
                 self.spaceReadAt = Date()          // also when the volume did not answer: no retry storm
                 self.availableSpace = free
                 self.refreshStatusBar()
+                if again { self.refreshAvailableSpace() }
             }
         }
     }

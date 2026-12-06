@@ -166,10 +166,15 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     let statusSentence = NSTextField(labelWithString: "")
     /// Free space of the listed folder's volume (`refreshAvailableSpace`).
     var availableSpace: UInt64?
-    /// The folder whose free space is being read right now (one read at a time, so a hung network
-    /// volume does not pile up blocked reads) and when the last read finished.
-    var spaceReadInFlight: String?
+    /// The volumes whose free space is being read right now (`PanelViewController.volumeKey`): one
+    /// read per volume at a time, so a hung network volume does not pile up blocked reads. A
+    /// request for a volume already being read is remembered in `spaceReadPending` and runs when
+    /// that read ends; `spaceReadAt` is when the last read finished, `spaceRefreshScheduled` a
+    /// throttled refresh waiting to run.
+    var spaceReadsInFlight: Set<String> = []
+    var spaceReadPending: Set<String> = []
     var spaceReadAt: Date?
+    var spaceRefreshScheduled = false
 
     init(index: Int) {
         panelIndex = index
@@ -726,7 +731,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
             availableSpace = nil
             spaceReadAt = nil
         }
-        if spaceReadAt.map({ Date().timeIntervalSince($0) > 2 }) ?? true { refreshAvailableSpace() }
+        refreshAvailableSpaceThrottled()
         updateSortIndicator()
         refreshStatusBar()
         delegate?.panelDidChangeFolder(self)
@@ -1165,6 +1170,10 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         statusSentence.stringValue = Bidi.isolate(statusFacts(
             operated: operated, total: total,
             windowsText: Lang.format(template, "\(operated.count) / \(total)")).sentence())
+        // 7zFM's four parts (01 §1.2), the focused item's size and time among them, stay one
+        // hover away: the sentence's tooltip, one part per line.
+        let tip = statusBarTexts.filter { !$0.isEmpty }.joined(separator: "\n")
+        if statusSentence.toolTip != tip { statusSentence.toolTip = tip }
     }
 
     /// A section that starts beyond a narrow panel's edge is not there at all (a Win32 status bar
