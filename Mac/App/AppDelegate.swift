@@ -198,10 +198,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// progress window keeps open). Cancel in the progress window is the way to quit sooner.
     ///
     /// Not `.terminateLater`: AppKit would wait for the reply in a run loop of its own, nested in
-    /// the operation's loop, so the operation could not end the normal way. A logout or shutdown is
-    /// therefore cancelled (macOS says the app interrupted it) and the app quits once the
-    /// operation has ended.
+    /// the operation's loop, so the operation could not end the normal way. A logout, restart or
+    /// shutdown is therefore cancelled (macOS says the app interrupted it) and *not* kept pending:
+    /// the user may well cancel it, and the app must not quit later on its own; they start it
+    /// again once the operation is done.
+    ///
+    /// The pending quit is the user's latest intent only until they start another operation:
+    /// that ends it (they went on working), and the app stays open.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        terminateReply(systemQuit: Self.currentQuitIsFromTheSystem())
+    }
+
+    /// `applicationShouldTerminate` with the quit's origin given (tests).
+    func terminateReply(systemQuit: Bool) -> NSApplication.TerminateReply {
         guard OperationRunner.hasActiveOperation else {
             isQuitPending = false
             return .terminateNow
@@ -209,12 +218,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let window = NSApp.windows.last(where: { OperationRunner.isBlocked($0) }) {
             OperationRunner.bringProgressForward(of: window)
         }
-        quitWhenOperationsEnd()
+        if systemQuit {
+            isQuitPending = false
+        } else {
+            quitWhenOperationsEnd()
+        }
         return .terminateCancel
+    }
+
+    /// True when the quit being asked about comes from a logout, restart or shutdown: the quit
+    /// Apple event then carries a reason (kAEQuitReason 'why?'); a Quit the user chose has none.
+    private static func currentQuitIsFromTheSystem() -> Bool {
+        let quitReason: AEKeyword = 0x7768_793F                 // 'why?'
+        return NSAppleEventManager.shared().currentAppleEvent?
+            .attributeDescriptor(forKeyword: quitReason) != nil
     }
 
     /// True between a Quit that had to wait for an operation and the quit itself.
     private(set) var isQuitPending = false
+    /// `OperationRunner.startCount` when that Quit was chosen.
+    private var startCountAtQuit = 0
 
     /// What quits the app once the operations ended (tests put a probe here).
     var terminateForPendingQuit: () -> Void = { NSApp.terminate(nil) }
@@ -222,11 +245,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Polls in the default mode only, so the quit is never started from inside a menu's tracking
     /// loop; and only at the outermost level, never from a dialog or a loop still on the stack.
     private func quitWhenOperationsEnd() {
+        startCountAtQuit = OperationRunner.startCount            // a repeated Quit renews the intent
         guard !isQuitPending else { return }
         isQuitPending = true
         let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] timer in
             guard let self else { timer.invalidate(); return }
-            guard self.isQuitPending else { timer.invalidate(); return }
+            // Ended by a Quit that went through at once, or by a new operation (the user went on).
+            if !self.isQuitPending || OperationRunner.startCount != self.startCountAtQuit {
+                self.isQuitPending = false
+                timer.invalidate()
+                return
+            }
             guard !OperationRunner.hasActiveOperation, DialogKit.modalDepth == 0,
                   NSApp.modalWindow == nil else { return }
             timer.invalidate()

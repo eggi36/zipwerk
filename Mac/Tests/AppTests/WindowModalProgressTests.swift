@@ -541,6 +541,89 @@ final class WindowModalProgressTests: AppHostTestCase {
         XCTAssertFalse(delegate.isQuitPending)
         XCTAssertEqual(delegate.applicationShouldTerminate(NSApp), .terminateNow, "idle: at once")
     }
+
+    /// Runs an operation in `window` and calls `during(tick)` every 50 ms while it runs, until
+    /// `during` returns true; then cancels it.
+    private func runOperation(in window: NSWindow, during: @escaping (Int) -> Bool) {
+        var ticks = 0
+        let probe = Timer(timeInterval: 0.05, repeats: true) { timer in
+            guard OperationRunner.isBlocked(window) else { return }
+            ticks += 1
+            if during(ticks) {
+                timer.invalidate()
+                OperationRunner.cancelActiveOperations()
+            }
+        }
+        RunLoop.main.add(probe, forMode: .common)
+        defer { probe.invalidate() }
+        var options = OperationRunner.Options(title: "A")
+        options.waitMode = false
+        options.parentWindow = window
+        let gate = DispatchSemaphore(value: 0)
+        OperationRunner.run(options) { runner -> Bool in
+            try Self.hold(gate, runner)
+            return true
+        }
+    }
+
+    /// A pending Quit ends when the user starts another operation: they went on working, and the
+    /// app must not quit by itself once everything is done (review: the pending quit never
+    /// expired).
+    func testANewOperationEndsAPendingQuit() throws {
+        let a = makeWindow()
+        let b = makeWindow()
+        let windowA = try XCTUnwrap(a.window)
+        let delegate = try XCTUnwrap(NSApp.delegate as? AppDelegate)
+        let savedTerminate = delegate.terminateForPendingQuit
+        var quits = 0
+        delegate.terminateForPendingQuit = { quits += 1 }
+        defer { delegate.terminateForPendingQuit = savedTerminate }
+
+        var pending = false, secondRan = false
+        runOperation(in: windowA) { tick in
+            if tick == 1 {
+                _ = delegate.terminateReply(systemQuit: false)
+                pending = delegate.isQuitPending
+                return false
+            }
+            guard tick == 4 else { return false }
+            var options = OperationRunner.Options(title: "B")     // the user starts another one
+            options.waitMode = false
+            options.parentWindow = b.window
+            OperationRunner.run(options) { _ -> Int in Thread.sleep(forTimeInterval: 0.1); return 0 }
+            secondRan = true
+            return true
+        }
+        XCTAssertTrue(pending)
+        XCTAssertTrue(secondRan)
+        XCTAssertTrue(wait(for: "the pending quit ended", timeout: 3) { !delegate.isQuitPending })
+        _ = wait(for: "a quit that must not come", timeout: 0.5) { quits > 0 }
+        XCTAssertEqual(quits, 0, "the app stays open")
+    }
+
+    /// A logout / shutdown refused because of an operation is not kept pending: the user may
+    /// cancel it, and the app must not quit later on its own.
+    func testARefusedSystemQuitIsNotKeptPending() throws {
+        let a = makeWindow()
+        let windowA = try XCTUnwrap(a.window)
+        let delegate = try XCTUnwrap(NSApp.delegate as? AppDelegate)
+        let savedTerminate = delegate.terminateForPendingQuit
+        var quits = 0
+        delegate.terminateForPendingQuit = { quits += 1 }
+        defer { delegate.terminateForPendingQuit = savedTerminate }
+
+        var reply: NSApplication.TerminateReply = .terminateNow
+        var pending = true
+        runOperation(in: windowA) { _ in
+            reply = delegate.terminateReply(systemQuit: true)
+            pending = delegate.isQuitPending
+            return true
+        }
+        XCTAssertEqual(reply, .terminateCancel, "refused while the operation runs")
+        XCTAssertFalse(pending, "and not kept")
+        _ = wait(for: "a quit that must not come", timeout: 0.5) { quits > 0 }
+        XCTAssertEqual(quits, 0)
+    }
 }
 
 /// Just enough of a drag for the drop handlers: a pasteboard, nothing else.
