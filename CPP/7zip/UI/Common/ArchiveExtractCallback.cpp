@@ -2391,7 +2391,8 @@ static UString Apple_RelativePathPrefix(const CPostLink &postLink)
 /*
 Each link was checked when it was set, through the links that existed then; a link set
 later was still a placeholder file, taken as a plain folder name. With the links in place,
-check every symbolic link this run set once more, now resolved through each other: one that
+check every symbolic link this run set (as SetLink2 reported it, not whatever is on disk at
+that path) once more, now resolved through each other: one that
 leads out of the output folder after all (a -> z/ext/x checked before z -> sub, with sub/ext
 an existing link out; or a -> z/../x before z -> . at -snld6..9) is removed. Repeat until
 nothing changes, since a removed link can change what others resolve to. It runs when
@@ -2399,7 +2400,7 @@ SetPostLinks ends in any way, a cancel or an error included, and a message that 
 E_ABORT (the user cancelled) does not stop it.
 */
 static void Apple_RecheckPostLinks(const CArchiveExtractCallback &callback,
-    const CObjectVector<CPostLink> &postLinks)
+    const CObjectVector<CPostLink> &postLinks, const CBoolVector &wasSet)
 {
   if (callback._ntOptions.SymLinks_DangerousLevel > k_DangLevel_MAX_for_Link_over_Link)
     return;
@@ -2407,15 +2408,10 @@ static void Apple_RecheckPostLinks(const CArchiveExtractCallback &callback,
   if (!realpath(callback._dirPathPrefix_Full.Ptr(), buf))
     return;
   const AString rootReal (buf);
-  CRecordVector<unsigned> links; // the symbolic links this run set (a refused one is still its placeholder file)
+  CRecordVector<unsigned> links; // the symbolic links this run set, as SetLink2 reported them
   FOR_VECTOR (i, postLinks)
-  {
-    const CPostLink &link = postLinks[i];
-    struct stat st;
-    if (!link.LinkInfo.Is_HardLink()
-        && lstat(link.fullProcessedPath_from.Ptr(), &st) == 0 && S_ISLNK(st.st_mode))
+    if (wasSet[i] && !postLinks[i].LinkInfo.Is_HardLink())
       links.Add(i);
-  }
   CBoolVector done;
   done.ClearAndSetSize(links.Size());
   FOR_VECTOR (k, done)
@@ -2446,7 +2442,15 @@ struct CApple_PostLinksRecheck
 {
   const CArchiveExtractCallback &Callback;
   const CObjectVector<CPostLink> &Links;
-  ~CApple_PostLinksRecheck() { Apple_RecheckPostLinks(Callback, Links); }
+  CBoolVector WasSet; // [i]: SetLink2 set Links[i]
+  CApple_PostLinksRecheck(const CArchiveExtractCallback &callback, const CObjectVector<CPostLink> &links):
+      Callback(callback), Links(links)
+  {
+    WasSet.ClearAndSetSize(links.Size());
+    FOR_VECTOR (i, WasSet)
+      WasSet[i] = false;
+  }
+  ~CApple_PostLinksRecheck() { Apple_RecheckPostLinks(Callback, Links, WasSet); }
 };
 #endif
 
@@ -3380,7 +3384,7 @@ bool CFiTimesCAM::SetLinkFileTime_to_FS(CFSTR path) const
 HRESULT CArchiveExtractCallback::SetPostLinks() const
 {
 #ifdef __APPLE__
-  const CApple_PostLinksRecheck recheck = { *this, _postLinks };
+  CApple_PostLinksRecheck recheck(*this, _postLinks);
 #endif
   FOR_VECTOR (i, _postLinks)
   {
@@ -3389,6 +3393,9 @@ HRESULT CArchiveExtractCallback::SetPostLinks() const
     RINOK(SetLink2(*this, link, linkWasSet))
     if (linkWasSet)
     {
+#ifdef __APPLE__
+      recheck.WasSet[i] = true;
+#endif
       // we set timestamps before SetAttrib(),
       // because windows doesn't set timestamps, if file has read-only attribute
       CFiTimesCAM pt;

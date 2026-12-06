@@ -606,13 +606,23 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
         let clip = logScroll.contentView
         let atEnd = clip.bounds.maxY >= logView.frame.height - 2
         logView.string = text
-        if logScroll.isHidden != text.isEmpty {
-            logScroll.isHidden = text.isEmpty
-            if let body = resultsBody, window.isVisible { MacForm.refit(window, content: body, minimumWidth: 600) }
+        // Shown with the first pass and kept through restarts, so the window does not shrink and
+        // grow again each time; it grows only when it is shorter than the log needs, keeping a
+        // height the user gave it.
+        if logScroll.isHidden, !text.isEmpty {
+            logScroll.isHidden = false
+            if let body = resultsBody, let host = window.contentView, window.isVisible {
+                host.layoutSubtreeIfNeeded()
+                if host.frame.height < body.fittingSize.height + 2 * DialogKit.margin {
+                    MacForm.refit(window, content: body, minimumWidth: 600)
+                }
+            }
         }
         guard atEnd, let layout = logView.layoutManager, let container = logView.textContainer else { return }
         // To the last line, keeping the horizontal position (scrollToEndOfDocument would also
-        // scroll right to the end of a long line).
+        // scroll right to the end of a long line); tiled first, so a horizontal scroller that a
+        // long line brings up is already taken off the visible height.
+        logScroll.tile()
         layout.ensureLayout(for: container)
         let height = layout.usedRect(for: container).height
         let y = max(0, height - clip.bounds.height)

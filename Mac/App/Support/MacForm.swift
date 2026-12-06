@@ -182,8 +182,9 @@ enum MacForm {
         frame.origin.y += frame.height - newFrame.height
         frame.size.height = newFrame.height
         frame.size.width = max(frame.width, newFrame.width)
-        // Kept on the screen: a taller window moves up rather than past the Dock.
-        if let visible = (window.screen ?? NSScreen.main)?.visibleFrame {
+        // Kept on the screen: a taller window moves up rather than past the Dock (not a sheet,
+        // which stays on its parent's title bar).
+        if window.sheetParent == nil, let visible = (window.screen ?? NSScreen.main)?.visibleFrame {
             if frame.minY < visible.minY { frame.origin.y = visible.minY }
             if frame.maxY > visible.maxY { frame.origin.y = max(visible.minY, visible.maxY - frame.height) }
         }

@@ -112,6 +112,17 @@ final class NativeDialogsTests: AppHostTestCase {
             guard let log = window.contentView.map(self.all)?.compactMap({ $0 as? NSTextView })
                     .first(where: { $0.accessibilityLabel() == MacTerm.benchmarkLog.title }),
                   let scroll = log.enclosingScrollView else { return XCTFail("no log view") }
+            // The smallest dictionary and one thread, so the first pass is quick under load too
+            // (a change restarts the run, BenchmarkDialog.comboChanged).
+            let popups = self.all(window.contentView!).compactMap { $0 as? NSPopUpButton }
+            if let dictionary = popups.first(where: { $0.itemTitles.contains { $0.hasSuffix(" MB") } }) {
+                dictionary.selectItem(at: 0)
+                dictionary.sendAction(dictionary.action, to: dictionary.target)
+            }
+            if let threads = popups.first(where: { $0.itemTitles.first == "1" }) {
+                threads.selectItem(at: 0)
+                threads.sendAction(threads.action, to: threads.target)
+            }
             let deadline = Date().addingTimeInterval(60)
             while (scroll.isHidden || log.string.isEmpty) && Date() < deadline {
                 RunLoop.current.run(mode: .modalPanel, before: Date().addingTimeInterval(0.2))
