@@ -89,6 +89,11 @@ final class ReleaseTests: AppHostTestCase {
         let root = (NSTemporaryDirectory() as NSString).appendingPathComponent("keep-\(UUID().uuidString)")
         let recovered = root + "/Recovered Edits"
         let temp = root + "/7zOTEST"
+        defer {                                  // before anything that can throw
+            EditRecovery.directoryOverride = nil
+            try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: temp)
+            try? fm.removeItem(atPath: root)
+        }
         try fm.createDirectory(atPath: temp + "/notes", withIntermediateDirectories: true)
         try Data("edit\n".utf8).write(to: URL(fileURLWithPath: temp + "/readme.txt"))
         try Data("a\n".utf8).write(to: URL(fileURLWithPath: temp + "/notes/a.txt"))
@@ -100,11 +105,6 @@ final class ReleaseTests: AppHostTestCase {
         XCTAssertEqual(mkfifo(temp + "/with-pipe/pipe", 0o644), 0)
         try fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: temp)   // no rename out of it
         EditRecovery.directoryOverride = recovered
-        defer {
-            EditRecovery.directoryOverride = nil
-            try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: temp)
-            try? fm.removeItem(atPath: root)
-        }
 
         XCTAssertEqual(EditRecovery.keep(temp + "/readme.txt"), recovered + "/readme.txt")
         XCTAssertEqual(fm.contents(atPath: recovered + "/readme.txt"), Data("edit\n".utf8))

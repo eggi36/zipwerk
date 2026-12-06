@@ -260,6 +260,7 @@ enum EditRecovery {
             return nil
         }
         if let destination = renameIntoPlace(path) {
+            syncCopiedItem(destination)             // the editor's bytes may not be on disk yet
             syncEntry(target)                       // the new entry; not the edits kept before
             return destination
         }
