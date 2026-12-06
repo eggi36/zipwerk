@@ -119,4 +119,24 @@ final class SymlinkExtractTests: XCTestCase {
                       "\(result.messages)")
         XCTAssertNil(linkTarget((out as NSString).appendingPathComponent("escape")), "no link may be created")
     }
+
+    /// The same through a pre-existing link that points nowhere yet: `realpath` cannot resolve
+    /// it, so it must not be taken as a folder still to be created (upstream-patches.md).
+    func testALinkThroughADanglingExistingLinkIsRefused() throws {
+        let src = try tempDir("dangling-src")
+        let link = (src as NSString).appendingPathComponent("escape")
+        try fm.createSymbolicLink(atPath: link, withDestinationPath: "door/secret")
+        let archive = (try tempDir("dangling-arc") as NSString).appendingPathComponent("evil.zip")
+        try zip([link], to: archive)
+
+        let outside = (try tempDir("dangling-outside") as NSString).appendingPathComponent("not-yet")
+        let out = try tempDir("dangling-out")
+        try fm.createSymbolicLink(atPath: (out as NSString).appendingPathComponent("door"), withDestinationPath: outside)
+
+        let result = try extract(archive, to: out)
+        XCTAssertFalse(result.isOK)
+        XCTAssertTrue(result.messages.contains { $0.contains("Dangerous link via another link was ignored") },
+                      "\(result.messages)")
+        XCTAssertNil(linkTarget((out as NSString).appendingPathComponent("escape")), "no link may be created")
+    }
 }

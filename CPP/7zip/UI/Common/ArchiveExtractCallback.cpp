@@ -33,8 +33,11 @@
 #endif
 
 #ifdef __APPLE__
+#include <errno.h>
 #include <limits.h>
 #include <stdlib.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #endif
 
 #include "../../Common/FilePathAutoRename.h"
@@ -2252,6 +2255,7 @@ static bool Apple_PathResolvesInside(const AString &rootReal, const AString &pat
   AString prefix = path;
   AString rest;
   AString resolved;
+  unsigned linksFollowed = 0;
   for (;;)
   {
     char buf[PATH_MAX];
@@ -2259,6 +2263,36 @@ static bool Apple_PathResolvesInside(const AString &rootReal, const AString &pat
     {
       resolved = buf;
       break;
+    }
+    // A part that is missing (ENOENT), or a file in the middle of the path (ENOTDIR: the
+    // placeholder of a link set later, itself checked), is taken as plain text. Any other
+    // error (EACCES, ELOOP, ...) leaves the path unknown: refused.
+    if (errno != ENOENT && errno != ENOTDIR)
+      return false;
+    struct stat st;
+    if (lstat(prefix.Ptr(), &st) == 0 && S_ISLNK(st.st_mode))
+    {
+      // A link whose target does not exist yet (one already in the folder, or Versions/Current
+      // before Versions/A is written): a write would follow it, so its target takes its place,
+      // as the kernel does.
+      if (++linksFollowed > 40)
+        return false;
+      char target[PATH_MAX];
+      const ssize_t len = readlink(prefix.Ptr(), target, sizeof(target) - 1);
+      if (len <= 0)
+        return false;
+      target[len] = 0;
+      if (target[0] == '/')
+        prefix = target;
+      else
+      {
+        const int dirSlash = prefix.ReverseFind('/');
+        if (dirSlash < 0)
+          return false;
+        prefix.DeleteFrom((unsigned)dirSlash + 1);
+        prefix += target;
+      }
+      continue;
     }
     const int slash = prefix.ReverseFind('/');
     if (slash <= 0)
