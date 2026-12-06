@@ -325,6 +325,10 @@ final class ThemeTests: AppHostTestCase {
             input.directoryPrefix = fixtures + "/"
             input.archiveBaseName = "test"
             input.itemPaths = [archive]
+            // With "More Options" open, so the method, dictionary and other rows are measured too.
+            let more = Settings.bool(CompressDialogController.moreOptionsKey)
+            Settings.setBool(true, CompressDialogController.moreOptionsKey)
+            defer { Settings.setBool(more, CompressDialogController.moreOptionsKey) }
             XCTAssertTrue(ModalProbe.present(timeout: 60, { _ = CompressDialogController.run(input) }) { w in
                 self.checkTexts(in: w, "Compress \(theme)", minimum: 10)
                 if theme == .dark { self.shot(w, "compress-dark") }

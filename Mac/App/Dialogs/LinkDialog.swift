@@ -105,6 +105,7 @@ final class LinkDialog: NSObject {
         junctionRadio.isHidden = true
         wslRadio.isHidden = true
         currentTarget.textColor = .secondaryLabelColor
+        MacForm.shrinkable(currentTarget, width: 440)
         let types = MacForm.column([hardRadio, symFileRadio, symDirRadio, junctionRadio, wslRadio], spacing: 6)
         let grid = MacForm.grid([
             [MacForm.label(Lang.text(7702, "Link from:")), MacForm.row([fromCombo, browseFrom], alignment: .centerY)], // IDT_LINK_PATH_FROM 7702 / IDC 100

@@ -70,8 +70,8 @@ extension OptionsSettingsPage {
         resetButton.setAccessibilityIdentifier("optionsMacResetAll")
         // Theme: and File names in old archives: with their pop-ups (9900 / 9910, 9901 / 9911),
         // the Quick Look and Mac-files boxes (9935, 9936, 9937), Reset All Settings... (9940).
-        let popups = MacForm.grid([[themeLabel, themePopup], [namesLabel, namesPopup]])
-        popups.column(at: 0).xPlacement = .leading
+        // each pop-up right after its own label, as "Theme:" was (FeedbackTests)
+        let popups = MacForm.column([MacForm.row([themeLabel, themePopup]), MacForm.row([namesLabel, namesPopup])])
         content.addArrangedSubview(popups)
         let boxes = MacForm.column([quickLookBox, excludeMacCompressBox, excludeMacExtractBox], spacing: 6)
         content.addArrangedSubview(boxes)

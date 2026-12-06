@@ -17,19 +17,42 @@ enum MacForm {
         return field
     }
 
-    /// A secondary line (an explanation, a value next to a control).
-    static func note(_ text: String) -> NSTextField {
+    /// A secondary line (an explanation, a value next to a control). It wraps at `width`: a
+    /// wrapping label without a preferred width asks for its whole text on one line, and a long
+    /// path made the dialog as wide as the path, empty on the right.
+    static func note(_ text: String, width: CGFloat = 360) -> NSTextField {
         let field = NSTextField(wrappingLabelWithString: text)
+        field.preferredMaxLayoutWidth = width
         field.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
         field.textColor = .secondaryLabelColor
         field.isSelectable = false
         return field
     }
 
-    /// A bold section title, where Windows draws a group box.
-    static func section(_ text: String) -> NSTextField {
-        let field = NSTextField(labelWithString: text)
+    /// A bold section title or heading, where Windows draws a group box. It wraps at `width`, so
+    /// a heading that names a file does not make the dialog as wide as the name.
+    static func section(_ text: String, width: CGFloat = 420) -> NSTextField {
+        let field = NSTextField(wrappingLabelWithString: text)
         field.font = NSFont.boldSystemFont(ofSize: NSFont.systemFontSize)
+        field.isSelectable = false
+        field.preferredMaxLayoutWidth = width
+        // up to `width` it keeps its text on one line (a wrapping label gives way at 250)
+        field.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
+        return field
+    }
+
+    /// A one-line label for a name or path that may be long: it never widens the window, and it
+    /// is shortened in the middle when it does not fit (at most `width`).
+    @discardableResult
+    static func shrinkable(_ field: NSTextField, width: CGFloat? = nil) -> NSTextField {
+        field.maximumNumberOfLines = 1
+        field.lineBreakMode = .byTruncatingMiddle
+        field.cell?.truncatesLastVisibleLine = true
+        field.setContentCompressionResistancePriority(.init(250), for: .horizontal)
+        if let width {
+            field.translatesAutoresizingMaskIntoConstraints = false
+            field.widthAnchor.constraint(lessThanOrEqualToConstant: width).isActive = true
+        }
         return field
     }
 

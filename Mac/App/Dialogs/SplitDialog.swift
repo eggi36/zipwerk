@@ -40,7 +40,7 @@ final class SplitDialog: NSObject {
         // the labels left of the path and the volume size, "Choose…" for IDB_SPLIT_PATH 101 "...",
         // the confirming button "Split".
         let heading = MacForm.section(caption + " " + (filePath as NSString).lastPathComponent)
-        heading.lineBreakMode = .byTruncatingMiddle
+        MacForm.shrinkable(heading, width: 520)
         MacForm.width(pathCombo, 340, minimum: true)
         MacForm.width(volumeCombo, 160)
         let choose = MacForm.chooseButton(target: self, action: #selector(browseClicked))      // IDB_SPLIT_PATH 101

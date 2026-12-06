@@ -193,12 +193,10 @@ final class DlgFeelTests: AppHostTestCase {
                 .first { $0.title == CompressDialogController.excludeMacResourceForksTitle }
             XCTAssertNotNil(box, "the checkbox")
             XCTAssertEqual(box?.state, .off, "unchecked by default")
-            let group = self.views(WinGroupBox.self, in: content).first { $0.title == "Options" }
-            if let box, let group {
-                XCTAssertTrue(group.frame.contains(box.frame), "inside the Options group box")
-            }
-            let titles = self.views(WinGroupBox.self, in: content).map(\.title)
-            XCTAssertEqual(titles, ["Options", "Encryption"])
+            // The Mac layout (compress-layout): a basic option, visible without "More Options",
+            // and no group boxes.
+            XCTAssertFalse(box?.isHiddenOrHasHiddenAncestor ?? true, "among the basics")
+            XCTAssertTrue(self.views(WinGroupBox.self, in: content).filter { !$0.isHidden }.isEmpty)
         }
     }
 

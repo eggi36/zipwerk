@@ -76,8 +76,14 @@ final class PasswordDialog: NSObject, NSTextFieldDelegate {
         icon.widthAnchor.constraint(equalToConstant: 56).isActive = true
         icon.heightAnchor.constraint(equalToConstant: 56).isActive = true
         let heading = MacForm.section(Lang.text(3800, "Enter password"))
+        // The archive's path on one line, shortened in the middle to the field's width.
         let subject = MacForm.note(options.subject)
         subject.isHidden = options.subject.isEmpty
+        subject.maximumNumberOfLines = 1
+        subject.lineBreakMode = .byTruncatingMiddle
+        subject.cell?.truncatesLastVisibleLine = true
+        subject.toolTip = options.subject
+        subject.widthAnchor.constraint(lessThanOrEqualToConstant: 360).isActive = true
         for field in [passwordField, plainField] { MacForm.width(field, 260) }
         let enter = MacForm.label(MacTerm.passwordLabel.title(windows: Lang.dialogText(3800, 3801, "Enter password:")))     // IDT_PASSWORD_ENTER 3801
         let grid = MacForm.grid([
@@ -89,8 +95,10 @@ final class PasswordDialog: NSObject, NSTextFieldDelegate {
         let top = MacForm.row([icon, text], spacing: 16, alignment: .top)
         let buttons = MacForm.buttonRow(trailing: [cancel, okButton])
         let body = MacForm.body([top], buttons: buttons)
-        DialogKit.install(body, in: window, parent: parent, minimumWidth: 460)
+        // Before install: one of the two fields is hidden, or the window is sized for both side
+        // by side (as wide as two password fields, empty on the right).
         applyShowPassword()
+        DialogKit.install(body, in: window, parent: parent, minimumWidth: 460)
         window.initialFirstResponder = options.showPassword ? plainField : passwordField
     }
 

@@ -191,8 +191,9 @@ final class ProgressDialog: NSObject, NSWindowDelegate {
         fileNameLabel.textColor = .secondaryLabelColor
         // one line, shortened in the middle as Finder's copy window does; Windows' two lines
         // (folder, then name) would leave the name cut off at this width
-        fileNameLabel.maximumNumberOfLines = 1
-        fileNameLabel.lineBreakMode = .byTruncatingMiddle
+        MacForm.shrinkable(fileNameLabel)                 // never widens the window
+        statusLabel.setContentCompressionResistancePriority(.init(250), for: .horizontal)
+        summaryLabel.setContentCompressionResistancePriority(.init(250), for: .horizontal)
         summaryLabel.font = digits
         summaryLabel.textColor = .secondaryLabelColor
         summaryLabel.lineBreakMode = .byTruncatingTail

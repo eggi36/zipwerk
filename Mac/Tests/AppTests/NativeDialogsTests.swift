@@ -47,4 +47,45 @@ final class NativeDialogsTests: AppHostTestCase {
         let editor = all(window.contentView!).compactMap { ($0 as? NSButton)?.title }
         XCTAssertEqual(editor.filter { $0 == MacForm.chooseTitle() }.count, 3)
     }
+
+    /// A long archive path does not widen the password dialog (it was as wide as the path, empty
+    /// on the right): the path is shortened in the middle.
+    func testPasswordDialogStaysNarrowForALongPath() {
+        var options = PasswordDialog.Options()
+        options.subject = "/Users/someone/" + String(repeating: "a-very-long-folder-name/", count: 12) + "archive.7z"
+        var width: CGFloat = 0
+        XCTAssertTrue(ModalProbe.present({ _ = PasswordDialog.run(options, parent: nil) }) { window in
+            width = window.frame.width
+        })
+        XCTAssertGreaterThan(width, 0)
+        options.subject = "a.7z"
+        var short: CGFloat = 0
+        XCTAssertTrue(ModalProbe.present({ _ = PasswordDialog.run(options, parent: nil) }) { window in
+            short = window.frame.width
+        })
+        // The path line is capped at 360 pt, so a long path adds at most a little over a short one.
+        XCTAssertLessThanOrEqual(width, short + 20, "the dialog grew with the path")
+        XCTAssertLessThanOrEqual(short, 520, "sized for one password field, not two side by side")
+    }
+
+    private let longPath = "/Users/someone/" + String(repeating: "a-very-long-folder-name/", count: 12)
+        + String(repeating: "long-file-name-", count: 10) + ".7z"
+
+    private func width(_ present: () -> Void) -> CGFloat {
+        var width: CGFloat = 0
+        XCTAssertTrue(ModalProbe.present(present) { width = $0.frame.width })
+        return width
+    }
+
+    /// No heading, path or name widens a dialog beyond a normal Mac dialog.
+    func testLongNamesDoNotWidenDialogs() {
+        let old = OverwriteDialog.FileInfo(path: longPath, size: 838, time: Date(), isFileSystemFile: false)
+        let new = OverwriteDialog.FileInfo(path: longPath, size: 1024, time: Date(), isFileSystemFile: false)
+        XCTAssertLessThanOrEqual(width { _ = OverwriteDialog.run(oldFile: old, newFile: new, showExtraButtons: true, parent: nil) },
+                                 620, "Overwrite")
+        XCTAssertLessThanOrEqual(width { _ = SplitDialog.run(filePath: longPath, path: "/tmp/", parent: nil) }, 640, "Split")
+        XCTAssertLessThanOrEqual(width { _ = CopyMoveDialog.run(move: false, value: "/tmp/", history: [],
+                                                                info: longPath, parent: nil) }, 640, "Copy")
+    }
 }
+
