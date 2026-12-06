@@ -265,6 +265,8 @@ final class DlgFeelTests: AppHostTestCase {
         XCTAssertEqual(CompressMacMetadata.excludedNames, ["._*", ".DS_Store", "__MACOSX"])
         let specs = CompressMacMetadata.excludeSpecs
         XCTAssertTrue(specs.allSatisfy { !$0.include && $0.recursedType == .recursed && $0.wildcardMatching })
+        // `*/`: only what is inside a picked item, never the picked item itself.
+        XCTAssertTrue(specs.allSatisfy { $0.path.hasPrefix("*/") })
     }
 
     // MARK: - the sweep

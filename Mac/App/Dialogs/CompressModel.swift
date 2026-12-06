@@ -1211,14 +1211,16 @@ struct CompressDialogResult {
 /// resource fork and extended attributes on a volume that cannot hold them), Finder's
 /// `.DS_Store`, and Archive Utility's `__MACOSX` folder -- and any resource-fork or extended-
 /// attribute stream (`storeAltStreams` off; the engine stores none on macOS anyway). They are the
-/// censor's recursive excludes, exactly `-xr!._* -xr!.DS_Store -xr!__MACOSX` on the command line,
-/// so the engine's own matcher does the work (03 section 2.2).
+/// censor's recursive excludes `-xr!*/._* -xr!*/.DS_Store -xr!*/__MACOSX`, so the engine's own
+/// matcher does the work (03 section 2.2). The `*/` makes them match only *inside* an item the
+/// user picked: an item picked by name (a dropped `._notes` or `__MACOSX`) is always added, as
+/// MacMetadataFiles.cpp does for CopyFrom.
 enum CompressMacMetadata {
     static let excludedNames = ["._*", ".DS_Store", "__MACOSX"]
 
     static var excludeSpecs: [SZPathSpec] {
         excludedNames.map {
-            SZPathSpec.spec(path: $0, include: false, recursedType: .recursed,
+            SZPathSpec.spec(path: "*/" + $0, include: false, recursedType: .recursed,
                             wildcardMatching: true, markMode: .fileOrDir)
         }
     }

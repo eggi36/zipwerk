@@ -69,8 +69,9 @@ static const NWildcard::CCensorNode *Apple_Agent_ExtractCensor()
   return t_ExcludeMacMetadata ? ExcludeNode() : NULL;
 }
 
-// The items below the archive folder the files go into (logPrefix, "Sub/" or empty) whose path
-// has a Mac component -- `._a.txt`, `Foo/.DS_Store`, `Foo/__MACOSX/Foo/._a.txt` -- are dropped.
+// The items below the archive folder the files go into (logPrefix, "Sub/" or empty) that have a
+// Mac component below the picked item -- `Foo/._a.txt`, `Foo/.DS_Store`,
+// `Foo/__MACOSX/Foo/._a.txt` -- are dropped. A picked `._a.txt` or `__MACOSX` itself is kept.
 // Nothing else refers to an item by its index at this point (prefixes are a separate list), and
 // the sources of a move are only deleted when the update processed them, so a file left out
 // stays where it was.
@@ -86,8 +87,10 @@ static void Apple_Agent_FilterDirItems(CDirItems &dirItems, const UString &logPr
       path.DeleteFrontal(logPrefix.Len());
     UStringVector parts;
     SplitPathToParts(path, parts);
+    // parts[0] is the item the user picked (dropped or pasted): never left out, only what is
+    // inside it.
     bool excluded = false;
-    FOR_VECTOR (k, parts)
+    for (unsigned k = 1; k < parts.Size(); k++)
       if (MacMetadata_IsName(parts[k]))
       {
         excluded = true;

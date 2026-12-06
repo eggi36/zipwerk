@@ -2,7 +2,8 @@
 // extracting" on the panel's own paths (MacMetadataFiles.swift), asserted in the app's process:
 //
 //   * adding files to an archive open in a panel (a drop or paste: copyItemsIn; File > Add:
-//     CompressCommands.addFiles), at the archive root and in a sub-folder, honours "compressing";
+//     CompressCommands.addFiles), at the archive root and in a sub-folder, honours "compressing"
+//     for what is inside the added items; an item added by name (`._a.txt`, `__MACOSX`) is kept;
 //   * copying out of an archive folder (F5, Extract inside an archive, a drop on a folder:
 //     copyItemsOut) honours "extracting", except for items picked on their own, a folder inside
 //     `__MACOSX`, and an archive-to-archive transfer;
@@ -190,6 +191,27 @@ final class MacFilesPanelTests: AppHostTestCase {
         let out = try contents(of: archive)
         XCTAssertEqual(macFiles(in: out), [".DS_Store", "._a.txt", "__MACOSX"])
         XCTAssertEqual(macFiles(in: out, under: "Bar"), [".DS_Store", "._a.txt", "__MACOSX"])
+    }
+
+    /// The user's own picks are never left out: a lone `._a.txt` or `__MACOSX` dropped on an
+    /// open archive or added with File > Add is stored, and only the Mac files inside a picked
+    /// folder are left out.
+    func testAddingPickedMacItemsKeepsThem() throws {
+        Settings.compressExcludeMacResourceForks = true
+        let archive = try archiveWithSubfolder()
+        let panel = makeWindow().focusedPanel
+        navigate(panel, to: archive)
+        let foo = try folderWithMacFiles()
+        XCTAssertTrue(panel.copyItemsIn(paths: [foo + "/._a.txt"], move: false))
+        let context = try XCTUnwrap(panel.operationContext(rowIndices: []))
+        CompressCommands.addFiles([try folderWithMacFiles("Bar") + "/__MACOSX"], to: context)
+        navigate(panel, to: archive + "/Sub/")
+        XCTAssertTrue(panel.copyItemsIn(paths: [foo + "/__MACOSX"], move: false))
+
+        let out = try contents(of: archive)
+        XCTAssertTrue(fm.fileExists(atPath: out + "/._a.txt"))
+        XCTAssertTrue(fm.fileExists(atPath: out + "/__MACOSX"))
+        XCTAssertTrue(fm.fileExists(atPath: out + "/Sub/__MACOSX"))
     }
 
     // MARK: - extracting: copying out of an archive folder

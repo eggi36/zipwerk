@@ -205,17 +205,56 @@ final class MacMetadataExtractTests: XCTestCase {
     func testAddPathSpecsWithTheExcludes() throws {
         let src = try sourceWithMacFiles()
         let archive = try archiveWithSubfolder()
-        let excludes = ["._*", ".DS_Store", "__MACOSX"].map {
-            SZPathSpec.spec(path: $0, include: false, recursedType: .recursed, wildcardMatching: true,
-                            markMode: .fileOrDir)
-        }
         _ = try onWorker {
-            try SZUpdater.addPathSpecs([SZPathSpec.literal(src + "/Foo")] + excludes, toArchiveAt: archive,
+            try SZUpdater.addPathSpecs([SZPathSpec.literal(src + "/Foo")] + self.excludes, toArchiveAt: archive,
                                        options: nil, progress: nil)
         }
         let out = try contents(of: archive)
         XCTAssertTrue(fm.fileExists(atPath: out + "/Foo/a.txt"))
         XCTAssertEqual(macFilesThere(out), [])
+    }
+
+    /// CompressMacMetadata.excludeSpecs: `*/` so that only what is inside a picked item matches.
+    private var excludes: [SZPathSpec] {
+        ["._*", ".DS_Store", "__MACOSX"].map {
+            SZPathSpec.spec(path: "*/" + $0, include: false, recursedType: .recursed, wildcardMatching: true,
+                            markMode: .fileOrDir)
+        }
+    }
+
+    /// Items the user picked themselves (a lone `._a.txt` or `__MACOSX` dropped or added) are
+    /// always added, with the excludes as censor entries and through CopyFrom; only what is
+    /// inside a picked item is left out.
+    func testPickedMacItemsAreAlwaysAdded() throws {
+        let src = try sourceWithMacFiles()
+        let foo = src + "/Foo"
+        let censored = try archiveWithSubfolder()
+        _ = try onWorker {
+            try SZUpdater.addPathSpecs([SZPathSpec.literal(foo + "/._a.txt"), SZPathSpec.literal(foo + "/.DS_Store"),
+                                        SZPathSpec.literal(foo + "/__MACOSX")] + self.excludes,
+                                       toArchiveAt: censored, options: nil, progress: nil)
+        }
+        var out = try contents(of: censored)
+        XCTAssertTrue(fm.fileExists(atPath: out + "/._a.txt"))
+        XCTAssertTrue(fm.fileExists(atPath: out + "/.DS_Store"))
+        XCTAssertTrue(fm.fileExists(atPath: out + "/__MACOSX/Foo"))
+        XCTAssertFalse(fm.fileExists(atPath: out + "/__MACOSX/Foo/._a.txt"), "nested in the picked folder")
+
+        for alone in ["._a.txt", "__MACOSX"] {
+            let archive = try archiveWithSubfolder()
+            try onWorker {
+                let root = try SZFolder.folder(forPath: archive, passwordDelegate: nil)
+                let sub = try root.bindToFolder(named: "Sub")
+                try sub.copyItems(named: [alone], fromFolderPath: foo, moveMode: false,
+                                  excludeMacMetadata: true, progress: nil)
+            }
+            out = try contents(of: archive)
+            XCTAssertTrue(fm.fileExists(atPath: out + "/Sub/" + alone), alone)
+            if alone == "__MACOSX" {
+                XCTAssertTrue(fm.fileExists(atPath: out + "/Sub/__MACOSX/Foo"))
+                XCTAssertFalse(fm.fileExists(atPath: out + "/Sub/__MACOSX/Foo/._a.txt"))
+            }
+        }
     }
 
     /// Copying (CopyTo) or extracting (IArchiveFolder::Extract) out of an archive folder leaves
