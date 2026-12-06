@@ -43,7 +43,8 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
     private let elapsedValue = DialogKit.label("", alignment: .right)   // IDT_BENCH_ELAPSED_VAL 140
     private let passesValue = DialogKit.label("", alignment: .right)    // IDT_BENCH_PASSES_VAL 142
     private let errorMessage = DialogKit.label("", alignment: .right)   // IDT_BENCH_ERROR_MESSAGE 161
-    private let logLabel = NSTextField(wrappingLabelWithString: "")   // IDT_BENCH_LOG 160 (a static)
+    private let logView = NSTextView()                                  // IDT_BENCH_LOG 160 (a static)
+    private let logScroll = NSScrollView()
     private let consoleEdit = NSTextView()                    // IDE_BENCH2_EDIT 100
     private let consoleScroll = NSScrollView()
     private let restartButton: NSButton                       // IDB_RESTART 443
@@ -296,9 +297,9 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
         MacForm.width(passesCombo, 110)
         errorMessage.alignment = .left                                                                // IDT 161
 
-        // The machine (IDT_BENCH_CPU 106, _VER 105, _CPU_FEATURE 109, _SYS1 107, _SYS2 108) and the
-        // log (IDT_BENCH_LOG 160) as notes that wrap with the window's width.
-        for label in [cpuLabel, versionLabel, featureLabel, sys1Label, sys2Label, logLabel] {
+        // The machine (IDT_BENCH_CPU 106, _VER 105, _CPU_FEATURE 109, _SYS1 107, _SYS2 108) as notes
+        // that wrap with the window's width.
+        for label in [cpuLabel, versionLabel, featureLabel, sys1Label, sys2Label] {
             label.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
             label.textColor = .secondaryLabelColor
             label.alignment = .left
@@ -308,24 +309,43 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
             label.isSelectable = true
             label.setContentCompressionResistancePriority(.init(250), for: .horizontal)
         }
-        logLabel.font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
+        // The log (IDT_BENCH_LOG 160): a line per pass under the frequency lines and the column
+        // header, so it scrolls in a fixed height, its lines unwrapped, and follows the newest
+        // pass; the header stays a scroll away. Windows clips the static to the client area
+        // (BenchmarkDialog.cpp:650-659) instead.
+        logView.isEditable = false
+        logView.isSelectable = true
+        logView.drawsBackground = false
+        logView.font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
+        logView.textColor = .secondaryLabelColor
+        logView.textContainerInset = .zero
+        logView.isHorizontallyResizable = true
+        logView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        logView.textContainer?.widthTracksTextView = false
+        logView.textContainer?.containerSize = NSSize(width: CGFloat.greatestFiniteMagnitude,
+                                                      height: CGFloat.greatestFiniteMagnitude)
+        logView.setAccessibilityLabel("Log")
+        logScroll.documentView = logView
+        logScroll.drawsBackground = false
+        logScroll.borderType = .noBorder
+        logScroll.hasVerticalScroller = true
+        logScroll.hasHorizontalScroller = true
+        logScroll.autohidesScrollers = true
+        logScroll.translatesAutoresizingMaskIntoConstraints = false
+        logScroll.heightAnchor.constraint(equalToConstant: 120).isActive = true
+        logScroll.isHidden = true
         let machine = MacForm.column([cpuLabel, versionLabel, featureLabel, sys1Label, sys2Label], spacing: 2)
 
         let buttons = MacForm.buttonRow(leading: [helpButton],                                        // IDHELP
                                         trailing: [restartButton, stopButton, cancelButton])         // 443 / 442 / IDCANCEL
-        let body = MacForm.body([settings, table, progress, errorMessage, logLabel, machine], buttons: buttons)
+        let body = MacForm.body([settings, table, progress, errorMessage, logScroll, machine], buttons: buttons)
         body.setCustomSpacing(20, after: settings)
         body.setCustomSpacing(20, after: table)
         body.setCustomSpacing(8, after: progress)
-        for view in [logLabel, machine, cpuLabel, versionLabel, featureLabel, sys1Label, sys2Label, errorMessage] {
+        for view in [machine, cpuLabel, versionLabel, featureLabel, sys1Label, sys2Label, errorMessage] {
             view.widthAnchor.constraint(lessThanOrEqualTo: body.widthAnchor).isActive = true
         }
-        MacForm.fullWidth(logLabel, in: body)
-        // The log gains a line per pass: the window grows with it up to `logLines` lines, then
-        // the label shows the newest lines (`showLog`), as Windows' OnSize keeps IDT_BENCH_LOG
-        // inside the client area (BenchmarkDialog.cpp:650-659) instead of growing past the screen.
-        logLabel.maximumNumberOfLines = Self.logLines
-        logLabel.setContentCompressionResistancePriority(.defaultHigh, for: .vertical)
+        MacForm.fullWidth(logScroll, in: body)
         MacForm.fullWidth(errorMessage, in: body)
         MacForm.fullWidth(machine, in: body)
         return body
@@ -377,7 +397,7 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
         for field in compressCurrent + compressResulting + decompressCurrent + decompressResulting + totalValues {
             field.stringValue = Self.processingString
         }
-        logLabel.stringValue = ""
+        showLog("")
         elapsedValue.stringValue = ""
         passesValue.stringValue = ""
         passesFinishedPrevious = UInt32.max
@@ -572,14 +592,15 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
         showLog(bench.logText)
     }
 
-    /// How many log lines the dialog shows at most.
-    private static let logLines = 10
-
-    /// The log's newest `logLines` lines: the oldest scroll off the top, not the newest off the bottom.
+    /// The log text, shown once there is any, scrolled to its newest line unless the user has
+    /// scrolled up to read.
     private func showLog(_ text: String) {
-        let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
-        logLabel.stringValue = lines.suffix(Self.logLines).joined(separator: "\n")
-        logLabel.toolTip = lines.count > Self.logLines ? text : nil
+        guard logView.string != text else { return }
+        let clip = logScroll.contentView
+        let atEnd = clip.bounds.maxY >= logView.frame.height - 2
+        logView.string = text
+        logScroll.isHidden = text.isEmpty
+        if atEnd { logView.scrollToEndOfDocument(nil) }
     }
 
     /// PrintBenchRes (:1139-1170): [usage, speed, rpu, rating, size].

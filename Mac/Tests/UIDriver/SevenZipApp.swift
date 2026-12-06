@@ -595,8 +595,8 @@ public struct SevenZipPanel {
 
     /// The selection count of the status bar as "N / M", whichever form it shows: "N of M selected"
     /// (English), "N von M ausgewählt" (German), the 3002 text "N / M object(s) selected", or with
-    /// nothing selected "M items" / "1 item" ("0 / M"). Thousands separators and bidi isolates
-    /// are dropped; "" when none of these forms is there.
+    /// nothing selected "M items" / "1 item", in an archive "F files, D folders" ("0 / M").
+    /// Thousands separators and bidi isolates are dropped; "" when none of these forms is there.
     public var selection: String {
         let text = Self.stripIsolates(status)
         let digits = { (s: Substring) in String(s.filter(\.isNumber)) }
@@ -606,6 +606,14 @@ public struct SevenZipPanel {
         if let match = text.firstMatch(of: /^(\d[\d.,\u{00A0}\u{202F}']*) (?:items?|Objekte?)\b/) {
             return "0 / \(digits(match.1))"
         }
+        // An archive with nothing selected: "24 files, 3 folders" / "1 Datei" -> "0 / 27".
+        let head = text.components(separatedBy: " · ")[0]
+        let counts = head.components(separatedBy: ", ").compactMap { part -> Int? in
+            guard let match = part.firstMatch(of: /^(\d[\d.,\u{00A0}\u{202F}']*) (?:files?|folders?|Dateien|Datei|Ordner)$/)
+            else { return nil }
+            return Int(digits(match.1))
+        }
+        if !counts.isEmpty { return "0 / \(counts.reduce(0, +))" }
         return ""
     }
 

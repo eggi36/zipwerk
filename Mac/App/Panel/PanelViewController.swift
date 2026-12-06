@@ -166,8 +166,8 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     let statusSentence = NSTextField(labelWithString: "")
     /// Free space of the listed folder's volume (`refreshAvailableSpace`).
     var availableSpace: UInt64?
-    /// The volumes whose free space is being read right now (`PanelViewController.volumeKey`): one
-    /// read per volume at a time, so a hung network volume does not pile up blocked reads. A
+    /// The volumes (or folders) whose free space is being read right now (`volumeKey`): one
+    /// read per key at a time, so a hung network volume does not pile up blocked reads. A
     /// request for a volume already being read is remembered in `spaceReadPending` and runs when
     /// that read ends; `spaceReadAt` is when the last read finished, `spaceRefreshScheduled` a
     /// throttled refresh waiting to run.

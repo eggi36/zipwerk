@@ -101,12 +101,13 @@ struct PanelStatusFacts {
 
 extension PanelViewController {
 
-    /// The volume a path is on, as far as the path tells without touching the disk: the mount
-    /// point under /Volumes, else the startup volume ("/").
+    /// What a free-space read is keyed by, without touching the disk: the mount point for a
+    /// path under /Volumes (one read per mounted volume), else the path itself, so a hung mount
+    /// elsewhere (/net, an NFS home) blocks only its own folder and never the startup volume.
     static func volumeKey(_ path: String) -> String {
         let parts = path.split(separator: "/", omittingEmptySubsequences: true)
         if parts.count >= 2, parts[0] == "Volumes" { return "/Volumes/" + parts[1] }
-        return "/"
+        return path
     }
 
     /// `refreshAvailableSpace` at most every two seconds; a request inside that time is not
@@ -117,10 +118,12 @@ extension PanelViewController {
         if wait <= 0 { return refreshAvailableSpace() }
         guard !spaceRefreshScheduled else { return }
         spaceRefreshScheduled = true
+        let path = snapshot?.fullPath
         DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
             guard let self else { return }
             self.spaceRefreshScheduled = false
-            self.refreshAvailableSpace()
+            // Another folder since: its own read ran when it was opened.
+            if self.snapshot?.fullPath == path { self.refreshAvailableSpace() }
         }
     }
 

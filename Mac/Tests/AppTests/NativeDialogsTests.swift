@@ -95,12 +95,12 @@ final class NativeDialogsTests: AppHostTestCase {
                                                                 info: longPath, parent: nil) }, 640, "Copy")
     }
 
-    /// The free-space read is one per volume at a time: the key is the mount point under
-    /// /Volumes, else the startup volume.
+    /// The free-space read is one per mounted volume at a time: the key is the mount point under
+    /// /Volumes, else the folder itself (a hung /net mount must not block the startup volume).
     func testFreeSpaceReadsAreKeyedByVolume() {
         XCTAssertEqual(PanelViewController.volumeKey("/Volumes/nas/a/b"), "/Volumes/nas")
         XCTAssertEqual(PanelViewController.volumeKey("/Volumes/nas"), "/Volumes/nas")
-        XCTAssertEqual(PanelViewController.volumeKey("/Users/me"), "/")
-        XCTAssertEqual(PanelViewController.volumeKey("/Volumes"), "/")
+        XCTAssertEqual(PanelViewController.volumeKey("/Users/me"), "/Users/me")
+        XCTAssertEqual(PanelViewController.volumeKey("/net/server/share"), "/net/server/share")
     }
 }
