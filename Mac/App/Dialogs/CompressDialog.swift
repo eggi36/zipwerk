@@ -823,7 +823,13 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
         confirmTitleGeneration &+= 1
         let generation = confirmTitleGeneration
         guard let path = finalArchivePath() else { return setConfirmTitle(exists: false) }
-        guard confirmLookups < Self.maxConfirmLookups else { confirmLookupPending = true; return }
+        guard confirmLookups < Self.maxConfirmLookups else {
+            // Every slot waits on a hung volume: no answer may come, so the button falls back to
+            // Create (what IDOK does for a name that is not an archive yet) instead of keeping the
+            // answer for an earlier name; a slot that frees looks the current name up.
+            confirmLookupPending = true
+            return setConfirmTitle(exists: false)
+        }
         confirmLookups += 1
         let answer = ConfirmLookupAnswer()
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
