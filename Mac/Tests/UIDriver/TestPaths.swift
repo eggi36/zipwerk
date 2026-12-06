@@ -47,12 +47,12 @@ public enum TestPaths {
     public static let screenshots: String = {
         if let env = ProcessInfo.processInfo.environment["SEVENZIP_SCREENSHOT_DIR"] { return env }
         if let root = repoRoot { return root + "/Mac/build/screenshots" }
-        return NSTemporaryDirectory() + "7zip-screenshots"
+        return NSTemporaryDirectory() + "zipwerk-screenshots"
     }()
 
     /// Scratch directory this process may always write to (the container's temp under the sandbox).
     public static let artifacts: String = {
-        let path = NSTemporaryDirectory() + "7zip-uitests"
+        let path = NSTemporaryDirectory() + "zipwerk-uitests"
         try? FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
         return path
     }()

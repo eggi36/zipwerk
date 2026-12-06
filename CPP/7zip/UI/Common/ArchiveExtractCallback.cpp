@@ -32,6 +32,11 @@
 #include <sys/xattr.h>
 #endif
 
+#ifdef __APPLE__
+#include <limits.h>
+#include <stdlib.h>
+#endif
+
 #include "../../Common/FilePathAutoRename.h"
 #include "../../Common/StreamUtils.h"
 
@@ -2231,6 +2236,91 @@ static bool CheckLinkPath_in_FS(
 
 static const unsigned k_DangLevel_MAX_for_Link_over_Link = 9;
 
+#ifdef __APPLE__
+/*
+macOS: every framework bundle holds links through other links
+(Headers -> Versions/Current/Headers, with Versions/Current -> A), so the
+"no link via another link" rule above refused them, and an .app extracted
+from a zip had broken frameworks and an invalid signature. Here a link is
+accepted when its location and its target, resolved through the links that
+exist now, stay inside the output folder. The level <= 5 rules in SetLink2
+still make every relative link at least as deep as it looks, so a link
+created later cannot move a target that was checked here out of the folder.
+*/
+static bool Apple_PathResolvesInside(const AString &rootReal, const AString &path)
+{
+  AString prefix = path;
+  AString rest;
+  AString resolved;
+  for (;;)
+  {
+    char buf[PATH_MAX];
+    if (realpath(prefix.Ptr(), buf))
+    {
+      resolved = buf;
+      break;
+    }
+    const int slash = prefix.ReverseFind('/');
+    if (slash <= 0)
+      return false;
+    rest.Insert(0, prefix.Ptr((unsigned)slash));
+    prefix.DeleteFrom((unsigned)slash);
+  }
+  // the part that does not exist yet: "." and ".." on top of a real path
+  UStringVector parts;
+  SplitPathToParts(fs2us(rest), parts);
+  FOR_VECTOR (i, parts)
+  {
+    const UString &part = parts[i];
+    if (part.IsEmpty() || part == L".")
+      continue;
+    if (part == L"..")
+    {
+      const int slash = resolved.ReverseFind('/');
+      if (slash < 0)
+        return false;
+      resolved.DeleteFrom(slash == 0 ? 1 : (unsigned)slash);
+      continue;
+    }
+    if (resolved.Back() != '/')
+      resolved.Add_Char('/');
+    resolved += us2fs(part);
+  }
+  if (resolved == rootReal)
+    return true;
+  AString rootSlash = rootReal;
+  if (rootSlash.Back() != '/')
+    rootSlash.Add_Char('/');
+  return resolved.IsPrefixedBy(rootSlash);
+}
+
+static bool Apple_CheckLinkPath_in_FS(
+    const FString &pathPrefix_in_FS,
+    const CPostLink &postLink,
+    const UString &relative_item_PathPrefix)
+{
+  const CLinkInfo &link = postLink.LinkInfo;
+  if (postLink.item_PathParts.IsEmpty() || link.LinkPath.IsEmpty())
+    return false;
+  char buf[PATH_MAX];
+  if (!realpath(pathPrefix_in_FS.Ptr(), buf))
+    return false;
+  const AString rootReal (buf);
+  // where the link is created: its folder must not lead out of the output folder
+  UStringVector dirParts = postLink.item_PathParts;
+  dirParts.DeleteBack();
+  FString itemDir = pathPrefix_in_FS;
+  itemDir += us2fs(MakePathFromParts(dirParts));
+  if (!Apple_PathResolvesInside(rootReal, itemDir))
+    return false;
+  // what it points to
+  FString target = pathPrefix_in_FS;
+  target += us2fs(relative_item_PathPrefix);
+  target += us2fs(link.LinkPath);
+  return Apple_PathResolvesInside(rootReal, target);
+}
+#endif
+
 HRESULT CArchiveExtractCallback::CreateHardLink2(
     const FString &newFilePath, const FString &existFilePath, bool &link_was_Created) const
 {
@@ -2392,8 +2482,13 @@ static HRESULT SetLink2(const CArchiveExtractCallback &callback,
     if (isDang)
       message = "Dangerous link path was ignored";
     else if (level <= k_DangLevel_MAX_for_Link_over_Link
+#ifdef __APPLE__
+        && !Apple_CheckLinkPath_in_FS(callback._dirPathPrefix_Full,
+            postLink, relativePathPrefix))
+#else
         && !CheckLinkPath_in_FS(callback._dirPathPrefix_Full,
             postLink, relativePathPrefix))
+#endif
       message = "Dangerous link via another link was ignored";
     if (message)
        return callback.SendMessageError2(0, // errorCode
