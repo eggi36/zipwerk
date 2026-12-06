@@ -11,6 +11,7 @@ import SevenZipKit
 enum MacTerm: String {
     case settings, newTab, newFolder, newFile, getInfo, moveToTrash, deleteImmediately, closeWindow
     case go, enclosingFolder, sortBy, customizeToolbar, showToolbar, showPathBar, hidePathBar, help
+    case destination, choose, intoNewFolder, pathsLabel, existingFiles, extractAction, showShort
 
     private var table: [String: String] {
         switch self {
@@ -30,6 +31,14 @@ enum MacTerm: String {
         case .showPathBar: return ["en": "Show Path Bar", "de": "Pfadleiste einblenden"]
         case .hidePathBar: return ["en": "Hide Path Bar", "de": "Pfadleiste ausblenden"]
         case .help: return ["en": "\(SevenZipBundle.productName) Help", "de": "\(SevenZipBundle.productName)-Hilfe"]
+        // the Extract dialog's Mac labels (01b §4.25; the Windows texts are 3401, 3410, 3420, OK)
+        case .destination: return ["en": "Destination:", "de": "Ziel:"]
+        case .choose: return ["en": "Choose…", "de": "Wählen …"]
+        case .intoNewFolder: return ["en": "Into new folder:", "de": "In neuen Ordner:"]
+        case .pathsLabel: return ["en": "Paths:", "de": "Pfade:"]
+        case .existingFiles: return ["en": "Existing files:", "de": "Vorhandene:"]
+        case .extractAction: return ["en": "Extract", "de": "Entpacken"]
+        case .showShort: return ["en": "Show", "de": "Zeigen"]
         }
     }
 

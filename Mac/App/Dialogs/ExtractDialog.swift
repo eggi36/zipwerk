@@ -191,11 +191,12 @@ final class ExtractDialog: NSObject, NSTextFieldDelegate {
             field.delegate = self
         }
 
-        // IDD_EXTRACT 3400 (ExtractDialog.rc): a fixed 352 x 184 DLU = 528 x 299 px window, every
-        // control on its template rect (RcLayout, dlgfeel). IDX_EXTRACT_NT_SECUR 3431 keeps its
-        // place, hidden (above).
+        // IDD_EXTRACT 3400 laid out the Mac way (the user's choice after the MacPacker comparison):
+        // labels on the left, the destination with a folder icon and "Choose…", no box round the
+        // password, the confirming button named after the action. Every control of the .rc is
+        // there with its ID; IDX_EXTRACT_NT_SECUR 3431 stays hidden (above).
         let form = buildContent()
-        RcPlace.install(form, in: window, size: RcDialog(3400).size, parent: options.parentWindow)
+        DialogKit.install(form, in: window, parent: options.parentWindow, minimumWidth: 540)
         applyShowPassword()
         window.initialFirstResponder = pathCombo
     }
@@ -218,7 +219,7 @@ final class ExtractDialog: NSObject, NSTextFieldDelegate {
         return (String(chars[0..<p]), String(chars[p...]))
     }
 
-    private func buildContent() -> RcFormView {
+    private func buildContent() -> NSView {
         // "Path mode:" IDT_EXTRACT_PATH_MODE 3410 / "Overwrite mode:" IDT_EXTRACT_OVERWRITE_MODE 3420
         for (id, fallback, value) in Self.pathModes {
             pathModeCombo.addItem(withTitle: Lang.text(id, fallback))
@@ -232,32 +233,92 @@ final class ExtractDialog: NSObject, NSTextFieldDelegate {
         let overwriteValue = SZOverwriteMode(rawValue: currentOverwriteModeRawValue) ?? .ask
         overwriteModeCombo.selectItem(at: Self.overwriteModes.firstIndex { $0.value == overwriteValue } ?? 0)
 
-        let rc = RcDialog(3400)
-        let form = RcFormView()
-        form.add(DialogKit.label(Lang.text(3401, "Extract to:")), rc, 3401)     // IDT_EXTRACT_EXTRACT_TO 3401
-        form.add(pathCombo, rc, 100)                                             // IDC_EXTRACT_PATH 100
-        form.add(browseButton, rc, 101)                                          // IDB_EXTRACT_SET_PATH 101
-        // The unnamed checkbox + the sub-folder name edit (IDX_EXTRACT_NAME_ENABLE 131 /
-        // IDE_EXTRACT_NAME 130). Windows draws the box to the left of the edit with no text.
-        form.add(nameEnableBox, rc, 131)
-        form.add(nameField, rc, 130)
-        form.add(DialogKit.label(Lang.text(3410, "Path mode:")), rc, 3410)
-        form.add(pathModeCombo, rc, 102)                                         // IDC_EXTRACT_PATH_MODE 102
-        form.add(elimDupBox, rc, 3430)                                           // IDX_EXTRACT_ELIM_DUP 3430
-        form.add(DialogKit.label(Lang.text(3420, "Overwrite mode:")), rc, 3420)
-        form.add(overwriteModeCombo, rc, 103)                                    // IDC_EXTRACT_OVERWRITE_MODE 103
-        // IDG_PASSWORD 3807 with IDE_EXTRACT_PASSWORD 120 and IDX_PASSWORD_SHOW 3803
-        form.add(WinGroupBox(title: Lang.text(3807, "Password")), rc, 3807)
-        form.add(passwordField, rc, 120)
-        form.addSubview(plainPasswordField)
-        RcPlace.edit(plainPasswordField, rc.rect(120))
-        form.add(showPasswordBox, rc, 3803)
-        form.add(ntSecurityBox, rc, 3431)                                        // IDX_EXTRACT_NT_SECUR 3431
-        form.add(DialogKit.button(Lang.text(401, "OK"), target: self, action: #selector(accept), key: "\r"), rc, 1)
-        form.add(DialogKit.button(Lang.text(402, "Cancel"), target: self, action: #selector(cancel), key: "\u{1b}"), rc, 2)
-        // IDHELP -> kHelpTopic "fm/plugins/7-zip/extract.htm" (ExtractDialog.cpp:414)
-        form.add(DialogKit.button(Lang.text(409, "Help"), target: self, action: #selector(showHelp)), rc, 9)
-        return form
+        func label(_ term: MacTerm, _ id: UInt32, _ fallback: String) -> NSTextField {
+            let field = NSTextField(labelWithString: term.title(windows: Lang.text(id, fallback)))
+            field.alignment = .right
+            return field
+        }
+        func row(_ views: [NSView], spacing: CGFloat = 8) -> NSStackView {
+            let stack = NSStackView(views: views)
+            stack.spacing = spacing
+            stack.alignment = .firstBaseline
+            return stack
+        }
+
+        // IDC_EXTRACT_PATH 100 keeps its history and stays editable, as on Windows; the folder icon
+        // and IDB_EXTRACT_SET_PATH 101 ("Choose…" instead of "...") make it read as a folder picker.
+        let folderIcon = NSImageView(image: NSWorkspace.shared.icon(for: .folder))
+        folderIcon.translatesAutoresizingMaskIntoConstraints = false
+        folderIcon.widthAnchor.constraint(equalToConstant: 18).isActive = true
+        folderIcon.heightAnchor.constraint(equalToConstant: 18).isActive = true
+        browseButton.title = MacTerm.choose.title(windows: "...")
+        browseButton.setAccessibilityLabel(Lang.text(3402, "Specify a location for extracted files."))
+        pathCombo.translatesAutoresizingMaskIntoConstraints = false
+        pathCombo.widthAnchor.constraint(greaterThanOrEqualToConstant: 280).isActive = true
+        let destination = row([folderIcon, pathCombo, browseButton])
+        destination.alignment = .centerY
+        destination.setCustomSpacing(6, after: folderIcon)
+
+        // IDX_EXTRACT_NAME_ENABLE 131 (no text on Windows) / IDE_EXTRACT_NAME 130
+        nameEnableBox.title = MacTerm.intoNewFolder.title(windows: "")
+        nameField.translatesAutoresizingMaskIntoConstraints = false
+        nameField.widthAnchor.constraint(greaterThanOrEqualToConstant: 180).isActive = true
+        let subfolder = row([nameEnableBox, nameField])
+
+        // IDE_EXTRACT_PASSWORD 120 and IDX_PASSWORD_SHOW 3803 without IDG_PASSWORD 3807's box
+        for field in [passwordField, plainPasswordField] {
+            field.translatesAutoresizingMaskIntoConstraints = false
+            field.widthAnchor.constraint(equalToConstant: 200).isActive = true
+        }
+        showPasswordBox.title = MacTerm.showShort.title(windows: showPasswordBox.title)
+        let password = row([passwordField, plainPasswordField, showPasswordBox], spacing: 12)
+        let passwordLabel = NSTextField(labelWithString: Lang.text(3807, "Password") + ":")   // IDG_PASSWORD 3807
+        passwordLabel.alignment = .right
+
+        let elimDup = row([elimDupBox, ntSecurityBox])                        // IDX_EXTRACT_ELIM_DUP 3430, IDX_EXTRACT_NT_SECUR 3431
+
+        let grid = NSGridView(views: [
+            [label(.destination, 3401, "Extract to:"), destination],           // IDT_EXTRACT_EXTRACT_TO 3401
+            [NSGridCell.emptyContentView, subfolder],
+            [label(.pathsLabel, 3410, "Path mode:"), pathModeCombo],          // IDT_EXTRACT_PATH_MODE 3410 / IDC 102
+            [NSGridCell.emptyContentView, elimDup],
+            [label(.existingFiles, 3420, "Overwrite mode:"), overwriteModeCombo], // IDT_EXTRACT_OVERWRITE_MODE 3420 / IDC 103
+            [passwordLabel, password],
+        ])
+        grid.rowSpacing = 10
+        grid.columnSpacing = 8
+        grid.column(at: 0).xPlacement = .trailing
+        grid.rowAlignment = .firstBaseline
+        // the destination row centres its label on the combo (a combo has no text baseline the
+        // grid can use through the stack)
+        grid.row(at: 0).rowAlignment = .none
+        grid.row(at: 0).yPlacement = .center
+        grid.row(at: 2).topPadding = 8
+        grid.row(at: 4).topPadding = 4
+        grid.row(at: 5).topPadding = 8
+
+        // IDHELP 9 as the round "?" at the left; Cancel and the confirming button at the right
+        let help = DialogKit.button(Lang.text(409, "Help"), target: self, action: #selector(showHelp))
+        help.setAccessibilityLabel(help.title)
+        help.toolTip = help.title
+        help.title = ""
+        help.bezelStyle = .helpButton
+        let cancelButton = DialogKit.button(Lang.text(402, "Cancel"), target: self, action: #selector(cancel), key: "\u{1b}")
+        // IDOK 1, named after what it does (HIG); other languages take the dialog's own caption
+        let okButton = DialogKit.button(MacTerm.extractAction.title(windows: Lang.translated(3400) ?? Lang.text(401, "OK")),
+                                        target: self, action: #selector(accept), key: "\r")
+        okButton.setAccessibilityIdentifier("extractOK")
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(.init(1), for: .horizontal)
+        let buttons = NSStackView(views: [help, spacer, cancelButton, okButton])
+        buttons.spacing = 12
+
+        let content = NSStackView(views: [grid, buttons])
+        content.orientation = .vertical
+        content.alignment = .leading
+        content.spacing = 20
+        buttons.widthAnchor.constraint(equalTo: content.widthAnchor).isActive = true
+        return content
     }
 
     private var currentOverwriteModeRawValue: Int {
