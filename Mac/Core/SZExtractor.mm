@@ -121,6 +121,7 @@ static NSString *SZLangText(UInt32 id, NSString *fallback)
   copy.testMode = self.testMode;
   copy.excludeDirectoryItems = self.excludeDirectoryItems;
   copy.excludeFileItems = self.excludeFileItems;
+  copy.excludeMacMetadata = self.excludeMacMetadata;
   copy.password = self.password;
   copy.formatHint = self.formatHint;
   copy.restoreFileSecurity = self.restoreFileSecurity;
@@ -876,6 +877,15 @@ HRESULT CSZExtractUICallback::Open_CryptoGetTextPassword(BSTR *password)
     // CCensorNode::AreAllAllowed() true so DecompressArchive skips per-item filtering.
     NWildcard::CCensor censor;
     censor.AddPreItem_Wildcard();
+    if (options.excludeMacMetadata)
+    {
+      // -xr!__MACOSX -xr!._* -xr!.DS_Store (the same names CompressMacMetadata leaves out).
+      NWildcard::CCensorPathProps props;
+      props.Recursive = true;
+      censor.AddPreItem(false, UString(L"__MACOSX"), props);
+      censor.AddPreItem(false, UString(L"._*"), props);
+      censor.AddPreItem(false, UString(L".DS_Store"), props);
+    }
     censor.AddPathsToCensor(NWildcard::k_RelatPath);
     censor.ExtendExclude();
 

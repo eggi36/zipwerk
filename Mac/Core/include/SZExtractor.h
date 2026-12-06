@@ -70,6 +70,10 @@ typedef NS_ENUM(NSInteger, SZZoneIDMode) {
 /// `-spd` / `-spf` counterparts of CExtractOptionsBase::ExcludeDirItems / ExcludeFileItems.
 @property (nonatomic) BOOL excludeDirectoryItems;
 @property (nonatomic) BOOL excludeFileItems;
+/// macOS addition: leave out what macOS writes next to the user's own files -- Archive Utility's
+/// `__MACOSX` folder, AppleDouble `._*` companions and Finder's `.DS_Store` -- as the recursive
+/// excludes `-xr!__MACOSX -xr!._* -xr!.DS_Store` would. Off by default.
+@property (nonatomic) BOOL excludeMacMetadata;
 /// `-p`: pre-seeded password; the delegate is not asked while this is set.
 @property (nonatomic, copy, nullable) NSString *password;
 /// `-t<type>`: handler name, "*" (any handler) or "#" (parser mode). nil = detect.

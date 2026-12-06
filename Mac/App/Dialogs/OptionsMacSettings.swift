@@ -10,6 +10,10 @@
 //                               `pluginkit` when the page opens, written on Apply, exactly like
 //                               Options > 7-Zip's "Integrate 7-Zip to shell context menu"
 //                               (OptionsMenuPage). Disabled in a copy without the extension.
+//   [ ] Leave out Mac files when compressing   Compression.ExcludeMacResourceForks: every way of
+//                               compressing, the Add to Archive dialog's box starts from it.
+//   [x] Leave out Mac files when extracting    Extraction.ExcludeMacMetadata (default on).
+//                               Both written on Apply; texts from `MacTerm` (no lang ID).
 //   [Reset All Settings...]     fix112: PUSHBUTTON, lang 9960. Asks (WinMessageBox, Yes / No, lang
 //                               9961), then empties the settings domain and restarts the app
 //                               (`SettingsReset`). Acts at once, not on Apply: the sheet's pending
@@ -29,13 +33,19 @@ enum OptionsMacSettings {
     static let themeLabel = 9900        // LTEXT "Theme:"
     static let themeCombo = 9910        // COMBOBOX, CBS_DROPDOWNLIST
     static let quickLook = 9935         // checkbox, lang 9970 "Quick Look preview for archives" (quicklook)
+    static let excludeMacCompress = 9936 // checkbox, MacTerm.excludeMacFilesCompressing
+    static let excludeMacExtract = 9937  // checkbox, MacTerm.excludeMacFilesExtracting
     static let resetAll = 9940          // PUSHBUTTON, lang 9960 "Reset All Settings..." (fix112)
 
     static let controls: [RcControl] = [
         RcControl(id: themeLabel, kind: .ltext, x: 8, y: 184, width: 76, height: 8, text: "Theme:"),
         RcControl(id: themeCombo, kind: .comboList, x: 88, y: 182, width: 120, height: 64, text: ""),
         RcControl(id: quickLook, kind: .check, x: 8, y: 202, width: 300, height: 10, text: "Quick Look preview for archives"),
-        RcControl(id: resetAll, kind: .push, x: 8, y: 220, width: 100, height: 14, text: "Reset All Settings..."),
+        RcControl(id: excludeMacCompress, kind: .check, x: 8, y: 216, width: 300, height: 10,
+                  text: "Leave out Mac files when compressing"),
+        RcControl(id: excludeMacExtract, kind: .check, x: 8, y: 230, width: 300, height: 10,
+                  text: "Leave out Mac files when extracting"),
+        RcControl(id: resetAll, kind: .push, x: 8, y: 248, width: 100, height: 14, text: "Reset All Settings..."),
     ]
 }
 
@@ -57,6 +67,14 @@ extension OptionsSettingsPage {
                                           self, #selector(quickLookClicked(_:)))
         quickLookBox.setAccessibilityIdentifier("optionsMacQuickLook")
         form.add(quickLookBox, rc, OptionsMacSettings.quickLook)
+        excludeMacCompressBox = NSButton(checkboxWithTitle: MacTerm.excludeMacFilesCompressing.title,
+                                         target: self, action: #selector(macFilesClicked(_:)))
+        excludeMacCompressBox.setAccessibilityIdentifier("optionsMacExcludeCompress")
+        form.add(excludeMacCompressBox, rc, OptionsMacSettings.excludeMacCompress)
+        excludeMacExtractBox = NSButton(checkboxWithTitle: MacTerm.excludeMacFilesExtracting.title,
+                                        target: self, action: #selector(macFilesClicked(_:)))
+        excludeMacExtractBox.setAccessibilityIdentifier("optionsMacExcludeExtract")
+        form.add(excludeMacExtractBox, rc, OptionsMacSettings.excludeMacExtract)
         resetButton = NSButton(title: SettingsReset.buttonTitle, target: self, action: #selector(resetAllClicked(_:)))
         resetButton.bezelStyle = .rounded
         resetButton.setAccessibilityIdentifier("optionsMacResetAll")
@@ -67,6 +85,8 @@ extension OptionsSettingsPage {
         selectTheme(Settings.theme)
         themeChanged = false
         quickLookChanged = false
+        excludeMacCompressBox.state = Settings.compressExcludeMacResourceForks ? .on : .off
+        excludeMacExtractBox.state = Settings.extractExcludeMacMetadata ? .on : .off
         refreshQuickLookState()
     }
 
@@ -76,6 +96,8 @@ extension OptionsSettingsPage {
         for (i, theme) in AppTheme.allCases.enumerated() { themePopup.item(at: i)?.title = theme.title }
         themePopup.needsDisplay = true
         quickLookBox.title = Lang.text(PreviewLangID.checkbox, "Quick Look preview for archives")
+        excludeMacCompressBox.title = MacTerm.excludeMacFilesCompressing.title
+        excludeMacExtractBox.title = MacTerm.excludeMacFilesExtracting.title
         resetButton.title = SettingsReset.buttonTitle
     }
 
@@ -97,7 +119,15 @@ extension OptionsSettingsPage {
             Settings.theme = selectedTheme             // AppTheme applies it at once
             themeChanged = false
         }
+        Settings.compressExcludeMacResourceForks = excludeMacCompressBox.state == .on
+        Settings.extractExcludeMacMetadata = excludeMacExtractBox.state == .on
         applyQuickLook()
+    }
+
+    // MARK: Mac files
+
+    @objc func macFilesClicked(_ sender: Any?) {
+        changed()
     }
 
     // MARK: Theme
