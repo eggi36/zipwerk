@@ -26,7 +26,7 @@ final class ExtractLayoutTests: AppHostTestCase {
             XCTAssertTrue(titles.contains("Extract"), "the confirming button is named after the action: \(titles)")
             XCTAssertFalse(titles.contains("OK"), "\(titles)")
             XCTAssertTrue(titles.contains("Choose…"), "\(titles)")
-            XCTAssertTrue(titles.contains("Into new folder:"), "\(titles)")
+            XCTAssertTrue(titles.contains("Into new folder"), "\(titles)")
             XCTAssertTrue(titles.contains("Eliminate duplication of root folder"), "\(titles)")
             XCTAssertTrue(buttons.contains { $0.bezelStyle == .helpButton }, "Help is the round ?")
             XCTAssertFalse(all.contains { $0 is WinGroupBox }, "no box round the password")
@@ -50,7 +50,7 @@ final class ExtractLayoutTests: AppHostTestCase {
     func testChoosingTheSubfolderBoxShowsTheNameField() {
         present { window in
             let all = self.views(window.contentView!)
-            let box = all.compactMap { $0 as? NSButton }.first { $0.title == "Into new folder:" }!
+            let box = all.compactMap { $0 as? NSButton }.first { $0.title == "Into new folder" }!
             let name = all.compactMap { $0 as? NSTextField }.first { $0.stringValue == "test/" }
             XCTAssertNotNil(name, "the archive's folder name is in the field")
             let wasOn = box.state == .on

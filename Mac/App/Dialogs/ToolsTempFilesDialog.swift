@@ -50,7 +50,7 @@ final class ToolsTempFilesDialog: NSObject, NSTableViewDataSource, NSTableViewDe
         self.directory = self.tempRoot
         window = DialogKit.window(title: title, resizable: true)
         // IDB_BROWSE2_PARENT 110 "<--" as a back chevron
-        parentButton = NSButton(image: NSImage(systemSymbolName: "chevron.left", accessibilityDescription: "<--") ?? NSImage(),
+        parentButton = NSButton(image: NSImage(systemSymbolName: "chevron.left", accessibilityDescription: MacTerm.enclosingFolder.title) ?? NSImage(),
                                 target: nil, action: #selector(parentClicked))
         parentButton.bezelStyle = .texturedRounded
         deleteButton = DialogKit.button(Lang.text(7205, "Delete"), target: nil, action: #selector(deleteClicked))

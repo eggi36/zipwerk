@@ -115,11 +115,13 @@ final class NativeDialogsTests: AppHostTestCase {
             // The smallest dictionary and one thread, so the first pass is quick under load too
             // (a change restarts the run, BenchmarkDialog.comboChanged).
             let popups = self.all(window.contentView!).compactMap { $0 as? NSPopUpButton }
-            if let dictionary = popups.first(where: { $0.itemTitles.contains { $0.hasSuffix(" MB") } }) {
+            XCTAssertNotNil(popups.first { $0.accessibilityIdentifier() == "benchDictionary" })
+            XCTAssertNotNil(popups.first { $0.accessibilityIdentifier() == "benchThreads" })
+            if let dictionary = popups.first(where: { $0.accessibilityIdentifier() == "benchDictionary" }) {
                 dictionary.selectItem(at: 0)
                 dictionary.sendAction(dictionary.action, to: dictionary.target)
             }
-            if let threads = popups.first(where: { $0.itemTitles.first == "1" }) {
+            if let threads = popups.first(where: { $0.accessibilityIdentifier() == "benchThreads" }) {
                 threads.selectItem(at: 0)
                 threads.sendAction(threads.action, to: threads.target)
             }
@@ -136,5 +138,29 @@ final class NativeDialogsTests: AppHostTestCase {
             DlgSnap.write(window, "bench-log")
         }
         XCTAssertTrue(appeared, "Benchmark never came up")
+    }
+
+    /// Add to Archive names its confirming button after what it does (01b §4.19): Create for a
+    /// new archive, Add when the name is an archive that is there already.
+    func testAddToArchiveSaysCreateOrAdd() throws {
+        let folder = NSTemporaryDirectory() + "zipwerk-createoradd-\(UUID().uuidString)"
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try "x".write(toFile: folder + "/a.txt", atomically: true, encoding: .utf8)
+        func title(base: String) -> String? {
+            var input = CompressDialogInput()
+            input.directoryPrefix = folder + "/"
+            input.archiveBaseName = folder + "/" + base
+            input.itemPaths = [folder + "/a.txt"]
+            var found: String?
+            _ = ModalProbe.present(timeout: 60, { _ = CompressDialogController.run(input) }) { window in
+                found = window.contentView.map(self.all)?.compactMap { $0 as? NSButton }
+                    .first { $0.accessibilityIdentifier() == "compressOK" }?.title
+            }
+            return found
+        }
+        XCTAssertEqual(title(base: "new"), "Create")
+        try "7z".write(toFile: folder + "/old.7z", atomically: true, encoding: .utf8)
+        XCTAssertEqual(title(base: "old"), "Add")
     }
 }

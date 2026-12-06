@@ -92,6 +92,7 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
     private var window: NSWindow!
     private let folderLabel = DialogKit.label("")                     // IDT_COMPRESS_ARCHIVE_FOLDER 130
     private let archiveCombo = WinComboBox()                         // IDC_COMPRESS_ARCHIVE 100
+    private weak var confirmButton: NSButton?                         // IDOK 1 (`updateConfirmTitle`)
     private let browseButton = NSButton()                             // IDB_COMPRESS_SET_ARCHIVE 101
     private let formatCombo = NSPopUpButton()                         // IDC_COMPRESS_FORMAT 104
     private let levelCombo = NSPopUpButton()                          // IDC_COMPRESS_LEVEL 102
@@ -415,6 +416,7 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
         let ok = DialogKit.button(MacTerm.create.title(windows: Lang.text(401, "OK")), target: self,
                                   action: #selector(okPressed(_:)), key: "\r")
         ok.setAccessibilityIdentifier("compressOK")
+        confirmButton = ok
         let spacer = NSView()
         spacer.setContentHuggingPriority(.init(1), for: .horizontal)
         let buttons = NSStackView(views: [help, spacer, cancel, ok])
@@ -431,6 +433,7 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
 
         encryptionGroupViews = [enterLabel, password1Field, password1Plain, password2Label,
                                 password2Field, showPasswordBox, encryptionMethodCombo]
+        updateConfirmTitle()
         DialogKit.install(content, in: window, parent: input.parentWindow, minimumWidth: 560)
         window.initialFirstResponder = archiveCombo
     }
@@ -778,6 +781,7 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
         archiveCombo.stringValue = fileName
         previousFormatIndexInList = formatIndexInList
         previousWasSFX = model.sfxMode
+        updateConfirmTitle()
     }
 
     /// `Info.KeepName` = `!oneFile`: with several items the name is not stripped.
@@ -813,6 +817,16 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
             archiveCombo.stringValue = (typed as NSString).lastPathComponent
         }
         folderLabel.stringValue = directoryPrefix
+        updateConfirmTitle()
+    }
+
+    /// IDOK 1 named after what it does (HIG): Create for a new archive, Add when the name is an
+    /// archive that is there already (UpdateCallback adds to it; Windows says OK for both).
+    private func updateConfirmTitle() {
+        guard let confirmButton else { return }
+        let exists = finalArchivePath().map { FileManager.default.fileExists(atPath: $0) } ?? false
+        let title = (exists ? MacTerm.addAction : MacTerm.create).title(windows: Lang.text(401, "OK"))
+        if confirmButton.title != title { confirmButton.title = title }
     }
 
     /// "~" and "~/..." mean the home folder, as in every Mac save panel (a macOS addition).

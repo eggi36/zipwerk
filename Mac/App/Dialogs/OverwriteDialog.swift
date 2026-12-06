@@ -86,6 +86,9 @@ final class OverwriteDialog: NSObject {
         let keepBoth = DialogKit.button(MacTerm.keepBoth.title(windows: Lang.text(3505, "Auto Rename")), target: self,
                                         action: #selector(answerAutoRename))
         keepBoth.isHidden = !showExtraButtons
+        // Auto Rename (IDB_AUTO_RENAME 3505) is an answer for every later conflict too
+        // (NOverwriteAnswer::kAutoRename): say so, as the box under the items does not apply to it.
+        keepBoth.toolTip = MacTerm.keepBothAll.title(windows: Lang.text(3505, "Auto Rename"))
         let cancel = MacForm.cancelButton(target: self, action: #selector(answerCancel))
         replace.setAccessibilityIdentifier("overwriteReplace")
         skip.setAccessibilityIdentifier("overwriteSkip")

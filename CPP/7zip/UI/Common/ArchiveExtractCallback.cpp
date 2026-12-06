@@ -3394,6 +3394,11 @@ HRESULT CArchiveExtractCallback::SetPostLinks() const
     if (linkWasSet)
     {
 #ifdef __APPLE__
+      // Only the last link set at a path is on disk: an earlier entry of the same path (a tar
+      // with appended items) was replaced and must not be checked or removed for it.
+      for (unsigned j = 0; j < i; j++)
+        if (recheck.WasSet[j] && _postLinks[j].fullProcessedPath_from == link.fullProcessedPath_from)
+          recheck.WasSet[j] = false;
       recheck.WasSet[i] = true;
 #endif
       // we set timestamps before SetAttrib(),

@@ -131,6 +131,7 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
         threadsCombo.selectItem(at: min(selected, threadCounts.count - 1))
         threadsCombo.target = self
         threadsCombo.action = #selector(comboChanged)
+        threadsCombo.setAccessibilityIdentifier("benchThreads")
 
         // ----- Dictionary size (:585-604): 2*2^n and 3*2^n from 256 KB to 4 GB
         let ramKnown = SZBenchmark.ramSize != 0
@@ -171,6 +172,7 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
         dictionaryCombo.selectItem(at: dictSelected)
         dictionaryCombo.target = self
         dictionaryCombo.action = #selector(comboChanged)
+        dictionaryCombo.setAccessibilityIdentifier("benchDictionary")
 
         // ----- Passes (:609-633): 1, 2, 5, 10, 20, 50 ... 10000000
         var pass: UInt32 = 1
@@ -611,10 +613,13 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
         // height the user gave it.
         if logScroll.isHidden, !text.isEmpty {
             logScroll.isHidden = false
-            if let body = resultsBody, let host = window.contentView, window.isVisible {
+            if let body = resultsBody, let host = window.contentView {
                 host.layoutSubtreeIfNeeded()
-                if host.frame.height < body.fittingSize.height + 2 * DialogKit.margin {
+                let needed = body.fittingSize.height + 2 * DialogKit.margin
+                if host.frame.height < needed {
                     MacForm.refit(window, content: body, minimumWidth: 600)
+                } else {
+                    window.contentMinSize.height = max(window.contentMinSize.height, needed)
                 }
             }
         }
