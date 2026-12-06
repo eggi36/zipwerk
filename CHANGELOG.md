@@ -9,6 +9,10 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
 ### Changed
 
+- The Zipwerk entry in Finder's context menu shows the Zipwerk zipper as a one-colour symbol,
+  like the symbols on Finder's own items, in light and dark mode. With *Icons in context menu*
+  (Options ▸ 7-Zip) every command shows it, in place of the full-colour app icon.
+
 - A disc image's only data track is named after the image: opening `Game.cue` lists `Game.iso`
   (and a Video CD's folder `Game/`) instead of `Track01.iso`. Audio tracks stay `TrackNN.wav`;
   a disc with several data tracks keeps the `TrackNN` names.

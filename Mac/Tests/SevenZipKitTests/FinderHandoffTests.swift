@@ -45,6 +45,49 @@ final class FinderHandoffTests: XCTestCase {
         }
     }
 
+    // MARK: - Finder Sync: the zipper on the "Zipwerk" item
+
+    /// The cascaded item always carries the zipper glyph; its commands only with "Icons in
+    /// context menu".
+    func testTheZipwerkSubmenuShowsTheZipperGlyph() throws {
+        let nodes = FinderMenuModel.build(selection: archiveSelection(), settings: IntegrationSettings())
+        let glyph = FinderMenuBuilder.zipperGlyph(dark: false)
+        let menu = FinderMenuBuilder.menu(for: nodes, action: #selector(NSObject.description),
+                                          image: nil, rootImage: glyph)
+        let root = try XCTUnwrap(menu.items.first { $0.submenu != nil }, "the cascaded item")
+        XCTAssertTrue(root.image === glyph)
+        XCTAssertTrue(FinderMenuBuilder.commandItems(of: menu).allSatisfy { $0.image == nil })
+
+        let withIcons = FinderMenuBuilder.menu(for: nodes, action: #selector(NSObject.description),
+                                               image: glyph, rootImage: glyph)
+        XCTAssertTrue(FinderMenuBuilder.commandItems(of: withIcons).allSatisfy { $0.image === glyph })
+    }
+
+    /// The glyph is drawn in the label colour of the menu's appearance: dark text on a light
+    /// menu, light text on a dark one, and transparent around the shapes.
+    func testTheZipperGlyphFollowsTheMenuAppearance() throws {
+        func pixels(_ dark: Bool) throws -> NSBitmapImageRep {
+            let image = FinderMenuBuilder.zipperGlyph(dark: dark)
+            let rep = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 32, pixelsHigh: 32,
+                                                     bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                                                     isPlanar: false, colorSpaceName: .deviceRGB,
+                                                     bytesPerRow: 0, bitsPerPixel: 0))
+            rep.size = NSSize(width: 16, height: 16)
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+            image.draw(in: NSRect(x: 0, y: 0, width: 16, height: 16))
+            NSGraphicsContext.restoreGraphicsState()
+            return rep
+        }
+        // The middle of the pull tab (upper half, centre column) is painted, a corner is not.
+        let light = try pixels(false), dark = try pixels(true)
+        let tab = (x: 16, y: 6)
+        XCTAssertGreaterThan(try XCTUnwrap(light.colorAt(x: tab.x, y: tab.y)).alphaComponent, 0.5)   // labelColor is ~85 % opaque
+        XCTAssertEqual(try XCTUnwrap(light.colorAt(x: 0, y: 0)).alphaComponent, 0, accuracy: 0.01)
+        XCTAssertLessThan(try XCTUnwrap(light.colorAt(x: tab.x, y: tab.y)).usingColorSpace(.deviceRGB)!.brightnessComponent, 0.3)
+        XCTAssertGreaterThan(try XCTUnwrap(dark.colorAt(x: tab.x, y: tab.y)).usingColorSpace(.deviceRGB)!.brightnessComponent, 0.7)
+    }
+
     // MARK: - Finder Sync: the click resolves to the command that was shown
 
     func testEveryMenuItemResolvesToItsOwnCommandFromTagAndTitleAlone() throws {
