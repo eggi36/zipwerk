@@ -32,21 +32,36 @@ public:
   CMacMetadataExcludeScope &operator=(const CMacMetadataExcludeScope &) = delete;
 };
 
-// While an instance lives, UpdateArchive on this thread (SZUpdater) leaves out the Mac files
-// inside the items `picks` (the paths of the items the user picked, as given to the censor),
-// never a pick itself, and nothing inside a picked Mac item or a pick inside `__MACOSX`; items
-// found by a wildcard lose their Mac files (MacMetadataFiles.cpp, the guarded hook in
-// CPP/7zip/UI/Common/Update.cpp).
-class CMacMetadataPicksScope
+// One include entry of the censor, as SZUpdater gives it (SZAddSpecToCensor).
+struct CMacMetadataIncludeSpec
 {
-  const UStringVector *_previous;
-  UStringVector _picks;
+  UString Path;           // as given: absolute, or relative to the current directory
+  bool Recursive;         // the name also matches at any depth below its folder (-r)
+  bool WildcardMatching;  // `*` and `?` are wildcards
+};
+
+struct CMacMetadataCompressState;
+
+// While an instance is active, UpdateArchive on this thread (SZUpdater) leaves out the Mac files
+// inside what the include entries `specs` name (MacMetadataFiles.cpp, the guarded hooks in
+// CPP/7zip/UI/Common/Update.cpp):
+//  - an item named without a wildcard -- given as a path, or matched by name at any depth with
+//    -r -- is a pick: always added, whole when it is a Mac item or lies inside one;
+//  - below a pick, and below the literal folder of a wildcard entry (`__MACOSX/*.txt` is below
+//    `__MACOSX`), the Mac components are left out, unless that pick or folder is or lies in a
+//    Mac item;
+//  - a move (delete after compressing) also removes, from a folder it empties, the `.DS_Store`
+//    and the `._X` whose `X` it archived and deleted, so the folder goes away.
+class CMacMetadataCompressScope
+{
+  CMacMetadataCompressState *_previous;
+  CMacMetadataCompressState *_state;
 public:
   // active == false: no filtering (and nothing changed for the thread).
-  CMacMetadataPicksScope(const UStringVector &picks, bool active);
-  ~CMacMetadataPicksScope();
-  CMacMetadataPicksScope(const CMacMetadataPicksScope &) = delete;
-  CMacMetadataPicksScope &operator=(const CMacMetadataPicksScope &) = delete;
+  CMacMetadataCompressScope(const CObjectVector<CMacMetadataIncludeSpec> &specs, bool active);
+  ~CMacMetadataCompressScope();
+  CMacMetadataCompressScope(const CMacMetadataCompressScope &) = delete;
+  CMacMetadataCompressScope &operator=(const CMacMetadataCompressScope &) = delete;
 };
 
 #endif

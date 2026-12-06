@@ -267,17 +267,108 @@ final class MacMetadataExtractTests: XCTestCase {
         }
     }
 
+    /// Runs `body` with `directory` as the process's current directory and puts the old one back
+    /// whatever happens. The tests of this class run one after the other (no parallel testing
+    /// is configured), so nothing else sees the change.
+    private func inDirectory<T>(_ directory: String, _ body: () throws -> T) throws -> T {
+        let saved = fm.currentDirectoryPath
+        defer { XCTAssertTrue(fm.changeCurrentDirectoryPath(saved)) }
+        XCTAssertTrue(fm.changeCurrentDirectoryPath(directory))
+        return try body()
+    }
+
     /// A relative pick of more than one part (`7zG a arc.7z docs/Foo`), relative to the current
     /// directory.
     func testARelativePickOfTwoParts() throws {
         let src = try sourceWithMacFiles()
-        let saved = fm.currentDirectoryPath
-        defer { fm.changeCurrentDirectoryPath(saved) }
-        XCTAssertTrue(fm.changeCurrentDirectoryPath((src as NSString).deletingLastPathComponent))
         let docs = (src as NSString).lastPathComponent
-        let stored = try compress([SZPathSpec.literal(docs + "/Foo"), SZPathSpec.literal("./" + docs + "/Foo/")])
+        let stored = try inDirectory((src as NSString).deletingLastPathComponent) {
+            try compress([SZPathSpec.literal(docs + "/Foo"), SZPathSpec.literal("./" + docs + "/Foo/")])
+        }
         // Stored as `<docs>/Foo` and, through the `./` prefix, as `Foo`: both without Mac files.
         XCTAssertEqual(below("Foo", in: stored), ["a.txt", "a.txt"], "\(stored)")
+    }
+
+    private func wildcard(_ path: String, _ recursed: SZRecursedType = .wildcardOnlyRecursed) -> SZPathSpec {
+        SZPathSpec.spec(path: path, include: true, recursedType: recursed, wildcardMatching: true,
+                        markMode: .fileOrDir)
+    }
+
+    /// A wildcard entry is judged below its literal folder: `7zG a arc.7z __MACOSX/*.txt` stores
+    /// the text files in `__MACOSX`, and `7zG a -spf arc.7z /x/._old/*.txt` stores those in
+    /// `._old` in Full mode as in Relative mode.
+    func testAWildcardIsJudgedBelowItsFolder() throws {
+        let src = try sourceWithMacFiles()
+        try "n".write(toFile: src + "/Foo/__MACOSX/n.txt", atomically: true, encoding: .utf8)
+        let inMac = try inDirectory(src + "/Foo") { try compress([wildcard("__MACOSX/*.txt")]) }
+        // Inside `__MACOSX` nothing is left out: `._a.txt` matches `*.txt` too.
+        XCTAssertEqual(inMac, ["__MACOSX", "__MACOSX/Foo", "__MACOSX/Foo/._a.txt", "__MACOSX/n.txt"])
+
+        try fm.createDirectory(atPath: src + "/._old", withIntermediateDirectories: true)
+        try "o".write(toFile: src + "/._old/o.txt", atomically: true, encoding: .utf8)
+        for mode in [SZCompressPathMode.relative, .full, .absolute] {
+            let stored = try compress([wildcard(src + "/._old/*.txt")], pathMode: mode)
+            XCTAssertTrue(stored.contains { $0.hasSuffix("o.txt") }, "path mode \(mode.rawValue): \(stored)")
+        }
+    }
+
+    /// With -r a name without a wildcard matches at any depth, and each match is a pick:
+    /// `7zG a -r arc.7z ._notes` stores `./._notes` and `sub/._notes`.
+    func testARecursiveNameMatchIsAPick() throws {
+        let src = try sourceWithMacFiles()
+        try fm.createDirectory(atPath: src + "/sub", withIntermediateDirectories: true)
+        try "n".write(toFile: src + "/._notes", atomically: true, encoding: .utf8)
+        try "n".write(toFile: src + "/sub/._notes", atomically: true, encoding: .utf8)
+        let stored = try inDirectory(src) { try compress([wildcard("._notes", .recursed)]) }
+        XCTAssertTrue(stored.contains("._notes"), "\(stored)")
+        XCTAssertTrue(stored.contains("sub/._notes"), "\(stored)")
+    }
+
+    /// Whether a pick is or lies in a Mac item is read from its path with `.` and `..` resolved
+    /// and the current directory in front: `Foo/__MACOSX/..` is Foo (its Mac files left out),
+    /// `.` inside `__MACOSX` is in `__MACOSX` (nothing left out).
+    func testAPickIsJudgedByItsResolvedPath() throws {
+        let src = try sourceWithMacFiles()
+        let up = try inDirectory(src) { try compress([SZPathSpec.literal("Foo/__MACOSX/..")]) }
+        XCTAssertTrue(up.contains("a.txt"), "\(up)")
+        XCTAssertFalse(up.contains("._a.txt"), "\(up)")
+        XCTAssertFalse(up.contains(".DS_Store"), "\(up)")
+        let here = try inDirectory(src + "/Foo/__MACOSX") { try compress([SZPathSpec.literal(".")]) }
+        XCTAssertTrue(here.contains("Foo/._a.txt"), "\(here)")
+    }
+
+    /// A move (delete after compressing) removes the source folders it empties: a `.DS_Store`
+    /// and a `._X` whose `X` it archived go with them. A `__MACOSX` folder or a `._X` without
+    /// its `X` keeps its folder, with all it holds.
+    func testAMoveRemovesTheFoldersItEmpties() throws {
+        let src = try tempDir("move")
+        func file(_ path: String) throws {
+            try fm.createDirectory(atPath: ((src + "/" + path) as NSString).deletingLastPathComponent,
+                                   withIntermediateDirectories: true)
+            try "x".write(toFile: src + "/" + path, atomically: true, encoding: .utf8)
+        }
+        for path in ["A/a.txt", "A/.DS_Store", "A/._a.txt", "A/sub/b.txt", "A/sub/.DS_Store",
+                     "B/b.txt", "B/.DS_Store", "B/._gone",
+                     "C/c.txt", "C/__MACOSX/C/._c.txt"] {
+            try file(path)
+        }
+        let archive = (try tempDir("moved") as NSString).appendingPathComponent("moved.7z")
+        let options = SZUpdateOptions(archivePath: archive)
+        options.formatName = "7z"
+        options.excludeMacMetadata = true
+        options.deleteAfterCompressing = true
+        _ = try onWorker {
+            try SZUpdater.update(with: options, pathSpecs: ["A", "B", "C"].map { SZPathSpec.literal(src + "/" + $0) },
+                                 progress: nil)
+        }
+        XCTAssertEqual(try storedPaths(archive), ["A", "A/a.txt", "A/sub", "A/sub/b.txt", "B", "B/b.txt", "C", "C/c.txt"])
+        XCTAssertFalse(fm.fileExists(atPath: src + "/A"), "emptied: gone with its .DS_Store and ._a.txt")
+        // (Checked one by one: FileManager's enumerator does not list a `._X` without its `X`.)
+        func there(_ path: String) -> Bool { fm.fileExists(atPath: src + "/" + path) }
+        XCTAssertTrue(there("B/.DS_Store") && there("B/._gone"), "a ._X without its X keeps its folder")
+        XCTAssertFalse(there("B/b.txt"))
+        XCTAssertTrue(there("C/__MACOSX/C/._c.txt"), "a __MACOSX folder stays")
+        XCTAssertFalse(there("C/c.txt"))
     }
 
     /// A wildcard item does not take a pick away: `7zG a arc.7z *.txt ._notes` stores the picked

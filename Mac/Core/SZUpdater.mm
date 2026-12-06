@@ -26,7 +26,7 @@
 #include "../../CPP/7zip/UI/Common/UpdateAction.h"
 #include "../../CPP/7zip/UI/Common/WorkDir.h"
 #include "Platform/MacCodePage.h"      // MacCodePage_Invalidate
-#include "Platform/MacMetadataFiles.h" // CMacMetadataPicksScope
+#include "Platform/MacMetadataFiles.h" // CMacMetadataCompressScope
 #pragma pop_macro("BOOL")
 
 using namespace NWindows;
@@ -706,18 +706,21 @@ static void SZSetBoolPair(CBoolPair &pair, NSNumber *value)
 /// (`CCodecs::FindFormatForArchiveName`, what `7z a x.zip` does). -1 when nothing matches.
 /// `AddNameToCensor` (ArchiveCommandLine.cpp:474-495): the `r` modifier decides `Recursive`, and
 /// for `-r0` it does so per name, from whether that name contains a wildcard.
+static bool SZSpecIsRecursive(SZPathSpec *spec, const UString &name)
+{
+  switch (spec.recursedType)
+  {
+    case SZRecursedTypeWildcardOnlyRecursed: return DoesNameContainWildcard(name);
+    case SZRecursedTypeRecursed:             return true;
+    default:                                 return false;
+  }
+}
+
 static void SZAddSpecToCensor(NWildcard::CCensor &censor, SZPathSpec *spec)
 {
   const UString name = SZUStringFromNSString(spec.path);
-  bool recursed = false;
-  switch (spec.recursedType)
-  {
-    case SZRecursedTypeWildcardOnlyRecursed: recursed = DoesNameContainWildcard(name); break;
-    case SZRecursedTypeRecursed:             recursed = true; break;
-    default: break;
-  }
   NWildcard::CCensorPathProps props;
-  props.Recursive = recursed;
+  props.Recursive = SZSpecIsRecursive(spec, name);
   props.WildcardMatching = spec.wildcardMatching ? true : false;
   props.MarkMode = (Byte)spec.markMode;
   censor.AddPreItem(spec.include ? true : false, name, props);
@@ -1120,17 +1123,20 @@ static BOOL SZLooksLikeSFXStub(NSString *path)
     CObjectVector<COpenType> types;
     types.Add(uo.MethodMode.Type);
 
-    // "Leave out Mac files when compressing": the items named without a wildcard are the
-    // picks, added whole; only what lies inside them is filtered (MacMetadataFiles.cpp).
-    UStringVector picks;
+    // "Leave out Mac files when compressing": the include entries as the censor gets them; the
+    // items they name are added whole, only what lies inside them is filtered, and a move removes
+    // the folders it empties (MacMetadataFiles.cpp).
+    CObjectVector<CMacMetadataIncludeSpec> macSpecs;
     if (options.excludeMacMetadata)
       for (SZPathSpec *spec in pathSpecs)
-      {
-        const UString name = SZUStringFromNSString(spec.path);
-        if (spec.include && !(spec.wildcardMatching && DoesNameContainWildcard(name)))
-          picks.Add(name);
-      }
-    CMacMetadataPicksScope picksScope(picks, options.excludeMacMetadata ? true : false);
+        if (spec.include)
+        {
+          CMacMetadataIncludeSpec &macSpec = macSpecs.AddNew();
+          macSpec.Path = SZUStringFromNSString(spec.path);
+          macSpec.Recursive = SZSpecIsRecursive(spec, macSpec.Path);
+          macSpec.WildcardMatching = spec.wildcardMatching ? true : false;
+        }
+    CMacMetadataCompressScope macScope(macSpecs, options.excludeMacMetadata ? true : false);
 
     CUpdateErrorInfo errorInfo;
     const HRESULT res = UpdateArchive(codecs, types,
