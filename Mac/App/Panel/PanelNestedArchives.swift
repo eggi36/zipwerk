@@ -85,6 +85,7 @@ extension PanelViewController {
             options.initialStatus = .update
             options.parentWindow = hostWindow
             options.titleFileName = name
+            options.isStartedByUser = false                 // a write-back on the way out
             // folderLinkPrev.UsePassword / Password: the level that holds the nested archive
             // (PanelItemOpen.cpp:614-615).
             options.password = archive.outerFolder?.archive?.password

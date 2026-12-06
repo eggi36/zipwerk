@@ -928,6 +928,46 @@ final class WindowModalProgressTests: AppHostTestCase {
         XCTAssertTrue(boxShown)
         XCTAssertTrue(aWorks, "A's progress window stays usable behind C's box")
     }
+
+    /// What a pending Quit survives (review 3, findings 2 and 3): an archive being opened (or an
+    /// item, or a write-back) is not an operation the user started, and a refused logout does not
+    /// clear the Quit the user chose before it. Once the operation ends the app quits.
+    func testAPendingQuitSurvivesAnOpenAndARefusedSystemQuit() throws {
+        let a = makeWindow()
+        let b = makeWindow()
+        let windowA = try XCTUnwrap(a.window)
+        let delegate = try XCTUnwrap(NSApp.delegate as? AppDelegate)
+        let savedTerminate = delegate.terminateForPendingQuit
+        var quits = 0
+        delegate.terminateForPendingQuit = { quits += 1 }
+        defer { delegate.terminateForPendingQuit = savedTerminate }
+
+        var pendingAfterSystem = false, pendingAfterOpen = false
+        runOperation(in: windowA) { tick in
+            switch tick {
+            case 1:
+                _ = delegate.terminateReply(systemQuit: false)       // the user's Quit
+                _ = delegate.terminateReply(systemQuit: true)        // then a logout, refused
+                pendingAfterSystem = delegate.isQuitPending
+                return false
+            case 4:
+                var options = OperationRunner.Options(title: "Opening")
+                options.waitMode = false
+                options.parentWindow = b.window
+                options.isStartedByUser = false                     // an archive being opened
+                OperationRunner.run(options) { _ -> Int in Thread.sleep(forTimeInterval: 0.1); return 0 }
+                return false
+            case 8:
+                pendingAfterOpen = delegate.isQuitPending
+                return true
+            default:
+                return false
+            }
+        }
+        XCTAssertTrue(pendingAfterSystem, "a refused system quit leaves the user's Quit pending")
+        XCTAssertTrue(pendingAfterOpen, "an open is not a new operation")
+        XCTAssertTrue(wait(for: "the pending quit", timeout: 5) { quits == 1 }, "then it quits")
+    }
 }
 
 /// Just enough of a drag for the drop handlers: a pasteboard, nothing else.

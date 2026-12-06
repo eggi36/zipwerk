@@ -106,6 +106,7 @@ extension PanelViewController {
             defer { queueHeldForMain -= 1 }
             var options = OperationRunner.Options(title: Lang.text(3303, "Opening"))   // IDS_OPENNING
             options.initialStatus = .opening
+            options.isStartedByUser = false                 // opening is not a new operation
             options.parentWindow = hostWindow
             options.titleFileName = name
             options.waitMode = true                       // pd.WaitMode = true: 500 ms before showing

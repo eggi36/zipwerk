@@ -175,6 +175,7 @@ enum ItemOpenCommands {
     private static func extractToTemp(context: OperationContext, index: Int, editMode: Bool) -> SZTempFile? {
         var runnerOptions = OperationRunner.Options(title: Lang.text(3300, "Extracting"))
         runnerOptions.initialStatus = .extracting
+        runnerOptions.isStartedByUser = false               // opening an item / Quick Look
         runnerOptions.parentWindow = context.window
         runnerOptions.titleFileName = context.displayPath
 

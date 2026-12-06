@@ -312,6 +312,7 @@ final class TempOpenSession: NSObject {
         runnerOptions.initialStatus = .update
         runnerOptions.parentWindow = window
         runnerOptions.titleFileName = displayPath
+        runnerOptions.isStartedByUser = false               // the write-back of an edited item
         let folder = self.folder
         let index = tempFile.itemIndex
         let path = tempFile.filePath

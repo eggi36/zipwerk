@@ -54,6 +54,10 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
         var showsEncryptFileNames = false
         /// Pre-seeded password (7zFM remembers it per archive chain, CFolderLink).
         var password: String?
+        /// An operation the user started (extract, compress, test, copy, delete ...), as opposed
+        /// to an archive being opened or written back on the way: only these end a pending Quit
+        /// (`userStartCount`, AppDelegate).
+        var isStartedByUser = true
 
         init(title: String) { self.title = title }
     }
@@ -100,7 +104,7 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
                        work: @escaping (OperationRunner) throws -> T,
                        completion: ((Result<T, Error>) -> Void)? = nil) -> Result<T, Error> {
         precondition(Thread.isMainThread, "OperationRunner.run must be called on the main thread")
-        startCount += 1
+        if options.isStartedByUser { userStartCount += 1 }
         let runner = OperationRunner(options: options)
         // The window the operation was started in: another window can have become the active one
         // while it ran (only its own window is blocked), and the caller's follow-up
@@ -415,9 +419,9 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
         return true
     }
 
-    /// How many operations were started so far (a pending Quit ends when another one starts,
-    /// AppDelegate). Main thread only.
-    private(set) static var startCount = 0
+    /// How many operations the user started so far (`Options.isStartedByUser`; a pending Quit
+    /// ends when another one starts, AppDelegate). Main thread only.
+    private(set) static var userStartCount = 0
 
     /// The file-manager windows a running operation blocks.
     private static var blockedWindows: [NSWindow] = []

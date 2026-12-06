@@ -204,7 +204,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// again once the operation is done.
     ///
     /// The pending quit is the user's latest intent only until they start another operation:
-    /// that ends it (they went on working), and the app stays open.
+    /// that ends it (they went on working), and the app stays open. Opening an archive or an
+    /// item and the write-backs on the way do not count (`Options.isStartedByUser`).
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         terminateReply(systemQuit: Self.currentQuitIsFromTheSystem())
     }
@@ -218,9 +219,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let window = NSApp.windows.last(where: { OperationRunner.isBlocked($0) }) {
             OperationRunner.bringProgressForward(of: window)
         }
-        if systemQuit {
-            isQuitPending = false
-        } else {
+        // A refused system quit is not kept, but it leaves a Quit the user chose pending.
+        if !systemQuit {
             quitWhenOperationsEnd()
         }
         return .terminateCancel
@@ -236,7 +236,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// True between a Quit that had to wait for an operation and the quit itself.
     private(set) var isQuitPending = false
-    /// `OperationRunner.startCount` when that Quit was chosen.
+    /// `OperationRunner.userStartCount` when that Quit was chosen.
     private var startCountAtQuit = 0
 
     /// What quits the app once the operations ended (tests put a probe here).
@@ -245,13 +245,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Polls in the default mode only, so the quit is never started from inside a menu's tracking
     /// loop; and only at the outermost level, never from a dialog or a loop still on the stack.
     private func quitWhenOperationsEnd() {
-        startCountAtQuit = OperationRunner.startCount            // a repeated Quit renews the intent
+        startCountAtQuit = OperationRunner.userStartCount            // a repeated Quit renews the intent
         guard !isQuitPending else { return }
         isQuitPending = true
         let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] timer in
             guard let self else { timer.invalidate(); return }
             // Ended by a Quit that went through at once, or by a new operation (the user went on).
-            if !self.isQuitPending || OperationRunner.startCount != self.startCountAtQuit {
+            if !self.isQuitPending || OperationRunner.userStartCount != self.startCountAtQuit {
                 self.isQuitPending = false
                 timer.invalidate()
                 return
