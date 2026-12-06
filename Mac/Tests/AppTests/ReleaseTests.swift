@@ -44,17 +44,39 @@ final class ReleaseTests: AppHostTestCase {
         XCTAssertEqual(Set(swept), ["/t/7zO1A2B3C4D", "/t/7zE00000001", "/t/7zE-5678-uuid"])
         // A folder whose date cannot be read is never taken.
         XCTAssertTrue(TempOpenJanitor.staleDirectories(["/t/7zOFFFFFFFF"], now: now) { _ in nil }.isEmpty)
-        // In Recovered Edits only old partial copies go, never a kept edit.
+        // In Recovered Edits only old partial copies go, never a kept edit -- not even one whose
+        // name starts like a partial copy's.
+        let oldPartial = "/r/.partial-" + UUID().uuidString
+        let newPartial = "/r/.partial-" + UUID().uuidString
         let recovered: [String: Date] = [
-            "/r/.partial-OLD": old, "/r/.partial-NEW": now, "/r/readme.txt": veryOld, "/r/.partial-X": veryOld,
+            oldPartial: old, newPartial: now, "/r/readme.txt": veryOld, "/r/.partial-notes.txt": veryOld,
         ]
         XCTAssertEqual(Set(TempOpenJanitor.stalePartialCopies(Array(recovered.keys), now: now) { recovered[$0] }),
-                       ["/r/.partial-OLD", "/r/.partial-X"])
+                       [oldPartial])
         // A folder holding an edit the user was told about (EditRecovery.markKept) stays.
         XCTAssertEqual(TempOpenJanitor.staleDirectories(["/t/7zO1A2B3C4D", "/t/7zE00000001"], now: now,
                                                         modificationDate: { ages[$0] },
                                                         isKept: { $0 == "/t/7zO1A2B3C4D" }),
                        ["/t/7zE00000001"])
+    }
+
+    /// A partial copy of an old file is aged by its folder, which is as new as the copy: the
+    /// sweep leaves a copy that is still being made alone (copyItem keeps the original's dates).
+    func testAFreshPartialCopyOfAnOldFileIsNotStale() throws {
+        let fm = FileManager.default
+        let root = (NSTemporaryDirectory() as NSString).appendingPathComponent("partial-\(UUID().uuidString)")
+        try fm.createDirectory(atPath: root, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(atPath: root) }
+        let original = root + "/old.txt"
+        try Data("old\n".utf8).write(to: URL(fileURLWithPath: original))
+        try fm.setAttributes([.modificationDate: Date().addingTimeInterval(-3 * 24 * 60 * 60)], ofItemAtPath: original)
+        let partialFolder = root + "/" + EditRecovery.partialPrefix + UUID().uuidString
+        try fm.createDirectory(atPath: partialFolder, withIntermediateDirectories: false)
+        try fm.copyItem(atPath: original, toPath: partialFolder + "/old.txt")
+        let date: (String) -> Date? = { (try? fm.attributesOfItem(atPath: $0))?[.modificationDate] as? Date }
+        XCTAssertEqual(TempOpenJanitor.stalePartialCopies([partialFolder], now: Date(), modificationDate: date), [])
+        XCTAssertEqual(TempOpenJanitor.stalePartialCopies([partialFolder], now: Date().addingTimeInterval(7200),
+                                                          modificationDate: date), [partialFolder])
     }
 
     func testCodecsAreLoadedAfterLaunch() {

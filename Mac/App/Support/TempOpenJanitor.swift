@@ -12,7 +12,7 @@
 // - it only takes folders whose own modification date is older than `minimumAge`, so a folder made
 //   moments ago by a process that is starting up at the same time is left alone;
 // - it never takes a folder marked as holding a kept edit (`EditRecovery.markKept`);
-// - in Recovered Edits it takes only `.partial-*` copies older than `minimumAge` (a copy cut short
+// - in Recovered Edits it takes only `.partial-<UUID>` folders older than `minimumAge` (a copy cut short
 //   by a kill; the original is still in its marked temp folder);
 // - it removes only through `SZTempOpen.removeTemporaryDirectory(atPath:)`, which refuses anything
 //   outside the temp folder or without one of the two prefixes;
@@ -68,11 +68,14 @@ enum TempOpenJanitor {
         }
     }
 
-    /// The `.partial-*` entries of Recovered Edits older than `minimumAge`.
+    /// The `.partial-<UUID>` folders of Recovered Edits older than `minimumAge`, by the folder's own
+    /// date (when the copy began). A kept edit whose name merely starts with ".partial-" is not one.
     static func stalePartialCopies(_ candidates: [String], now: Date,
                                    modificationDate: (String) -> Date?) -> [String] {
         candidates.filter { path in
-            guard (path as NSString).lastPathComponent.hasPrefix(EditRecovery.partialPrefix),
+            let name = (path as NSString).lastPathComponent
+            guard name.hasPrefix(EditRecovery.partialPrefix),
+                  UUID(uuidString: String(name.dropFirst(EditRecovery.partialPrefix.count))) != nil,
                   let date = modificationDate(path) else { return false }
             return now.timeIntervalSince(date) >= minimumAge
         }

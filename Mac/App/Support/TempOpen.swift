@@ -259,19 +259,45 @@ enum EditRecovery {
             }
             return nil
         }
-        if let destination = renameIntoPlace(path) { return destination }
-        let partial = (target as NSString).appendingPathComponent(partialPrefix + UUID().uuidString)
-        guard (try? fileManager.copyItem(atPath: path, toPath: partial)) != nil,
-              let originalSize = totalSize(of: path), totalSize(of: partial) == originalSize,
-              let destination = renameIntoPlace(partial) else {
-            try? fileManager.removeItem(atPath: partial)
-            return nil
+        if let destination = renameIntoPlace(path) {
+            fullSync(target)
+            return destination
         }
+        // The copy goes into a hidden folder of its own: the folder's date is when the copy began
+        // (copyItem gives the copy the original's dates), which is what the launch sweep ages.
+        let partialFolder = (target as NSString).appendingPathComponent(partialPrefix + UUID().uuidString)
+        let partial = (partialFolder as NSString).appendingPathComponent(name)
+        defer { try? fileManager.removeItem(atPath: partialFolder) }
+        guard (try? fileManager.createDirectory(atPath: partialFolder, withIntermediateDirectories: false)) != nil,
+              (try? fileManager.copyItem(atPath: path, toPath: partial)) != nil,
+              let originalSize = totalSize(of: path), totalSize(of: partial) == originalSize
+        else { return nil }
+        // On disk before it takes the real name, and before the caller drops the marker and the
+        // original: a power loss never leaves a truncated copy and no original.
+        fullSync(partial)
+        guard let destination = renameIntoPlace(partial) else { return nil }
+        fullSync(target)
         return destination
     }
 
-    /// The hidden name a copy has until it is checked (`keep`). One left behind by an app killed
-    /// mid-copy is removed at a later launch (`TempOpenJanitor`).
+    /// F_FULLFSYNC of a file, of every file and folder in a folder, or of a folder's entries.
+    static func fullSync(_ path: String) {
+        func sync(_ item: String) {
+            let fd = open(item, O_RDONLY)
+            guard fd >= 0 else { return }
+            if fcntl(fd, F_FULLFSYNC) != 0 { fsync(fd) }
+            close(fd)
+        }
+        var isFolder: ObjCBool = false
+        if FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue,
+           let items = FileManager.default.enumerator(atPath: path) {
+            for case let item as String in items { sync((path as NSString).appendingPathComponent(item)) }
+        }
+        sync(path)
+    }
+
+    /// The hidden folder (+ a UUID) a copy is made in until it is checked (`keep`). One left
+    /// behind by an app killed mid-copy is removed at a later launch (`TempOpenJanitor`).
     static let partialPrefix = ".partial-"
 
     /// The size of a file, or the summed sizes of the files in a folder (an opened folder item).
