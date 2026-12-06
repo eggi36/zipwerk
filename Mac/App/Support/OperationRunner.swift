@@ -194,6 +194,9 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
             if self.sync.isFinished && !self.finishHandled {
                 self.workerDidFinish()
             }
+            if self.pendingAppModalStop && self.isModal {
+                self.stopModal()
+            }
         }
         RunLoop.main.add(ticker, forMode: .common)
         timer = ticker
@@ -329,13 +332,23 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     }
 
     /// Ends the progress dialog's modal session: the window-modal loop, or `NSApp.runModal`.
+    ///
+    /// `NSApp.stopModal()` ends the innermost session, whichever window it belongs to; when that
+    /// is not this progress window (a message box on top of it, say), the stop waits for the 200 ms
+    /// tick that finds this window's session innermost again, instead of ending someone else's.
     private func stopModal() {
         if windowModal != nil {
             endWindowModal()
+        } else if let window = dialog?.window, NSApp.modalWindow !== window {
+            pendingAppModalStop = true
         } else {
+            pendingAppModalStop = false
             NSApp.stopModal()
         }
     }
+
+    /// Set while an app-modal stop waits for this progress window's session to be innermost.
+    private var pendingAppModalStop = false
 
     /// Stops the window-modal loop and takes the finished progress window off the screen.
     ///
@@ -367,10 +380,14 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     /// box (Cancel's "Are you sure"): the progress window waits behind those, as in 7zFM.
     private var worksWhenOtherWindowIsModal: Bool {
         guard windowModal != nil, questionDepth == 0, let progress = dialog?.window else { return false }
+        // Nor while another operation runs app-modal (7zG mode, a run inside a dialog): its
+        // session must end first, and a box opened from this window on top of it (Cancel's "Are
+        // you sure") would be in the way of that.
+        let progressWindows = Self.liveRunners.compactMap { $0.dialog?.window }
         var candidate = NSApp.modalWindow
         var seen = 0
         while let window = candidate, seen < 16 {
-            if window === progress { return false }
+            if window === progress || progressWindows.contains(where: { $0 === window }) { return false }
             candidate = DialogWindow.ownerWindow(of: window)
             seen += 1
         }

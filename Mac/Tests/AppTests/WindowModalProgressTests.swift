@@ -624,6 +624,112 @@ final class WindowModalProgressTests: AppHostTestCase {
         _ = wait(for: "a quit that must not come", timeout: 0.5) { quits > 0 }
         XCTAssertEqual(quits, 0)
     }
+
+    private func dummyDialog(_ title: String, parent: NSWindow?) -> NSWindow {
+        let window = DialogKit.window(title: title, resizable: false)
+        DialogKit.install(NSView(frame: NSRect(x: 0, y: 0, width: 200, height: 60)), in: window,
+                          parent: parent, minimumWidth: 200)
+        return window
+    }
+
+    /// An operation C running app-modal (here: started from inside a dialog) while a window-modal
+    /// operation A runs: A's progress window takes no clicks then, and when C's worker ends while
+    /// a box is up on top of C's progress window, C's stop waits for that box instead of ending
+    /// its session (it used to, and C's progress window then stayed app-modal for good).
+    func testAnAppModalOperationIsNotStoppedThroughAnotherSession() throws {
+        let a = makeWindow()
+        let b = makeWindow()
+        let windowA = try XCTUnwrap(a.window)
+        let pause = Lang.text(446, "Pause")
+        let dialog = dummyDialog("Other", parent: b.window)
+        let box = dummyDialog("Box", parent: nil)
+        let gateC = DispatchSemaphore(value: 0)
+
+        var progressA: DialogWindow?
+        var aWorksDuringC = true, cWasAppModal = false, boxStillModal = false, cReturned = false
+        var opened = false
+        var boxClosedAt = Date.distantFuture, cReturnedAt = Date.distantPast
+
+        let watchdog = Timer(timeInterval: 20, repeats: false) { _ in
+            gateC.signal()
+            OperationRunner.cancelActiveOperations()
+            NSApp.abortModal()
+        }
+        RunLoop.main.add(watchdog, forMode: .common)
+        defer { watchdog.invalidate() }
+
+        var boxStart = Date.distantFuture
+        let inBox = Timer(timeInterval: 0.05, repeats: true) { timer in
+            guard NSApp.modalWindow === box else { return }
+            if boxStart == .distantFuture {
+                boxStart = Date()
+                gateC.signal()                              // C's work ends under the box
+                return
+            }
+            guard Date().timeIntervalSince(boxStart) > 0.8 else { return }   // a few 200 ms ticks
+            timer.invalidate()
+            boxStillModal = true
+            boxClosedAt = Date()
+            NSApp.stopModal()                               // the user closes the box
+        }
+        var cStarted = false
+        let inC = Timer(timeInterval: 0.05, repeats: true) { timer in
+            guard cStarted, let modal = NSApp.modalWindow, modal !== dialog, modal !== box,
+                  Self.button(titled: pause, in: modal.contentView) != nil else { return }
+            timer.invalidate()
+            cWasAppModal = true
+            aWorksDuringC = progressA?.worksWhenModal ?? true
+            RunLoop.main.add(inBox, forMode: .common)
+            DialogKit.runModal(for: box)
+            box.orderOut(nil)
+        }
+        let inDialog = Timer(timeInterval: 0.05, repeats: true) { timer in
+            guard NSApp.modalWindow === dialog else { return }
+            timer.invalidate()
+            RunLoop.main.add(inC, forMode: .common)
+            cStarted = true
+            var options = OperationRunner.Options(title: "C")
+            options.waitMode = false
+            OperationRunner.run(options) { runner -> Bool in
+                try Self.hold(gateC, runner)
+                return true
+            }
+            cReturned = true
+            cReturnedAt = Date()
+            NSApp.stopModal()                               // closes the dialog
+        }
+        let probe = Timer(timeInterval: 0.05, repeats: true) { timer in
+            guard OperationRunner.isBlocked(windowA), !opened else { return }
+            progressA = NSApp.windows.compactMap { $0 as? DialogWindow }
+                .first { $0.isVisible && Self.button(titled: pause, in: $0.contentView) != nil }
+            guard progressA != nil else { return }
+            opened = true
+            timer.invalidate()
+            RunLoop.main.add(inDialog, forMode: .common)
+            DialogKit.runModal(for: dialog)
+            dialog.orderOut(nil)
+            OperationRunner.cancelActiveOperations()
+        }
+        RunLoop.main.add(probe, forMode: .common)
+        defer { [probe, inDialog, inC, inBox].forEach { $0.invalidate() } }
+
+        var options = OperationRunner.Options(title: "A")
+        options.waitMode = false
+        options.parentWindow = windowA
+        let gateA = DispatchSemaphore(value: 0)
+        OperationRunner.run(options) { runner -> Bool in
+            try Self.hold(gateA, runner)
+            return true
+        }
+        XCTAssertTrue(opened)
+        XCTAssertTrue(cWasAppModal, "C ran app-modal")
+        XCTAssertFalse(aWorksDuringC, "A's progress window takes no clicks while C runs app-modal")
+        XCTAssertTrue(boxStillModal, "C's end did not stop the box on top of it")
+        XCTAssertTrue(cReturned, "C ended once the box was closed")
+        XCTAssertLessThan(cReturnedAt.timeIntervalSince(boxClosedAt), 5,
+                          "...right then, not when the watchdog aborted its session")
+        XCTAssertNil(NSApp.modalWindow)
+    }
 }
 
 /// Just enough of a drag for the drop handlers: a pasteboard, nothing else.
