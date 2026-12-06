@@ -195,8 +195,8 @@ final class MacFilesPanelTests: AppHostTestCase {
     }
 
     /// The user's own picks are never left out: a lone `._a.txt` or `__MACOSX` dropped on an
-    /// open archive or added with File > Add is stored, and only the Mac files inside a picked
-    /// folder are left out.
+    /// open archive or added with File > Add is stored whole; only the Mac files inside another
+    /// picked folder are left out.
     func testAddingPickedMacItemsKeepsThem() throws {
         Settings.compressExcludeMacResourceForks = true
         let archive = try archiveWithSubfolder()
@@ -211,8 +211,9 @@ final class MacFilesPanelTests: AppHostTestCase {
 
         let out = try contents(of: archive)
         XCTAssertTrue(fm.fileExists(atPath: out + "/._a.txt"))
-        XCTAssertTrue(fm.fileExists(atPath: out + "/__MACOSX"))
-        XCTAssertTrue(fm.fileExists(atPath: out + "/Sub/__MACOSX"))
+        // A picked `__MACOSX` is added whole, its `._` files included.
+        XCTAssertTrue(fm.fileExists(atPath: out + "/__MACOSX/Foo/._a.txt"))
+        XCTAssertTrue(fm.fileExists(atPath: out + "/Sub/__MACOSX/Foo/._a.txt"))
     }
 
     // MARK: - extracting: copying out of an archive folder

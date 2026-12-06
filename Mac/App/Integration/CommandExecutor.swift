@@ -561,7 +561,7 @@ enum CommandExecutor {
         // `sub/x.c` rather than `x.c`: `UpdateArchive` calls `AddPathsToCensor` + `EnumerateItems`
         // itself (Update.cpp:1159-1161).
         // "Exclude Mac resource forks" from the -ad dialog (dlgfeel), without it the Options >
-        // Settings choice: the excludes -xr!._* -xr!.DS_Store -xr!__MACOSX.
+        // Settings choice: the excludes inside each picked item (CompressMacMetadata).
         CompressMacMetadata.apply(to: updateOptions, exclude: result.excludeMacResourceForks)
         let bridgeSpecs = CompressMacMetadata.pathSpecs(items: itemSpecs.map(bridgeSpec),
                                                         exclude: result.excludeMacResourceForks)

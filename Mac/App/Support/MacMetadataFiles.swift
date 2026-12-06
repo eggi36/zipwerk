@@ -7,7 +7,8 @@
 // -- Add to Archive without the dialog, the Finder menu, Quick Actions, Services, and adding to
 // an archive open in a panel (File > Add, a drop from Finder, F5 from the other panel). It
 // leaves out only what is inside the items added: an item the user picked itself (a dropped
-// `._notes`, `__MACOSX`) is always added.
+// `._notes`, `__MACOSX`) is always added, whole, and so is a pick inside `__MACOSX`
+// (CompressMacMetadata, MacMetadataFiles.cpp).
 //
 // Extracting: the setting is on by default, so it only leaves out what the user did not ask
 // for. It applies when an archive is extracted and when items are copied or dragged out of an

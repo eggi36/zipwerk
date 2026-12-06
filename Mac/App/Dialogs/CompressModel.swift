@@ -1210,24 +1210,48 @@ struct CompressDialogResult {
 /// an archive: the files macOS writes next to the user's own -- AppleDouble `._*` companions (a
 /// resource fork and extended attributes on a volume that cannot hold them), Finder's
 /// `.DS_Store`, and Archive Utility's `__MACOSX` folder -- and any resource-fork or extended-
-/// attribute stream (`storeAltStreams` off; the engine stores none on macOS anyway). They are the
-/// censor's recursive excludes `-xr!*/._* -xr!*/.DS_Store -xr!*/__MACOSX`, so the engine's own
-/// matcher does the work (03 section 2.2). The `*/` makes them match only *inside* an item the
-/// user picked: an item picked by name (a dropped `._notes` or `__MACOSX`) is always added, as
-/// MacMetadataFiles.cpp does for CopyFrom.
+/// attribute stream (`storeAltStreams` off; the engine stores none on macOS anyway). They are
+/// censor excludes, so the engine's own matcher does the work (03 section 2.2), and they apply
+/// only *inside* the items the user picked, as "Leave out Mac files when extracting" does
+/// (MacMetadataFiles.swift):
+///  - an item picked by name (a dropped `._notes`, `.DS_Store` or `__MACOSX`) is always added;
+///  - inside a picked Mac item, or a pick that lies inside `__MACOSX`, nothing is left out;
+///  - inside every other picked item `Foo` the excludes are `-xr!Foo/._* -xr!Foo/.DS_Store
+///    -xr!Foo/__MACOSX`: relative, so they land in the censor's "" pair, whose excludes reach
+///    the sub-node `Foo` of every pair (CCensor::ExtendExclude), at any depth below it.
+/// A wildcard item (`7zG a -ir!src/*.c`) picks nothing by name: there the excludes are the
+/// plain `-xr!._* -xr!.DS_Store -xr!__MACOSX`. MacMetadataFiles.cpp applies the same rule to
+/// CopyFrom (a drop on, or File > Add in a folder of, an archive open in a panel).
 enum CompressMacMetadata {
     static let excludedNames = ["._*", ".DS_Store", "__MACOSX"]
 
-    static var excludeSpecs: [SZPathSpec] {
-        excludedNames.map {
-            SZPathSpec.spec(path: "*/" + $0, include: false, recursedType: .recursed,
-                            wildcardMatching: true, markMode: .fileOrDir)
+    private static func exclude(_ path: String) -> SZPathSpec {
+        SZPathSpec.spec(path: path, include: false, recursedType: .recursed,
+                        wildcardMatching: true, markMode: .fileOrDir)
+    }
+
+    /// The excludes for the picked `items` (see above).
+    static func excludeSpecs(for items: [SZPathSpec]) -> [SZPathSpec] {
+        var specs: [SZPathSpec] = []
+        var names = Set<String>()
+        for item in items where item.include {
+            if item.wildcardMatching && item.path.contains(where: { $0 == "*" || $0 == "?" }) {
+                specs += excludedNames.filter { names.insert("\0" + $0).inserted }.map(exclude)
+                continue
+            }
+            let parts = (item.path as NSString).standardizingPath
+                .split(separator: "/", omittingEmptySubsequences: true).map(String.init)
+            guard let name = parts.last,
+                  !parts.contains(where: { $0 == "__MACOSX" || $0 == ".DS_Store" || $0.hasPrefix("._") }),
+                  names.insert(name).inserted else { continue }
+            specs += excludedNames.map { exclude(name + "/" + $0) }
         }
+        return specs
     }
 
     /// The update's censor entries: the items, then the excludes when the box was checked.
     static func pathSpecs(items: [SZPathSpec], exclude: Bool) -> [SZPathSpec] {
-        exclude ? items + excludeSpecs : items
+        exclude ? items + excludeSpecs(for: items) : items
     }
 
     /// Turns the stream options off when excluding.

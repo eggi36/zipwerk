@@ -71,14 +71,31 @@ static const NWildcard::CCensorNode *Apple_Agent_ExtractCensor()
 
 // The items below the archive folder the files go into (logPrefix, "Sub/" or empty) that have a
 // Mac component below the picked item -- `Foo/._a.txt`, `Foo/.DS_Store`,
-// `Foo/__MACOSX/Foo/._a.txt` -- are dropped. A picked `._a.txt` or `__MACOSX` itself is kept.
+// `Foo/__MACOSX/Foo/._a.txt` -- are dropped. As on the extract side (MacMetadataFiles.swift) and
+// with the censor excludes (CompressMacMetadata), nothing is left out of a picked item that is a
+// Mac file or folder itself or lies inside one (`__MACOSX/Foo` picked), nor when the archive
+// folder the files go into is inside `__MACOSX`.
 // Nothing else refers to an item by its index at this point (prefixes are a separate list), and
 // the sources of a move are only deleted when the update processed them, so a file left out
 // stays where it was.
+static bool HasMacName(const UStringVector &parts, unsigned begin, unsigned end)
+{
+  for (unsigned k = begin; k < end; k++)
+    if (MacMetadata_IsName(parts[k]))
+      return true;
+  return false;
+}
+
 static void Apple_Agent_FilterDirItems(CDirItems &dirItems, const UString &logPrefix)
 {
   if (!t_ExcludeMacMetadata)
     return;
+  {
+    UStringVector prefixParts;
+    SplitPathToParts(logPrefix, prefixParts);
+    if (HasMacName(prefixParts, 0, prefixParts.Size()))
+      return;
+  }
   for (unsigned i = dirItems.Items.Size(); i != 0;)
   {
     i--;
@@ -87,17 +104,15 @@ static void Apple_Agent_FilterDirItems(CDirItems &dirItems, const UString &logPr
       path.DeleteFrontal(logPrefix.Len());
     UStringVector parts;
     SplitPathToParts(path, parts);
-    // parts[0] is the item the user picked (dropped or pasted): never left out, only what is
-    // inside it.
-    bool excluded = false;
-    for (unsigned k = 1; k < parts.Size(); k++)
-      if (MacMetadata_IsName(parts[k]))
-      {
-        excluded = true;
-        break;
-      }
-    if (!excluded)
-      continue;
+    if (parts.Size() < 2 || !HasMacName(parts, 1, parts.Size()))
+      continue;     // the picked item itself, or nothing of the Mac's inside it
+    // The picked item and the folders it lies in on disk: the physical path without what is
+    // below the pick.
+    UStringVector phyParts;
+    SplitPathToParts(fs2us(dirItems.GetPhyPath(i)), phyParts);
+    const unsigned below = parts.Size() - 1;
+    if (phyParts.Size() > below && HasMacName(phyParts, 0, phyParts.Size() - below))
+      continue;     // inside a picked Mac item, or a pick inside `__MACOSX`
     const CDirItem &item = dirItems.Items[i];
     if (item.IsDir())
     {
