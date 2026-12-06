@@ -1,8 +1,8 @@
 // RecentArchivesTests.swift -- File > Open Recent (RecentArchives.swift): entering an archive
-// notes it, newest first and without duplicates (by canonical path: symlinks and case); archives
-// that are gone are pruned and do not count toward the limit; the submenu lists what still exists
-// and ends with Clear Menu, which AppDelegate.validateMenuItem disables when nothing is listed;
-// temporary copies are not listed.
+// notes it, newest first and without duplicates (by canonical path: symlinks and case); missing
+// archives stay stored but are not shown and do not take one of the ten places; volumes come from
+// the mount table, not from looking; the submenu ends with Clear Menu, which
+// AppDelegate.validateMenuItem enables while anything is stored; temporary copies are not listed.
 
 import AppKit
 import SevenZipKit
@@ -49,7 +49,7 @@ final class RecentArchivesTests: AppHostTestCase {
         let menu = NSMenu()
         RecentArchivesMenuDelegate.shared.menuNeedsUpdate(menu)
         let first = try XCTUnwrap(menu.items.first)
-        XCTAssertEqual(first.title, FileManager.default.displayName(atPath: archive))
+        XCTAssertEqual(first.title, (archive as NSString).lastPathComponent)
         XCTAssertEqual(first.representedObject as? String, RecentArchives.canonicalPath(archive))
         XCTAssertEqual(first.action, #selector(AppDelegate.fileOpenRecent(_:)))
         let clear = try XCTUnwrap(menu.items.last)
@@ -64,7 +64,7 @@ final class RecentArchivesTests: AppHostTestCase {
         XCTAssertFalse(delegate.validateMenuItem(menu.items[0]))
     }
 
-    /// Real files (entries that do not exist are pruned), outside the temporary folder (whose
+    /// Real files, outside the temporary folder (whose
     /// files are never noted), by canonical path.
     private func archives(_ count: Int) throws -> [String] {
         let base = FileManager.default.homeDirectoryForCurrentUser
@@ -78,15 +78,19 @@ final class RecentArchivesTests: AppHostTestCase {
         }
     }
 
+
     func testNewestFirstNoDuplicatesLimitAndNoTemporaryCopies() throws {
         let files = try archives(12)
         for file in files { RecentArchives.note(file) }
         RecentArchives.note(files[5])
-        XCTAssertEqual(RecentArchives.paths.count, RecentArchives.limit)
+        XCTAssertEqual(RecentArchives.paths.count, 12, "all kept (storedLimit)")
+        XCTAssertEqual(RecentArchives.existing.count, RecentArchives.limit, "ten shown")
         XCTAssertEqual(RecentArchives.paths.first, files[5])
         XCTAssertEqual(RecentArchives.paths.filter { $0 == files[5] }.count, 1)
         RecentArchives.note(NSTemporaryDirectory() + "7zO1234/inner.zip")
         XCTAssertEqual(RecentArchives.paths.first, files[5], "a temporary copy is not listed")
+        for i in 0..<RecentArchives.storedLimit { RecentArchives.note("/Volumes/zipwerk-gone-\(i)/a.zip") }
+        XCTAssertEqual(RecentArchives.paths.count, RecentArchives.storedLimit)
     }
 
     func testOneFileIsListedOnceWhateverItsSpelling() throws {
@@ -102,23 +106,47 @@ final class RecentArchivesTests: AppHostTestCase {
             .volumeSupportsCaseSensitiveNames) == false
         if caseInsensitive { RecentArchives.note(dir + "/A0.ZIP") }       // another case
         XCTAssertEqual(RecentArchives.paths, [RecentArchives.canonicalPath(file)])
-        // An earlier version stored raw spellings: the menu still shows the file once.
-        Settings.setStringArray([file, link + "/a0.zip"], RecentArchives.key)
-        XCTAssertEqual(RecentArchives.existing, [RecentArchives.canonicalPath(file)])
     }
 
-    func testArchivesThatAreGoneDoNotTakeAPlace() throws {
+    /// A missing archive (an ejected disk, a deleted file) stays stored and comes back when it
+    /// is there again; it only does not take one of the ten places in the menu meanwhile. Clear
+    /// Menu stays enabled while anything is stored.
+    func testMissingArchivesStayStoredButAreNotShown() throws {
         let files = try archives(RecentArchives.limit + 2)
-        for file in files.prefix(RecentArchives.limit) { RecentArchives.note(file) }
-        // Two of the ten are deleted; the next two notes keep all ten existing ones listed.
-        try FileManager.default.removeItem(atPath: files[0])
-        try FileManager.default.removeItem(atPath: files[1])
-        RecentArchives.note(files[RecentArchives.limit])
-        RecentArchives.note(files[RecentArchives.limit + 1])
-        XCTAssertEqual(RecentArchives.paths.count, RecentArchives.limit)
-        XCTAssertFalse(RecentArchives.paths.contains(files[0]))
+        for file in files { RecentArchives.note(file) }
+        let moved = files[RecentArchives.limit + 1] + ".away"
+        try FileManager.default.moveItem(atPath: files[RecentArchives.limit + 1], toPath: moved)
+        RecentArchives.note(files[0])
+        XCTAssertTrue(RecentArchives.paths.contains(files[RecentArchives.limit + 1]), "kept while missing")
+        XCTAssertFalse(RecentArchives.existing.contains(files[RecentArchives.limit + 1]))
         XCTAssertEqual(RecentArchives.existing.count, RecentArchives.limit)
-        XCTAssertEqual(RecentArchives.existing.last, files[2])
+        try FileManager.default.moveItem(atPath: moved, toPath: files[RecentArchives.limit + 1])
+        XCTAssertTrue(RecentArchives.existing.contains(files[RecentArchives.limit + 1]), "back again")
+
+        // Only missing entries stored: nothing shown, Clear Menu still enabled and clears them.
+        Settings.setStringArray(["/Volumes/zipwerk-not-mounted/a.zip", files[0] + ".nope"], RecentArchives.key)
+        XCTAssertEqual(RecentArchives.existing, [])
+        let delegate = try XCTUnwrap(NSApp.delegate as? AppDelegate)
+        let menu = NSMenu()
+        RecentArchivesMenuDelegate.shared.menuNeedsUpdate(menu)
+        XCTAssertEqual(menu.items.count, 1)
+        XCTAssertTrue(delegate.validateMenuItem(menu.items[0]))
+    }
+
+    /// Which volume an entry is on comes from the mount table alone: under /Volumes/<name> with
+    /// nothing mounted it is hidden without a look, on a network volume it is shown unlooked.
+    func testVolumesFromTheMountTable() {
+        let table = MountTable(mounts: [("/", true), ("/System/Volumes/Data", true),
+                                        ("/Volumes/USB", true), ("/Volumes/share", false)])
+        XCTAssertEqual(table.volume(of: "/Users/x/a.zip"), .local)
+        XCTAssertEqual(table.volume(of: "/Volumes/USB/a.zip"), .local)
+        XCTAssertEqual(table.volume(of: "/Volumes/share/d/a.zip"), .network)
+        XCTAssertEqual(table.volume(of: "/Volumes/Gone/a.zip"), .notMounted)
+        XCTAssertEqual(table.volume(of: "/Volumes/USBX/a.zip"), .notMounted)
+        Settings.setStringArray(["/Volumes/share/d/a.zip", "/Volumes/Gone/a.zip"], RecentArchives.key)
+        XCTAssertEqual(RecentArchives.available(in: table), ["/Volumes/share/d/a.zip"])
+        XCTAssertFalse(MountTable.current().mounts.isEmpty)
+        XCTAssertEqual(MountTable.current().volume(of: "/"), .local)
     }
 
     func testSameNamesShowTheirFolder() {
