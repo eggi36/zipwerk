@@ -386,7 +386,7 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
         return blockedWindows.contains { $0 === window }
     }
 
-    /// True while any window is blocked by an operation (the app does not quit then).
+    /// True while any window is blocked by an operation.
     static var blocksAnyWindow: Bool { !blockedWindows.isEmpty }
 
     /// Brings forward the progress window of the operation that blocks `window`; when that one is
