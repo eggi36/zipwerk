@@ -15,6 +15,8 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
 ### Fixed
 
+- Add to Archive ▸ Options no longer has an empty upper third for 7z. The rows move up and the
+  sheet is shorter.
 - A running extraction, compression or other operation blocks only the window it was started in.
   Other windows stay usable, as with a second 7-Zip window on Windows. The window of the operation
   does not close, and Quit waits until the operation has ended.
