@@ -1038,6 +1038,101 @@ final class WindowModalProgressTests: AppHostTestCase {
         XCTAssertTrue(wait(for: "the question", timeout: 5) { seen.contains { $0.contains("was modified") } },
                       "asked once the archive is free: \(seen)")
     }
+
+    /// An item of `archive` (shown in `panel`) extracted to a temp folder and edited, with its
+    /// session tracked.
+    private func editedSession(in panel: PanelViewController, archive: String, readOnly: Bool = false,
+                               window: NSWindow?) throws -> TempOpenSession {
+        let archiveFolder = try XCTUnwrap(panel.currentFolderForContext())
+        let temp: SZTempFile = try panel.queue.sync {
+            let index = try XCTUnwrap((0..<archiveFolder.itemCount).first {
+                archiveFolder.nameOfItem(at: $0) == "readme.txt"
+            })
+            return try SZTempOpen.extractItem(at: index, of: archiveFolder, archiveFilePath: nil,
+                                              archiveLevelCount: 1, zoneMode: .none, progress: nil)
+        }
+        addTeardownBlock { SZTempOpen.removeTemporaryDirectory(atPath: temp.directoryPath) }
+        Thread.sleep(forTimeInterval: 1.1)                      // a later modification time
+        try Data("edited\n".utf8).write(to: URL(fileURLWithPath: temp.filePath))
+        XCTAssertTrue(temp.wasModified)
+        let session = TempOpenSession(tempFile: temp, folder: archiveFolder, archiveIsReadOnly: readOnly,
+                                      displayPath: archive, window: window)
+        TempOpenManager.shared.track(session)
+        addTeardownBlock { session.finish(removingFile: false) }
+        return session
+    }
+
+    /// Answers every message box: Yes / No to the "was modified" question as `update` says,
+    /// OK to the rest. Records the texts.
+    private func answerBoxes(update: @escaping () -> Bool) -> (Timer, () -> [String]) {
+        var seen: [String] = []
+        var answered = Set<ObjectIdentifier>()                  // a box answered stays up a moment
+        let timer = Timer(timeInterval: 0.05, repeats: true) { _ in
+            guard let box = NSApp.modalWindow as? WinMessageBoxWindow, box.isVisible,
+                  answered.insert(ObjectIdentifier(box)).inserted else { return }
+            seen.append(box.message)
+            if box.message.contains("was modified") {
+                box.answer(update() ? .yes : .no)
+            } else {
+                box.answer(box.boxButtons.escapeResult ?? .ok)
+            }
+        }
+        for mode: RunLoop.Mode in [.modalPanel, .default, .common] { RunLoop.main.add(timer, forMode: mode) }
+        return (timer, { seen })
+    }
+
+    /// Whenever the session ends without the edit having gone in, the edited file stays and its
+    /// path is shown: a read-only archive (at shutdown too, where nothing was asked before) and a
+    /// failed update (review 4, findings 1 and 2).
+    func testAnEditThatCannotGoInIsKeptWithItsPath() throws {
+        let b = makeWindow()
+        let folder = try scratchFolder()
+        let archive = folder + "/test.7z"
+        try FileManager.default.copyItem(atPath: TestPaths.fixtures + "/test.7z", toPath: archive)
+        let panel = b.focusedPanel
+        bind(panel, to: archive)
+        let readOnly = try editedSession(in: panel, archive: archive, readOnly: true, window: b.window)
+        let failing = try editedSession(in: panel, archive: archive, window: b.window)
+        let (answerer, seen) = answerBoxes(update: { true })
+        defer { answerer.invalidate() }
+
+        readOnly.finishAtShutdown()
+        XCTAssertTrue(seen().last?.contains(readOnly.tempFile.filePath) ?? false, "read-only: \(seen())")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: readOnly.tempFile.filePath))
+
+        // The update fails: the archive's folder takes no new file.
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder) }
+        failing.finishAtShutdown()
+        XCTAssertTrue(seen().contains { $0.contains("was modified") }, "asked: \(seen())")
+        XCTAssertTrue(seen().last?.contains(failing.tempFile.filePath) ?? false, "failed: \(seen())")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: failing.tempFile.filePath))
+    }
+
+    /// A save that reaches the session after the archive became free asks once; the retry that
+    /// waited for the archive does not ask again after a No (review 4, finding 3).
+    func testAWaitingRetryDoesNotAskASecondTime() throws {
+        let b = makeWindow()
+        let folder = try scratchFolder()
+        let archive = folder + "/test.7z"
+        try FileManager.default.copyItem(atPath: TestPaths.fixtures + "/test.7z", toPath: archive)
+        let panel = b.focusedPanel
+        bind(panel, to: archive)
+        let session = try editedSession(in: panel, archive: archive, window: b.window)
+        let archiveFolder = try XCTUnwrap(panel.currentFolderForContext())
+        let (answerer, seen) = answerBoxes(update: { false })
+        defer { answerer.invalidate() }
+
+        let parking = try XCTUnwrap(PanelViewController.parkPanels(showing: archiveFolder))
+        session.offerUpdate(finishAfterwards: false)            // waits for the archive
+        parking.release()
+        session.offerUpdate(finishAfterwards: false)            // an editor save, before the retry's tick
+        _ = wait(for: "a second question that must not come", timeout: 1.5) {
+            seen().filter { $0.contains("was modified") }.count > 1
+        }
+        XCTAssertEqual(seen().filter { $0.contains("was modified") }.count, 1, "\(seen())")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: session.tempFile.filePath), "No keeps the session")
+    }
 }
 
 /// Just enough of a drag for the drop handlers: a pasteboard, nothing else.

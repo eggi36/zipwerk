@@ -299,18 +299,29 @@ final class TempOpenSession: NSObject {
     /// While another operation is using the archive the update cannot go in (parkPanels refuses).
     /// The edited file is never deleted then: the question waits until that operation has ended
     /// (`offerLater`), and at shutdown -- or when the panel leaves a nested archive -- the file
-    /// is kept and the user is told where it is (`keepFileAndTell`).
+    /// is kept and the user is told where it is (`keepFileAndTell`). The same whenever the session
+    /// ends (`finishAfterwards`) without the edit having gone in: a read-only archive, a failed
+    /// or cancelled update.
     func offerUpdate(finishAfterwards: Bool, atShutdown: Bool = false) {
         if archiveIsReadOnly {
             // Step 3 of OpenItemInArchive: a read-only archive cannot take the change back.
-            showError(Lang.format(Lang.text(3010, "Cannot update file '{0}'"), tempFile.itemName))
-            if finishAfterwards { finish() }
+            if finishAfterwards {
+                keepFileAndTell()
+            } else {
+                showError(Lang.format(Lang.text(3010, "Cannot update file '{0}'"), tempFile.itemName))
+            }
             return
         }
         if PanelViewController.operationIsUsingArchive(of: folder) {
             if atShutdown { keepFileAndTell() } else { offerLater(finishAfterwards: finishAfterwards) }
             return
         }
+        // The question is asked now: a retry waiting for the archive (`offerLater`) is answered by
+        // it and must not ask a second time.
+        let finishAfterwards = finishAfterwards || retryFinishes
+        retryTimer?.invalidate()
+        retryTimer = nil
+        retryFinishes = false
         // PanelItemOpen.cpp:1282: "7-Zip", MB_YESNOCANCEL | MB_ICONQUESTION; only Yes updates.
         let question = Lang.format(
             Lang.text(3009, "File '{0}' was modified.\nDo you want to update it in the archive?"),
@@ -345,13 +356,19 @@ final class TempOpenSession: NSObject {
         case .success:
             tempFile.refreshRecordedAttributes()
             ActiveContext.refresh()
+            if finishAfterwards { finish() }
         case .failure(let error as NSError) where error.code == SZError.Code.cancelled.rawValue:
-            break
+            // Cancelled in the progress window: the edit did not go in.
+            if finishAfterwards { keepFileAndTell() }
         case .failure:
-            // The runner already showed the alert; add the Windows-specific text.
-            showError(Lang.format(Lang.text(3010, "Cannot update file '{0}'"), tempFile.itemName))
+            // The runner already showed the alert; add the Windows-specific text (with the path
+            // of the kept file when the session ends).
+            if finishAfterwards {
+                keepFileAndTell()
+            } else {
+                showError(Lang.format(Lang.text(3010, "Cannot update file '{0}'"), tempFile.itemName))
+            }
         }
-        if finishAfterwards { finish() }
     }
 
     /// Asks again once no operation runs and no dialog is up. The session and its file stay.
@@ -407,7 +424,7 @@ final class TempOpenSession: NSObject {
 
     /// Called at quit: 7zFM waits for every watcher before the window closes (01 §1.1).
     func finishAtShutdown() {
-        if !finished, tempFile.wasModified, !archiveIsReadOnly {
+        if !finished, tempFile.wasModified {        // read-only too: the file is kept (offerUpdate)
             offerUpdate(finishAfterwards: true, atShutdown: true)
         } else {
             finish()
