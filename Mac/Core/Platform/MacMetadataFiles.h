@@ -32,4 +32,21 @@ public:
   CMacMetadataExcludeScope &operator=(const CMacMetadataExcludeScope &) = delete;
 };
 
+// While an instance lives, UpdateArchive on this thread (SZUpdater) leaves out the Mac files
+// inside the items `picks` (the paths of the items the user picked, as given to the censor),
+// never a pick itself, and nothing inside a picked Mac item or a pick inside `__MACOSX`; items
+// found by a wildcard lose their Mac files (MacMetadataFiles.cpp, the guarded hook in
+// CPP/7zip/UI/Common/Update.cpp).
+class CMacMetadataPicksScope
+{
+  const UStringVector *_previous;
+  UStringVector _picks;
+public:
+  // active == false: no filtering (and nothing changed for the thread).
+  CMacMetadataPicksScope(const UStringVector &picks, bool active);
+  ~CMacMetadataPicksScope();
+  CMacMetadataPicksScope(const CMacMetadataPicksScope &) = delete;
+  CMacMetadataPicksScope &operator=(const CMacMetadataPicksScope &) = delete;
+};
+
 #endif

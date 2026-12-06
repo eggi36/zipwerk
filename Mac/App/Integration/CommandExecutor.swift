@@ -563,8 +563,7 @@ enum CommandExecutor {
         // "Exclude Mac resource forks" from the -ad dialog (dlgfeel), without it the Options >
         // Settings choice: the excludes inside each picked item (CompressMacMetadata).
         CompressMacMetadata.apply(to: updateOptions, exclude: result.excludeMacResourceForks)
-        let bridgeSpecs = CompressMacMetadata.pathSpecs(items: itemSpecs.map(bridgeSpec),
-                                                        exclude: result.excludeMacResourceForks)
+        let bridgeSpecs = itemSpecs.map(bridgeSpec)
         let outcome = OperationRunner.run(runnerOptions) { runner -> SZUpdateResult in
             try SZUpdater.update(with: updateOptions, pathSpecs: bridgeSpecs, progress: runner)
         }

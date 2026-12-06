@@ -26,6 +26,7 @@
 #include "../../CPP/7zip/UI/Common/UpdateAction.h"
 #include "../../CPP/7zip/UI/Common/WorkDir.h"
 #include "Platform/MacCodePage.h"      // MacCodePage_Invalidate
+#include "Platform/MacMetadataFiles.h" // CMacMetadataPicksScope
 #pragma pop_macro("BOOL")
 
 using namespace NWindows;
@@ -262,6 +263,7 @@ static NSError *SZRunCatchingPathException(NSString * _Nullable * _Nullable engi
   o.storeSymLinks = _storeSymLinks;
   o.storeHardLinks = _storeHardLinks;
   o.storeAltStreams = _storeAltStreams;
+  o.excludeMacMetadata = _excludeMacMetadata;
   o.storeNtSecurity = _storeNtSecurity;
   o.workingDirectory = _workingDirectory;
   o.emailMode = _emailMode;
@@ -1117,6 +1119,18 @@ static BOOL SZLooksLikeSFXStub(NSString *path)
 
     CObjectVector<COpenType> types;
     types.Add(uo.MethodMode.Type);
+
+    // "Leave out Mac files when compressing": the items named without a wildcard are the
+    // picks, added whole; only what lies inside them is filtered (MacMetadataFiles.cpp).
+    UStringVector picks;
+    if (options.excludeMacMetadata)
+      for (SZPathSpec *spec in pathSpecs)
+      {
+        const UString name = SZUStringFromNSString(spec.path);
+        if (spec.include && !(spec.wildcardMatching && DoesNameContainWildcard(name)))
+          picks.Add(name);
+      }
+    CMacMetadataPicksScope picksScope(picks, options.excludeMacMetadata ? true : false);
 
     CUpdateErrorInfo errorInfo;
     const HRESULT res = UpdateArchive(codecs, types,

@@ -193,7 +193,8 @@ enum CompressCommands {
         let folder = context.folder
         let outcome: Result<Void, Error>
         // "Leave out Mac files when compressing" (Options > Settings) reaches this path too: at
-        // the root as the censor's excludes, below it through the Agent's CopyFrom hook.
+        // the root through the updater's filter (CompressMacMetadata), below it through the
+        // Agent's CopyFrom hook.
         let leaveOut = MacMetadataFiles.leaveOutWhenCompressing
         // The panels showing this archive are parked while the worker rewrites it / uses its folder.
         let parking = PanelViewController.parkPanels(showing: folder)
@@ -201,8 +202,7 @@ enum CompressCommands {
         if internalPath.isEmpty {
             let updateOptions = SZUpdateOptions(archivePath: archivePath)
             CompressMacMetadata.apply(to: updateOptions, exclude: leaveOut)
-            let specs = CompressMacMetadata.pathSpecs(items: paths.map { SZPathSpec.literal($0) },
-                                                      exclude: leaveOut)
+            let specs = paths.map { SZPathSpec.literal($0) }
             outcome = OperationRunner.run(options) { runner in
                 parking.waitUntilParked()
                 _ = try SZUpdater.addPathSpecs(specs, toArchiveAt: archivePath, options: updateOptions,
@@ -251,10 +251,10 @@ enum CompressCommands {
         options.password = result.password
 
         // "Exclude Mac resource forks" (dlgfeel): the same items as `sourcePaths` (literal
-        // censor entries, what update(with:sourcePaths:) builds) plus the recursive excludes.
+        // censor entries, what update(with:sourcePaths:) builds); the engine leaves the Mac
+        // files inside them out (CompressMacMetadata).
         CompressMacMetadata.apply(to: updateOptions, exclude: result.excludeMacResourceForks)
-        let specs = CompressMacMetadata.pathSpecs(items: sourcePaths.map { SZPathSpec.literal($0) },
-                                                  exclude: result.excludeMacResourceForks)
+        let specs = sourcePaths.map { SZPathSpec.literal($0) }
         let outcome = OperationRunner.run(options) { runner -> SZUpdateResult in
             try SZUpdater.update(with: updateOptions, pathSpecs: specs, progress: runner)
         }

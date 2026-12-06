@@ -49,6 +49,14 @@ using namespace NName;
 static CFSTR const kTempFolderPrefix = FTEXT("7zE");
 #endif
 
+#ifdef __APPLE__
+/* "Leave out Mac files when compressing" (Mac/Core/Platform/MacMetadataFiles.cpp,
+   Mac/docs/upstream-patches.md): may remove items from the list EnumerateItems made before it
+   is used. NULL in builds without the Mac layer, which add as upstream. */
+extern void (*g_Apple_Update_FilterDirItems)(CDirItems &dirItems);
+void (*g_Apple_Update_FilterDirItems)(CDirItems &dirItems) = NULL;
+#endif
+
 void CUpdateErrorInfo::SetFromLastError(const char *message)
 {
   SystemError = ::GetLastError();
@@ -1405,6 +1413,10 @@ HRESULT UpdateArchive(
           errorInfo.Message = "Scanning error";
         return res;
       }
+     #ifdef __APPLE__
+      if (g_Apple_Update_FilterDirItems)
+        g_Apple_Update_FilterDirItems(dirItems);
+     #endif
       
       RINOK(callback->FinishScanning(dirItems.Stat))
 

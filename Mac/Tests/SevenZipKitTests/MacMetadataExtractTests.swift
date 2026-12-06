@@ -200,51 +200,130 @@ final class MacMetadataExtractTests: XCTestCase {
         XCTAssertTrue(fm.fileExists(atPath: src + "/Foo/._a.txt"))
     }
 
-    /// The updater's own add (the panel at an archive root) takes the same excludes as censor
-    /// entries: `SZUpdater.addPathSpecs`.
+    /// The updater's own add (the panel at an archive root): `SZUpdater.addPathSpecs` with
+    /// `excludeMacMetadata`.
     func testAddPathSpecsWithTheExcludes() throws {
         let src = try sourceWithMacFiles()
         let archive = try archiveWithSubfolder()
+        let options = SZUpdateOptions(archivePath: archive)
+        options.excludeMacMetadata = true
         _ = try onWorker {
-            try SZUpdater.addPathSpecs([SZPathSpec.literal(src + "/Foo")] + self.excludes(inside: ["Foo"]),
-                                       toArchiveAt: archive, options: nil, progress: nil)
+            try SZUpdater.addPathSpecs([SZPathSpec.literal(src + "/Foo")], toArchiveAt: archive,
+                                       options: options, progress: nil)
         }
         let out = try contents(of: archive)
         XCTAssertTrue(fm.fileExists(atPath: out + "/Foo/a.txt"))
         XCTAssertEqual(macFilesThere(out), [])
     }
 
-    /// What CompressMacMetadata.excludeSpecs makes for picked items named `names` (none for a
-    /// picked Mac item): `-xr!<name>/._*` and so on, which match only inside that item.
-    private func excludes(inside names: [String]) -> [SZPathSpec] {
-        names.flatMap { name in
-            ["._*", ".DS_Store", "__MACOSX"].map {
-                SZPathSpec.spec(path: name + "/" + $0, include: false, recursedType: .recursed,
-                                wildcardMatching: true, markMode: .fileOrDir)
+    /// Every item path stored in the archive.
+    private func storedPaths(_ archive: String) throws -> [String] {
+        try onWorker {
+            var names: [String] = []
+            let folder = try SZFolder.folder(forPath: archive, passwordDelegate: nil)
+            func walk(_ f: SZFolder, _ prefix: String) throws {
+                try f.loadItems()
+                for i in 0..<f.itemCount {
+                    let full = prefix.isEmpty ? f.nameOfItem(at: i) : prefix + "/" + f.nameOfItem(at: i)
+                    names.append(full)
+                    if f.isDirectory(at: i) { try walk(f.bindToFolder(at: i), full) }
+                }
             }
+            try walk(folder, "")
+            return names.sorted()
         }
     }
 
+    /// A new 7z archive of `specs` with "Leave out Mac files when compressing" on.
+    private func compress(_ specs: [SZPathSpec], pathMode: SZCompressPathMode = .relative) throws -> [String] {
+        let archive = (try tempDir("new") as NSString).appendingPathComponent("new.7z")
+        let options = SZUpdateOptions(archivePath: archive)
+        options.formatName = "7z"
+        options.pathMode = pathMode
+        options.excludeMacMetadata = true
+        _ = try onWorker { try SZUpdater.update(with: options, pathSpecs: specs, progress: nil) }
+        return try storedPaths(archive)
+    }
+
+    /// The paths in `stored` that lie below a component `name`, relative to it.
+    private func below(_ name: String, in stored: [String]) -> [String] {
+        stored.compactMap { path in
+            let parts = path.split(separator: "/").map(String.init)
+            guard let i = parts.lastIndex(of: name), i < parts.count - 1 else { return nil }
+            return parts[(i + 1)...].joined(separator: "/")
+        }.sorted()
+    }
+
+    /// The rule holds in every path mode (where a pick lands in the censor depends on it): the
+    /// Mac files inside the picked Foo are left out at any depth, the rest is stored.
+    func testEveryPathModeLeavesOutTheMacFilesInsideAPick() throws {
+        let src = try sourceWithMacFiles()
+        try fm.createDirectory(atPath: src + "/Foo/sub", withIntermediateDirectories: true)
+        try "b".write(toFile: src + "/Foo/sub/b.txt", atomically: true, encoding: .utf8)
+        try "ds".write(toFile: src + "/Foo/sub/.DS_Store", atomically: true, encoding: .utf8)
+        for mode in [SZCompressPathMode.relative, .full, .absolute] {
+            let stored = try compress([SZPathSpec.literal(src + "/Foo")], pathMode: mode)
+            XCTAssertEqual(below("Foo", in: stored), ["a.txt", "sub", "sub/b.txt"], "path mode \(mode.rawValue): \(stored)")
+        }
+    }
+
+    /// A relative pick of more than one part (`7zG a arc.7z docs/Foo`), relative to the current
+    /// directory.
+    func testARelativePickOfTwoParts() throws {
+        let src = try sourceWithMacFiles()
+        let saved = fm.currentDirectoryPath
+        defer { fm.changeCurrentDirectoryPath(saved) }
+        XCTAssertTrue(fm.changeCurrentDirectoryPath((src as NSString).deletingLastPathComponent))
+        let docs = (src as NSString).lastPathComponent
+        let stored = try compress([SZPathSpec.literal(docs + "/Foo"), SZPathSpec.literal("./" + docs + "/Foo/")])
+        // Stored as `<docs>/Foo` and, through the `./` prefix, as `Foo`: both without Mac files.
+        XCTAssertEqual(below("Foo", in: stored), ["a.txt", "a.txt"], "\(stored)")
+    }
+
+    /// A wildcard item does not take a pick away: `7zG a arc.7z *.txt ._notes` stores the picked
+    /// `._notes`, and what the wildcard finds loses its Mac files.
+    func testAWildcardDoesNotTakeAPickAway() throws {
+        let src = try sourceWithMacFiles()
+        try "n".write(toFile: src + "/._notes", atomically: true, encoding: .utf8)
+        try "t".write(toFile: src + "/t.txt", atomically: true, encoding: .utf8)
+        let wildcard = SZPathSpec.spec(path: src + "/*.txt", include: true, recursedType: .recursed,
+                                       wildcardMatching: true, markMode: .fileOrDir)
+        let stored = try compress([wildcard, SZPathSpec.literal(src + "/._notes")])
+        XCTAssertTrue(stored.contains("._notes"), "\(stored)")
+        XCTAssertTrue(stored.contains("t.txt"))
+        XCTAssertTrue(stored.contains("Foo/a.txt"))
+        XCTAssertFalse(stored.contains("Foo/._a.txt"), "found by the wildcard, not picked")
+    }
+
+    /// Picks with the same name are told apart by their path: a `Foo` picked inside `__MACOSX`
+    /// keeps everything while another `Foo` loses its Mac files.
+    func testPicksWithTheSameNameStayApart() throws {
+        let a = try sourceWithMacFiles()
+        let b = try sourceWithMacFiles()
+        let stored = try compress([SZPathSpec.literal(a + "/Foo/__MACOSX/Foo"), SZPathSpec.literal(b + "/Foo")],
+                                  pathMode: .absolute)
+        let inMacFolder = stored.filter { $0.contains("__MACOSX/Foo/") }
+        XCTAssertEqual(inMacFolder.map { ($0 as NSString).lastPathComponent }, ["._a.txt"], "\(stored)")
+        let bFoo = (b as NSString).lastPathComponent + "/Foo"
+        XCTAssertEqual(below("Foo", in: stored.filter { $0.contains(bFoo + "/") && !$0.contains("__MACOSX") }),
+                       ["a.txt"], "\(stored)")
+        XCTAssertFalse(stored.contains { $0.contains(bFoo + "/") && $0.contains("__MACOSX") || $0.hasSuffix(bFoo + "/._a.txt") })
+    }
+
     /// Items the user picked themselves (a lone `._a.txt` or `__MACOSX` dropped or added) are
-    /// always added, whole, with the excludes as censor entries and through CopyFrom; only what
-    /// is inside a picked item that is not a Mac item itself is left out.
+    /// always added, whole, by the updater and through CopyFrom; only what is inside a picked
+    /// item that is not a Mac item itself is left out.
     func testPickedMacItemsAreAlwaysAdded() throws {
         let src = try sourceWithMacFiles()
         let foo = src + "/Foo"
-        let censored = try archiveWithSubfolder()
         let bar = try sourceWithMacFiles() + "/Foo"
-        _ = try onWorker {
-            try SZUpdater.addPathSpecs([SZPathSpec.literal(foo + "/._a.txt"), SZPathSpec.literal(foo + "/.DS_Store"),
-                                        SZPathSpec.literal(foo + "/__MACOSX"), SZPathSpec.literal(bar)]
-                                       + self.excludes(inside: ["Foo"]),
-                                       toArchiveAt: censored, options: nil, progress: nil)
-        }
-        var out = try contents(of: censored)
-        XCTAssertTrue(fm.fileExists(atPath: out + "/._a.txt"))
-        XCTAssertTrue(fm.fileExists(atPath: out + "/.DS_Store"))
-        XCTAssertTrue(fm.fileExists(atPath: out + "/__MACOSX/Foo/._a.txt"), "a picked Mac folder is added whole")
-        XCTAssertTrue(fm.fileExists(atPath: out + "/Foo/a.txt"))
-        XCTAssertEqual(macFilesThere(out), [], "inside the picked Foo next to them")
+        let stored = try compress([SZPathSpec.literal(foo + "/._a.txt"), SZPathSpec.literal(foo + "/.DS_Store"),
+                                   SZPathSpec.literal(foo + "/__MACOSX"), SZPathSpec.literal(bar)])
+        XCTAssertTrue(stored.contains("._a.txt"))
+        XCTAssertTrue(stored.contains(".DS_Store"))
+        XCTAssertTrue(stored.contains("__MACOSX/Foo/._a.txt"), "a picked Mac folder is added whole")
+        XCTAssertTrue(stored.contains("Foo/a.txt"))
+        XCTAssertEqual(below("Foo", in: stored.filter { $0.hasPrefix("Foo") }), ["a.txt"], "inside the picked Foo")
 
         // CopyFrom: a lone `._a.txt` or `__MACOSX` (whole), and a folder picked inside `__MACOSX`.
         for (alone, from, expected) in [("._a.txt", foo, "._a.txt"), ("__MACOSX", foo, "__MACOSX/Foo/._a.txt"),
@@ -256,7 +335,7 @@ final class MacMetadataExtractTests: XCTestCase {
                 try sub.copyItems(named: [alone], fromFolderPath: from, moveMode: false,
                                   excludeMacMetadata: true, progress: nil)
             }
-            out = try contents(of: archive)
+            let out = try contents(of: archive)
             XCTAssertTrue(fm.fileExists(atPath: out + "/Sub/" + expected), expected)
         }
     }

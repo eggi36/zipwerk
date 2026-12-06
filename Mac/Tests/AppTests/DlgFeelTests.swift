@@ -226,7 +226,7 @@ final class DlgFeelTests: AppHostTestCase {
             let options = SZUpdateOptions(archivePath: path)
             options.formatName = "7z"
             CompressMacMetadata.apply(to: options, exclude: exclude)
-            let specs = CompressMacMetadata.pathSpecs(items: [SZPathSpec.literal(src)], exclude: exclude)
+            let specs = [SZPathSpec.literal(src)]
             _ = try SZUpdater.update(with: options, pathSpecs: specs, progress: nil)
             var names: [String] = []
             let folder = try SZFolder.folder(forPath: path, passwordDelegate: nil)
@@ -263,16 +263,12 @@ final class DlgFeelTests: AppHostTestCase {
         Settings.compressExcludeMacResourceForks = false
         XCTAssertFalse(Settings.compressExcludeMacResourceForks)
         XCTAssertEqual(CompressMacMetadata.excludedNames, ["._*", ".DS_Store", "__MACOSX"])
-        // Only inside the picked items, and not inside a picked Mac item or one inside `__MACOSX`.
-        let specs = CompressMacMetadata.excludeSpecs(for: [
-            SZPathSpec.literal("/a/Foo"), SZPathSpec.literal("/b/Foo/"), SZPathSpec.literal("/a/__MACOSX"),
-            SZPathSpec.literal("/a/__MACOSX/Bar"), SZPathSpec.literal("/a/._x")])
-        XCTAssertTrue(specs.allSatisfy { !$0.include && $0.recursedType == .recursed && $0.wildcardMatching })
-        XCTAssertEqual(specs.map(\.path), ["Foo/._*", "Foo/.DS_Store", "Foo/__MACOSX"])
-        // A wildcard item picks nothing by name: the plain excludes, once.
-        let wild = SZPathSpec.spec(path: "src/*.c", include: true, recursedType: .recursed,
-                                   wildcardMatching: true, markMode: .fileOrDir)
-        XCTAssertEqual(CompressMacMetadata.excludeSpecs(for: [wild, wild]).map(\.path), CompressMacMetadata.excludedNames)
+        let options = SZUpdateOptions(archivePath: "/tmp/x.7z")
+        CompressMacMetadata.apply(to: options, exclude: true)
+        XCTAssertTrue(options.excludeMacMetadata)
+        XCTAssertEqual(options.storeAltStreams, false)
+        CompressMacMetadata.apply(to: options, exclude: false)
+        XCTAssertFalse(options.excludeMacMetadata)
     }
 
     // MARK: - the sweep
