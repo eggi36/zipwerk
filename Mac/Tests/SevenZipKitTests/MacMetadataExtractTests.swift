@@ -474,6 +474,33 @@ final class MacMetadataExtractTests: XCTestCase {
         XCTAssertTrue(fm.fileExists(atPath: src + "/A/.DS_Store"), "archived, changed, kept")
     }
 
+    /// The same file picked under another spelling -- another case on a case-insensitive volume,
+    /// or through a symlinked ancestor -- is the same file: archived, so not left out, and kept
+    /// when it changes during the move.
+    func testAMoveKeepsADSStorePickedUnderAnotherSpelling() throws {
+        let src = try tempDir("move5")
+        let caseInsensitive = (try? URL(fileURLWithPath: src)
+            .resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey])
+            .volumeSupportsCaseSensitiveNames) == false
+        var spellings = ["Link/.DS_Store"]
+        if caseInsensitive { spellings.append("A/.ds_store") }
+        for spelling in spellings {
+            try? fm.removeItem(atPath: src + "/A")
+            try? fm.removeItem(atPath: src + "/Link")
+            try fm.createDirectory(atPath: src + "/A", withIntermediateDirectories: true)
+            try "a".write(toFile: src + "/A/a.txt", atomically: true, encoding: .utf8)
+            try "ds".write(toFile: src + "/A/.DS_Store", atomically: true, encoding: .utf8)
+            try fm.createSymbolicLink(atPath: src + "/Link", withDestinationPath: src + "/A")
+            let changer = ChangeFileWhenArchiving(path: src + "/A/.DS_Store")
+            let archive = try tempDir("moved5") + "/moved.7z"
+            _ = try move([SZPathSpec.literal(src + "/A"), SZPathSpec.literal(src + "/" + spelling)],
+                         to: archive, progress: changer)
+            XCTAssertTrue(changer.changed, spelling)
+            XCTAssertFalse(fm.fileExists(atPath: src + "/A/a.txt"), "moved (\(spelling))")
+            XCTAssertTrue(fm.fileExists(atPath: src + "/A/.DS_Store"), "archived, changed, kept (\(spelling))")
+        }
+    }
+
     /// A move (delete after compressing) of `specs` into a new 7z archive, Mac files left out.
     private func move(_ specs: [SZPathSpec], to archive: String? = nil,
                       progress: SZProgressDelegate? = nil) throws -> SZUpdateResult {

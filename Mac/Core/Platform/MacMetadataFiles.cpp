@@ -26,7 +26,8 @@
 #include <unistd.h>
 
 #include <string>
-#include <unordered_set>
+#include <set>
+#include <utility>
 
 #include "../../../CPP/7zip/UI/Common/DirItem.h"
 
@@ -176,8 +177,10 @@ struct CRoot
 struct CMacMetadataCompressState
 {
   CObjectVector<CRoot> Roots;
-  // The `.DS_Store` files the filter left out, by physical path (MacMetadata_RemoveLoneDSStore).
-  std::unordered_set<std::string> LeftOutDSStores;
+  // The `.DS_Store` files the filter left out, by identity (st_dev, st_ino from the scan), so
+  // that no other spelling of the same file -- another case on a case-insensitive volume, a
+  // symlinked ancestor, `A/./.DS_Store` -- escapes (MacMetadata_RemoveLoneDSStore).
+  std::set<std::pair<UInt64, UInt64> > LeftOutDSStores;
 };
 
 static thread_local CMacMetadataCompressState *t_Compress = NULL;
@@ -391,17 +394,20 @@ static void Apple_Update_FilterDirItems(CDirItems &dirItems)
       continue;
     const CDirItem &item = dirItems.Items[i];
     if (!item.IsDir() && item.Name == L".DS_Store")
-      t_Compress->LeftOutDSStores.insert(std::string(dirItems.GetPhyPath(i).Ptr()));
+      t_Compress->LeftOutDSStores.insert(std::make_pair((UInt64)item.dev, (UInt64)item.ino));
     RemoveItem(dirItems, i);
   }
-  // One file can be in the list twice (the folder `A` and the pick `A/.DS_Store`). Matched by
-  // physical path both copies are the pick, but whatever is archived in any copy is the engine's
-  // to keep or delete, so it never counts as "left out".
+  // One file can be in the list more than once, under any spelling (the folder `A` and the pick
+  // `A/.ds_store`, or `Link/.DS_Store` through a symlinked folder). Whatever is archived in any
+  // copy is the engine's to keep or delete, so it never counts as "left out".
   if (t_Compress->LeftOutDSStores.empty())
     return;
   FOR_VECTOR (i, dirItems.Items)
-    if (!dirItems.Items[i].IsDir())
-      t_Compress->LeftOutDSStores.erase(std::string(dirItems.GetPhyPath(i).Ptr()));
+  {
+    const CDirItem &item = dirItems.Items[i];
+    if (!item.IsDir())
+      t_Compress->LeftOutDSStores.erase(std::make_pair((UInt64)item.dev, (UInt64)item.ino));
+  }
 }
 
 // The only entry of `dir` (lstat: not followed) when it is a regular `.DS_Store`; "" otherwise.
@@ -469,7 +475,9 @@ bool MacMetadata_RemoveLoneDSStore(const FString &dirPath, FString &removedPath)
   if (dir.empty() || lstat(dir.c_str(), &st) != 0 || !S_ISDIR(st.st_mode))
     return false;     // gone, or a symlink: its target is not this move's to clean
   const std::string lone = LoneDSStore(dir);
-  if (lone.empty() || t_Compress->LeftOutDSStores.count(lone) == 0)
+  struct stat fileSt;
+  if (lone.empty() || lstat(lone.c_str(), &fileSt) != 0
+      || t_Compress->LeftOutDSStores.count(std::make_pair((UInt64)fileSt.st_dev, (UInt64)fileSt.st_ino)) == 0)
     return false;     // not left out by this archive: archived (and kept by the engine), or new
   if (!CanRemoveDir(dir, st))
     return false;     // the folder would stay anyway: leave its view settings alone
