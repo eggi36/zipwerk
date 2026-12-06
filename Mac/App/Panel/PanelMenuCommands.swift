@@ -108,7 +108,9 @@ extension PanelViewController: NSUserInterfaceValidations {
     /// CFileMenu::Load evaluates isFsFolder / isHashFolder / readOnly / numItems / allAreFiles /
     /// isOneFsFile when the menu opens; the same rules drive the toolbar buttons.
     func isActionEnabled(_ action: Selector?) -> Bool {
-        guard let action, let snap = snapshot else { return false }
+        // A window whose operation is running takes no commands (the progress dialog disables
+        // its window in 7zFM, 01b §4.17); the menu reaches it while it is the main window.
+        guard let action, let snap = snapshot, !OperationRunner.isBlocked(view.window) else { return false }
         let operated = operatedRowIndices().map { rows[$0] }
         let readOnly = snap.chainIsReadOnly || !snap.supportsOperations
         let hash = snap.isHashFolder

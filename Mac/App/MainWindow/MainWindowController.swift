@@ -235,6 +235,15 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSSplitV
         Settings.toolbarsMask = toolbarsMask
     }
 
+    /// The window of a running operation does not close (7zFM's window is disabled behind its
+    /// progress dialog); its progress window comes forward instead.
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard OperationRunner.isBlocked(sender) else { return true }
+        NSSound.beep()
+        OperationRunner.bringProgressForward(of: sender)
+        return false
+    }
+
     /// After every event: the toolbar's view switcher shows the focused panel's mode (MacToolbar.swift).
     func windowWillClose(_ notification: Notification) {
         guard !isClosed else { return }
@@ -609,7 +618,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSSplitV
     }
 
     func validateUserInterfaceItem(_ item: NSValidatedUserInterfaceItem) -> Bool {
-        windowActionIsEnabled(item.action)
+        !OperationRunner.isBlocked(window) && windowActionIsEnabled(item.action)
     }
 
     /// Copy To / Move To follow CFileMenu::Load (MyLoadMenu.cpp:635-672, 01 §2.1): Copy is
@@ -655,6 +664,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSSplitV
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        // A running operation blocks its window (OperationRunner): no command reaches it.
+        if OperationRunner.isBlocked(window) { return false }
         switch item.action {
         case #selector(fileCopyTo(_:)), #selector(fileMoveTo(_:)):
             return windowActionIsEnabled(item.action)

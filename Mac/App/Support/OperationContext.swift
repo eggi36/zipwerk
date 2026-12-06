@@ -60,18 +60,41 @@ enum ActiveContext {
         self.provider = provider
     }
 
+    /// The providers `OperationRunner.run` put in front while its caller finishes: the window an
+    /// operation was started in, which need not be the active one any more (only that window is
+    /// blocked while the operation runs). Newest last.
+    private static var pinned: [Weak] = []
+    private struct Weak { weak var provider: OperationContextProviding? }
+
+    private static var effective: OperationContextProviding? {
+        pinned.last?.provider ?? provider
+    }
+
+    /// Makes `provider` the one commands read until `unpin`. Main thread only.
+    static func pin(_ provider: OperationContextProviding?) {
+        pinned.append(Weak(provider: provider))
+    }
+
+    /// Undoes the newest `pin` of `provider`.
+    static func unpin(_ provider: OperationContextProviding?) {
+        if let index = pinned.lastIndex(where: { $0.provider === provider }) {
+            pinned.remove(at: index)
+        }
+        pinned.removeAll { $0.provider == nil }
+    }
+
     /// Context of the active panel, or nil when nothing is active.
     static func current() -> OperationContext? {
-        provider?.currentOperationContext()
+        effective?.currentOperationContext()
     }
 
     /// Refresh the active panel after an operation.
     static func refresh() {
-        provider?.refreshAfterOperation()
+        effective?.refreshAfterOperation()
     }
 
     /// Refresh both panels after an operation.
     static func refreshAll() {
-        provider?.refreshAllPanels()
+        effective?.refreshAllPanels()
     }
 }

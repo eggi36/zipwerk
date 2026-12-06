@@ -192,6 +192,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return controller
     }
 
+    /// Quit waits for the operations a file-manager window runs, as 7zFM's window does not close
+    /// behind its progress dialog: the progress window comes forward instead.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard OperationRunner.blocksAnyWindow else { return .terminateNow }
+        NSSound.beep()
+        if let window = NSApp.windows.last(where: { OperationRunner.isBlocked($0) }) {
+            OperationRunner.bringProgressForward(of: window)
+        }
+        return .terminateCancel
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         true   // 7zFM: closing the window exits the process (WM_CLOSE -> PostQuitMessage)
     }

@@ -68,6 +68,8 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     private let finishedSemaphore = DispatchSemaphore(value: 0)
     private var finishHandled = false
     private var isModal = false
+    /// The window-modal loop and the file-manager window it blocks, while one runs.
+    private var windowModal: (session: WindowModalSession, owner: NSWindow)?
 
     /// Password the user typed, kept so the caller can remember it (CFolderLink::Password).
     private(set) var password: String?
@@ -96,7 +98,13 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
                        completion: ((Result<T, Error>) -> Void)? = nil) -> Result<T, Error> {
         precondition(Thread.isMainThread, "OperationRunner.run must be called on the main thread")
         let runner = OperationRunner(options: options)
+        // The window the operation was started in: another window can have become the active one
+        // while it ran (only its own window is blocked), and the caller's follow-up
+        // (`ActiveContext.refresh()` and the like) is about the window that started it.
+        let origin = ActiveContext.provider
         let result = runner.execute(work: work)
+        ActiveContext.pin(origin)
+        DispatchQueue.main.async { ActiveContext.unpin(origin) }
         completion?(result)
         return result
     }
@@ -169,7 +177,18 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
         }
         if !finishHandled || sync.messageCount != 0 {
             isModal = true
-            DialogKit.runModal(for: progressDialog.window)
+            if let owner = Self.blockableOwner(of: progressDialog) {
+                // 7zFM: the progress dialog disables only its own window (01b §4.17); the other
+                // file-manager windows stay usable.
+                let session = WindowModalSession()
+                windowModal = (session, owner)
+                Self.blockedWindows.append(owner)
+                DialogKit.runModal(for: progressDialog.window, session: session,
+                                   isBlocked: Self.isBlocked, onBlockedClick: Self.bringProgressForward)
+                endWindowModal()
+            } else {
+                DialogKit.runModal(for: progressDialog.window)
+            }
             isModal = false
         }
 
@@ -273,8 +292,61 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
         guard let dialog else { return }
         dialog.operationDidFinish(hasMessages: hasMessages)
         if !hasMessages && isModal {
-            NSApp.stopModal()               // the dialog closes itself
+            stopModal()                     // the dialog closes itself
         }
+    }
+
+    /// Ends the progress dialog's modal session: the window-modal loop, or `NSApp.runModal`.
+    private func stopModal() {
+        if windowModal != nil {
+            endWindowModal()
+        } else {
+            NSApp.stopModal()
+        }
+    }
+
+    /// Stops the window-modal loop and gives the window back right away: an operation started in
+    /// another window while this one ran nests inside this loop, and this window must not stay
+    /// blocked (with a finished progress window on screen) until that one ends.
+    private func endWindowModal() {
+        guard let (session, owner) = windowModal else { return }
+        windowModal = nil
+        session.stop()
+        if let index = Self.blockedWindows.firstIndex(where: { $0 === owner }) {
+            Self.blockedWindows.remove(at: index)
+        }
+        dialog?.window.orderOut(nil)
+        dialog?.restoreMainWindowTitle()
+    }
+
+    // MARK: blocking one window (window-modal progress)
+
+    /// The file-manager windows a running operation blocks.
+    private static var blockedWindows: [NSWindow] = []
+
+    /// True while an operation started in `window` runs: its menus and toolbar are disabled and
+    /// it does not close.
+    static func isBlocked(_ window: NSWindow?) -> Bool {
+        guard let window else { return false }
+        return blockedWindows.contains { $0 === window }
+    }
+
+    /// True while any window is blocked by an operation (the app does not quit then).
+    static var blocksAnyWindow: Bool { !blockedWindows.isEmpty }
+
+    /// Brings forward the progress window of the operation that blocks `window`.
+    static func bringProgressForward(of window: NSWindow) {
+        guard let runner = liveRunners.last(where: { $0.windowModal?.owner === window }) else { return }
+        runner.dialog?.window.makeKeyAndOrderFront(nil)
+    }
+
+    /// The window the progress dialog blocks instead of the whole app: the file-manager window
+    /// it belongs to. nil -- `NSApp.runModal` as before -- in 7zG mode, without such a window,
+    /// and inside another modal session, whose own blocking a custom loop would undo.
+    private static func blockableOwner(of dialog: ProgressDialog) -> NSWindow? {
+        guard !GMode.isActive, NSApp.modalWindow == nil, let owner = dialog.mainWindow,
+              owner.windowController is MainWindowController else { return nil }
+        return owner
     }
 
     // MARK: cancelling from outside the dialog (test support, ai/api/resetcmd.md)
@@ -299,7 +371,7 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
         cancelWasPressed = true
         sync.setPaused(false)               // a worker parked in checkBreak has to be let go first
         sync.setStopped(true)               // -> E_ABORT, exactly as progressDialogDidConfirmCancel
-        if isModal { NSApp.stopModal() }
+        if isModal { stopModal() }
         dialog?.restoreMainWindowTitle()
         dialog?.window.orderOut(nil)
     }
@@ -333,7 +405,7 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     }
 
     func progressDialogDidRequestClose(_ dialog: ProgressDialog) {
-        if isModal { NSApp.stopModal() }
+        if isModal { stopModal() }
     }
 
     // MARK: SZProgressDelegate (worker thread)
