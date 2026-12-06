@@ -128,9 +128,12 @@ final class DateColsTests: AppHostTestCase {
             field.stringValue = text
         }
         panel.view.layoutSubtreeIfNeeded()
+        // The parts are computed but not shown: the status bar is one sentence
+        // (PanelStatusSentence.swift), so no value can be cut by a part's width.
         for field in panel.statusSections {
-            XCTAssertTrue(Self.isDrawnWhole(field), "status part '\(field.stringValue)' is cut (\(field.frame.width) pt)")
+            XCTAssertTrue(field.isHidden, "status part '\(field.stringValue)' is shown")
         }
+        XCTAssertFalse(panel.statusSentence.isHidden)
     }
 
     // MARK: - 3. View > Time
