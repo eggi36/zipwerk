@@ -166,6 +166,10 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     let statusSentence = NSTextField(labelWithString: "")
     /// Free space of the listed folder's volume (`refreshAvailableSpace`).
     var availableSpace: UInt64?
+    /// The folder whose free space is being read right now (one read at a time, so a hung network
+    /// volume does not pile up blocked reads) and when the last read finished.
+    var spaceReadInFlight: String?
+    var spaceReadAt: Date?
 
     init(index: Int) {
         panelIndex = index
@@ -715,8 +719,14 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         updateAddressBar(snap)
         if previousPath != snap.fullPath { noteFolderVisited(snap.fullPath, previous: previousPath) }
         // A new folder, or a panel that has none yet (a window restored on the folder it shows).
-        if previousPath != snap.fullPath { availableSpace = nil }
-        if availableSpace == nil { refreshAvailableSpace() }
+        // Another folder: read its volume's space. The same folder reloaded (files were added,
+        // the Trash emptied): read it again, at most every two seconds, keeping the old value on
+        // screen until the new one is there -- as Finder's status bar follows the disk.
+        if previousPath != snap.fullPath {
+            availableSpace = nil
+            spaceReadAt = nil
+        }
+        if spaceReadAt.map({ Date().timeIntervalSince($0) > 2 }) ?? true { refreshAvailableSpace() }
         updateSortIndicator()
         refreshStatusBar()
         delegate?.panelDidChangeFolder(self)

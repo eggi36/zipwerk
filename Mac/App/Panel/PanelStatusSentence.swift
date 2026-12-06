@@ -102,7 +102,7 @@ struct PanelStatusFacts {
 extension PanelViewController {
 
     /// The free space of the volume a file-system folder is on, read off the main thread when the
-    /// folder changes; nil inside an archive and for the virtual roots.
+    /// folder changes or reloads (one read at a time); nil inside an archive and the virtual roots.
     func refreshAvailableSpace() {
         guard let snap = snapshot, snap.isFileSystem, !snap.isVolumesFolder,
               snap.fullPath.hasPrefix("/") else {
@@ -110,11 +110,16 @@ extension PanelViewController {
             return
         }
         let path = snap.fullPath
+        guard spaceReadInFlight != path else { return }
+        spaceReadInFlight = path
         DispatchQueue.global(qos: .utility).async { [weak self] in
             let values = try? URL(fileURLWithPath: path).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
             let free = values?.volumeAvailableCapacityForImportantUsage.map { UInt64(max(0, $0)) }
             DispatchQueue.main.async {
-                guard let self, self.snapshot?.fullPath == path else { return }
+                guard let self else { return }
+                if self.spaceReadInFlight == path { self.spaceReadInFlight = nil }
+                guard self.snapshot?.fullPath == path else { return }
+                self.spaceReadAt = Date()          // also when the volume did not answer: no retry storm
                 self.availableSpace = free
                 self.refreshStatusBar()
             }

@@ -454,6 +454,7 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
         moreView?.isHidden = moreDisclosure.state != .on
         Settings.setBool(moreDisclosure.state == .on, Self.moreOptionsKey)
         fitWindow()
+        DialogKit.refreshKeyViewLoop(window)
     }
 
     /// The window takes the content's size, its top edge staying where it is.
@@ -717,6 +718,7 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
         password2Label.isHidden = show                    // ShowItem_Bool(IDT_PASSWORD_REENTER)
         password2Field.isHidden = show
         reenterRow?.isHidden = show
+        DialogKit.refreshKeyViewLoop(window)
     }
 
     private var currentPassword: String {

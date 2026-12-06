@@ -117,6 +117,7 @@ final class PasswordDialog: NSObject, NSTextFieldDelegate {
             passwordField.stringValue = plainField.stringValue
             verifyField.stringValue = plainVerifyField.stringValue
         }
+        DialogKit.refreshKeyViewLoop(window)
         window.makeFirstResponder(show ? plainField : passwordField)
     }
 

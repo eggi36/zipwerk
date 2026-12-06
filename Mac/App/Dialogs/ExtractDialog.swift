@@ -331,6 +331,7 @@ final class ExtractDialog: NSObject, NSTextFieldDelegate {
     /// OnButtonClicked IDX_EXTRACT_NAME_ENABLE (:263-264): show / hide the name edit.
     @objc private func toggleSubfolder() {
         nameField.isHidden = nameEnableBox.state != .on
+        DialogKit.refreshKeyViewLoop(window)
     }
 
     /// UpdatePasswordControl (:246-253): SetPasswordChar(show ? 0 : '*'). On macOS the secure
@@ -346,6 +347,7 @@ final class ExtractDialog: NSObject, NSTextFieldDelegate {
         } else {
             passwordField.stringValue = plainPasswordField.stringValue
         }
+        DialogKit.refreshKeyViewLoop(window)
     }
 
     private var enteredPassword: String {

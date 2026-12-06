@@ -44,7 +44,8 @@ private final class ComboDialogController: NSObject {
         // bar, and this one dialog serves Rename, Create Folder, Create File, Comment and Select),
         // the label left of the combo, Cancel and the confirming button.
         let heading = MacForm.section(title)
-        heading.lineBreakMode = .byTruncatingMiddle
+        MacForm.shrinkable(heading, width: 420)       // a Comment title names the file
+        heading.toolTip = title
         MacForm.width(combo, 300, minimum: true)
         let text = label.replacingOccurrences(of: "&", with: "")
         let grid = MacForm.grid([[MacForm.label(text.hasSuffix(":") ? text : text + ":"), combo]])  // IDT_COMBO 100 / IDC_COMBO 101
@@ -54,6 +55,7 @@ private final class ComboDialogController: NSObject {
             MacForm.confirmButton(confirm ?? Lang.text(401, "OK"), target: self, action: #selector(okClicked)), // IDOK
         ])
         let body = MacForm.body([heading, grid], buttons: buttons)
+        MacForm.stretch(grid, in: body)
         body.setCustomSpacing(12, after: heading)
         DialogKit.install(body, in: window, parent: parent, minimumWidth: 440)
         window.initialFirstResponder = combo

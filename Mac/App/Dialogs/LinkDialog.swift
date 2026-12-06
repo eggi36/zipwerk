@@ -68,6 +68,7 @@ final class LinkDialog: NSObject {
             fromCombo.stringValue = filePath
             toCombo.stringValue = linkTarget ?? filePath
             currentTarget.stringValue = linkTarget ?? ""
+            currentTarget.toolTip = linkTarget
         } else {
             fromCombo.stringValue = anotherPath
             toCombo.stringValue = filePath
@@ -122,10 +123,12 @@ final class LinkDialog: NSObject {
             MacForm.confirmButton(Lang.text(7701, "Link"), target: self, action: #selector(linkClicked)),            // IDB_LINK_LINK 7701
         ])
         let body = MacForm.body([grid], buttons: buttons)
+        MacForm.stretch(grid, in: body, fixedRows: [2, 3])
         DialogKit.install(body, in: window, parent: parent, minimumWidth: 600)
-        // The radio group is one Tab stop (the arrow keys move inside it): Tab leaves the first
-        // radio for what follows the last.
-        hardRadio.nextKeyView = symDirRadio.nextKeyView
+        // The radio group is one Tab stop (the arrow keys move inside it): from whichever radio
+        // has the focus, Tab goes to what follows the group.
+        let afterRadios = symDirRadio.nextKeyView
+        for radio in [hardRadio, symFileRadio, symDirRadio] { radio.nextKeyView = afterRadios }
         window.initialFirstResponder = fromCombo
     }
 

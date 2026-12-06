@@ -26,7 +26,14 @@ final class NativeDialogsTests: AppHostTestCase {
             XCTAssertFalse(buttons.contains { $0.title == "..." }, "page \(index) has a \"...\" button")
             XCTAssertFalse(views.contains { $0 is WinGroupBox && !$0.isHidden }, "page \(index) has a group box")
             // Every visible control lies inside the window.
-            for view in views where !view.isHiddenOrHasHiddenAncestor && view is NSControl
+            // The page's content needs no more height than the page has (the 7-Zip page was
+            // squeezed until its rows overlapped).
+            if let tab = views.compactMap({ $0 as? NSTabView }).first, let page = tab.selectedTabViewItem?.view,
+               let form = page.subviews.first {
+                XCTAssertLessThanOrEqual(form.fittingSize.height + 12, page.bounds.height + 0.5,
+                                         "page \(index): its content is taller than the page")
+            }
+            for view in views where !view.isHiddenOrHasHiddenAncestor && (view is NSControl || view is NSScrollView)
                 && view.enclosingScrollView == nil {
                 let frame = view.convert(view.bounds, to: nil)
                 XCTAssertTrue(content.bounds.insetBy(dx: -1, dy: -1).contains(frame),

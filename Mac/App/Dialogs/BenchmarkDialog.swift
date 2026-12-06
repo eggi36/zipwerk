@@ -321,6 +321,11 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
             view.widthAnchor.constraint(lessThanOrEqualTo: body.widthAnchor).isActive = true
         }
         MacForm.fullWidth(logLabel, in: body)
+        // The log gains a line per pass: it is clipped at a fixed height, as Windows' OnSize
+        // clips IDT_BENCH_LOG to the client area (BenchmarkDialog.cpp:650-659), instead of
+        // growing the window past the screen.
+        logLabel.heightAnchor.constraint(lessThanOrEqualToConstant: 150).isActive = true
+        logLabel.setContentCompressionResistancePriority(.init(100), for: .vertical)
         MacForm.fullWidth(errorMessage, in: body)
         MacForm.fullWidth(machine, in: body)
         return body

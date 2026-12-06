@@ -41,8 +41,10 @@ enum MacForm {
         return field
     }
 
-    /// A one-line label for a name or path that may be long: it never widens the window, and it
-    /// is shortened in the middle when it does not fit (at most `width`).
+    /// A one-line label for a name or path that may be long, shortened in the middle when it does
+    /// not fit. With `width` it is never wider than that. Without it, only text set after the
+    /// window was sized cannot widen it: text present at install still sets the width (fitting
+    /// sizes compress at priority 50), so pass `width` for anything set up front.
     @discardableResult
     static func shrinkable(_ field: NSTextField, width: CGFloat? = nil) -> NSTextField {
         field.maximumNumberOfLines = 1
@@ -144,6 +146,21 @@ enum MacForm {
         stack.setCustomSpacing(20, after: parts.last ?? buttons)
         buttons.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         return stack
+    }
+
+    /// A resizable dialog: `grid` takes the body's width and its control column fills it, so a
+    /// wider window gives the path combos the room (Windows' OnSize stretches them). Cells in
+    /// `fixedRows` keep their own width.
+    static func stretch(_ grid: NSGridView, in body: NSStackView, fixedRows: [Int] = []) {
+        fullWidth(grid, in: body)
+        grid.column(at: grid.numberOfColumns - 1).xPlacement = .fill
+        for row in fixedRows { grid.cell(atColumnIndex: grid.numberOfColumns - 1, rowIndex: row).xPlacement = .leading }
+        let last = grid.numberOfColumns - 1
+        for row in 0..<grid.numberOfRows {
+            let view = grid.cell(atColumnIndex: last, rowIndex: row).contentView
+            let inRow = (view as? NSStackView)?.arrangedSubviews ?? [view].compactMap { $0 }
+            for case let combo as NSComboBox in inRow { combo.setContentHuggingPriority(.init(1), for: .horizontal) }
+        }
     }
 
     /// Lets `view` take the full width of the body it is in.
