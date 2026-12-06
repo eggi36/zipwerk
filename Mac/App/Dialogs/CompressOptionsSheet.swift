@@ -70,6 +70,7 @@ final class CompressOptionsSheet: NSObject {
 
     private var state: State
     private var accepted = false
+    private var didCloseNTFSArea = false
     private var window: NSWindow!
 
     private init(state: State) {
@@ -185,6 +186,29 @@ final class CompressOptionsSheet: NSObject {
         preserveATimeBox.state = (state.preserveATime ?? false) ? .on : .off
 
         setPrec()
+        closeEmptyNTFSArea()
+    }
+
+    /// On Windows the NTFS group is hidden only for a format that stores none of the four, and
+    /// then its place stays empty. On macOS alternate streams and file security are never shown,
+    /// so for 7z -- which stores no links but streams and security on Windows -- the whole upper
+    /// third of the sheet was a blank area. The rows below move up into it and the sheet gets
+    /// shorter by the same amount (macOS addition; the Windows rule stays for the controls
+    /// inside the time group).
+    private func closeEmptyNTFSArea() {
+        guard ntfsGroup.isHidden, !didCloseNTFSArea, let form = window.contentView else { return }
+        let gap = typeInfoLabel.frame.minY - ntfsGroup.frame.minY
+        guard gap > 0 else { return }
+        didCloseNTFSArea = true
+        for view in form.subviews where view.frame.minY >= typeInfoLabel.frame.minY - 1 {
+            view.setFrameOrigin(NSPoint(x: view.frame.minX, y: view.frame.minY - gap))
+        }
+        var size = form.frame.size
+        size.height -= gap
+        window.contentMinSize = size
+        window.contentMaxSize = size
+        window.setContentSize(size)
+        form.setFrameSize(size)
     }
 
     /// `SetPrec` (:3482-3582).
