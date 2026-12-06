@@ -230,6 +230,10 @@ extension AppDelegate: NSMenuItemValidation {
         if menuItem.action == #selector(toggleMacPathBar(_:)) {
             menuItem.title = MacPathBar.isShown ? MacTerm.hidePathBar.title : MacTerm.showPathBar.title
         }
+        // File > Open Recent > Clear Menu: only when something is listed (Finder's own item).
+        if menuItem.action == #selector(fileClearRecent(_:)) {
+            return !RecentArchives.existing.isEmpty
+        }
         return true
     }
 }

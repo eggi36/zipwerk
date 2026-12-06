@@ -2,7 +2,10 @@
 // only the folder history of the address bar, FM.FolderHistory, 01 §3.10).
 //
 // The outermost archive file a panel enters is noted (`PanelViewController.apply`), newest first,
-// at most `limit`, in FM.RecentArchives. The submenu lists those that still exist and opens one the
+// at most `limit`, in FM.RecentArchives, by its canonical path (`realpath`: symlinks such as /tmp ->
+// /private/tmp resolved, the name in the case the volume stores it), so one file is listed once.
+// Archives that no longer exist are dropped whenever one is noted, so they never take one of the
+// `limit` places. The submenu lists those that still exist and opens one the
 // way a Finder double-click does (`CommandExecutor.openInFileManager`: a window of its own). The
 // same files go to macOS's recent documents, so the Dock menu and Apple menu > Recent Items list
 // them too -- not from a test instance, which must not touch the user's lists.
@@ -16,15 +19,31 @@ enum RecentArchives {
 
     static var paths: [String] { Settings.stringArray(key) }
 
-    /// Puts `path` at the top (moving it if it is already listed).
+    /// Puts `path` at the top (moving it if it is already listed) and drops entries that no
+    /// longer exist, so the list holds up to `limit` existing archives.
     static func note(_ path: String) {
         guard path.hasPrefix("/"), !isTemporary(path) else { return }
-        var list = paths.filter { $0 != path }
-        list.insert(path, at: 0)
+        let path = canonicalPath(path)
+        let list = unique([path] + paths.filter { FileManager.default.fileExists(atPath: $0) })
         Settings.setStringArray(Array(list.prefix(limit)), key)
         if !SZSettings.usesOverrideSuite {
             NSDocumentController.shared.noteNewRecentDocumentURL(URL(fileURLWithPath: path))
         }
+    }
+
+    /// `realpath(3)`: symlinks resolved (`/tmp/x.zip` is `/private/tmp/x.zip`) and, on a
+    /// case-insensitive volume, every component in the case stored on disk, so `/A/X.ZIP` and
+    /// `/a/x.zip` are one entry. A path that cannot be resolved is only standardised.
+    static func canonicalPath(_ path: String) -> String {
+        guard let resolved = realpath(path, nil) else { return (path as NSString).standardizingPath }
+        defer { free(resolved) }
+        return String(cString: resolved)
+    }
+
+    /// The paths in order, each canonical file once (earlier versions stored the paths as given).
+    private static func unique(_ list: [String]) -> [String] {
+        var seen = Set<String>()
+        return list.map(canonicalPath).filter { seen.insert($0).inserted }
     }
 
     /// A copy Zipwerk made itself (a nested archive opened outside, a drag-out): not a file the
@@ -42,9 +61,9 @@ enum RecentArchives {
         if !SZSettings.usesOverrideSuite { NSDocumentController.shared.clearRecentDocuments(nil) }
     }
 
-    /// The listed archives that still exist.
+    /// The listed archives that still exist, each once.
     static var existing: [String] {
-        paths.filter { FileManager.default.fileExists(atPath: $0) }
+        Array(unique(paths.filter { FileManager.default.fileExists(atPath: $0) }).prefix(limit))
     }
 
     /// Menu titles: the file name, and the folder after it when two listed files share a name
@@ -77,9 +96,9 @@ final class RecentArchivesMenuDelegate: NSObject, NSMenuDelegate {
             menu.addItem(item)
         }
         if !list.isEmpty { menu.addItem(.separator()) }
-        let clear = NSMenuItem(title: MacTerm.clearMenu.title, action: #selector(AppDelegate.fileClearRecent(_:)), keyEquivalent: "")
-        clear.isEnabled = !list.isEmpty
-        menu.addItem(clear)
+        // Enabled by AppDelegate.validateMenuItem (the menu auto-enables its items).
+        menu.addItem(NSMenuItem(title: MacTerm.clearMenu.title, action: #selector(AppDelegate.fileClearRecent(_:)),
+                                keyEquivalent: ""))
     }
 }
 
