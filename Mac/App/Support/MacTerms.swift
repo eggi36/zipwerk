@@ -12,6 +12,7 @@ enum MacTerm: String {
     case settings, newTab, newFolder, newFile, getInfo, moveToTrash, deleteImmediately, closeWindow
     case go, enclosingFolder, sortBy, customizeToolbar, showToolbar, showPathBar, hidePathBar, help
     case excludeMacFilesCompressing, excludeMacFilesExtracting
+    case archiveNames, automatic, utf8Only
 
     private var table: [String: String] {
         switch self {
@@ -38,6 +39,10 @@ enum MacTerm: String {
         case .excludeMacFilesExtracting:
             return ["en": "Leave out Mac files when extracting (__MACOSX, ._*, .DS_Store)",
                     "de": "Beim Entpacken Mac-Dateien weglassen (__MACOSX, ._*, .DS_Store)"]
+        // Options > Settings, the name encoding of legacy archives (ArchiveNameEncoding.swift).
+        case .archiveNames: return ["en": "File names in old archives:", "de": "Dateinamen in alten Archiven:"]
+        case .automatic: return ["en": "Automatic", "de": "Automatisch"]
+        case .utf8Only: return ["en": "UTF-8 only", "de": "Nur UTF-8"]
         }
     }
 

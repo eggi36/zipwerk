@@ -259,11 +259,26 @@ static void MultiByteToUnicodeString2_Native(UString &dest, const AString &src)
 
 bool g_ForceToUTF8 = true; // false;
 
+#ifdef __APPLE__
+/* Zipwerk: names in archives without a UTF-8 flag (CP_OEMCP, or a code page given with -mcp)
+   are decoded the way Windows does, with an OEM code page (Mac/Core/Platform/MacCodePage.cpp,
+   Mac/docs/upstream-patches.md). The hook is installed by the Mac platform layer; it stays NULL in
+   builds without it (the console 7zz), which keep the UTF-8 behaviour below. CP_ACP is left
+   alone: file system paths use it. */
+bool (*g_Apple_MultiByteToUnicode)(UString &dest, const AString &src, UINT codePage) = NULL;
+#endif
+
 void MultiByteToUnicodeString2(UString &dest, const AString &src, UINT codePage)
 {
   dest.Empty();
   if (src.IsEmpty())
     return;
+
+#ifdef __APPLE__
+  if (codePage != CP_UTF8 && codePage != CP_ACP && g_Apple_MultiByteToUnicode
+      && g_Apple_MultiByteToUnicode(dest, src, codePage))
+    return;
+#endif
 
   if (codePage == CP_UTF8 || g_ForceToUTF8)
   {

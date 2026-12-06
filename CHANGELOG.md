@@ -17,6 +17,11 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
   - *Leave out Mac files when extracting* is on by default. A zip made with Finder then extracts
     without a `__MACOSX` folder. "Eliminate duplication of root folder" also works for such zips
     now, so `Foo.zip` no longer lands in `Foo/Foo/`.
+- Names in old archives are read as on Windows. A zip from a DOS or Windows zipper without the
+  UTF-8 mark now shows "Bücher.txt" instead of "Bcher.txt", and Chinese, Japanese, Korean or
+  Cyrillic names are no longer garbled. Zipwerk uses the code page that goes with the first
+  preferred language; Options ▸ Settings ▸ "File names in old archives" picks another one, for an
+  archive from another country. Names that are valid UTF-8 are not affected.
 
 ### Changed
 
