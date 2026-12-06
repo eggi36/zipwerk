@@ -1444,28 +1444,66 @@ final class WindowModalProgressTests: AppHostTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: session.tempFile.filePath), "the edit stays")
     }
 
-    /// The panel leaves the archive while a save's question is up and the user says No: the No
-    /// ends the session without an update and without an error box (review 7, finding 3).
-    func testNoAfterTheArchiveClosedEndsTheSessionQuietly() throws {
+    /// The panel leaves the archive while a question is up and the user says No. At the editor's
+    /// exit the No ends the session quietly, as in 7zFM (review 7, finding 3); at a save while the
+    /// editor still runs the file is kept and its path shown, since later saves can go nowhere
+    /// (review 8, finding 1).
+    func testNoAfterTheArchiveClosed() throws {
         let b = makeWindow()
         let folder = try scratchFolder()
         let archive = folder + "/test.7z"
         try FileManager.default.copyItem(atPath: TestPaths.fixtures + "/test.7z", toPath: archive)
         let panel = b.focusedPanel
         bind(panel, to: archive)
-        let session = try editedSession(in: panel, archive: archive, window: b.window)
-        let archiveObject = try XCTUnwrap(panel.currentFolderForContext()?.archive)
+        let atExit = try editedSession(in: panel, archive: archive, window: b.window)
+        let atSave = try editedSession(in: panel, archive: archive, window: b.window)
+        // What finishSessions(inside:) does to the session whose question is up (calling it
+        // would also end the other session here, opening its question inside the answerer).
+        var asking = atExit
         let (answerer, seen) = answerBoxes(update: {
-            TempOpenManager.shared.finishSessions(inside: archiveObject)
+            asking.archiveWillClose()
             return false
         })
         defer { answerer.invalidate() }
 
-        session.offerUpdate(finishAfterwards: false)
+        atExit.offerUpdate(finishAfterwards: true)              // the editor quit
         _ = wait(for: "a box that must not come", timeout: 1) { seen().count > 1 }
         XCTAssertEqual(seen().count, 1, "only the question: \(seen())")
-        XCTAssertFalse(FileManager.default.fileExists(atPath: session.tempFile.directoryPath), "ended")
-        XCTAssertFalse(FileManager.default.fileExists(atPath: recoveryFolder + "/readme.txt"), "nothing kept")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: atExit.tempFile.directoryPath), "ended")
+        XCTAssertEqual((try? FileManager.default.contentsOfDirectory(atPath: recoveryFolder)) ?? [], [],
+                       "nothing kept")
+
+        asking = atSave
+        atSave.offerUpdate(finishAfterwards: false)             // a save, the editor still open
+        XCTAssertEqual(seen().count, 3, "the question, then 3010: \(seen())")
+        assertKept(atSave, message: seen().last)
+    }
+
+    /// The kept file never replaces anything in Recovered Edits: not a file that took its name,
+    /// not a dangling symlink (review 8, finding 2). The temp folder is not left marked once the
+    /// file is in place (finding 4).
+    func testAKeptEditTakesTheNextFreeName() throws {
+        let b = makeWindow()
+        let folder = try scratchFolder()
+        let archive = folder + "/test.7z"
+        try FileManager.default.copyItem(atPath: TestPaths.fixtures + "/test.7z", toPath: archive)
+        let panel = b.focusedPanel
+        bind(panel, to: archive)
+        let session = try editedSession(in: panel, archive: archive, writeBack: .readOnly(warned: true),
+                                        window: b.window)
+        try FileManager.default.createDirectory(atPath: recoveryFolder, withIntermediateDirectories: true)
+        try Data("older\n".utf8).write(to: URL(fileURLWithPath: recoveryFolder + "/readme.txt"))
+        try FileManager.default.createSymbolicLink(atPath: recoveryFolder + "/readme 2.txt",
+                                                   withDestinationPath: recoveryFolder + "/nowhere")
+        let (answerer, seen) = answerBoxes(update: { true })
+        defer { answerer.invalidate() }
+
+        session.finishAtShutdown()
+        assertKept(session, message: seen().last, as: "readme 3.txt")
+        XCTAssertEqual(FileManager.default.contents(atPath: recoveryFolder + "/readme.txt"), Data("older\n".utf8))
+        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: recoveryFolder + "/readme 2.txt"),
+                       recoveryFolder + "/nowhere")
+        XCTAssertFalse(EditRecovery.isKept(session.tempFile.directoryPath))
     }
 
     /// A quit held by an edited item's question brings that question forward, with its window

@@ -92,10 +92,10 @@ enum MacTerm: String {
         // always leaves it there, so there is no Windows text.
         case .keptInTemporaryFolder:
             return ["en": "This folder is temporary and macOS may delete it after a few days. Move the file somewhere safe.",
-                    "de": "Dieser Ordner ist temporär und macOS kann ihn nach einigen Tagen löschen. Bewege die Datei an einen sicheren Ort."]
+                    "de": "Dieser Ordner ist temporär und macOS kann ihn nach einigen Tagen löschen. Verschieben Sie die Datei an einen sicheren Ort."]
         case .keptInTemporaryFolderMoveNow:
             return ["en": "This folder is temporary and may be deleted the next time the app starts. Move the file somewhere safe now.",
-                    "de": "Dieser Ordner ist temporär und kann beim nächsten Start der App gelöscht werden. Bewege die Datei jetzt an einen sicheren Ort."]
+                    "de": "Dieser Ordner ist temporär und kann beim nächsten Start der App gelöscht werden. Verschieben Sie die Datei jetzt an einen sicheren Ort."]
         }
     }
 

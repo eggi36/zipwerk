@@ -12,6 +12,8 @@
 // - it only takes folders whose own modification date is older than `minimumAge`, so a folder made
 //   moments ago by a process that is starting up at the same time is left alone;
 // - it never takes a folder marked as holding a kept edit (`EditRecovery.markKept`);
+// - in Recovered Edits it takes only `.partial-*` copies older than `minimumAge` (a copy cut short
+//   by a kill; the original is still in its marked temp folder);
 // - it removes only through `SZTempOpen.removeTemporaryDirectory(atPath:)`, which refuses anything
 //   outside the temp folder or without one of the two prefixes;
 // - it is off under the test-support contract (`SZ_TEST_SUPPORT`), whose instances each have their
@@ -32,7 +34,15 @@ enum TempOpenJanitor {
     /// Starts the sweep on a utility queue; returns at once.
     static func sweepAtLaunch() {
         guard !TestSupport.isEnabled, !anotherInstanceIsRunning() else { return }
+        let recovered = EditRecovery.directory
         DispatchQueue.global(qos: .utility).async {
+            // Copies into Recovered Edits that an app killed mid-copy left under their hidden name
+            // (the original stayed in its marked temp folder).
+            let partials = ((try? FileManager.default.contentsOfDirectory(atPath: recovered)) ?? [])
+                .map { (recovered as NSString).appendingPathComponent($0) }
+            for path in stalePartialCopies(partials, now: Date(), modificationDate: modificationDate(of:)) {
+                try? FileManager.default.removeItem(atPath: path)
+            }
             for path in staleDirectories(SZTempOpen.temporaryDirectories(), now: Date(),
                                          modificationDate: modificationDate(of:),
                                          isKept: EditRecovery.isKept) {
@@ -55,6 +65,16 @@ enum TempOpenJanitor {
             guard let date = modificationDate(path) else { return false }
             let age = name.hasPrefix(SZTempOpen.extractDirectoryPrefix + "-") ? emailMinimumAge : minimumAge
             return now.timeIntervalSince(date) >= age
+        }
+    }
+
+    /// The `.partial-*` entries of Recovered Edits older than `minimumAge`.
+    static func stalePartialCopies(_ candidates: [String], now: Date,
+                                   modificationDate: (String) -> Date?) -> [String] {
+        candidates.filter { path in
+            guard (path as NSString).lastPathComponent.hasPrefix(EditRecovery.partialPrefix),
+                  let date = modificationDate(path) else { return false }
+            return now.timeIntervalSince(date) >= minimumAge
         }
     }
 

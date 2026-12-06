@@ -44,6 +44,12 @@ final class ReleaseTests: AppHostTestCase {
         XCTAssertEqual(Set(swept), ["/t/7zO1A2B3C4D", "/t/7zE00000001", "/t/7zE-5678-uuid"])
         // A folder whose date cannot be read is never taken.
         XCTAssertTrue(TempOpenJanitor.staleDirectories(["/t/7zOFFFFFFFF"], now: now) { _ in nil }.isEmpty)
+        // In Recovered Edits only old partial copies go, never a kept edit.
+        let recovered: [String: Date] = [
+            "/r/.partial-OLD": old, "/r/.partial-NEW": now, "/r/readme.txt": veryOld, "/r/.partial-X": veryOld,
+        ]
+        XCTAssertEqual(Set(TempOpenJanitor.stalePartialCopies(Array(recovered.keys), now: now) { recovered[$0] }),
+                       ["/r/.partial-OLD", "/r/.partial-X"])
         // A folder holding an edit the user was told about (EditRecovery.markKept) stays.
         XCTAssertEqual(TempOpenJanitor.staleDirectories(["/t/7zO1A2B3C4D", "/t/7zE00000001"], now: now,
                                                         modificationDate: { ages[$0] },

@@ -247,23 +247,32 @@ enum EditRecovery {
         let name = (path as NSString).lastPathComponent
         let base = (name as NSString).deletingPathExtension
         let ext = (name as NSString).pathExtension
-        var destination = (target as NSString).appendingPathComponent(name)
-        var number = 2
-        while fileManager.fileExists(atPath: destination) {
-            let numbered = ext.isEmpty ? "\(base) \(number)" : "\(base) \(number).\(ext)"
-            destination = (target as NSString).appendingPathComponent(numbered)
-            number += 1
+        // Into the first free name, never over anything: RENAME_EXCL fails with EEXIST when the
+        // name exists in any form (a dangling symlink too), and the next number is tried.
+        func renameIntoPlace(_ source: String) -> String? {
+            for number in 1...10_000 {
+                let candidate = number == 1 ? name
+                    : ext.isEmpty ? "\(base) \(number)" : "\(base) \(number).\(ext)"
+                let destination = (target as NSString).appendingPathComponent(candidate)
+                if renamex_np(source, destination, UInt32(RENAME_EXCL)) == 0 { return destination }
+                if errno != EEXIST { return nil }
+            }
+            return nil
         }
-        if rename(path, destination) == 0 { return destination }
-        let partial = (target as NSString).appendingPathComponent(".partial-\(UUID().uuidString)")
+        if let destination = renameIntoPlace(path) { return destination }
+        let partial = (target as NSString).appendingPathComponent(partialPrefix + UUID().uuidString)
         guard (try? fileManager.copyItem(atPath: path, toPath: partial)) != nil,
               let originalSize = totalSize(of: path), totalSize(of: partial) == originalSize,
-              rename(partial, destination) == 0 else {
+              let destination = renameIntoPlace(partial) else {
             try? fileManager.removeItem(atPath: partial)
             return nil
         }
         return destination
     }
+
+    /// The hidden name a copy has until it is checked (`keep`). One left behind by an app killed
+    /// mid-copy is removed at a later launch (`TempOpenJanitor`).
+    static let partialPrefix = ".partial-"
 
     /// The size of a file, or the summed sizes of the files in a folder (an opened folder item).
     /// Metadata only: no content is read.
@@ -290,6 +299,12 @@ enum EditRecovery {
     static func markKept(directory: String) -> Bool {
         FileManager.default.createFile(atPath: (directory as NSString).appendingPathComponent(keptMarkerName),
                                        contents: Data())
+    }
+
+    /// The edit is safe in Recovered Edits: the folder it left is swept like any other again,
+    /// should removing it now fail.
+    static func unmarkKept(directory: String) {
+        try? FileManager.default.removeItem(atPath: (directory as NSString).appendingPathComponent(keptMarkerName))
     }
 
     static func isKept(_ directory: String) -> Bool {
@@ -494,9 +509,14 @@ final class TempOpenSession: NSObject {
         let answer = WinMessageBox.run(question, buttons: .yesNoCancel, icon: .question, owner: window)
         guard !finished else { return }
         guard answer == .yes else {
-            // No / Cancel after the panel left the archive: the session cannot ask again, so the
-            // answer ends it, as No does at the editor's exit in 7zFM.
-            if finishAfterwards || archiveClosed { finish() }
+            // No / Cancel at the editor's exit ends the session, as in 7zFM. At a save while the
+            // editor still runs, after the panel left the archive: later saves can go nowhere,
+            // so the file is kept and the user told where, not removed under the open document.
+            if finishAfterwards {
+                finish()
+            } else if archiveClosed {
+                keepFileAndTell()
+            }
             return
         }
         if archiveClosed {                          // the panel left the archive meanwhile
@@ -603,11 +623,13 @@ final class TempOpenSession: NSObject {
     /// launch sweep keeps it. Returns the new path, nil when the file stayed.
     ///
     /// The temp folder is marked first: if the app is killed while the file is copied, the
-    /// original is still there and the sweep leaves it. The marker goes with the folder once the
-    /// file is in place (`finish(removingFile: true)`).
+    /// original is still there and the sweep leaves it. Once the file is in place the marker is
+    /// removed first, so a folder that `finish(removingFile: true)` cannot remove is swept later.
     private func keepFile() -> (path: String?, marked: Bool) {
         let marked = EditRecovery.markKept(directory: tempFile.directoryPath)
-        return (EditRecovery.keep(tempFile.filePath), marked)
+        let kept = EditRecovery.keep(tempFile.filePath)
+        if kept != nil { EditRecovery.unmarkKept(directory: tempFile.directoryPath) }
+        return (kept, marked)
     }
 
     /// Stops watching and removes the temp folder (the last step of OpenItemInArchive), unless
