@@ -147,20 +147,30 @@ final class NativeDialogsTests: AppHostTestCase {
         try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(atPath: folder) }
         try "x".write(toFile: folder + "/a.txt", atomically: true, encoding: .utf8)
-        func title(base: String) -> String? {
+        // The lookup runs off the main thread and the dialog waits only 0.1 s for it, so on a busy
+        // machine (the full suite) the answer can come after the dialog is up: wait for it.
+        func title(base: String, expected: String) -> String? {
             var input = CompressDialogInput()
             input.directoryPrefix = folder + "/"
             input.archiveBaseName = folder + "/" + base
             input.itemPaths = [folder + "/a.txt"]
             var found: String?
             _ = ModalProbe.present(timeout: 60, { _ = CompressDialogController.run(input) }) { window in
-                found = window.contentView.map(self.all)?.compactMap { $0 as? NSButton }
-                    .first { $0.accessibilityIdentifier() == "compressOK" }?.title
+                func read() -> String? {
+                    window.contentView.map(self.all)?.compactMap { $0 as? NSButton }
+                        .first { $0.accessibilityIdentifier() == "compressOK" }?.title
+                }
+                let deadline = Date().addingTimeInterval(10)
+                found = read()
+                while found != expected && Date() < deadline {
+                    RunLoop.current.run(mode: .modalPanel, before: Date().addingTimeInterval(0.05))
+                    found = read()
+                }
             }
             return found
         }
-        XCTAssertEqual(title(base: "new"), "Create")
+        XCTAssertEqual(title(base: "new", expected: "Create"), "Create")
         try "7z".write(toFile: folder + "/old.7z", atomically: true, encoding: .utf8)
-        XCTAssertEqual(title(base: "old"), "Add")
+        XCTAssertEqual(title(base: "old", expected: "Add"), "Add")
     }
 }
