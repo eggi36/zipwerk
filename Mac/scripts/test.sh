@@ -295,7 +295,7 @@ restore_prefs() {
 # macOS registers an app bundle with Launch Services the moment it is launched, so running the
 # app-hosted target or a probe shard registers that copy. The copies claim no URL scheme, no document
 # type and no Service any more (Mac/Tests/AppVariants/Info.plist), so a registration is harmless --
-# but it still puts a "7-Zip-Probe1" in Finder's Open With list, so they are unregistered on the way
+# but it still puts a "Zipwerk-Probe1" in Finder's Open With list, so they are unregistered on the way
 # out. Before that plist change, a registered probe *did* own the zipwerk:// scheme and answered
 # another scope's unaimed NSWorkspace.open, failing eleven of their tests.
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
@@ -303,7 +303,8 @@ LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchSe
 unregister_test_apps() {
   local products="$DD/Build/Products/$CONFIG" app
   [ -x "$LSREGISTER" ] || return 0
-  for app in 7-Zip-Host.app 7-Zip-Probe1.app 7-Zip-Probe2.app; do
+  # The old product names (up to 2.0.1) too, so a build tree from before the rename is cleaned.
+  for app in Zipwerk-Host.app Zipwerk-Probe1.app Zipwerk-Probe2.app 7-Zip-Host.app 7-Zip-Probe1.app 7-Zip-Probe2.app; do
     [ -d "$products/$app" ] || continue
     "$LSREGISTER" -u "$products/$app" >/dev/null 2>&1 || true
   done

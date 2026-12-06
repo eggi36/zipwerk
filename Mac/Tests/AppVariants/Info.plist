@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Info.plist of the three test-only copies of the app (7-Zip-Host, 7-Zip-Probe1, 7-Zip-Probe2;
+  Info.plist of the three test-only copies of the app (Zipwerk-Host, Zipwerk-Probe1, Zipwerk-Probe2;
   see the SevenZipTestApp template in Mac/project.yml). It is Mac/App/Info.plist with everything
   that makes a claim on the *system* removed:
 

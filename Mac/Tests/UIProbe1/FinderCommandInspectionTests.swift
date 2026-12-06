@@ -5,7 +5,7 @@
 // cursor, so two XCUITest processes that click cannot run at once -- one steals the other's events.
 // A test that only sends a `zipwerk://` URL and then *reads* the accessibility tree has no such
 // constraint: `NSWorkspace.open(urls:withApplicationAt:)` is an Apple event, not an input event.
-// This shard drives an app target of its own (`7-Zip-Probe1`, bundle id `io.github.eggi36.zipwerk-p1`)
+// This shard drives an app target of its own (`Zipwerk-Probe1`, bundle id `io.github.eggi36.zipwerk-p1`)
 // so its instance cannot be confused with, or terminated by, the input shard's.
 //
 // What changed against the XCUITest original, and it is the one thing worth flagging: the three

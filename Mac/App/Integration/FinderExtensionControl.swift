@@ -52,7 +52,7 @@ enum FinderExtensionControl {
     }
 
     enum State: Equatable {
-        /// This copy carries no FinderSync.appex (the test copies 7-Zip-Host / -Probe1 / -Probe2):
+        /// This copy carries no FinderSync.appex (the test copies Zipwerk-Host / -Probe1 / -Probe2):
         /// the checkbox is disabled, as MenuPage.cpp disables it when 7-zip.dll is missing.
         case notEmbedded
         /// PlugInKit does not know the identifier at all.
