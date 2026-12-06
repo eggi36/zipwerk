@@ -160,9 +160,17 @@ final class NativeDialogsTests: AppHostTestCase {
                     window.contentView.map(self.all)?.compactMap { $0 as? NSButton }
                         .first { $0.accessibilityIdentifier() == "compressOK" }?.title
                 }
+                // Wait up to 10 s for the expected title, then 1 s more in which it must stay:
+                // a late wrong answer ("Add" for a new name) turns up there instead of after the
+                // test has read the title.
                 let deadline = Date().addingTimeInterval(10)
                 found = read()
                 while found != expected && Date() < deadline {
+                    RunLoop.current.run(mode: .modalPanel, before: Date().addingTimeInterval(0.05))
+                    found = read()
+                }
+                let settle = Date().addingTimeInterval(1)
+                while found == expected && Date() < settle {
                     RunLoop.current.run(mode: .modalPanel, before: Date().addingTimeInterval(0.05))
                     found = read()
                 }
