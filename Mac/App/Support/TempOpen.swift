@@ -232,7 +232,11 @@ enum EditRecovery {
     }
 
     /// Moves `path` into `directory` under its own name, numbered when the name is taken ("a 2.txt").
-    /// Returns the new path, nil when the move failed (the file is then where it was).
+    /// Returns the new path, nil when nothing could be placed there (the file is then where it was).
+    ///
+    /// When the move fails the file is copied and the copy compared with the original; a move
+    /// across volumes that copied and then failed to delete counts too. The original may then
+    /// stay behind: the caller removes its temp folder.
     static func keep(_ path: String) -> String? {
         let fileManager = FileManager.default
         let target = directory
@@ -248,9 +252,24 @@ enum EditRecovery {
             destination = (target as NSString).appendingPathComponent(numbered)
             number += 1
         }
-        guard (try? fileManager.moveItem(atPath: path, toPath: destination)) != nil else { return nil }
-        return destination
+        if (try? fileManager.moveItem(atPath: path, toPath: destination)) != nil { return destination }
+        if fileManager.fileExists(atPath: destination) {
+            if !fileManager.fileExists(atPath: path) { return destination }     // moved after all
+            if fileManager.contentsEqual(atPath: path, andPath: destination) { return destination }
+            try? fileManager.removeItem(atPath: destination)                     // a partial copy of ours
+        }
+        if (try? fileManager.copyItem(atPath: path, toPath: destination)) != nil,
+           fileManager.contentsEqual(atPath: path, andPath: destination) {
+            return destination
+        }
+        try? fileManager.removeItem(atPath: destination)
+        return nil
     }
+
+    /// Added to 3010 when the edit could only stay in the temp folder. Not a Windows string
+    /// (7zFM always leaves it there), so it has no language ID.
+    static let temporaryLocationNote =
+        "This folder is temporary and macOS may delete it after a few days. Move the file somewhere safe."
 
     /// Marks a temp folder whose edit stayed in it, so the launch sweep leaves it alone.
     static func markKept(directory: String) {
@@ -299,7 +318,12 @@ final class TempOpenSession: NSObject {
     private var retryTimer: Timer?
     private var retryFinishes = false
     /// True while one of this session's boxes (question, progress, message) is up.
-    private var isAsking = false
+    private(set) var isAsking = false
+    /// The panel left the (nested) archive this item came from while a box of this session was
+    /// up: the edit can no longer go in, so whatever comes next keeps the file.
+    private var archiveClosed = false
+    /// Tests: runs on the worker just before the update reads the file.
+    static var willUpdateForTesting: ((TempOpenSession) -> Void)?
     /// An event that came while `isAsking`, handled when the box has closed.
     private struct Deferred { var finishAfterwards: Bool; var atShutdown: Bool }
     private var deferred: Deferred?
@@ -416,6 +440,11 @@ final class TempOpenSession: NSObject {
     }
 
     private func offerUpdateNow(finishAfterwards: Bool, atShutdown: Bool) {
+        if archiveClosed {
+            // Never an update into a copy that is gone.
+            if tempFile.wasModified { keepFileAndTell() } else { finish() }
+            return
+        }
         switch writeBack {
         case .offered:
             break
@@ -453,6 +482,10 @@ final class TempOpenSession: NSObject {
             if finishAfterwards { finish() }
             return
         }
+        if archiveClosed {                          // the panel left the archive meanwhile
+            keepFileAndTell()
+            return
+        }
 
         var runnerOptions = OperationRunner.Options(title: Lang.text(3301, "Compressing"))
         runnerOptions.initialStatus = .update
@@ -469,18 +502,32 @@ final class TempOpenSession: NSObject {
             if atShutdown { keepFileAndTell() } else { offerLater(finishAfterwards: finishAfterwards) }
             return
         }
-        let result = OperationRunner.run(runnerOptions) { runner -> Void in
+        // What the update reads: recorded afterwards, so a save made while the progress window
+        // is up still counts as a modification (and is offered again, never deleted).
+        let attributes = try? FileManager.default.attributesOfItem(atPath: path)
+        let readSize = (attributes?[.size] as? NSNumber)?.uint64Value ?? 0
+        let readDate = attributes?[.modificationDate] as? Date
+        let hook = Self.willUpdateForTesting
+        let result = OperationRunner.run(runnerOptions) { [self] runner -> Void in
             parking.waitUntilParked()
             defer { parking.release() }       // the work is over: the queues are free
+            hook?(self)
             try SZTempOpen.updateItem(at: index, of: folder, fromFilePath: path, progress: runner)
         }
         parking.release()
         guard !finished else { return }
         switch result {
         case .success:
-            tempFile.refreshRecordedAttributes()
+            tempFile.recordSize(readSize, modificationDate: readDate)
             ActiveContext.refresh()
-            if finishAfterwards { finish() }
+            if finishAfterwards {
+                if tempFile.wasModified {
+                    // Saved again during the update: offered once this box is gone.
+                    deferEvent(finishAfterwards: true, atShutdown: atShutdown)
+                } else {
+                    finish()
+                }
+            }
         case .failure(let error as NSError) where error.code == SZError.Code.cancelled.rawValue:
             // Cancelled in the progress window: the edit did not go in.
             if finishAfterwards { keepFileAndTell() }
@@ -524,11 +571,20 @@ final class TempOpenSession: NSObject {
     /// sweeps; the launch sweep (`TempOpenJanitor`) would remove a `7zO*` folder an hour later. If
     /// the move fails the file stays where it is and its folder is marked so the sweep skips it.
     private func keepFileAndTell() {
+        let kept = keepFile()
+        var text = Lang.format(Lang.text(3010, "Cannot update file '{0}'"), tempFile.itemName)
+            + "\n\n" + (kept ?? tempFile.filePath)
+        if kept == nil { text += "\n\n" + EditRecovery.temporaryLocationNote }
+        showError(text)
+        finish(removingFile: kept != nil)
+    }
+
+    /// Moves the edit to `EditRecovery.directory`; when that fails, marks its temp folder so the
+    /// launch sweep keeps it. Returns the new path, nil when the file stayed.
+    private func keepFile() -> String? {
         let kept = EditRecovery.keep(tempFile.filePath)
         if kept == nil { EditRecovery.markKept(directory: tempFile.directoryPath) }
-        showError(Lang.format(Lang.text(3010, "Cannot update file '{0}'"), tempFile.itemName)
-                  + "\n\n" + (kept ?? tempFile.filePath))
-        finish(removingFile: kept != nil)
+        return kept
     }
 
     /// Stops watching and removes the temp folder (the last step of OpenItemInArchive), unless
@@ -551,6 +607,41 @@ final class TempOpenSession: NSObject {
 
     /// True when the edited item lives in `archive` (any folder of it).
     func belongs(to archive: SZArchive) -> Bool { folder.archive === archive }
+
+    /// The app is terminating (willTerminate). A session whose box is still up cannot ask
+    /// anything more and its held event would never run: a modified file is kept without a
+    /// message (moved to `EditRecovery.directory`, or its folder marked) instead of being lost.
+    /// `AppDelegate.terminateReply` refuses a quit while such a box is up, so this is the
+    /// fallback.
+    func finishAtTermination() {
+        guard !finished else { return }
+        if isAsking, case .ignored = writeBack {
+            finish()
+        } else if isAsking {
+            if tempFile.wasModified {
+                let kept = keepFile()
+                NSLog("Zipwerk: the edit of %@ was kept at %@", tempFile.itemName, kept ?? tempFile.filePath)
+                finish(removingFile: kept != nil)
+            } else {
+                finish()
+            }
+        } else {
+            finishAtShutdown()
+        }
+    }
+
+    /// The panel leaves the nested archive this item belongs to; its copy is written back and
+    /// removed. While a box of this session is up the end waits for it, and since the edit can
+    /// no longer go in, it is then kept (`archiveClosed`).
+    func archiveWillClose() {
+        guard !finished else { return }
+        if isAsking {
+            archiveClosed = true
+            deferEvent(finishAfterwards: true, atShutdown: true)
+        } else {
+            finishAtShutdown()
+        }
+    }
 
     /// Called at quit: 7zFM waits for every watcher before the window closes (01 §1.1).
     func finishAtShutdown() {
@@ -599,12 +690,15 @@ final class TempOpenManager {
     /// write-back carries it, and its watcher stops -- 7zFM deletes the nested copy at that point
     /// (CFolderLink::DeleteDirAndFile), so a later save could not reach the parent anyway.
     func finishSessions(inside archive: SZArchive) {
-        for session in sessions where session.belongs(to: archive) { session.finishAtShutdown() }
+        for session in sessions where session.belongs(to: archive) { session.archiveWillClose() }
     }
 
     /// Called from applicationWillTerminate: ask about every modified temp file, then clean up.
     func finishAll() {
-        for session in sessions { session.finishAtShutdown() }
+        for session in sessions { session.finishAtTermination() }
         sessions.removeAll()
     }
+
+    /// True while a question or message of an edited item is up (`AppDelegate` holds a quit).
+    var isAsking: Bool { sessions.contains { $0.isAsking } }
 }

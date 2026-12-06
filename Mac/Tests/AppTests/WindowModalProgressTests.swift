@@ -32,6 +32,7 @@ final class WindowModalProgressTests: AppHostTestCase {
         controllers = []
         for (i, path) in savedPanelPaths.enumerated() { Settings.setPanelPath(path, i) }
         EditRecovery.directoryOverride = nil
+        TempOpenSession.willUpdateForTesting = nil
         try? FileManager.default.removeItem(atPath: recoveryFolder)
         super.tearDown()
     }
@@ -1265,7 +1266,9 @@ final class WindowModalProgressTests: AppHostTestCase {
         EditRecovery.directoryOverride = "/dev/null/recovered"      // cannot be created
 
         session.finishAtShutdown()
-        XCTAssertTrue(seen().last?.hasSuffix("\n\n" + session.tempFile.filePath) ?? false, "\(seen())")
+        XCTAssertTrue(seen().last?.contains("\n\n" + session.tempFile.filePath + "\n\n") ?? false, "\(seen())")
+        XCTAssertTrue(seen().last?.hasSuffix(EditRecovery.temporaryLocationNote) ?? false,
+                      "says the place is temporary: \(seen())")
         XCTAssertTrue(FileManager.default.fileExists(atPath: session.tempFile.filePath), "the edit stays")
         XCTAssertTrue(EditRecovery.isKept(session.tempFile.directoryPath))
         let directory = session.tempFile.directoryPath
@@ -1304,6 +1307,112 @@ final class WindowModalProgressTests: AppHostTestCase {
             seen().filter { $0.contains("was modified") }.count > 1
         }
         XCTAssertEqual(seen().filter { $0.contains("was modified") }.count, 1, "\(seen())")
+    }
+
+    /// When the file cannot be moved (its folder takes no change) it is copied, the copy checked,
+    /// and the message names the copy (review 6, finding 4).
+    func testAKeptEditThatCannotMoveIsCopied() throws {
+        let b = makeWindow()
+        let folder = try scratchFolder()
+        let archive = folder + "/test.7z"
+        try FileManager.default.copyItem(atPath: TestPaths.fixtures + "/test.7z", toPath: archive)
+        let panel = b.focusedPanel
+        bind(panel, to: archive)
+        let session = try editedSession(in: panel, archive: archive, writeBack: .readOnly(warned: true),
+                                        window: b.window)
+        let directory = session.tempFile.directoryPath
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory)
+        }
+        let (answerer, seen) = answerBoxes(update: { true })
+        defer { answerer.invalidate() }
+
+        session.finishAtShutdown()
+        let path = seen().last?.components(separatedBy: "\n\n").last ?? ""
+        XCTAssertTrue(path.hasPrefix(recoveryFolder + "/"), "the copy is named: \(seen())")
+        XCTAssertEqual(FileManager.default.contents(atPath: path), Data("edited\n".utf8))
+        XCTAssertFalse(seen().last?.contains(EditRecovery.temporaryLocationNote) ?? true)
+    }
+
+    /// A save while the update's progress window is up is not taken for the one the update read:
+    /// the session is not ended, the newer save is offered after it (review 6, finding 1).
+    func testASaveDuringTheUpdateIsOfferedAfterIt() throws {
+        let b = makeWindow()
+        let folder = try scratchFolder()
+        let archive = folder + "/test.7z"
+        try FileManager.default.copyItem(atPath: TestPaths.fixtures + "/test.7z", toPath: archive)
+        let panel = b.focusedPanel
+        bind(panel, to: archive)
+        let session = try editedSession(in: panel, archive: archive, window: b.window)
+        var savedDuringUpdate = false
+        TempOpenSession.willUpdateForTesting = { session in
+            guard !savedDuringUpdate else { return }
+            savedDuringUpdate = true
+            try? Data("edited twice\n".utf8).write(to: URL(fileURLWithPath: session.tempFile.filePath))
+        }
+        let (answerer, seen) = answerBoxes(update: { true })
+        defer { answerer.invalidate() }
+
+        session.offerUpdate(finishAfterwards: true)             // the editor quit: Yes
+        XCTAssertTrue(savedDuringUpdate)
+        XCTAssertEqual(seen().filter { $0.contains("was modified") }.count, 2,
+                       "the newer save is offered: \(seen())")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: session.tempFile.directoryPath),
+                       "ends once the newer save went in")
+    }
+
+    /// A quit while an edited item's question is up is held; if the app ends anyway, the edit is
+    /// kept, not lost to the next launch's sweep (review 6, finding 2).
+    func testAQuitDuringAnEditedItemsQuestionKeepsTheEdit() throws {
+        let b = makeWindow()
+        let folder = try scratchFolder()
+        let archive = folder + "/test.7z"
+        try FileManager.default.copyItem(atPath: TestPaths.fixtures + "/test.7z", toPath: archive)
+        let panel = b.focusedPanel
+        bind(panel, to: archive)
+        let session = try editedSession(in: panel, archive: archive, window: b.window)
+        let delegate = try XCTUnwrap(NSApp.delegate as? AppDelegate)
+        var reply: NSApplication.TerminateReply?
+        let (answerer, seen) = answerBoxes(update: {
+            reply = delegate.terminateReply(systemQuit: true)   // a logout, under the question
+            session.finishAtTermination()                       // the app ends anyway
+            return true
+        })
+        defer { answerer.invalidate() }
+
+        session.offerUpdate(finishAfterwards: false)
+        XCTAssertEqual(reply, .terminateCancel, "the quit is held while the question is up")
+        XCTAssertEqual(seen().count, 1, "nothing more is asked: \(seen())")
+        let kept = try FileManager.default.contentsOfDirectory(atPath: recoveryFolder)
+        XCTAssertEqual(kept, ["readme.txt"])
+        XCTAssertEqual(FileManager.default.contents(atPath: recoveryFolder + "/readme.txt"), Data("edited\n".utf8))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: session.tempFile.directoryPath))
+        XCTAssertEqual(delegate.terminateReply(systemQuit: true), .terminateNow, "free once it is answered")
+    }
+
+    /// The panel leaves the item's (nested) archive while its question is up: Yes cannot go into
+    /// a copy that is gone, so the edit is kept and its path shown (review 6, finding 3).
+    func testLeavingTheArchiveDuringTheQuestionKeepsTheEdit() throws {
+        let b = makeWindow()
+        let folder = try scratchFolder()
+        let archive = folder + "/test.7z"
+        try FileManager.default.copyItem(atPath: TestPaths.fixtures + "/test.7z", toPath: archive)
+        let panel = b.focusedPanel
+        bind(panel, to: archive)
+        let session = try editedSession(in: panel, archive: archive, window: b.window)
+        let archiveObject = try XCTUnwrap(panel.currentFolderForContext()?.archive)
+        let before = try Data(contentsOf: URL(fileURLWithPath: archive))
+        let (answerer, seen) = answerBoxes(update: {
+            TempOpenManager.shared.finishSessions(inside: archiveObject)
+            return true
+        })
+        defer { answerer.invalidate() }
+
+        session.offerUpdate(finishAfterwards: false)
+        XCTAssertEqual(seen().filter { $0.contains("was modified") }.count, 1, "\(seen())")
+        assertKept(session, message: seen().last)
+        XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: archive)), before, "no update went in")
     }
 }
 

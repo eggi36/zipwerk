@@ -223,6 +223,9 @@ typedef NS_ENUM(NSInteger, SZZoneIDMode) {
 @property (nonatomic, readonly) BOOL wasModified;
 /// Re-reads size and modification date, so a second edit round is noticed too.
 - (void)refreshRecordedAttributes;
+/// Records the given size and modification date: those of the file an update read, taken just
+/// before it, so a save made while the update ran still counts as a modification.
+- (void)recordSize:(uint64_t)size modificationDate:(nullable NSDate *)modificationDate;
 
 @end
 

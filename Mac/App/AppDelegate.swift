@@ -212,7 +212,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// `applicationShouldTerminate` with the quit's origin given (tests).
     func terminateReply(systemQuit: Bool) -> NSApplication.TerminateReply {
-        guard OperationRunner.hasActiveOperation else {
+        // A question or message about an edited item is up: quitting now would end the app under
+        // it, its answer never applied. Held like a running operation.
+        guard OperationRunner.hasActiveOperation || TempOpenManager.shared.isAsking else {
             isQuitPending = false
             return .terminateNow
         }
@@ -256,8 +258,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 timer.invalidate()
                 return
             }
-            guard !OperationRunner.hasActiveOperation, DialogKit.modalDepth == 0,
-                  NSApp.modalWindow == nil else { return }
+            guard !OperationRunner.hasActiveOperation, !TempOpenManager.shared.isAsking,
+                  DialogKit.modalDepth == 0, NSApp.modalWindow == nil else { return }
             timer.invalidate()
             self.isQuitPending = false
             self.terminateForPendingQuit()
