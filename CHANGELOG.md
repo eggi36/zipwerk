@@ -68,12 +68,12 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
   tri-state time options of Compression Options are pop-ups ("Default (Yes)", Yes, No). Every
   setting stays where it can be reached.
 - The status bar's tooltip shows the full counts and sizes, as 7-Zip's four status fields do, and
-  the free space shown there follows changes on the disk within two seconds. Languages without
-  their own wording say "Free Space: …".
+  the free space shown there is read again whenever the folder's contents change, at most every
+  two seconds. Languages without their own status wording show their "Free Space" text with the
+  size.
 - The Benchmark window shows its log under the results, as on Windows.
 - Keep Both in the overwrite question has a tooltip saying it applies to every later conflict
   of the same operation.
-- German: "Sichern unter:", "Vorhandene Dateien:", "In neuen Ordner".
 - A disc image's only data track is named after the image: opening `Game.cue` lists `Game.iso`
   (and a Video CD's folder `Game/`) instead of `Track01.iso`. Audio tracks stay `TrackNN.wav`;
   a disc with several data tracks keeps the `TrackNN` names.
@@ -94,8 +94,9 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 - While an operation runs in one window, a dialog opened in another window no longer freezes the
   progress window, and a click on another tab of the busy window switches tabs.
 - A window stays busy until its operation has fully finished: it no longer accepts dropped files
-  meanwhile, and another window showing the same archive refuses a second operation on it (Copy,
-  Move, Delete, Rename, Create, Comment, Extract) until the first is done. Overlapping operations
+  meanwhile, and another panel or tab showing that opened archive (or an archive inside it) refuses
+  a second operation on it (Copy, Move, Delete, Rename, Create, Comment, Extract) until the first is
+  done. Overlapping operations
   can no longer hang the app.
 - Quit during an operation waits for it and then quits. Starting another operation yourself
   meanwhile cancels the quit. A logout or shutdown is refused while an operation runs, without
