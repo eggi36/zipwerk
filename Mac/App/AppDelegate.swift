@@ -192,15 +192,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return controller
     }
 
-    /// Quit waits for the operations a file-manager window runs, as 7zFM's window does not close
-    /// behind its progress dialog: the progress window comes forward instead.
+    /// Quit waits for the running operations, as 7zFM's window does not close behind its progress
+    /// dialog: the progress window comes forward, and the app quits by itself once every operation
+    /// has ended and its caller has finished (its refresh, a final message box, the messages the
+    /// progress window keeps open). Cancel in the progress window is the way to quit sooner.
+    ///
+    /// Not `.terminateLater`: AppKit would wait for the reply in a run loop of its own, nested in
+    /// the operation's loop, so the operation could not end the normal way. A logout or shutdown is
+    /// therefore cancelled (macOS says the app interrupted it) and the app quits once the
+    /// operation has ended.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard OperationRunner.blocksAnyWindow else { return .terminateNow }
-        NSSound.beep()
+        guard OperationRunner.hasActiveOperation else {
+            isQuitPending = false
+            return .terminateNow
+        }
         if let window = NSApp.windows.last(where: { OperationRunner.isBlocked($0) }) {
             OperationRunner.bringProgressForward(of: window)
         }
+        quitWhenOperationsEnd()
         return .terminateCancel
+    }
+
+    /// True between a Quit that had to wait for an operation and the quit itself.
+    private(set) var isQuitPending = false
+
+    /// What quits the app once the operations ended (tests put a probe here).
+    var terminateForPendingQuit: () -> Void = { NSApp.terminate(nil) }
+
+    /// Polls in the default mode only, so the quit is never started from inside a menu's tracking
+    /// loop; and only at the outermost level, never from a dialog or a loop still on the stack.
+    private func quitWhenOperationsEnd() {
+        guard !isQuitPending else { return }
+        isQuitPending = true
+        let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            guard self.isQuitPending else { timer.invalidate(); return }
+            guard !OperationRunner.hasActiveOperation, DialogKit.modalDepth == 0,
+                  NSApp.modalWindow == nil else { return }
+            timer.invalidate()
+            self.isQuitPending = false
+            self.terminateForPendingQuit()
+        }
+        RunLoop.main.add(timer, forMode: .default)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

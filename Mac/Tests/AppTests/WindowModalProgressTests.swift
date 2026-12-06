@@ -489,6 +489,58 @@ final class WindowModalProgressTests: AppHostTestCase {
                                               isBlocked: isBlocked) === windowA,
                       "a click in the blocked window's content is still dropped")
     }
+
+    // MARK: - Quit (review finding 6)
+
+    /// Quit during an operation waits: it is refused for now, and the app quits by itself once the
+    /// operation has ended and its caller has finished.
+    func testQuitWaitsForTheOperationAndThenQuits() throws {
+        let a = makeWindow()
+        let windowA = try XCTUnwrap(a.window)
+        let delegate = try XCTUnwrap(NSApp.delegate as? AppDelegate)
+        let savedTerminate = delegate.terminateForPendingQuit
+        var quits = 0
+        delegate.terminateForPendingQuit = { quits += 1 }
+        defer { delegate.terminateForPendingQuit = savedTerminate }
+
+        var checked = false
+        var reply: NSApplication.TerminateReply = .terminateNow
+        var pendingWhileRunning = false
+        var quitsWhileRunning = -1
+        var ticks = 0
+        let probe = Timer(timeInterval: 0.05, repeats: true) { timer in
+            guard OperationRunner.isBlocked(windowA) else { return }
+            ticks += 1
+            if ticks == 1 {
+                reply = delegate.applicationShouldTerminate(NSApp)
+                pendingWhileRunning = delegate.isQuitPending
+            } else if ticks == 6 {                          // a few polls of the pending quit later
+                checked = true
+                timer.invalidate()
+                quitsWhileRunning = quits
+                OperationRunner.cancelActiveOperations()
+            }
+        }
+        RunLoop.main.add(probe, forMode: .common)
+        defer { probe.invalidate() }
+
+        var options = OperationRunner.Options(title: "A")
+        options.waitMode = false
+        options.parentWindow = windowA
+        let gate = DispatchSemaphore(value: 0)
+        OperationRunner.run(options) { runner -> Bool in
+            try Self.hold(gate, runner)
+            return true
+        }
+        XCTAssertTrue(checked)
+        XCTAssertEqual(reply, .terminateCancel, "not now")
+        XCTAssertTrue(pendingWhileRunning, "but once the operation has ended")
+        XCTAssertEqual(quitsWhileRunning, 0, "not while it runs")
+        XCTAssertEqual(quits, 0, "not before the caller has finished")
+        XCTAssertTrue(wait(for: "the pending quit", timeout: 5) { quits == 1 }, "then it quits")
+        XCTAssertFalse(delegate.isQuitPending)
+        XCTAssertEqual(delegate.applicationShouldTerminate(NSApp), .terminateNow, "idle: at once")
+    }
 }
 
 /// Just enough of a drag for the drop handlers: a pasteboard, nothing else.
