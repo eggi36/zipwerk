@@ -198,6 +198,14 @@ static func OperationRunner.run<T>(_ options: Options,
   Progress dialog, runs a modal session, and **returns after the dialog has closed**, with the
   result (`completion` is called with the same value just before it returns). Treat it like
   `NSAlert.runModal()`.
+* **Only the starting window is blocked.** When the dialog belongs to a file-manager window
+  (and neither 7zG mode nor another modal session is active), the session is a window-modal
+  loop (`DialogKit.runModal(for:session:isBlocked:onBlockedClick:)`). It blocks only that window:
+  its input, its menu commands, closing it, and Quit. The other windows stay usable, as with a
+  second 7zFM process. An operation started in another window nests inside the loop, so the
+  first caller resumes only after the second operation ended. The first window is given back as
+  soon as its own operation ends. While the caller finishes, `ActiveContext` reads the window
+  that started the operation.
 * `work` receives the runner, which **is** the `SZProgressDelegate` — pass it straight to
   `SZFolderOperations` (or to `SZExtractor`/`SZUpdater`). Whatever `work` returns becomes the
   success value; whatever it throws becomes the failure.

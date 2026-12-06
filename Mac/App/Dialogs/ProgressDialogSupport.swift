@@ -430,6 +430,88 @@ extension DialogKit {
             guard window.isVisible else { return .cancel }
         }
     }
+
+    /// A modal loop that blocks only some windows, the ones `isBlocked` names (and their sheets
+    /// and child windows), where `NSApp.runModal` blocks every window of the app.
+    ///
+    /// 7zFM runs one process per window, so its progress dialog only disables its own panel
+    /// window: a second 7zFM window stays usable while the first one extracts. The port has all
+    /// windows in one process, and `NSApp.runModal` made a running operation freeze every one of
+    /// them. This loop takes the place of that session for an operation started from a
+    /// file-manager window: it dispatches every event itself and drops the input events aimed at
+    /// a blocked window (a click on one beeps, as in a modal session, and `onBlockedClick` brings
+    /// the operation's progress window forward). It returns once `session.stop()` was called.
+    ///
+    /// The loop stays synchronous, so an operation started in a second window while the first is
+    /// running nests inside the first one's loop: the first operation's caller resumes only once
+    /// the second one has ended. Its progress window and its lock go away as soon as it finishes
+    /// (`OperationRunner`), so only the work after it (the panel refresh, a final message box)
+    /// waits.
+    static func runModal(for window: NSWindow, session: WindowModalSession,
+                         isBlocked: (NSWindow) -> Bool, onBlockedClick: (NSWindow) -> Void) {
+        GMode.prepareModal(window)
+        while !session.isStopped {
+            let exception = SZCatchException {
+                while !session.isStopped {
+                    autoreleasepool {
+                        guard let event = NSApp.nextEvent(matching: .any, until: .distantFuture,
+                                                          inMode: .default, dequeue: true) else { return }
+                        if let blocked = blockedWindow(of: event, isBlocked: isBlocked) {
+                            if event.type == .leftMouseDown || event.type == .rightMouseDown
+                                || event.type == .otherMouseDown {
+                                NSSound.beep()
+                                onBlockedClick(blocked)
+                            }
+                            return
+                        }
+                        NSApp.sendEvent(event)
+                    }
+                }
+            }
+            guard let exception else { return }
+            let line = "\(exception.name.rawValue): \(exception.reason ?? "")"
+            caughtModalExceptions.append(line)
+            NSLog("7-Zip: exception inside the window-modal loop of '%@', loop resumed: %@\n%@", window.title,
+                  line, exception.callStackSymbols.prefix(24).joined(separator: "\n"))
+        }
+    }
+
+    /// The input events a blocked window must not get; everything else (redraws, mouse moves,
+    /// application-defined events) passes.
+    private static let blockedEventTypes: Set<NSEvent.EventType> = [
+        .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp,
+        .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .keyDown, .keyUp, .scrollWheel,
+        .magnify, .swipe, .rotate, .beginGesture, .endGesture, .smartMagnify, .pressure,
+    ]
+
+    /// The blocked window `event` is aimed at -- its own window, or the window that window is a
+    /// sheet or a child of -- or nil when the event may be dispatched.
+    static func blockedWindow(of event: NSEvent, isBlocked: (NSWindow) -> Bool) -> NSWindow? {
+        guard blockedEventTypes.contains(event.type) else { return nil }
+        var candidate = event.window
+        while let window = candidate {
+            if isBlocked(window) { return window }
+            candidate = window.sheetParent ?? window.parent
+        }
+        return nil
+    }
+}
+
+/// The stop flag of `DialogKit.runModal(for:session:isBlocked:onBlockedClick:)`.
+final class WindowModalSession {
+    private(set) var isStopped = false
+
+    /// Ends the loop. It may be called from a timer inside the loop's own `nextEvent` wait, so it
+    /// posts an empty event to wake that wait up.
+    func stop() {
+        guard !isStopped else { return }
+        isStopped = true
+        if let wake = NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [],
+                                         timestamp: 0, windowNumber: 0, context: nil,
+                                         subtype: 0, data1: 0, data2: 0) {
+            NSApp.postEvent(wake, atStart: false)
+        }
+    }
 }
 
 // MARK: - native-look: dialogs as sheets
@@ -450,6 +532,9 @@ extension DialogKit {
         let hint = (window as? DialogWindow)?.owner ?? (window as? WinMessageBoxWindow)?.ownerWindow
         guard let owner = owner(for: window, parent: hint), owner.isVisible, !owner.isMiniaturized,
               owner.attachedSheet == nil else { return nil }
+        // The same for a window an operation blocks (OperationRunner): its progress window is in
+        // front of it, and the question belongs in front of that.
+        if OperationRunner.isBlocked(owner) || OperationRunner.isBlocked(owner.sheetParent) { return nil }
         if owner.windowController is MainWindowController { return owner }
         if let grand = owner.sheetParent, grand.windowController is MainWindowController { return owner }
         return nil

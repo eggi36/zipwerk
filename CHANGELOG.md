@@ -13,6 +13,12 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
   (and a Video CD's folder `Game/`) instead of `Track01.iso`. Audio tracks stay `TrackNN.wav`;
   a disc with several data tracks keeps the `TrackNN` names.
 
+### Fixed
+
+- A running extraction, compression or other operation blocks only the window it was started in.
+  Other windows stay usable, as with a second 7-Zip window on Windows. The window of the operation
+  does not close, and Quit waits until the operation has ended.
+
 ## [2.0.1] — 2026-11-29
 
 Zipwerk 2.0.1, based on 7-Zip 26.06.
