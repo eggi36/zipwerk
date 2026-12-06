@@ -154,6 +154,8 @@ final class NativeDialogsTests: AppHostTestCase {
             input.itemPaths = [folder + "/a.txt"]
             var found: String?
             _ = ModalProbe.present(timeout: 60, { _ = CompressDialogController.run(input) }) { window in
+                // the title follows a lookup off the main thread
+                RunLoop.current.run(mode: .modalPanel, before: Date().addingTimeInterval(0.5))
                 found = window.contentView.map(self.all)?.compactMap { $0 as? NSButton }
                     .first { $0.accessibilityIdentifier() == "compressOK" }?.title
             }

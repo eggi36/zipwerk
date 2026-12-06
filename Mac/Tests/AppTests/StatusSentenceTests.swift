@@ -38,7 +38,9 @@ final class StatusSentenceTests: AppHostTestCase {
     func testOtherLanguagesKeepTheirWindowsText() {
         let f = PanelStatusFacts(total: 13, selected: 2, selectedSize: 2048, isArchive: false, available: 10,
                                  windowsSelectedText: "2 / 13 objet(s) sélectionné(s)")
-        XCTAssertEqual(f.sentence(nil), "2 / 13 objet(s) sélectionné(s) · \(b(2048)) · \(b(10))")
+        // The free space is named (IDS_PROP_FREE_SPACE 1057), so it is not read as a second size.
+        XCTAssertEqual(f.sentence(nil), "2 / 13 objet(s) sélectionné(s) · \(b(2048)) · "
+                       + Bidi.labelValue(Lang.text(1057, "Free Space"), b(10)))
     }
 
     func testThePanelShowsTheSentenceCentred() throws {

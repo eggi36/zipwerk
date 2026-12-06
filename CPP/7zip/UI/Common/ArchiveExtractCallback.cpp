@@ -2442,15 +2442,43 @@ struct CApple_PostLinksRecheck
 {
   const CArchiveExtractCallback &Callback;
   const CObjectVector<CPostLink> &Links;
-  CBoolVector WasSet; // [i]: SetLink2 set Links[i]
+  CBoolVector WasSet;              // [i]: SetLink2 set Links[i]
+  CRecordVector<dev_t> Dev;        // [i]: the link it set, as lstat found it then
+  CRecordVector<ino_t> Ino;
   CApple_PostLinksRecheck(const CArchiveExtractCallback &callback, const CObjectVector<CPostLink> &links):
       Callback(callback), Links(links)
   {
     WasSet.ClearAndSetSize(links.Size());
+    Dev.ClearAndSetSize(links.Size());
+    Ino.ClearAndSetSize(links.Size());
     FOR_VECTOR (i, WasSet)
       WasSet[i] = false;
   }
-  ~CApple_PostLinksRecheck() { Apple_RecheckPostLinks(Callback, Links, WasSet); }
+  void NoteSet(unsigned i)
+  {
+    struct stat st;
+    if (lstat(Links[i].fullProcessedPath_from.Ptr(), &st) != 0)
+      return;
+    WasSet[i] = true;
+    Dev[i] = st.st_dev;
+    Ino[i] = st.st_ino;
+  }
+  ~CApple_PostLinksRecheck()
+  {
+    // Only a link that is still the one this entry set counts: a later entry of the same path
+    // (a tar with appended items, "Link" then "link" on a case-insensitive volume) replaced it,
+    // and that link or hard link must not be checked or removed for this entry.
+    FOR_VECTOR (i, WasSet)
+    {
+      if (!WasSet[i])
+        continue;
+      struct stat st;
+      if (lstat(Links[i].fullProcessedPath_from.Ptr(), &st) != 0
+          || st.st_dev != Dev[i] || st.st_ino != Ino[i])
+        WasSet[i] = false;
+    }
+    Apple_RecheckPostLinks(Callback, Links, WasSet);
+  }
 };
 #endif
 
@@ -3394,12 +3422,7 @@ HRESULT CArchiveExtractCallback::SetPostLinks() const
     if (linkWasSet)
     {
 #ifdef __APPLE__
-      // Only the last link set at a path is on disk: an earlier entry of the same path (a tar
-      // with appended items) was replaced and must not be checked or removed for it.
-      for (unsigned j = 0; j < i; j++)
-        if (recheck.WasSet[j] && _postLinks[j].fullProcessedPath_from == link.fullProcessedPath_from)
-          recheck.WasSet[j] = false;
-      recheck.WasSet[i] = true;
+      recheck.NoteSet(i);
 #endif
       // we set timestamps before SetAttrib(),
       // because windows doesn't set timestamps, if file has read-only attribute

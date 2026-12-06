@@ -126,8 +126,6 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
     /// `.DS_Store` / `__MACOSX` and no resource-fork or extended-attribute streams.
     private let excludeMacBox = NSButton()
     private var encryptionGroupViews: [NSView] = []
-    private let optionsGroup = WinGroupBox(title: "")                 // IDG_COMPRESS_OPTIONS 4011
-    private let encryptionGroup = WinGroupBox(title: "")              // IDG_COMPRESS_ENCRYPTION 4014
     private let enterLabel = DialogKit.label("")                      // IDT_PASSWORD_ENTER 3801
 
     // Labels that need enabling/hiding with their control.
@@ -208,11 +206,6 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
     /// The caption of the macOS-only checkbox (no lang id: no language file has it).
     static let excludeMacResourceForksTitle = "Exclude Mac resource forks"
 
-    /// The extra checkbox takes one more checkbox row (16 DLU) in the Options group, so the
-    /// group and everything in the Encryption group below it move down by that much; the
-    /// Encryption group still ends 16 DLU above the button row.
-    static let macRowDLU = 16
-
     private func buildWindow() {
         window = DialogKit.window(title: Lang.text(4000, "Add to Archive"), resizable: false)
 
@@ -275,8 +268,6 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
         memoryDeLabel.stringValue = Lang.text(4018, "Memory usage for Decompressing:")
         enterLabel.stringValue = Lang.dialogText(4000, 3801, "Enter password:")
         password2Label.stringValue = Lang.text(3802, "Reenter password:")
-        optionsGroup.title = Lang.text(4011, "Options")
-        encryptionGroup.title = Lang.text(4014, "Encryption")
         // The secure field and the plain one share IDE_COMPRESS_PASSWORD1's rect; "Show Password"
         // swaps them (UpdatePasswordControl clears the password char on Windows).
         password1Plain.isHidden = true
@@ -688,7 +679,6 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
     /// The encryption group (`FormatChanged` :747-762 + `SetEncryptionMethod`).
     private func updateEncryptionControls(storedMethod: String) {
         let encrypt = model.staticFormat.flags.contains(.encrypt)
-        encryptionGroup.isEnabled = encrypt               // EnableItem(IDG_COMPRESS_ENCRYPTION)
         for v in encryptionGroupViews { (v as? NSControl)?.isEnabled = encrypt }
         enterLabel.textColor = encrypt ? .labelColor : .disabledControlTextColor
         password2Label.textColor = encrypt ? .labelColor : .disabledControlTextColor
@@ -822,9 +812,27 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
 
     /// IDOK 1 named after what it does (HIG): Create for a new archive, Add when the name is an
     /// archive that is there already (UpdateCallback adds to it; Windows says OK for both).
+    /// The file is looked up off the main thread (a folder on a hung network volume must not
+    /// stall typing); a folder of that name is not an archive to add to.
     private func updateConfirmTitle() {
+        guard confirmButton != nil else { return }
+        confirmTitleGeneration &+= 1
+        let generation = confirmTitleGeneration
+        guard let path = finalArchivePath() else { return setConfirmTitle(exists: false) }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            var isDirectory: ObjCBool = false
+            let exists = FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && !isDirectory.boolValue
+            DispatchQueue.main.async {
+                guard let self, self.confirmTitleGeneration == generation else { return }
+                self.setConfirmTitle(exists: exists)
+            }
+        }
+    }
+
+    private var confirmTitleGeneration = 0
+
+    private func setConfirmTitle(exists: Bool) {
         guard let confirmButton else { return }
-        let exists = finalArchivePath().map { FileManager.default.fileExists(atPath: $0) } ?? false
         let title = (exists ? MacTerm.addAction : MacTerm.create).title(windows: Lang.text(401, "OK"))
         if confirmButton.title != title { confirmButton.title = title }
     }
@@ -942,6 +950,7 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
         if model.sfxMode {
             if let dot = extensionDotIndex(fileName) { fileName = String(fileName[fileName.startIndex..<dot]) }
             archiveCombo.stringValue = fileName + ".exe"
+            updateConfirmTitle()
         } else {
             if let dot = extensionDotIndex(fileName),
                String(fileName[dot...]).caseInsensitiveCompare(".exe") == .orderedSame {
@@ -1004,6 +1013,7 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
         // The name now carries this format's extension: the next format switch strips that one.
         previousFormatIndexInList = formatIndexInList
         previousWasSFX = model.sfxMode
+        updateConfirmTitle()
     }
 
     /// The filter list of OnButtonSetArchive for the current format list and SFX state, installed

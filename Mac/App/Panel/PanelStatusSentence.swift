@@ -70,7 +70,11 @@ struct PanelStatusFacts {
         guard let t = table else {
             parts.append(windowsSelectedText)
             if selected > 0 { parts.append(StatusTerm.bytes(selectedSize)) }
-            if let available, !isArchive { parts.append(StatusTerm.bytes(available)) }
+            // Named, so it is not read as a second size: the lang file's property name
+            // (IDS_PROP_FREE_SPACE 1057), as the Info box shows it.
+            if let available, !isArchive {
+                parts.append(Bidi.labelValue(Lang.text(1057, "Free Space"), StatusTerm.bytes(available)))
+            }
             return parts.joined(separator: " · ")
         }
         if selected > 0 {

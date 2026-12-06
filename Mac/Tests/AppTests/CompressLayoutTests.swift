@@ -35,6 +35,8 @@ final class CompressLayoutTests: AppHostTestCase {
 
     func testBasicsInViewAndTheRestUnderMoreOptions() {
         present { window in
+            // the confirming button's title follows a lookup off the main thread
+            RunLoop.current.run(mode: .modalPanel, before: Date().addingTimeInterval(0.5))
             let basics = self.texts(self.shown(window))
             // fixtures/test.7z is there already, so the confirming button says Add, not Create.
             for text in ["Save As:", "Where:", "Format:", "Level:", "Password:", "Choose…", "Add", "Cancel",

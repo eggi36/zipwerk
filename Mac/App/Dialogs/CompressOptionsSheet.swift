@@ -5,9 +5,10 @@
 // "leave the handler default": the value box shows `DefaultVal`, is disabled, and nothing is
 // emitted (`CBoolPair{Def, Val}`). Parity: 01b-fm-dialogs-settings.md section 4.24.
 //
-// The layout is IDD_COMPRESS_OPTIONS's template (CompressOptionsDialog.rc, 256 x 248 DLU =
-// 384 x 403 px, fixed): every control on its rect, and a control Windows hides with
-// ShowItem_Bool leaves its place empty, as on Windows (dlgfeel finding 25).
+// Laid out the Mac way (MacForm, compress-layout): a grid whose row labels stand where Windows
+// draws the NTFS (IDG_COMPRESS_NTFS 115) and Time (IDG_COMPRESS_TIME 4080) group boxes, and the
+// sheet is refitted when ShowItem_Bool hides a row, instead of leaving its place empty as the
+// template (CompressOptionsDialog.rc, 256 x 248 DLU) does.
 
 import AppKit
 import SevenZipKit
@@ -83,7 +84,6 @@ final class CompressOptionsSheet: NSObject {
     private let hardLinksBox = NSButton()         // IDX_COMPRESS_NT_HARD_LINKS 4041
     private let altStreamsBox = NSButton()        // IDX_COMPRESS_NT_ALT_STREAMS 4042
     private let ntSecurityBox = NSButton()        // IDX_COMPRESS_NT_SECUR 4043
-    private let ntfsGroup = WinGroupBox(title: "") // IDG_COMPRESS_NTFS 115
     private let typeInfoLabel = DialogKit.label("")            // IDT_COMPRESS_TIME_INFO 191
     private let precSetBox = NSButton()           // IDX_COMPRESS_PREC_SET 201
     private let precLabel = DialogKit.label("")   // IDT_COMPRESS_TIME_PREC 4081
@@ -97,7 +97,6 @@ final class CompressOptionsSheet: NSObject {
     private let zTimeSetBox = NSButton()          // IDX_COMPRESS_ZTIME_SET 205
     private let zTimeBox = NSButton()             // IDX_COMPRESS_ZTIME 4085
     private let preserveATimeBox = NSButton()     // IDX_COMPRESS_PRESERVE_ATIME 4086
-    private let timeGroup = WinGroupBox(title: "") // IDG_COMPRESS_TIME 4080
 
     /// The precisions currently offered, parallel to `precCombo`'s items.
     private var precisions: [Int] = []
@@ -119,8 +118,6 @@ final class CompressOptionsSheet: NSObject {
             box.target = self
             box.action = #selector(valueChanged(_:))
         }
-        ntfsGroup.title = Lang.text(115, "NTFS")
-        timeGroup.title = Lang.text(4080, "Time")
 
         precLabel.stringValue = Lang.text(4081, "Timestamp precision:")
         precSetBox.setButtonType(.switch)
@@ -275,7 +272,6 @@ final class CompressOptionsSheet: NSObject {
         // (01 section 9 #6, #7) but kept so the settings round-trip.
         altStreamsBox.isHidden = true
         ntSecurityBox.isHidden = true
-        ntfsGroup.isHidden = !(state.supportsSymLinks || state.supportsHardLinks)   // IDG_COMPRESS_NTFS
         symLinksBox.state = (state.symLinks ?? false) ? .on : .off
         hardLinksBox.state = (state.hardLinks ?? false) ? .on : .off
         altStreamsBox.state = (state.altStreams ?? false) ? .on : .off

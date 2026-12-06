@@ -118,7 +118,6 @@ final class PasswordDialog: NSObject, NSTextFieldDelegate {
             verifyField.stringValue = plainVerifyField.stringValue
         }
         DialogKit.refreshKeyViewLoop(window)
-        window.makeFirstResponder(show ? plainField : passwordField)
     }
 
     private var enteredPassword: String {
@@ -129,7 +128,11 @@ final class PasswordDialog: NSObject, NSTextFieldDelegate {
         showBox.state == .on ? plainVerifyField.stringValue : verifyField.stringValue
     }
 
-    @objc private func toggleShowPassword() { applyShowPassword() }
+    /// IDX_PASSWORD_SHOW 3803 clicked: swap the fields and keep typing in the visible one.
+    @objc private func toggleShowPassword() {
+        applyShowPassword()
+        window.makeFirstResponder(showBox.state == .on ? plainField : passwordField)
+    }
 
     @objc private func accept() {
         // OnOK (:54-58) -> ReadControls.
