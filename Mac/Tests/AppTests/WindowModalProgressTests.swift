@@ -1088,10 +1088,13 @@ final class WindowModalProgressTests: AppHostTestCase {
     /// OK to the rest. Records the texts.
     private func answerBoxes(update: @escaping () -> Bool) -> (Timer, () -> [String]) {
         var seen: [String] = []
-        var answered = Set<ObjectIdentifier>()                  // a box answered stays up a moment
+        // A box answered stays up a moment and must not be counted twice. Weak, not an
+        // ObjectIdentifier set: a later box can be allocated at a freed box's address.
+        weak var lastAnswered: WinMessageBoxWindow?
         let timer = Timer(timeInterval: 0.05, repeats: true) { _ in
             guard let box = NSApp.modalWindow as? WinMessageBoxWindow, box.isVisible,
-                  answered.insert(ObjectIdentifier(box)).inserted else { return }
+                  box !== lastAnswered else { return }
+            lastAnswered = box
             seen.append(box.message)
             if box.message.contains("was modified") {
                 box.answer(update() ? .yes : .no)
@@ -1271,6 +1274,36 @@ final class WindowModalProgressTests: AppHostTestCase {
                                                         modificationDate: { _ in Date() },
                                                         isKept: EditRecovery.isKept), [],
                        "the sweep skips it")
+    }
+
+    /// The editor quit while the archive was in use: the retry waits with the session's end
+    /// pending. A save after the archive is free asks once, and No ends the session and removes
+    /// its folder -- No at the editor's exit, as in 7zFM (review 5, finding 6).
+    func testARetryThatEndsTheSessionEndsItAfterTheSavesQuestion() throws {
+        let b = makeWindow()
+        let folder = try scratchFolder()
+        let archive = folder + "/test.7z"
+        try FileManager.default.copyItem(atPath: TestPaths.fixtures + "/test.7z", toPath: archive)
+        let panel = b.focusedPanel
+        bind(panel, to: archive)
+        let session = try editedSession(in: panel, archive: archive, window: b.window)
+        let archiveFolder = try XCTUnwrap(panel.currentFolderForContext())
+        let (answerer, seen) = answerBoxes(update: { false })
+        defer { answerer.invalidate() }
+
+        let parking = try XCTUnwrap(PanelViewController.parkPanels(showing: archiveFolder))
+        session.offerUpdate(finishAfterwards: true)             // the editor quit: waits
+        XCTAssertEqual(seen(), [], "nothing asked while the archive is in use")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: session.tempFile.filePath))
+        parking.release()
+        session.offerUpdate(finishAfterwards: false)            // a save, before the retry's tick
+        XCTAssertEqual(seen().filter { $0.contains("was modified") }.count, 1, "\(seen())")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: session.tempFile.directoryPath),
+                       "the session ended with the answer")
+        _ = wait(for: "a second question that must not come", timeout: 1.5) {
+            seen().filter { $0.contains("was modified") }.count > 1
+        }
+        XCTAssertEqual(seen().filter { $0.contains("was modified") }.count, 1, "\(seen())")
     }
 }
 
