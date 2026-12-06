@@ -13,17 +13,30 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
   AppleDouble `._*`, Finder's `__MACOSX` folder):
   - *Leave out Mac files when compressing* applies to every way of compressing, not only to
     the Add to Archive dialog. That includes Add to "name.7z", the Finder menu, Quick Actions and
-    Services. It is off by default.
+    Services. It is off by default. It also applies when you add files to an archive open in a
+    window (drop, paste, Copy into it). Items you pick yourself are always added whole; only the Mac
+    files inside them are left out, in every path mode, next to wildcards, and with `-r` for every
+    item of a name you gave. Moving files into an archive removes the source folders it empties,
+    including a `.DS_Store` that is all that is left in one; `._` files are never deleted, because
+    on SMB, exFAT or FAT drives they hold the file's resource fork, tags and comments.
   - *Leave out Mac files when extracting* is on by default. A zip made with Finder then extracts
     without a `__MACOSX` folder. "Eliminate duplication of root folder" also works for such zips
-    now, so `Foo.zip` no longer lands in `Foo/Foo/`.
+    now, so `Foo.zip` no longer lands in `Foo/Foo/`. It also applies when you copy, extract or drag
+    items out of an archive; items you pick, a folder inside `__MACOSX`, and archives named like
+    `._notes.gz` are still extracted.
 - Names in old archives are read as on Windows. A zip from a DOS or Windows zipper without the
   UTF-8 mark now shows "Bücher.txt" instead of "Bcher.txt", and Chinese, Japanese, Korean or
   Cyrillic names are no longer garbled. Zipwerk uses the code page that goes with the first
   preferred language; Options ▸ Settings ▸ "File names in old archives" picks another one, for an
-  archive from another country. Names that are valid UTF-8 are not affected.
+  archive from another country. Names that are valid UTF-8 are not affected. A code page you give
+  explicitly (`-mcp`, the zip `cp` property) is used for every name. The automatic choice follows
+  script and region too: Serbian and Bosnian in Cyrillic 855, in Latin 852, Azerbaijani and Uzbek
+  in Latin 857, other Cyrillic 866, Simplified Chinese in Taiwan 936.
 - File ▸ Open Recent lists the last ten archives you opened, newest first, and opens one in a
-  window of its own. They also appear in the Dock menu and under Apple menu ▸ Recent Items.
+  window of its own. They also appear in the Dock menu and under Apple menu ▸ Recent Items. Each
+  archive is listed once; one that is missing stays hidden and comes back when its volume is
+  mounted. Network, automount and user-space (FSKit) volumes are listed without being looked at,
+  so the menu never waits for a server.
 
 ### Changed
 
@@ -45,7 +58,7 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
   resource forks) and keeps method, dictionary, word size, solid block, threads, memory, volumes,
   parameters, update and path mode, encryption method, SFX, shared and delete files and the
   Options button under "More Options", which stays open once opened. The confirming button is
-  named "Create".
+  named "Create", or "Add" when the archive already exists.
 - The other dialogs are laid out the Mac way too: Copy / Move, Rename, Create Folder / File,
   Split, Combine, Link, Password, the overwrite question, the memory warning, Delete Temporary
   Files, the lists and messages, Benchmark, Compression Options and every page of Settings. Labels
@@ -54,6 +67,13 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
   overwrite question asks "An item named … already exists" with Replace, Skip and Keep Both, and the
   tri-state time options of Compression Options are pop-ups ("Default (Yes)", Yes, No). Every
   setting stays where it can be reached.
+- The status bar's tooltip shows the full counts and sizes, as 7-Zip's four status fields do, and
+  the free space shown there follows changes on the disk within two seconds. Languages without
+  their own wording say "Free Space: …".
+- The Benchmark window shows its log under the results, as on Windows.
+- Keep Both in the overwrite question has a tooltip saying it applies to every later conflict
+  of the same operation.
+- German: "Sichern unter:", "Vorhandene Dateien:", "In neuen Ordner".
 - A disc image's only data track is named after the image: opening `Game.cue` lists `Game.iso`
   (and a Video CD's folder `Game/`) instead of `Track01.iso`. Audio tracks stay `TrackNN.wav`;
   a disc with several data tracks keeps the `TrackNN` names.
@@ -71,6 +91,29 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
   when it stays inside the destination folder.
 - Zipwerk no longer crashes on quitting after an extraction started from the command line or
   from Finder.
+- While an operation runs in one window, a dialog opened in another window no longer freezes the
+  progress window, and a click on another tab of the busy window switches tabs.
+- A window stays busy until its operation has fully finished: it no longer accepts dropped files
+  meanwhile, and another window showing the same archive refuses a second operation on it (Copy,
+  Move, Delete, Rename, Create, Comment, Extract) until the first is done. Overlapping operations
+  can no longer hang the app.
+- Quit during an operation waits for it and then quits. Starting another operation yourself
+  meanwhile cancels the quit. A logout or shutdown is refused while an operation runs, without
+  quitting later on its own. Quitting also waits while a question about an edited item is open,
+  and brings that question to the front.
+- An item opened from an archive and edited is no longer lost when its changes cannot go back
+  into the archive. While another operation uses the archive, the "update it in the archive?"
+  question waits until it is free. If the archive is read-only, the update fails or is cancelled,
+  or the app quits, the edited file is moved to ~/Library/Application Support/Zipwerk/Recovered
+  Edits (with the next free number, never replacing a file there) and the message names that path.
+  A save made while the update runs is offered afterwards. Only one question or message at a time
+  is shown per edited item, and a read-only archive says once that it cannot take an edit. Files
+  opened for Diff are never offered for update.
+- Extracting archives with links is safer: a link whose target does not exist yet is checked
+  through the links it would follow, and when extraction ends every link it set is checked once
+  more, so a link set early cannot lead out of the destination through a link set later. Such a
+  link is removed and reported.
+- Dialogs fit on the screen, and Tab moves through their controls in reading order.
 
 ## [2.0.1] — 2026-11-29
 

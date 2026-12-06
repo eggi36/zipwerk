@@ -336,6 +336,12 @@ HRESULT CSZVirtFileSystem::FlushToDisk()
   _modificationDate = attrs[NSFileModificationDate];
 }
 
+- (void)recordSize:(uint64_t)size modificationDate:(NSDate *)modificationDate
+{
+  _size = size;
+  _modificationDate = [modificationDate copy];
+}
+
 - (BOOL)wasModified
 {
   // The watcher's test: 7zFM compares CTempFileInfo::FileInfo (size + mtime) with the file on

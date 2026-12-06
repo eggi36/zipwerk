@@ -192,15 +192,81 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return controller
     }
 
-    /// Quit waits for the operations a file-manager window runs, as 7zFM's window does not close
-    /// behind its progress dialog: the progress window comes forward instead.
+    /// Quit waits for the running operations, as 7zFM's window does not close behind its progress
+    /// dialog: the progress window comes forward, and the app quits by itself once every operation
+    /// has ended and its caller has finished (its refresh, a final message box, the messages the
+    /// progress window keeps open). Cancel in the progress window is the way to quit sooner.
+    ///
+    /// Not `.terminateLater`: AppKit would wait for the reply in a run loop of its own, nested in
+    /// the operation's loop, so the operation could not end the normal way. A logout, restart or
+    /// shutdown is therefore cancelled (macOS says the app interrupted it) and *not* kept pending:
+    /// the user may well cancel it, and the app must not quit later on its own; they start it
+    /// again once the operation is done.
+    ///
+    /// The pending quit is the user's latest intent only until they start another operation:
+    /// that ends it (they went on working), and the app stays open. Opening an archive or an
+    /// item and the write-backs on the way do not count (`Options.isStartedByUser`).
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard OperationRunner.blocksAnyWindow else { return .terminateNow }
-        NSSound.beep()
+        terminateReply(systemQuit: Self.currentQuitIsFromTheSystem())
+    }
+
+    /// `applicationShouldTerminate` with the quit's origin given (tests).
+    func terminateReply(systemQuit: Bool) -> NSApplication.TerminateReply {
+        // A question or message about an edited item is up: quitting now would end the app under
+        // it, its answer never applied. Held like a running operation.
+        guard OperationRunner.hasActiveOperation || TempOpenManager.shared.isAsking else {
+            isQuitPending = false
+            return .terminateNow
+        }
         if let window = NSApp.windows.last(where: { OperationRunner.isBlocked($0) }) {
             OperationRunner.bringProgressForward(of: window)
+        } else if TempOpenManager.shared.isAsking {
+            TempOpenManager.shared.bringQuestionForward()
+        }
+        // A refused system quit is not kept, but it leaves a Quit the user chose pending.
+        if !systemQuit {
+            quitWhenOperationsEnd()
         }
         return .terminateCancel
+    }
+
+    /// True when the quit being asked about comes from a logout, restart or shutdown: the quit
+    /// Apple event then carries a reason (kAEQuitReason 'why?'); a Quit the user chose has none.
+    private static func currentQuitIsFromTheSystem() -> Bool {
+        let quitReason: AEKeyword = 0x7768_793F                 // 'why?'
+        return NSAppleEventManager.shared().currentAppleEvent?
+            .attributeDescriptor(forKeyword: quitReason) != nil
+    }
+
+    /// True between a Quit that had to wait for an operation and the quit itself.
+    private(set) var isQuitPending = false
+    /// `OperationRunner.userStartCount` when that Quit was chosen.
+    private var startCountAtQuit = 0
+
+    /// What quits the app once the operations ended (tests put a probe here).
+    var terminateForPendingQuit: () -> Void = { NSApp.terminate(nil) }
+
+    /// Polls in the default mode only, so the quit is never started from inside a menu's tracking
+    /// loop; and only at the outermost level, never from a dialog or a loop still on the stack.
+    private func quitWhenOperationsEnd() {
+        startCountAtQuit = OperationRunner.userStartCount            // a repeated Quit renews the intent
+        guard !isQuitPending else { return }
+        isQuitPending = true
+        let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            // Ended by a Quit that went through at once, or by a new operation (the user went on).
+            if !self.isQuitPending || OperationRunner.userStartCount != self.startCountAtQuit {
+                self.isQuitPending = false
+                timer.invalidate()
+                return
+            }
+            guard !OperationRunner.hasActiveOperation, !TempOpenManager.shared.isAsking,
+                  DialogKit.modalDepth == 0, NSApp.modalWindow == nil else { return }
+            timer.invalidate()
+            self.isQuitPending = false
+            self.terminateForPendingQuit()
+        }
+        RunLoop.main.add(timer, forMode: .default)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

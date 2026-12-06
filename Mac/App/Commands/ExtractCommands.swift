@@ -196,6 +196,9 @@ enum ExtractCommands {
             controller.performCopyOrMove(move: false, copyToSame: false)
             return
         }
+        // Before the dialog (no history written, no folder created): the archive is in use by
+        // another window's operation (PanelViewController.parkPanels).
+        if PanelViewController.refusesOperation(showing: context.folder) { return }
         let archivePath = realFileSystemPath(context.displayPath)
         let proposal = ExtractCommands.normalizeDirectory(
             context.otherPanelPath ?? (archivePath as NSString).deletingLastPathComponent)
@@ -228,9 +231,10 @@ enum ExtractCommands {
         let indices = context.indices.map { NSNumber(value: $0) }
         let names = context.names
         // The panel showing this archive is parked while the worker uses its folder.
-        let parking = PanelViewController.parkPanels(showing: folder)
+        guard let parking = PanelViewController.parkPanels(showing: folder) else { return }
         OperationRunner.run(runnerOptions) { runner -> SZOperationSummary in
             parking.waitUntilParked()
+            defer { parking.release() }       // the work is over: the queues are free
             defer { PanelViewController.rememberPassword(of: runner, in: folder) }
             // CPanel::CopyTo with NeedRegistryZone (PanelCopy.cpp:188-198): the quarantine of
             // the archive is propagated per Options.WriteZoneIdExtract (01 §9 #23, opsgaps).
@@ -258,9 +262,10 @@ enum ExtractCommands {
         runnerOptions.password = folder.archive?.password        // fl.Password, as for Extract
         let indices = context.indices.isEmpty ? nil : context.indices.map { NSNumber(value: $0) }
         let window = context.window
-        let parking = PanelViewController.parkPanels(showing: folder)
+        guard let parking = PanelViewController.parkPanels(showing: folder) else { return }
         let result = OperationRunner.run(runnerOptions) { runner -> SZOperationSummary in
             parking.waitUntilParked()
+            defer { parking.release() }       // the work is over: the queues are free
             defer { PanelViewController.rememberPassword(of: runner, in: folder) }
             return try folder.extractItems(at: indices, toPath: TestSupport.temporaryDirectory,
                                            pathMode: .curPaths, overwriteMode: .skip,

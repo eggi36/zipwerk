@@ -197,7 +197,7 @@ enum CompressCommands {
         // Agent's CopyFrom hook.
         let leaveOut = MacMetadataFiles.leaveOutWhenCompressing
         // The panels showing this archive are parked while the worker rewrites it / uses its folder.
-        let parking = PanelViewController.parkPanels(showing: folder)
+        guard let parking = PanelViewController.parkPanels(showing: folder) else { return }
         defer { parking.release() }
         if internalPath.isEmpty {
             let updateOptions = SZUpdateOptions(archivePath: archivePath)
@@ -205,6 +205,7 @@ enum CompressCommands {
             let specs = paths.map { SZPathSpec.literal($0) }
             outcome = OperationRunner.run(options) { runner in
                 parking.waitUntilParked()
+                defer { parking.release() }       // the work is over: the queues are free
                 _ = try SZUpdater.addPathSpecs(specs, toArchiveAt: archivePath, options: updateOptions,
                                                progress: runner)
             }
@@ -213,6 +214,7 @@ enum CompressCommands {
             let groups = Dictionary(grouping: paths) { ($0 as NSString).deletingLastPathComponent }
             outcome = OperationRunner.run(options) { runner in
                 parking.waitUntilParked()
+                defer { parking.release() }       // the work is over: the queues are free
                 for (directory, members) in groups {
                     try folder.copyItems(named: members.map { ($0 as NSString).lastPathComponent },
                                          fromFolderPath: directory, moveMode: false,

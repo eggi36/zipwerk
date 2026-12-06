@@ -54,6 +54,10 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
         var showsEncryptFileNames = false
         /// Pre-seeded password (7zFM remembers it per archive chain, CFolderLink).
         var password: String?
+        /// An operation the user started (extract, compress, test, copy, delete ...), as opposed
+        /// to an archive being opened or written back on the way: only these end a pending Quit
+        /// (`userStartCount`, AppDelegate).
+        var isStartedByUser = true
 
         init(title: String) { self.title = title }
     }
@@ -70,6 +74,9 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     private var isModal = false
     /// The window-modal loop and the file-manager window it blocks, while one runs.
     private var windowModal: (session: WindowModalSession, owner: NSWindow)?
+    /// The window this operation blocks, from the start of its loop until `execute` returns --
+    /// which can be after the loop was stopped (see `endWindowModal`).
+    private var blockedOwner: NSWindow?
 
     /// Password the user typed, kept so the caller can remember it (CFolderLink::Password).
     private(set) var password: String?
@@ -97,16 +104,53 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
                        work: @escaping (OperationRunner) throws -> T,
                        completion: ((Result<T, Error>) -> Void)? = nil) -> Result<T, Error> {
         precondition(Thread.isMainThread, "OperationRunner.run must be called on the main thread")
+        if options.isStartedByUser { userStartCount += 1 }
         let runner = OperationRunner(options: options)
         // The window the operation was started in: another window can have become the active one
         // while it ran (only its own window is blocked), and the caller's follow-up
-        // (`ActiveContext.refresh()` and the like) is about the window that started it.
-        let origin = ActiveContext.provider
+        // (`ActiveContext.refresh()` and the like) is about the window that started it. Read
+        // through the pins: a run started by a follow-up belongs to that same window.
+        let origin = ActiveContext.effective
         let result = runner.execute(work: work)
         ActiveContext.pin(origin)
-        DispatchQueue.main.async { ActiveContext.unpin(origin) }
+        unpinAfterFollowUp(origin, depth: DialogKit.modalDepth, modalWindow: NSApp.modalWindow)
         completion?(result)
         return result
+    }
+
+    /// Undoes the pin once the caller's follow-up is over: on the first turn of the run loop the
+    /// caller returned to. A turn of a loop nested in the follow-up -- a message box, a dialog, a
+    /// second operation it runs -- is not that turn, so the pin stays until that is closed and
+    /// the follow-up has finished.
+    ///
+    /// "Nested" is judged by state, not by which window is modal: one of this file's loops deeper
+    /// than at the pin (`DialogKit.modalDepth`), or -- for a modal session of AppKit's own, a
+    /// save panel say -- a modal window while there was none at the pin, or another one on top
+    /// of the pin's modal window while that one is still on screen. The poll also ends when the
+    /// pinned window is gone. No time limit: a dialog the follow-up shows ("There are no errors")
+    /// may stay up as long as the user likes, and the follow-up's refresh after it still belongs
+    /// to the pinned window. Only the first turn can find nothing nested, so a dialog the user
+    /// opens later is never mistaken for the follow-up's.
+    private static func unpinAfterFollowUp(_ origin: OperationContextProviding?, depth: Int,
+                                           modalWindow: NSWindow?) {
+        weak let modalAtPin = modalWindow
+        let hadModalAtPin = modalWindow != nil
+        weak let pinned = origin                    // a closed window is not kept alive for this
+        func isNested() -> Bool {
+            if DialogKit.modalDepth > depth { return true }
+            guard let modal = NSApp.modalWindow, modal.isVisible else { return false }
+            if !hadModalAtPin { return true }
+            guard let outer = modalAtPin, outer.isVisible else { return false }
+            return modal !== outer
+        }
+        func attempt() {
+            if pinned != nil, isNested() {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { attempt() }
+            } else {
+                ActiveContext.unpin(pinned)
+            }
+        }
+        DispatchQueue.main.async { attempt() }
     }
 
     private func execute<T>(work: @escaping (OperationRunner) throws -> T) -> Result<T, Error> {
@@ -154,6 +198,9 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
         progressDialog.mainWindow = options.parentWindow.flatMap { $0.windowController is MainWindowController ? $0 : nil }
             ?? NSApp.windows.first { $0.isMainWindow && $0.windowController is MainWindowController }
         dialog = progressDialog
+        (progressDialog.window as? DialogWindow)?.worksWhenModalIf = { [weak self] in
+            self?.worksWhenOtherWindowIsModal ?? false
+        }
         ProgressDockTile.shared.begin(self)          // the taskbar button's progress (01b §4.17)
         update()
         progressDialog.window.makeKeyAndOrderFront(nil)
@@ -167,6 +214,9 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
             self.update()
             if self.sync.isFinished && !self.finishHandled {
                 self.workerDidFinish()
+            }
+            if self.pendingAppModalStop && self.isModal {
+                self.stopModal()
             }
         }
         RunLoop.main.add(ticker, forMode: .common)
@@ -182,10 +232,16 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
                 // file-manager windows stay usable.
                 let session = WindowModalSession()
                 windowModal = (session, owner)
+                blockedOwner = owner
                 Self.blockedWindows.append(owner)
                 DialogKit.runModal(for: progressDialog.window, session: session,
                                    isBlocked: Self.isBlocked, onBlockedClick: Self.bringProgressForward)
                 endWindowModal()
+                // Only now, with the loop really returned: see `endWindowModal`.
+                if let index = Self.blockedWindows.firstIndex(where: { $0 === owner }) {
+                    Self.blockedWindows.remove(at: index)
+                }
+                blockedOwner = nil
             } else {
                 DialogKit.runModal(for: progressDialog.window)
             }
@@ -297,29 +353,75 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     }
 
     /// Ends the progress dialog's modal session: the window-modal loop, or `NSApp.runModal`.
+    ///
+    /// `NSApp.stopModal()` ends the innermost session, whichever window it belongs to; when that
+    /// is not this progress window (a message box on top of it, say), the stop waits for the 200 ms
+    /// tick that finds this window's session innermost again, instead of ending someone else's.
     private func stopModal() {
         if windowModal != nil {
             endWindowModal()
+        } else if let window = dialog?.window, NSApp.modalWindow !== window {
+            pendingAppModalStop = true
         } else {
+            pendingAppModalStop = false
             NSApp.stopModal()
         }
     }
 
-    /// Stops the window-modal loop and gives the window back right away: an operation started in
-    /// another window while this one ran nests inside this loop, and this window must not stay
-    /// blocked (with a finished progress window on screen) until that one ends.
+    /// Set while an app-modal stop waits for this progress window's session to be innermost.
+    private var pendingAppModalStop = false
+
+    /// Stops the window-modal loop and takes the finished progress window off the screen.
+    ///
+    /// The window stays blocked until the loop has really returned (`execute`). An operation
+    /// started in another window while this one ran nests inside this loop, so when this one ends
+    /// first its caller -- and whatever it holds: the panel queue of an archive open or a nested
+    /// write-back, the follow-up refresh -- resumes only after that one has ended. Giving the
+    /// window back earlier let the user start a second operation in it that parked behind the
+    /// first one's queue for good, or close it into a `queue.sync` on that queue (a deadlock). A
+    /// click on the window meanwhile brings forward the operation it is waiting for
+    /// (`bringProgressForward`).
     private func endWindowModal() {
-        guard let (session, owner) = windowModal else { return }
+        guard let (session, _) = windowModal else { return }
         windowModal = nil
         session.stop()
-        if let index = Self.blockedWindows.firstIndex(where: { $0 === owner }) {
-            Self.blockedWindows.remove(at: index)
-        }
         dialog?.window.orderOut(nil)
         dialog?.restoreMainWindowTitle()
     }
 
     // MARK: blocking one window (window-modal progress)
+
+    /// How many questions of this operation's worker are on screen (`onMain`). Main thread only.
+    private var questionDepth = 0
+
+    /// The progress window of a window-modal operation stays usable while a dialog opened in
+    /// another window runs its own `NSApp.runModal` (`DialogWindow.worksWhenModal`): that dialog
+    /// has nothing to do with this operation, which must not be frozen behind it. Not while the
+    /// modal window is one of this operation's own questions or the progress window's own message
+    /// box (Cancel's "Are you sure"): the progress window waits behind those, as in 7zFM.
+    private var worksWhenOtherWindowIsModal: Bool {
+        guard windowModal != nil, questionDepth == 0, let progress = dialog?.window else { return false }
+        // Nor while another operation runs app-modal (7zG mode, a run inside a dialog) and its
+        // progress window or one of its boxes is the modal window: that session must end first,
+        // and a box opened from this window on top of it (Cancel's "Are you sure") would be in
+        // the way of that. A window-modal operation's own boxes do not count: its loop ends by
+        // its flag, not by `NSApp.stopModal()`, so this window stays usable behind them.
+        let progressWindows = Self.liveRunners
+            .filter { $0 !== self && $0.windowModal == nil && $0.isModal }
+            .compactMap { $0.dialog?.window }
+        var candidate = NSApp.modalWindow
+        var seen = 0
+        while let window = candidate, seen < 16 {
+            if window === progress || progressWindows.contains(where: { $0 === window }) { return false }
+            candidate = DialogWindow.ownerWindow(of: window)
+            seen += 1
+        }
+        return true
+    }
+
+    /// How many operations the user started so far (`Options.isStartedByUser`; a pending Quit
+    /// ends when another one starts, AppDelegate). Main thread only.
+    private(set) static var userStartCount = 0
 
     /// The file-manager windows a running operation blocks.
     private static var blockedWindows: [NSWindow] = []
@@ -331,13 +433,23 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
         return blockedWindows.contains { $0 === window }
     }
 
-    /// True while any window is blocked by an operation (the app does not quit then).
+    /// True while any window is blocked by an operation.
     static var blocksAnyWindow: Bool { !blockedWindows.isEmpty }
 
-    /// Brings forward the progress window of the operation that blocks `window`.
+    /// Brings forward the newest progress window on screen (a window that is busy because another
+    /// window's operation parked one of its panels).
+    static func bringAnyProgressForward() {
+        liveRunners.last { $0.dialog?.window.isVisible == true }?.dialog?.window.makeKeyAndOrderFront(nil)
+    }
+
+    /// Brings forward the progress window of the operation that blocks `window`; when that one is
+    /// done and only waits for an operation started after it (nested in its loop, see
+    /// `endWindowModal`), the progress window of that one.
     static func bringProgressForward(of window: NSWindow) {
-        guard let runner = liveRunners.last(where: { $0.windowModal?.owner === window }) else { return }
-        runner.dialog?.window.makeKeyAndOrderFront(nil)
+        guard liveRunners.contains(where: { $0.blockedOwner === window }) else { return }
+        let showing = liveRunners.filter { $0.dialog?.window.isVisible == true }
+        let progress = showing.last(where: { $0.blockedOwner === window }) ?? showing.last
+        progress?.dialog?.window.makeKeyAndOrderFront(nil)
     }
 
     /// The window the progress dialog blocks instead of the whole app: the file-manager window
@@ -550,12 +662,17 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     /// navgaps -> every scope). A run-loop block in the common modes is delivered by the modal
     /// session, the event-tracking loop and the post-cancel spin alike.
     private func onMain<T>(_ body: @escaping () -> T) -> T {
-        if Thread.isMainThread { return body() }
+        let question = { () -> T in
+            self.questionDepth += 1                 // the progress window waits behind it
+            defer { self.questionDepth -= 1 }
+            return body()
+        }
+        if Thread.isMainThread { return question() }
         var value: T?
         let done = DispatchSemaphore(value: 0)
         let mainLoop = CFRunLoopGetMain()
         CFRunLoopPerformBlock(mainLoop, CFRunLoopMode.commonModes.rawValue) {
-            value = body()
+            value = question()
             done.signal()
         }
         CFRunLoopWakeUp(mainLoop)

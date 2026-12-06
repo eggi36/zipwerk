@@ -216,8 +216,8 @@ poller never reads half a number.
 ### The delivery channel, and why there are two
 
 `NSWorkspace.open(URL)` hands a `zipwerk://` URL to whichever bundle Launch Services considers the
-scheme's handler. **Measured on this machine:** with the `fastui` scope's `7-Zip-Probe1.app`,
-`7-Zip-Probe2.app` and `7-Zip-Host.app` registered, `urlForApplication(toOpen:)` named a *probe*, and
+scheme's handler. **Measured on this machine:** with the `fastui` scope's `Zipwerk-Probe1.app`,
+`Zipwerk-Probe2.app` and `Zipwerk-Host.app` registered (then still named 7-Zip-Probe1/-Probe2/-Host), `urlForApplication(toOpen:)` named a *probe*, and
 every reset a UI test sent went there instead of to the app under test — nine tests timed out at once.
 `NSWorkspace.open(_:withApplicationAt:)` can aim, and does (the out-of-process driver of
 `ai/reports/resetcmd.md` uses it and works), but a **sandboxed** XCUITest runner cannot reliably

@@ -237,11 +237,23 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSSplitV
 
     /// The window of a running operation does not close (7zFM's window is disabled behind its
     /// progress dialog); its progress window comes forward instead.
+    ///
+    /// Nor does a window one of whose panels another window's operation has parked (it shows the
+    /// same archive, `PanelViewController.parkPanels`): closing runs the nested-archive write-back,
+    /// which waits for the panel queue with `queue.sync`, while that operation's worker may be
+    /// waiting for the main thread (a question) -- a deadlock.
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        guard OperationRunner.isBlocked(sender) else { return true }
-        NSSound.beep()
-        OperationRunner.bringProgressForward(of: sender)
-        return false
+        if OperationRunner.isBlocked(sender) {
+            NSSound.beep()
+            OperationRunner.bringProgressForward(of: sender)
+            return false
+        }
+        if panels.contains(where: { $0.isOperating }) {
+            NSSound.beep()
+            OperationRunner.bringAnyProgressForward()
+            return false
+        }
+        return true
     }
 
     /// After every event: the toolbar's view switcher shows the focused panel's mode (MacToolbar.swift).
@@ -716,10 +728,17 @@ final class MainWindowContentView: NSView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { .copy }
+    /// A window a running operation blocks takes no drop: it would start a second operation in it
+    /// (OperationRunner.isBlocked; the window-modal loop only filters events, not drags).
+    private var acceptsDrops: Bool { !OperationRunner.isBlocked(window) }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { acceptsDrops ? .copy : [] }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { acceptsDrops ? .copy : [] }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        controller?.focusedPanel.compressDroppedFiles(info: sender) ?? false
+        guard acceptsDrops else { return false }
+        return controller?.focusedPanel.compressDroppedFiles(info: sender) ?? false
     }
 }
 

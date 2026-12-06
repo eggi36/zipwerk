@@ -11,6 +11,9 @@
 //   second one, and they share the temp folder);
 // - it only takes folders whose own modification date is older than `minimumAge`, so a folder made
 //   moments ago by a process that is starting up at the same time is left alone;
+// - it never takes a folder marked as holding a kept edit (`EditRecovery.markKept`);
+// - in Recovered Edits it takes only `.partial-<UUID>` folders older than `minimumAge` (a copy cut short
+//   by a kill; the original is still in its marked temp folder);
 // - it removes only through `SZTempOpen.removeTemporaryDirectory(atPath:)`, which refuses anything
 //   outside the temp folder or without one of the two prefixes;
 // - it is off under the test-support contract (`SZ_TEST_SUPPORT`), whose instances each have their
@@ -31,25 +34,50 @@ enum TempOpenJanitor {
     /// Starts the sweep on a utility queue; returns at once.
     static func sweepAtLaunch() {
         guard !TestSupport.isEnabled, !anotherInstanceIsRunning() else { return }
+        let recovered = EditRecovery.directory
         DispatchQueue.global(qos: .utility).async {
+            // Copies into Recovered Edits that an app killed mid-copy left under their hidden name
+            // (the original stayed in its marked temp folder).
+            let partials = ((try? FileManager.default.contentsOfDirectory(atPath: recovered)) ?? [])
+                .map { (recovered as NSString).appendingPathComponent($0) }
+            for path in stalePartialCopies(partials, now: Date(), modificationDate: modificationDate(of:)) {
+                try? FileManager.default.removeItem(atPath: path)
+            }
             for path in staleDirectories(SZTempOpen.temporaryDirectories(), now: Date(),
-                                         modificationDate: modificationDate(of:)) {
+                                         modificationDate: modificationDate(of:),
+                                         isKept: EditRecovery.isKept) {
                 SZTempOpen.removeTemporaryDirectory(atPath: path)
             }
         }
     }
 
     /// The candidates that are old enough. Split out, with the clock and the file system passed
-    /// in, so a unit test can check the rule without touching the real temp folder.
+    /// in, so a unit test can check the rule without touching the real temp folder. A folder that
+    /// holds an edit the user was told about (`EditRecovery.markKept`) is never taken.
     static func staleDirectories(_ candidates: [String], now: Date,
-                                 modificationDate: (String) -> Date?) -> [String] {
+                                 modificationDate: (String) -> Date?,
+                                 isKept: (String) -> Bool = { _ in false }) -> [String] {
         candidates.filter { path in
+            guard !isKept(path) else { return false }
             let name = (path as NSString).lastPathComponent
             guard name.hasPrefix(SZTempOpen.openDirectoryPrefix)
                     || name.hasPrefix(SZTempOpen.extractDirectoryPrefix) else { return false }
             guard let date = modificationDate(path) else { return false }
             let age = name.hasPrefix(SZTempOpen.extractDirectoryPrefix + "-") ? emailMinimumAge : minimumAge
             return now.timeIntervalSince(date) >= age
+        }
+    }
+
+    /// The `.partial-<UUID>` folders of Recovered Edits older than `minimumAge`, by the folder's own
+    /// date (when the copy began). A kept edit whose name merely starts with ".partial-" is not one.
+    static func stalePartialCopies(_ candidates: [String], now: Date,
+                                   modificationDate: (String) -> Date?) -> [String] {
+        candidates.filter { path in
+            let name = (path as NSString).lastPathComponent
+            guard name.hasPrefix(EditRecovery.partialPrefix),
+                  UUID(uuidString: String(name.dropFirst(EditRecovery.partialPrefix.count))) != nil,
+                  let date = modificationDate(path) else { return false }
+            return now.timeIntervalSince(date) >= minimumAge
         }
     }
 

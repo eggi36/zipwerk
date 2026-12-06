@@ -201,11 +201,16 @@ static func OperationRunner.run<T>(_ options: Options,
 * **Only the starting window is blocked.** When the dialog belongs to a file-manager window
   (and neither 7zG mode nor another modal session is active), the session is a window-modal
   loop (`DialogKit.runModal(for:session:isBlocked:onBlockedClick:)`). It blocks only that window:
-  its input, its menu commands, closing it, and Quit. The other windows stay usable, as with a
-  second 7zFM process. An operation started in another window nests inside the loop, so the
-  first caller resumes only after the second operation ended. The first window is given back as
-  soon as its own operation ends. While the caller finishes, `ActiveContext` reads the window
-  that started the operation.
+  its input (tab-bar clicks excepted), drops, its menu commands and closing it; Quit waits until
+  every operation has ended and then quits. The other windows stay usable, as with a second 7zFM
+  process, and a dialog opened in one of them leaves the progress window usable
+  (`DialogWindow.worksWhenModal`). An operation started in another window nests inside the loop,
+  so the first caller resumes only after the second operation ended; the first window stays
+  blocked until then (its progress window goes away when its work ends, and a click on the
+  window brings forward the operation it waits for). Panel queues parked for the work are
+  released by the worker as soon as the work returns. While the caller finishes -- including
+  dialogs it shows and further runs it starts -- `ActiveContext` reads the window that started
+  the operation.
 * `work` receives the runner, which **is** the `SZProgressDelegate` — pass it straight to
   `SZFolderOperations` (or to `SZExtractor`/`SZUpdater`). Whatever `work` returns becomes the
   success value; whatever it throws becomes the failure.
