@@ -180,15 +180,6 @@ enum ProgressFormatting {
         return Int(min(100, completed * 100 / total))
     }
 
-    /// The file name field (IDT_PROGRESS_FILE_NAME 102) shows the path on two lines:
-    /// folder part and name part (ProgressDialog2.cpp:907-928).
-    static func twoLinePath(_ path: String) -> String {
-        guard let slash = path.lastIndex(of: "/") else { return path }
-        let folder = String(path[path.startIndex...slash])
-        let name = String(path[path.index(after: slash)...])
-        return name.isEmpty ? folder : folder + "\n" + name
-    }
-
     /// kTitleFileNameSizeLimit / kCurrentFileNameSizeLimit (ReduceString, :36-47).
     static func reduce(_ s: String, limit: Int) -> String {
         guard s.count > limit, limit > 4 else { return s }

@@ -66,6 +66,15 @@ final class ProgressDialog: NSObject, NSWindowDelegate {
     private let cancelButton: NSButton                  // IDCANCEL -> IDS_CLOSE 408
 
     private var errorsRow: [NSView] = []
+    private var errorsGridRow: NSGridRow?
+    private var detailsGrid = NSGridView()
+    private var detailsView: NSView?
+    private var stackView: NSStackView?
+    /// "12.3 MB / 45 MB · Remaining time: 00:00:23" under the bar (macOS addition; the values are
+    /// IDT_PROGRESS_PROCESSED_VAL 124, IDT_PROGRESS_TOTAL_VAL 122 and IDT_PROGRESS_REMAINING_VAL 121).
+    private let summaryLabel = NSTextField(labelWithString: "")
+    /// Shows the Windows values (macOS addition).
+    private let disclosure = NSButton(title: "", target: nil, action: nil)
     private var lastPercent: Int = -1
     private var lastElapsedSecond = -1
     private var didShowStats = false
@@ -114,109 +123,164 @@ final class ProgressDialog: NSObject, NSWindowDelegate {
         // Errors label/value appear only once a message arrives (EnableErrorsControls :332)
         errorsRow = [errorsLabel, errorsValue]
         setErrorsControlsVisible(false)
+        messageList.isHidden = true
+
+        // IDD_PROGRESS 97 (ProgressDialog2a.rc) laid out the Mac way (the user's choice after the
+        // MacPacker comparison): what is being done, the bar, "done / total · remaining" and
+        // Pause / Cancel; the ten Windows label / value pairs and Background sit under "Details".
+        // Every control of the .rc is still there, with its ID and its lang text (01b §4.17).
+        let pairs: [(NSTextField?, NSTextField)] = [
+            (DialogKit.label(Lang.text(3900, "Elapsed time:")), elapsedValue),        // IDT_PROGRESS_ELAPSED 3900
+            (DialogKit.label(Lang.text(3902, "Total size:")), totalValue),            // IDT_PROGRESS_TOTAL 3902
+            (DialogKit.label(Lang.text(3901, "Remaining time:")), remainingValue),    // IDT_PROGRESS_REMAINING 3901
+            (DialogKit.label(Lang.dialogText(97, 3903, "Speed:")), speedValue),       // IDT_PROGRESS_SPEED 3903
+            (DialogKit.label(Lang.dialogTextColon(97, 1032, "Files:")), filesValue),  // IDT_PROGRESS_FILES 1032
+            (DialogKit.label(Lang.text(3904, "Processed:")), processedValue),         // IDT_PROGRESS_PROCESSED 3904
+            (packedLabel, packedValue),                                                // IDT_PROGRESS_PACKED 1008
+            (ratioLabel, ratioValue),                                                  // IDT_PROGRESS_RATIO 3905
+            (errorsLabel, errorsValue),                                                // IDT_PROGRESS_ERRORS 3906
+            (nil, NSTextField(labelWithString: "")),
+        ]
+        // "12 / 34" in one cell: IDT_PROGRESS_FILES_VAL 111 + IDT_PROGRESS_FILES_TOTAL 112
+        let filesCell = NSStackView(views: [filesValue, filesTotalValue])
+        filesCell.spacing = 0
+        filesValue.alignment = .right
+        let small = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+        let digits = NSFont.monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
+        var cells: [[NSView]] = []
+        for i in stride(from: 0, to: pairs.count, by: 2) {
+            var row: [NSView] = []
+            for (label, value) in [pairs[i], pairs[i + 1]] {
+                let labelView = label ?? NSTextField(labelWithString: "")
+                labelView.font = small
+                labelView.textColor = .secondaryLabelColor
+                value.font = digits
+                row.append(labelView)
+                row.append(value === filesValue ? filesCell : value)
+            }
+            cells.append(row)
+        }
+        filesTotalValue.font = digits
+        detailsGrid = NSGridView(views: cells)
+        detailsGrid.rowSpacing = 4
+        detailsGrid.columnSpacing = 8
+        detailsGrid.column(at: 1).xPlacement = .trailing
+        detailsGrid.column(at: 3).xPlacement = .trailing
+        detailsGrid.column(at: 2).leadingPadding = 16
+        // the Errors row (index 4) appears only once a message arrives (EnableErrorsControls :332)
+        errorsGridRow = detailsGrid.row(at: 4)
+        errorsGridRow?.isHidden = true
         if !showCompressionInfo {
             packedLabel.isHidden = true
             packedValue.isHidden = true
             ratioLabel.isHidden = true
             ratioValue.isHidden = true
+            detailsGrid.row(at: 3).isHidden = true
         }
-        messageList.isHidden = true
+        backgroundButton.controlSize = .small
+        backgroundButton.font = small
+        let details = NSStackView(views: [detailsGrid, backgroundButton])
+        details.orientation = .vertical
+        details.alignment = .leading
+        details.spacing = 10
+        detailsView = details
 
-        // IDD_PROGRESS 97 (ProgressDialog2a.rc): 376 x 204 DLU = 564 x 332 px, resizable. Every
-        // control starts on its template rect and OnSize (ProgressDialog2.cpp:455-565) lays the
-        // label / value pairs, the status and file lines, the bar, the message list and the three
-        // buttons out for the client size (dlgfeel).
-        let rc = RcDialog(97)
-        let form = RcFormView()
-        let pairs: [(NSTextField?, NSTextField, Int, Int)] = [
-            (DialogKit.label(Lang.text(3900, "Elapsed time:")), elapsedValue, 3900, 120),     // IDT_PROGRESS_ELAPSED
-            (DialogKit.label(Lang.text(3901, "Remaining time:")), remainingValue, 3901, 121), // IDT_PROGRESS_REMAINING
-            (DialogKit.label(Lang.dialogTextColon(97, 1032, "Files:")), filesValue, 1032, 111), // IDT_PROGRESS_FILES
-            (nil, filesTotalValue, 0, 112),                                                    // IDT_PROGRESS_FILES_TOTAL
-            (errorsLabel, errorsValue, 3906, 126),                                             // IDT_PROGRESS_ERRORS
-            (DialogKit.label(Lang.text(3902, "Total size:")), totalValue, 3902, 122),         // IDT_PROGRESS_TOTAL
-            (DialogKit.label(Lang.dialogText(97, 3903, "Speed:")), speedValue, 3903, 123),    // IDT_PROGRESS_SPEED
-            (DialogKit.label(Lang.text(3904, "Processed:")), processedValue, 3904, 124),      // IDT_PROGRESS_PROCESSED
-            (packedLabel, packedValue, 1008, 110),                                             // IDT_PROGRESS_PACKED
-            (ratioLabel, ratioValue, 3905, 125),                                               // IDT_PROGRESS_RATIO
-        ]
-        for (label, value, labelID, valueID) in pairs {
-            if let label { form.add(label, rc, labelID) }
-            form.add(value, rc, valueID)
-        }
-        form.add(statusLabel, rc, 103)                                                         // IDT_PROGRESS_STATUS 103
-        form.add(fileNameLabel, rc, 102)                                                       // IDT_PROGRESS_FILE_NAME 102
-        form.addSubview(progressBar)
-        progressBar.frame = rc.rect(100)                                                       // IDC_PROGRESS1 100
-        form.addSubview(messageList)
-        messageList.frame = rc.rect(101)                                                       // IDL_PROGRESS_MESSAGES 101
-        form.add(backgroundButton, rc, 444)
-        form.add(pauseButton, rc, 446)
-        form.add(cancelButton, rc, 2)
+        statusLabel.font = NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
+        statusLabel.lineBreakMode = .byTruncatingTail
+        fileNameLabel.font = small
+        fileNameLabel.textColor = .secondaryLabelColor
+        // one line, shortened in the middle as Finder's copy window does; Windows' two lines
+        // (folder, then name) would leave the name cut off at this width
+        fileNameLabel.maximumNumberOfLines = 1
+        fileNameLabel.lineBreakMode = .byTruncatingMiddle
+        summaryLabel.font = digits
+        summaryLabel.textColor = .secondaryLabelColor
+        summaryLabel.lineBreakMode = .byTruncatingTail
+        summaryLabel.setAccessibilityIdentifier("progressSummary")
+        progressBar.translatesAutoresizingMaskIntoConstraints = false
+        progressBar.heightAnchor.constraint(equalToConstant: 12).isActive = true
 
-        let mx = rc.rect(3900).minX, my = rc.rect(3900).minY
-        let sY = rc.rect(3900).height, sStep = rc.rect(3901).minY - my
-        let button = rc.rect(2).size
-        let statusRect = rc.rect(103), fileRect = rc.rect(102), barRect = rc.rect(100), listRect = rc.rect(101)
-        form.onResize = { [weak self] size in
-            guard let self else { return }
-            let xSizeClient = size.width - mx * 2
-            let yPos = size.height - my - button.height
-            RcPlace.label(self.statusLabel, NSRect(x: statusRect.minX, y: statusRect.minY, width: xSizeClient, height: statusRect.height))
-            RcPlace.label(self.fileNameLabel, NSRect(x: fileRect.minX, y: fileRect.minY, width: xSizeClient, height: fileRect.height))
-            self.progressBar.frame = NSRect(x: barRect.minX, y: barRect.minY, width: xSizeClient, height: barRect.height)
-            // the buttons: 3 x 120 px with mx between them, squeezed when the window is narrow
-            var bSizeX = button.width
-            var mx2 = mx
-            while bSizeX * 3 + mx2 * 2 > xSizeClient {
-                if mx2 < 5 { bSizeX = (xSizeClient - mx2 * 2) / 3; break }
-                mx2 -= 1
-            }
-            bSizeX = max(2, bSizeX)
-            var listHeight = yPos - my - listRect.minY
-            var listWidth = xSizeClient
-            if listHeight < button.height * 7 / 4 {
-                listHeight = button.height * 7 / 4
-                if listWidth > bSizeX * 2 { listWidth -= bSizeX }
-            }
-            self.messageList.frame = NSRect(x: mx, y: listRect.minY, width: listWidth, height: listHeight)
-            var x = size.width - mx - bSizeX
-            for b in [self.cancelButton, self.pauseButton, self.backgroundButton] {
-                RcPlace.button(b, NSRect(x: x, y: yPos, width: bSizeX, height: button.height))
-                x -= mx2 + bSizeX
-            }
-            // the two label / value columns
-            let valueSize = DLU.x(72)                            // MY_PROGRESS_VAL_UNITS
-            var labelSize = DLU.x(60)                            // MY_PROGRESS_LABEL_UNITS_MIN
-            // MY_PROGRESS_PAD_UNITS: 4 DLU; 7zFM 26.03 lays the columns out as if it were 7 px
-            // (labels 135, values 108, second column at 309 in a 564 px client: dlg-progress-run.txt).
-            let required = (labelSize + valueSize) * 2 + 7
-            if required < xSizeClient {
-                labelSize += ((xSizeClient - required) / 3).rounded(.down)
-            } else {
-                labelSize = max(0, ((xSizeClient - valueSize * 2 - 7) / 2).rounded(.down))
-            }
-            let gSize = labelSize + valueSize
-            let padSize = xSizeClient - gSize * 2
-            var y = my
-            for (i, pair) in pairs.enumerated() {
-                if i == 5 { y = my }
-                let x = i < 5 ? mx : mx + gSize + padSize
-                if let label = pair.0 { RcPlace.label(label, NSRect(x: x, y: y, width: labelSize, height: sY)) }
-                RcPlace.label(pair.1, NSRect(x: x + labelSize, y: y, width: valueSize, height: sY))
-                y += sStep
-            }
+        disclosure.bezelStyle = .disclosure
+        disclosure.setButtonType(.pushOnPushOff)
+        disclosure.title = ""
+        disclosure.target = self
+        disclosure.action = #selector(toggleDetails(_:))
+        disclosure.setAccessibilityIdentifier("progressDetails")
+        disclosure.setAccessibilityLabel(MacTerm.details.title(windows: "Details"))
+        let detailsTitle = NSButton(title: MacTerm.details.title(windows: "Details"), target: self, action: #selector(toggleDetailsFromTitle(_:)))
+        detailsTitle.isBordered = false
+        detailsTitle.font = small
+        detailsTitle.contentTintColor = .secondaryLabelColor
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(.init(1), for: .horizontal)
+        // Pause and Cancel at the right, the confirming-side button last (HIG)
+        let buttonRow = NSStackView(views: [disclosure, detailsTitle, spacer, pauseButton, cancelButton])
+        buttonRow.spacing = 8
+        buttonRow.setCustomSpacing(2, after: disclosure)
+
+        messageList.translatesAutoresizingMaskIntoConstraints = false
+        messageList.heightAnchor.constraint(greaterThanOrEqualToConstant: 110).isActive = true
+        messageList.setContentHuggingPriority(.init(1), for: .vertical)
+
+        let stack = NSStackView(views: [statusLabel, fileNameLabel, progressBar, summaryLabel, messageList, details, buttonRow])
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 6
+        stack.setCustomSpacing(10, after: fileNameLabel)
+        stack.setCustomSpacing(14, after: summaryLabel)
+        stack.setCustomSpacing(14, after: messageList)
+        stack.setCustomSpacing(14, after: details)
+        for view in [statusLabel, fileNameLabel, progressBar, summaryLabel, messageList, buttonRow] {
+            view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
+        stack.setHuggingPriority(.defaultHigh, for: .vertical)
+        detailsGrid.setContentHuggingPriority(.required, for: .horizontal)
+        details.setHuggingPriority(.required, for: .horizontal)
+        stackView = stack
+        details.isHidden = !Settings.bool(ProgressDialog.detailsKey)
+        disclosure.state = details.isHidden ? .off : .on
 
         window.delegate = self
         // Centred on the window the operation was started from (the key / main window), as
         // CProgressDialog is created with the main window as its owner -- not on the screen.
-        RcPlace.install(form, in: window, size: rc.size, parent: nil)
+        DialogKit.install(stack, in: window, parent: nil, minimumWidth: 460)
         updateTitle(percent: nil, fileName: "")
+    }
+
+    /// Remembered between operations, as Finder remembers its own disclosures.
+    static let detailsKey = "FM.ProgressDetails"
+
+    var isShowingDetails: Bool { !(detailsView?.isHidden ?? true) }
+
+    @objc private func toggleDetailsFromTitle(_ sender: Any?) {
+        disclosure.state = disclosure.state == .on ? .off : .on
+        toggleDetails(disclosure)
+    }
+
+    @objc private func toggleDetails(_ sender: Any?) {
+        detailsView?.isHidden = disclosure.state != .on
+        Settings.setBool(disclosure.state == .on, ProgressDialog.detailsKey)
+        fitHeight()
+    }
+
+    /// The window takes the stack's height (details or messages shown or hidden), its top edge
+    /// staying where it is; the width is the user's.
+    private func fitHeight() {
+        guard let stack = stackView, let host = window.contentView else { return }
+        host.layoutSubtreeIfNeeded()
+        let height = stack.fittingSize.height + 2 * DialogKit.margin
+        let width = max(window.contentMinSize.width, host.bounds.width)
+        window.contentMinSize = NSSize(width: window.contentMinSize.width, height: height)
+        var frame = window.frame
+        let newFrame = window.frameRect(forContentRect: NSRect(x: 0, y: 0, width: width, height: height))
+        frame.origin.y += frame.height - newFrame.height
+        frame.size = newFrame.size
+        window.setFrame(frame, display: true)
     }
 
     private func setErrorsControlsVisible(_ visible: Bool) {
         for view in errorsRow { view.isHidden = !visible }
+        errorsGridRow?.isHidden = !visible
     }
 
     // MARK: updates (main thread, every kTimerElapse = 200 ms)
@@ -252,10 +316,11 @@ final class ProgressDialog: NSObject, NSWindowDelegate {
             }
         }
 
+        if showAll { updateSummary(snapshot) }
+
         statusLabel.stringValue = snapshot.status == .none
             ? "" : Lang.text(snapshot.status.rawValue, ProgressDialog.fallbackStatus(snapshot.status))
-        fileNameLabel.stringValue = ProgressFormatting.twoLinePath(
-            ProgressFormatting.reduce(snapshot.filePath, limit: ProgressDialog.fileNameSizeLimit))
+        fileNameLabel.stringValue = ProgressFormatting.reduce(snapshot.filePath, limit: ProgressDialog.fileNameSizeLimit)
 
         if let total = snapshot.totalBytes, total > 0 {
             progressBar.isIndeterminate = false
@@ -270,8 +335,10 @@ final class ProgressDialog: NSObject, NSWindowDelegate {
             setErrorsControlsVisible(true)
             errorsValue.stringValue = "\(snapshot.messages.count)"
             // ShowItem(IDL_PROGRESS_MESSAGES) in its place; the window keeps its size.
+            let appeared = messageList.isHidden
             messageList.isHidden = false
             messageList.setMessages(snapshot.messages)
+            if appeared { fitHeight() }
         }
 
         let percent = showAll
@@ -284,6 +351,21 @@ final class ProgressDialog: NSObject, NSWindowDelegate {
             isPaused = snapshot.paused
             updateTitle(percent: percent, fileName: snapshot.titleFileName)
         }
+    }
+
+    /// "12.3 MB / 45 MB · Remaining time: 00:00:23" -- the values of IDT_PROGRESS_PROCESSED_VAL,
+    /// IDT_PROGRESS_TOTAL_VAL and IDT_PROGRESS_REMAINING_VAL in one line under the bar.
+    private func updateSummary(_ snapshot: ProgressSnapshot) {
+        var parts: [String] = []
+        if let total = snapshot.totalBytes, total > 0 {
+            parts.append("\(ProgressFormatting.size(snapshot.completedBytes)) / \(ProgressFormatting.size(total))")
+        } else if snapshot.completedBytes > 0 {
+            parts.append(ProgressFormatting.size(snapshot.completedBytes))
+        }
+        if !snapshot.finished, !remainingValue.stringValue.isEmpty {
+            parts.append("\(Lang.text(3901, "Remaining time:")) \(remainingValue.stringValue)")
+        }
+        summaryLabel.stringValue = parts.joined(separator: " · ")
     }
 
     /// SetTitleText (:1084-1127): "<Paused> <NN%> <Title> <Background> <fileName>".
@@ -352,6 +434,13 @@ final class ProgressDialog: NSObject, NSWindowDelegate {
         // count stays in the Errors row and IDT_PROGRESS_STATUS 103 is empty (winmatch,
         // wincompare dlg-test-broken-final).
         if hasMessages { statusLabel.stringValue = "" }
+        // The Mac layout drops the empty status / path lines and the remaining time, so the
+        // messages sit right under the bar.
+        summaryLabel.stringValue = summaryLabel.stringValue.components(separatedBy: " · ")
+            .filter { !$0.hasPrefix(Lang.text(3901, "Remaining time:")) }.joined(separator: " · ")
+        statusLabel.isHidden = statusLabel.stringValue.isEmpty
+        fileNameLabel.isHidden = fileNameLabel.stringValue.isEmpty
+        if hasMessages { fitHeight() }
     }
 
     // MARK: actions

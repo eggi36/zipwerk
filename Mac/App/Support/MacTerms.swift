@@ -14,6 +14,7 @@ enum MacTerm: String {
     case excludeMacFilesCompressing, excludeMacFilesExtracting
     case archiveNames, automatic, utf8Only
     case openRecent, clearMenu
+    case details
 
     private var table: [String: String] {
         switch self {
@@ -46,6 +47,8 @@ enum MacTerm: String {
         case .archiveNames: return ["en": "File names in old archives:", "de": "Dateinamen in alten Archiven:"]
         case .automatic: return ["en": "Automatic", "de": "Automatisch"]
         case .utf8Only: return ["en": "UTF-8 only", "de": "Nur UTF-8"]
+        // The progress window's disclosure for the Windows values (01b §4.17)
+        case .details: return ["en": "Details", "de": "Details"]
         }
     }
 

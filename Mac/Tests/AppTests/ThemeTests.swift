@@ -342,7 +342,16 @@ final class ThemeTests: AppHostTestCase {
                 if theme == .dark { self.shot(w, "msgbox-dark") }
             })
             // progress (the 7zG-mode window too)
+            // with "Details" open, so the Windows values are measured too
+            Settings.setBool(true, ProgressDialog.detailsKey)
             let progress = ProgressDialog(title: "Extracting", showCompressionInfo: true)
+            Settings.setBool(false, ProgressDialog.detailsKey)
+            var snapshot = ProgressSnapshot()
+            snapshot.totalBytes = 4 << 20
+            snapshot.completedBytes = 1 << 20
+            snapshot.status = .extracting
+            snapshot.elapsed = 1
+            progress.update(snapshot)
             progress.window.makeKeyAndOrderFront(nil)
             checkTexts(in: progress.window, "progress \(theme)", minimum: 3)
             progress.window.orderOut(nil)
