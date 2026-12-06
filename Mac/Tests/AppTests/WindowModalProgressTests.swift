@@ -733,7 +733,7 @@ final class WindowModalProgressTests: AppHostTestCase {
 
     /// A run inside a dialog pins its window while that dialog is modal. Once the follow-up has
     /// closed the dialog -- the window object still alive -- the pin goes (it used to wait for that
-    /// very window to be modal again, for ever). And no pin outlives `unpinDeadline`.
+    /// very window to be modal again, for ever). A dialog the follow-up keeps up keeps the pin.
     func testThePinEndsAfterTheFollowUpClosedItsDialog() throws {
         let a = makeWindow()
         let b = makeWindow()
@@ -763,10 +763,7 @@ final class WindowModalProgressTests: AppHostTestCase {
                       "the pin ends once the dialog is gone, though the window object lives on")
         withExtendedLifetime(dialog) {}
 
-        // The deadline: a dialog the follow-up keeps open does not keep the pin for ever.
-        let savedDeadline = OperationRunner.unpinDeadline
-        OperationRunner.unpinDeadline = 0.3
-        defer { OperationRunner.unpinDeadline = savedDeadline }
+        // A dialog the follow-up keeps open for long keeps the pin: no time limit.
         ActiveContext.register(a)
         var options = OperationRunner.Options(title: "Second")
         options.waitMode = false
@@ -777,14 +774,16 @@ final class WindowModalProgressTests: AppHostTestCase {
         }
         let box = dummyDialog("Long", parent: a.window)
         var duringBox: NSWindow?
-        let inBox = Timer(timeInterval: 1, repeats: false) { _ in
+        let inBox = Timer(timeInterval: 1.5, repeats: false) { _ in
             duringBox = ActiveContext.current()?.window
             NSApp.stopModal()
         }
         RunLoop.main.add(inBox, forMode: .common)
         DialogKit.runModal(for: box)
         box.orderOut(nil)
-        XCTAssertTrue(duringBox === b.window, "past the deadline the pin is gone")
+        XCTAssertTrue(duringBox === a.window, "the pin holds while the follow-up's dialog is up")
+        XCTAssertTrue(ActiveContext.current()?.window === a.window, "and for the follow-up after it")
+        XCTAssertTrue(wait(for: "unpinned", timeout: 3) { ActiveContext.current()?.window === b.window })
     }
 
     // MARK: - a window whose panel another window's operation parked (review 2, finding 5)

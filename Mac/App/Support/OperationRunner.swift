@@ -123,13 +123,15 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     /// than at the pin (`DialogKit.modalDepth`), or -- for a modal session of AppKit's own, a
     /// save panel say -- a modal window while there was none at the pin, or another one on top
     /// of the pin's modal window while that one is still on screen. The poll also ends when the
-    /// pinned window is gone, and after `unpinDeadline` at the latest.
+    /// pinned window is gone. No time limit: a dialog the follow-up shows ("There are no errors")
+    /// may stay up as long as the user likes, and the follow-up's refresh after it still belongs
+    /// to the pinned window. Only the first turn can find nothing nested, so a dialog the user
+    /// opens later is never mistaken for the follow-up's.
     private static func unpinAfterFollowUp(_ origin: OperationContextProviding?, depth: Int,
                                            modalWindow: NSWindow?) {
         weak let modalAtPin = modalWindow
         let hadModalAtPin = modalWindow != nil
         weak let pinned = origin                    // a closed window is not kept alive for this
-        let deadline = Date().addingTimeInterval(unpinDeadline)
         func isNested() -> Bool {
             if DialogKit.modalDepth > depth { return true }
             guard let modal = NSApp.modalWindow, modal.isVisible else { return false }
@@ -138,7 +140,7 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
             return modal !== outer
         }
         func attempt() {
-            if pinned != nil, Date() < deadline, isNested() {
+            if pinned != nil, isNested() {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { attempt() }
             } else {
                 ActiveContext.unpin(pinned)
@@ -146,9 +148,6 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
         }
         DispatchQueue.main.async { attempt() }
     }
-
-    /// The longest a pin waits for the follow-up's dialogs (`unpinAfterFollowUp`).
-    static var unpinDeadline: TimeInterval = 120
 
     private func execute<T>(work: @escaping (OperationRunner) throws -> T) -> Result<T, Error> {
         Self.liveRunners.append(self)                 // test support: see `cancelActiveOperations`
