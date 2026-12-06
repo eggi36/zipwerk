@@ -2443,23 +2443,30 @@ struct CApple_PostLinksRecheck
   const CArchiveExtractCallback &Callback;
   const CObjectVector<CPostLink> &Links;
   CBoolVector WasSet;              // [i]: SetLink2 set Links[i]
-  CRecordVector<dev_t> Dev;        // [i]: the link it set, as lstat found it then
+  CBoolVector Known;               // [i]: Dev / Ino hold the link it set, as lstat found it then
+  CRecordVector<dev_t> Dev;
   CRecordVector<ino_t> Ino;
   CApple_PostLinksRecheck(const CArchiveExtractCallback &callback, const CObjectVector<CPostLink> &links):
       Callback(callback), Links(links)
   {
     WasSet.ClearAndSetSize(links.Size());
+    Known.ClearAndSetSize(links.Size());
     Dev.ClearAndSetSize(links.Size());
     Ino.ClearAndSetSize(links.Size());
     FOR_VECTOR (i, WasSet)
+    {
       WasSet[i] = false;
+      Known[i] = false;
+    }
   }
   void NoteSet(unsigned i)
   {
+    // Checked in any case; without its identity (lstat failed) it is never taken as replaced.
+    WasSet[i] = true;
     struct stat st;
     if (lstat(Links[i].fullProcessedPath_from.Ptr(), &st) != 0)
       return;
-    WasSet[i] = true;
+    Known[i] = true;
     Dev[i] = st.st_dev;
     Ino[i] = st.st_ino;
   }
@@ -2470,7 +2477,7 @@ struct CApple_PostLinksRecheck
     // and that link or hard link must not be checked or removed for this entry.
     FOR_VECTOR (i, WasSet)
     {
-      if (!WasSet[i])
+      if (!WasSet[i] || !Known[i])
         continue;
       struct stat st;
       if (lstat(Links[i].fullProcessedPath_from.Ptr(), &st) != 0

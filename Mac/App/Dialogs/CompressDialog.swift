@@ -812,24 +812,43 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
 
     /// IDOK 1 named after what it does (HIG): Create for a new archive, Add when the name is an
     /// archive that is there already (UpdateCallback adds to it; Windows says OK for both).
-    /// The file is looked up off the main thread (a folder on a hung network volume must not
-    /// stall typing); a folder of that name is not an archive to add to.
+    /// A folder of that name is not an archive to add to. A path on the startup volume is looked
+    /// up at once (no flicker from Create to Add); one under /Volumes, /net or /Network off the main
+    /// thread, one lookup at a time (a hung network volume must neither stall typing nor pile up
+    /// blocked threads): a change while one runs is looked up when it returns.
     private func updateConfirmTitle() {
         guard confirmButton != nil else { return }
-        confirmTitleGeneration &+= 1
-        let generation = confirmTitleGeneration
         guard let path = finalArchivePath() else { return setConfirmTitle(exists: false) }
+        if !Self.mayBeRemote(path) { return setConfirmTitle(exists: Self.isArchiveFile(path)) }
+        guard !confirmLookupRunning else { confirmLookupPending = true; return }
+        confirmLookupRunning = true
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            var isDirectory: ObjCBool = false
-            let exists = FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && !isDirectory.boolValue
+            let exists = Self.isArchiveFile(path)
             DispatchQueue.main.async {
-                guard let self, self.confirmTitleGeneration == generation else { return }
-                self.setConfirmTitle(exists: exists)
+                guard let self else { return }
+                self.confirmLookupRunning = false
+                if self.confirmLookupPending || self.finalArchivePath() != path {
+                    self.confirmLookupPending = false
+                    self.updateConfirmTitle()
+                } else {
+                    self.setConfirmTitle(exists: exists)
+                }
             }
         }
     }
 
-    private var confirmTitleGeneration = 0
+    private var confirmLookupRunning = false
+    private var confirmLookupPending = false
+
+    private static func isArchiveFile(_ path: String) -> Bool {
+        var isDirectory: ObjCBool = false
+        return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && !isDirectory.boolValue
+    }
+
+    /// A path whose lookup may wait on a network or removable volume.
+    static func mayBeRemote(_ path: String) -> Bool {
+        path.hasPrefix("/Volumes/") || path.hasPrefix("/net/") || path.hasPrefix("/Network/")
+    }
 
     private func setConfirmTitle(exists: Bool) {
         guard let confirmButton else { return }
