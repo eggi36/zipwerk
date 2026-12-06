@@ -46,10 +46,10 @@ enum RecentArchives {
 
     /// `realpath(3)`: symlinks resolved (`/tmp/x.zip` is `/private/tmp/x.zip`) and, on a
     /// case-insensitive volume, every component in the case stored on disk, so `/A/X.ZIP` and
-    /// `/a/x.zip` are one entry. A path that cannot be resolved is only standardised. Asks the
+    /// `/a/x.zip` are one entry. A path that cannot be resolved is only normalised as text. Asks the
     /// file system: only for the path that was just opened.
     static func canonicalPath(_ path: String) -> String {
-        guard let resolved = realpath(path, nil) else { return (path as NSString).standardizingPath }
+        guard let resolved = realpath(path, nil) else { return MountTable.normalized(path) }
         defer { free(resolved) }
         return String(cString: resolved)
     }

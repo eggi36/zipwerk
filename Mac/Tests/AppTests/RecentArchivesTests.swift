@@ -182,6 +182,8 @@ final class RecentArchivesTests: AppHostTestCase {
         let relative = MountTable(mounts: [("/", "apfs", true)], symlinkTarget: { $0 == "/Volumes/Data" ? "../x/./" : nil })
         XCTAssertEqual(relative.locate("/Volumes/Data/a//b.zip").path, "/x/a/b.zip")
         XCTAssertEqual(MountTable.normalized("/private/tmp/../x/./a.zip/"), "/private/x/a.zip")
+        // A path realpath cannot resolve is normalised as text too.
+        XCTAssertEqual(RecentArchives.canonicalPath("/zipwerk-no-such/./a/../b.zip"), "/zipwerk-no-such/b.zip")
         XCTAssertEqual(table.volume(of: "/Volumes/Macintosh HD" + file), .local)
         XCTAssertEqual(table.volume(of: "/Volumes/Gone/a.zip"), .notMounted)
         _ = table.volume(of: "/Volumes/USB/a.zip")
