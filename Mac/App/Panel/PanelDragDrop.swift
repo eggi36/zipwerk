@@ -137,26 +137,17 @@ extension PanelViewController {
         let selected = listSelectedIndexes
         let dragged = selected.contains(row) ? Array(selected) : [row]
         let dragNames = dragged.filter { $0 < rows.count && !rows[$0].isParentRow }.map { rows[$0].name }
-        // "Leave out Mac files when extracting": a `__MACOSX` dragged out with other items is not
-        // promised at all (Finder would wait for a file that is never written); inside the others
-        // the extraction leaves them out (ArchiveDragOut, MacMetadataFiles).
-        if snap.isArchive, MacMetadataFiles.isMacFileName(item.name),
-           MacMetadataFiles.leaveOutWhenExtracting(itemNames: dragNames,
-                                                   folderPath: Self.archiveInnerPath(snap)) {
-            return nil
-        }
+        // Every row stays in the drag (a drop on another archive panel takes every item across).
+        // "Leave out Mac files when extracting" applies only when a promise is written, i.e. on
+        // a drop in Finder: `dragNames` lets ArchiveDragOut apply MacMetadataFiles' rule, so a
+        // `__MACOSX` promised next to other items writes nothing, and inside the others the Mac
+        // files are left out.
         let type: UTType = item.isDirectory
             ? .folder
             : (UTType(filenameExtension: item.pathExtension) ?? .data)
         let provider = NSFilePromiseProvider(fileType: type.identifier, delegate: self)
         provider.userInfo = ["name": item.name, "index": item.engineIndex, "dragNames": dragNames]
         return provider
-    }
-
-    /// The in-archive part of an archive folder's address ("sub/" of "/x/a.zip/sub/").
-    static func archiveInnerPath(_ snap: PanelSnapshot) -> String {
-        guard snap.isArchive, snap.fullPath.hasPrefix(snap.archivePath) else { return "" }
-        return String(snap.fullPath.dropFirst(snap.archivePath.count))
     }
 
     func dragSessionWillBegin(_ session: NSDraggingSession, rowIndexes: IndexSet) {

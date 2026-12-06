@@ -6,7 +6,7 @@
 //   * copying out of an archive folder (F5, Extract inside an archive, a drop on a folder:
 //     copyItemsOut) honours "extracting", except for items picked on their own, a folder inside
 //     `__MACOSX`, and an archive-to-archive transfer;
-//   * a drag to Finder promises no `__MACOSX` next to the other items;
+//   * a drag out keeps every row in the drag; only the Finder promise leaves the Mac files out;
 //   * the rules of MacMetadataFiles themselves.
 
 import AppKit
@@ -240,8 +240,10 @@ final class MacFilesPanelTests: AppHostTestCase {
         XCTAssertTrue(fm.fileExists(atPath: out + "/__MACOSX/Foo/._a.txt"))
     }
 
-    /// A drag of Foo and __MACOSX to Finder promises Foo only; __MACOSX dragged alone is promised.
-    func testDragOutPromisesNoMacFolderNextToOtherItems() throws {
+    /// Every row stays in a drag (an archive-to-archive drop takes all of them across); only the
+    /// promise written for Finder leaves the Mac files out: `__MACOSX` next to Foo writes nothing,
+    /// Foo comes without its .DS_Store, and `__MACOSX` dragged alone is written.
+    func testDragOutLeavesMacFilesOutOnlyInThePromise() throws {
         Settings.extractExcludeMacMetadata = true
         let archive = try finderZip()
         let panel = makeWindow().focusedPanel
@@ -250,20 +252,24 @@ final class MacFilesPanelTests: AppHostTestCase {
         let macosx = try rowIndex(panel, "__MACOSX")
 
         panel.setSelectedIndexes(IndexSet([foo, macosx]))
-        XCTAssertNil(panel.dragPasteboardWriter(forRow: macosx))
-        let provider = try XCTUnwrap(panel.dragPasteboardWriter(forRow: foo) as? NSFilePromiseProvider)
-        let info = try XCTUnwrap(provider.userInfo as? [String: Any])
-        XCTAssertEqual(Set(info["dragNames"] as? [String] ?? []), ["Foo", "__MACOSX"])
+        let macProvider = try XCTUnwrap(panel.dragPasteboardWriter(forRow: macosx) as? NSFilePromiseProvider)
+        XCTAssertEqual(Set((macProvider.userInfo as? [String: Any])?["dragNames"] as? [String] ?? []),
+                       ["Foo", "__MACOSX"])
+        XCTAssertNotNil(panel.dragPasteboardWriter(forRow: foo) as? NSFilePromiseProvider)
 
-        panel.setSelectedIndexes(IndexSet([macosx]))
-        XCTAssertNotNil(panel.dragPasteboardWriter(forRow: macosx) as? NSFilePromiseProvider)
-
-        // The promise for Foo extracts it without its .DS_Store.
         let out = try scratch("promise")
         XCTAssertTrue(panel.extractForPromise(engineIndex: panel.rows[foo].engineIndex, toDirectory: out,
                                               dragNames: ["Foo", "__MACOSX"]))
+        XCTAssertTrue(panel.extractForPromise(engineIndex: panel.rows[macosx].engineIndex, toDirectory: out,
+                                              dragNames: ["Foo", "__MACOSX"]))
         XCTAssertTrue(fm.fileExists(atPath: out + "/Foo/a.txt"))
         XCTAssertFalse(fm.fileExists(atPath: out + "/Foo/.DS_Store"))
+        XCTAssertFalse(fm.fileExists(atPath: out + "/__MACOSX"))
+
+        let alone = try scratch("alone")
+        XCTAssertTrue(panel.extractForPromise(engineIndex: panel.rows[macosx].engineIndex, toDirectory: alone,
+                                              dragNames: ["__MACOSX"]))
+        XCTAssertTrue(fm.fileExists(atPath: alone + "/__MACOSX/Foo/._a.txt"))
     }
 
     // MARK: - the rules
