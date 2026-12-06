@@ -11,6 +11,7 @@ import SevenZipKit
 enum MacTerm: String {
     case settings, newTab, newFolder, newFile, getInfo, moveToTrash, deleteImmediately, closeWindow
     case go, enclosingFolder, sortBy, customizeToolbar, showToolbar, showPathBar, hidePathBar, help
+    case archiveNames, automatic, utf8Only
 
     private var table: [String: String] {
         switch self {
@@ -30,6 +31,10 @@ enum MacTerm: String {
         case .showPathBar: return ["en": "Show Path Bar", "de": "Pfadleiste einblenden"]
         case .hidePathBar: return ["en": "Hide Path Bar", "de": "Pfadleiste ausblenden"]
         case .help: return ["en": "\(SevenZipBundle.productName) Help", "de": "\(SevenZipBundle.productName)-Hilfe"]
+        // Options > Settings, the name encoding of legacy archives (ArchiveNameEncoding.swift).
+        case .archiveNames: return ["en": "File names in old archives:", "de": "Dateinamen in alten Archiven:"]
+        case .automatic: return ["en": "Automatic", "de": "Automatisch"]
+        case .utf8Only: return ["en": "UTF-8 only", "de": "Nur UTF-8"]
         }
     }
 

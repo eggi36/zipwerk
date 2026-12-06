@@ -32,6 +32,9 @@ final class OptionsSettingsPage: OptionsPageBase {
     // The macOS rows (OptionsMacSettings.swift).
     let themeLabel = RcPlace.makeLabel(AppTheme.labelText)
     let themePopup = NSPopUpButton(frame: .zero, pullsDown: false)
+    let namesLabel = RcPlace.makeLabel(MacTerm.archiveNames.title)
+    let namesPopup = NSPopUpButton(frame: .zero, pullsDown: false)
+    var namesChanged = false
     var resetButton: NSButton!
     var quickLookBox: NSButton!
     /// The preview extension's state as `pluginkit` last reported it (nil while checking).

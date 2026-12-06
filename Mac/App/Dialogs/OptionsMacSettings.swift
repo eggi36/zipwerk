@@ -5,6 +5,10 @@
 //
 //   Theme:  [System v]          label + CBS_DROPDOWNLIST row, as "Archive format:" in IDD_COMPRESS
 //                               (LTEXT 2 DLU under the combo's top). `AppTheme`, FM.Theme.
+//   File names in old archives: [Automatic (... – 850) v]   the same label + drop-down row: the
+//                               code page names without a UTF-8 mark are read with
+//                               (`ArchiveNameEncoding`, Options.ArchiveNameCodePage). 7zFM has no
+//                               such control; Windows uses the system OEM code page (7z -mcp).
 //   [x] Quick Look preview for archives  quicklook: the preview extension's PlugInKit election
 //                               (`QuickLookExtensionControl`, default on), lang 9970. Read from
 //                               `pluginkit` when the page opens, written on Apply, exactly like
@@ -28,14 +32,18 @@ extension RcDialog {
 enum OptionsMacSettings {
     static let themeLabel = 9900        // LTEXT "Theme:"
     static let themeCombo = 9910        // COMBOBOX, CBS_DROPDOWNLIST
+    static let namesLabel = 9901        // LTEXT "File names in old archives:"
+    static let namesCombo = 9911        // COMBOBOX, CBS_DROPDOWNLIST
     static let quickLook = 9935         // checkbox, lang 9970 "Quick Look preview for archives" (quicklook)
     static let resetAll = 9940          // PUSHBUTTON, lang 9960 "Reset All Settings..." (fix112)
 
     static let controls: [RcControl] = [
         RcControl(id: themeLabel, kind: .ltext, x: 8, y: 184, width: 76, height: 8, text: "Theme:"),
         RcControl(id: themeCombo, kind: .comboList, x: 88, y: 182, width: 120, height: 64, text: ""),
-        RcControl(id: quickLook, kind: .check, x: 8, y: 202, width: 300, height: 10, text: "Quick Look preview for archives"),
-        RcControl(id: resetAll, kind: .push, x: 8, y: 220, width: 100, height: 14, text: "Reset All Settings..."),
+        RcControl(id: namesLabel, kind: .ltext, x: 8, y: 202, width: 76, height: 8, text: "File names in old archives:"),
+        RcControl(id: namesCombo, kind: .comboList, x: 88, y: 200, width: 200, height: 120, text: ""),
+        RcControl(id: quickLook, kind: .check, x: 8, y: 220, width: 300, height: 10, text: "Quick Look preview for archives"),
+        RcControl(id: resetAll, kind: .push, x: 8, y: 238, width: 100, height: 14, text: "Reset All Settings..."),
     ]
 }
 
@@ -53,6 +61,13 @@ extension OptionsSettingsPage {
         themeLabel.setAccessibilityIdentifier("optionsThemeLabel")
         form.add(themeLabel, rc, OptionsMacSettings.themeLabel)
         form.add(themePopup, rc, OptionsMacSettings.themeCombo)
+        namesPopup.target = self
+        namesPopup.action = #selector(namesChosen(_:))
+        namesPopup.setAccessibilityIdentifier("optionsArchiveNames")
+        namesLabel.setAccessibilityIdentifier("optionsArchiveNamesLabel")
+        fillNamesPopup()
+        form.add(namesLabel, rc, OptionsMacSettings.namesLabel)
+        form.add(namesPopup, rc, OptionsMacSettings.namesCombo)
         quickLookBox = OptionsUI.checkbox(PreviewLangID.checkbox, "Quick Look preview for archives",
                                           self, #selector(quickLookClicked(_:)))
         quickLookBox.setAccessibilityIdentifier("optionsMacQuickLook")
@@ -66,6 +81,8 @@ extension OptionsSettingsPage {
     func macPageDidLoad() {
         selectTheme(Settings.theme)
         themeChanged = false
+        selectNames(Settings.archiveNameCodePage)
+        namesChanged = false
         quickLookChanged = false
         refreshQuickLookState()
     }
@@ -75,6 +92,11 @@ extension OptionsSettingsPage {
         fitThemeRow()
         for (i, theme) in AppTheme.allCases.enumerated() { themePopup.item(at: i)?.title = theme.title }
         themePopup.needsDisplay = true
+        let names = selectedNames
+        fillNamesPopup()
+        selectNames(names)
+        namesLabel.stringValue = MacTerm.archiveNames.title
+        fitLabelRow(namesLabel, namesPopup)
         quickLookBox.title = Lang.text(PreviewLangID.checkbox, "Quick Look preview for archives")
         resetButton.title = SettingsReset.buttonTitle
     }
@@ -83,19 +105,32 @@ extension OptionsSettingsPage {
     /// margin: the template's 76-DLU label leaves room for a long translation, and the Mac rule
     /// that a label left of its control hugs it (RcFormView) put a short "Theme:" far right.
     func fitThemeRow() {
-        guard themeLabel.frame.width > 0 else { return }
-        let needed = ceil(themeLabel.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: 100_000, height: 100_000)).width
-                          ?? themeLabel.intrinsicContentSize.width)
-        var label = themeLabel.frame
+        fitLabelRow(themeLabel, themePopup)
+    }
+
+    func fitLabelRow(_ labelField: NSTextField, _ popup: NSPopUpButton) {
+        guard labelField.frame.width > 0 else { return }
+        let needed = ceil(labelField.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: 100_000, height: 100_000)).width
+                          ?? labelField.intrinsicContentSize.width)
+        var label = labelField.frame
         label.size.width = needed
-        themeLabel.frame = label
-        themePopup.setFrameOrigin(NSPoint(x: label.maxX + 8, y: themePopup.frame.minY))
+        labelField.frame = label
+        popup.setFrameOrigin(NSPoint(x: label.maxX + 8, y: popup.frame.minY))
+        // The pop-up keeps the template's width but never runs past the page's right margin.
+        let limit = form.bounds.maxX - 12 - popup.frame.minX
+        if limit > 80, popup.frame.width > limit {
+            popup.setFrameSize(NSSize(width: limit, height: popup.frame.height))
+        }
     }
 
     func applyMacRows() {
         if themeChanged {
             Settings.theme = selectedTheme             // AppTheme applies it at once
             themeChanged = false
+        }
+        if namesChanged {
+            Settings.archiveNameCodePage = selectedNames   // read by the engine at the next open
+            namesChanged = false
         }
         applyQuickLook()
     }
@@ -112,6 +147,32 @@ extension OptionsSettingsPage {
 
     @objc func themeChosen(_ sender: Any?) {
         themeChanged = true
+        changed()
+    }
+
+    // MARK: File names in old archives
+
+    func fillNamesPopup() {
+        namesPopup.removeAllItems()
+        namesPopup.addItem(withTitle: ArchiveNameEncoding.automaticTitle)
+        namesPopup.lastItem?.tag = ArchiveNameEncoding.automatic
+        namesPopup.addItem(withTitle: MacTerm.utf8Only.title)
+        namesPopup.lastItem?.tag = ArchiveNameEncoding.utf8Only
+        namesPopup.menu?.addItem(.separator())
+        for codePage in ArchiveNameEncoding.offered {
+            namesPopup.addItem(withTitle: ArchiveNameEncoding.title(codePage))
+            namesPopup.lastItem?.tag = codePage
+        }
+    }
+
+    var selectedNames: Int { namesPopup.selectedItem?.tag ?? ArchiveNameEncoding.automatic }
+
+    func selectNames(_ codePage: Int) {
+        if !namesPopup.selectItem(withTag: codePage) { namesPopup.selectItem(at: 0) }
+    }
+
+    @objc func namesChosen(_ sender: Any?) {
+        namesChanged = true
         changed()
     }
 

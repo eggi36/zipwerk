@@ -7,6 +7,14 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
 ## [Unreleased]
 
+### Added
+
+- Names in old archives are read as on Windows. A zip from a DOS or Windows zipper without the
+  UTF-8 mark now shows "Bücher.txt" instead of "Bcher.txt", and Chinese, Japanese, Korean or
+  Cyrillic names are no longer garbled. Zipwerk uses the code page that goes with the first
+  preferred language; Options ▸ Settings ▸ "File names in old archives" picks another one, for an
+  archive from another country. Names that are valid UTF-8 are not affected.
+
 ### Changed
 
 - A disc image's only data track is named after the image: opening `Game.cue` lists `Game.iso`

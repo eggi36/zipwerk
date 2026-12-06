@@ -2,6 +2,7 @@
 
 #import "SZSettings.h"
 #import "Internal/SZBridgeUtils.h"
+#include "Platform/MacCodePage.h"
 
 NSString * const SZSettingsSuiteEnvironmentVariable = @"SEVENZIP_DEFAULTS_SUITE";
 NSString * const SZSettingsDefaultApplicationID = @"io.github.eggi36.zipwerk";
@@ -37,6 +38,7 @@ NSString * const SZSettingsKeyFMDiff = @"FM.Diff";
 NSString * const SZSettingsKeyWorkDirType = @"Options.WorkDirType";
 NSString * const SZSettingsKeyWorkDirPath = @"Options.WorkDirPath";
 NSString * const SZSettingsKeyTempRemovableOnly = @"Options.TempRemovableOnly";
+NSString * const SZSettingsKeyArchiveNameCodePage = @"Options.ArchiveNameCodePage";
 
 using namespace NMacPrefs;
 
@@ -265,6 +267,21 @@ static NSString *SZEnvironmentValue(NSString *name)
 + (void)setWritesSuspended:(BOOL)writesSuspended
 {
   SetWritesSuspended(writesSuspended);
+}
+
++ (uint32_t)systemArchiveNameCodePage
+{
+  return MacCodePage_SystemOEM();
+}
+
++ (uint32_t)archiveNameCodePageForLanguage:(NSString *)language
+{
+  return MacCodePage_ForLanguage(language.UTF8String);
+}
+
++ (BOOL)isArchiveNameCodePageSupported:(uint32_t)codePage
+{
+  return MacCodePage_IsSupported(codePage);
 }
 
 @end
