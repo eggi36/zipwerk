@@ -66,6 +66,19 @@ NS_ASSUME_NONNULL_BEGIN
                      error:(NSError **)error
     NS_SWIFT_NAME(copyItems(at:toPath:zoneMode:zoneSourcePath:progress:));
 
+/// The same, leaving out the files macOS writes next to the user's own when `excludeMacMetadata`
+/// is YES: `__MACOSX`, `._*` and `.DS_Store` at any depth below the archive (Options > Settings,
+/// "Leave out Mac files when extracting"; the excludes -xr!__MACOSX -xr!._* -xr!.DS_Store, through
+/// a guarded hook in CAgentFolder::Extract). Archive folders only; a file-system folder ignores it.
+- (BOOL)copyItemsAtIndexes:(NSArray<NSNumber *> *)indexes
+                    toPath:(NSString *)destinationPath
+                  zoneMode:(SZZoneIDMode)zoneMode
+            zoneSourcePath:(nullable NSString *)zoneSourcePath
+        excludeMacMetadata:(BOOL)excludeMacMetadata
+                  progress:(nullable id<SZProgressDelegate>)progress
+                     error:(NSError **)error
+    NS_SWIFT_NAME(copyItems(at:toPath:zoneMode:zoneSourcePath:excludeMacMetadata:progress:));
+
 /// `Options.WriteZoneIdExtract` as an SZZoneIDMode: 0 is None, -1 (unset, sec113) and 1 All,
 /// 2 Office files only (CContextMenuInfo::WriteZone).
 @property (class, nonatomic, readonly) SZZoneIDMode registryZoneMode;
@@ -96,6 +109,18 @@ NS_ASSUME_NONNULL_BEGIN
               moveMode:(BOOL)moveMode
               progress:(nullable id<SZProgressDelegate>)progress
                  error:(NSError **)error NS_SWIFT_NAME(copyItems(named:fromFolderPath:moveMode:progress:));
+
+/// The same, leaving out `__MACOSX`, `._*` and `.DS_Store` (at any depth of the added folders)
+/// when `excludeMacMetadata` is YES and this is an archive folder (Options > Settings, "Leave out
+/// Mac files when compressing"; through a guarded hook in CAgent::DoOperation). Files left out
+/// are not deleted by a move. A file-system folder copies everything.
+- (BOOL)copyItemsNamed:(NSArray<NSString *> *)itemNames
+        fromFolderPath:(NSString *)folderPath
+              moveMode:(BOOL)moveMode
+    excludeMacMetadata:(BOOL)excludeMacMetadata
+              progress:(nullable id<SZProgressDelegate>)progress
+                 error:(NSError **)error
+    NS_SWIFT_NAME(copyItems(named:fromFolderPath:moveMode:excludeMacMetadata:progress:));
 
 #pragma mark Item operations (IFolderOperations)
 
@@ -165,6 +190,20 @@ NS_ASSUME_NONNULL_BEGIN
                                               progress:(nullable id<SZProgressDelegate>)progress
                                                  error:(NSError **)error
     NS_SWIFT_NAME(extractItems(at:toPath:pathMode:overwriteMode:testMode:zoneMode:zoneSourcePath:progress:));
+
+/// The same, leaving out `__MACOSX`, `._*` and `.DS_Store` below the archive when
+/// `excludeMacMetadata` is YES (ignored in test mode), as `copyItems(at:...excludeMacMetadata:)`.
+- (nullable SZOperationSummary *)extractItemsAtIndexes:(nullable NSArray<NSNumber *> *)indexes
+                                                toPath:(NSString *)destinationPath
+                                              pathMode:(SZExtractPathMode)pathMode
+                                         overwriteMode:(SZOverwriteMode)overwriteMode
+                                              testMode:(BOOL)testMode
+                                              zoneMode:(SZZoneIDMode)zoneMode
+                                        zoneSourcePath:(nullable NSString *)zoneSourcePath
+                                    excludeMacMetadata:(BOOL)excludeMacMetadata
+                                              progress:(nullable id<SZProgressDelegate>)progress
+                                                 error:(NSError **)error
+    NS_SWIFT_NAME(extractItems(at:toPath:pathMode:overwriteMode:testMode:zoneMode:zoneSourcePath:excludeMacMetadata:progress:));
 
 @end
 

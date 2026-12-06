@@ -35,6 +35,8 @@
 #include "../../CPP/7zip/UI/Common/HashCalc.h"
 #include "../../CPP/7zip/Common/FileStreams.h"
 #include "Handlers/DiscRaw.h"          // SZIsXboxDiscImage
+#include "Platform/MacCodePage.h"      // MacCodePage_Invalidate
+#include "Platform/MacMetadataFiles.h"  // MacMetadata_AddExcludes
 #pragma pop_macro("BOOL")
 
 #import "Internal/SZHashBundleBridge.h"
@@ -608,6 +610,7 @@ static void SZOpenResultText(UString &s, const CCodecs *codecs, const CArchiveLi
 HRESULT CSZExtractUICallback::BeforeOpen(const wchar_t *name, bool /* testMode */)
 {
   // CExtractCallbackImp::BeforeOpen (ExtractCallback.cpp:415-424)
+  MacCodePage_Invalidate();    // the name code page as set now (Options > Settings)
   _currentArchivePath = name ? name : L"";
   _needWriteArchivePath = true;
   if (!Fae)
@@ -878,14 +881,7 @@ HRESULT CSZExtractUICallback::Open_CryptoGetTextPassword(BSTR *password)
     NWildcard::CCensor censor;
     censor.AddPreItem_Wildcard();
     if (options.excludeMacMetadata)
-    {
-      // -xr!__MACOSX -xr!._* -xr!.DS_Store (the same names CompressMacMetadata leaves out).
-      NWildcard::CCensorPathProps props;
-      props.Recursive = true;
-      censor.AddPreItem(false, UString(L"__MACOSX"), props);
-      censor.AddPreItem(false, UString(L"._*"), props);
-      censor.AddPreItem(false, UString(L".DS_Store"), props);
-    }
+      MacMetadata_AddExcludes(censor);   // -xr!__MACOSX -xr!._* -xr!.DS_Store (MacMetadataFiles.h)
     censor.AddPathsToCensor(NWildcard::k_RelatPath);
     censor.ExtendExclude();
 

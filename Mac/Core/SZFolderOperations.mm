@@ -10,6 +10,8 @@
 
 #include <sys/xattr.h>
 
+#include "Platform/MacMetadataFiles.h"
+
 @implementation SZOperationSummary {
 @public
     uint64_t _filesProcessed;
@@ -140,6 +142,7 @@ static BOOL SZFinishOperation(HRESULT hr, NSString *message, NSString *operation
                   moveMode:(BOOL)moveMode
                   zoneMode:(SZZoneIDMode)zoneMode
             zoneSourcePath:(NSString *)zoneSourcePath
+        excludeMacMetadata:(BOOL)excludeMacMetadata
                   progress:(id<SZProgressDelegate>)progress
                      error:(NSError **)error
 {
@@ -168,6 +171,8 @@ static BOOL SZFinishOperation(HRESULT hr, NSString *message, NSString *operation
         RINOK(SZSetFolderZone(ops, zoneMode, zoneSourcePath))
         CRecordVector<UInt32> indices;
         SZIndexVector(indexes, indices);
+        // CAgentFolder::CopyTo -> Extract asks g_Apple_Agent_ExtractCensor on this thread.
+        CMacMetadataExcludeScope excludeScope(excludeMacMetadata != NO);
         return ops->CopyTo(BoolToInt(moveMode != NO), indices.ConstData(), indices.Size(),
             BoolToInt(false), 0, SZUStringFromNSString(dest).Ptr(), cb.Interface());
     });
@@ -181,7 +186,7 @@ static BOOL SZFinishOperation(HRESULT hr, NSString *message, NSString *operation
 {
     return [self copyItemsAtIndexes:indexes toPath:destinationPath moveMode:NO
                            zoneMode:SZFolder.registryZoneMode zoneSourcePath:nil
-                           progress:progress error:error];
+                 excludeMacMetadata:NO progress:progress error:error];
 }
 
 - (BOOL)copyItemsAtIndexes:(NSArray<NSNumber *> *)indexes
@@ -193,7 +198,20 @@ static BOOL SZFinishOperation(HRESULT hr, NSString *message, NSString *operation
 {
     return [self copyItemsAtIndexes:indexes toPath:destinationPath moveMode:NO
                            zoneMode:zoneMode zoneSourcePath:zoneSourcePath
-                           progress:progress error:error];
+                 excludeMacMetadata:NO progress:progress error:error];
+}
+
+- (BOOL)copyItemsAtIndexes:(NSArray<NSNumber *> *)indexes
+                    toPath:(NSString *)destinationPath
+                  zoneMode:(SZZoneIDMode)zoneMode
+            zoneSourcePath:(NSString *)zoneSourcePath
+        excludeMacMetadata:(BOOL)excludeMacMetadata
+                  progress:(id<SZProgressDelegate>)progress
+                     error:(NSError **)error
+{
+    return [self copyItemsAtIndexes:indexes toPath:destinationPath moveMode:NO
+                           zoneMode:zoneMode zoneSourcePath:zoneSourcePath
+                 excludeMacMetadata:excludeMacMetadata progress:progress error:error];
 }
 
 + (SZZoneIDMode)registryZoneMode
@@ -219,12 +237,23 @@ static BOOL SZFinishOperation(HRESULT hr, NSString *message, NSString *operation
 {
     return [self copyItemsAtIndexes:indexes toPath:destinationPath moveMode:YES
                            zoneMode:SZFolder.registryZoneMode zoneSourcePath:nil
-                           progress:progress error:error];
+                 excludeMacMetadata:NO progress:progress error:error];
 }
 
 - (BOOL)copyItemsNamed:(NSArray<NSString *> *)itemNames
         fromFolderPath:(NSString *)folderPath
               moveMode:(BOOL)moveMode
+              progress:(id<SZProgressDelegate>)progress
+                 error:(NSError **)error
+{
+    return [self copyItemsNamed:itemNames fromFolderPath:folderPath moveMode:moveMode
+             excludeMacMetadata:NO progress:progress error:error];
+}
+
+- (BOOL)copyItemsNamed:(NSArray<NSString *> *)itemNames
+        fromFolderPath:(NSString *)folderPath
+              moveMode:(BOOL)moveMode
+    excludeMacMetadata:(BOOL)excludeMacMetadata
               progress:(id<SZProgressDelegate>)progress
                  error:(NSError **)error
 {
@@ -250,6 +279,9 @@ static BOOL SZFinishOperation(HRESULT hr, NSString *message, NSString *operation
         CRecordVector<const wchar_t *> pointers;
         FOR_VECTOR (i, names)
             pointers.Add(names[i].Ptr());
+        // CAgent::DoOperation asks g_Apple_Agent_FilterDirItems on this thread; a file-system
+        // folder's CopyFrom is a plain copy and never asks.
+        CMacMetadataExcludeScope excludeScope(excludeMacMetadata != NO);
         return ops->CopyFrom(BoolToInt(moveMode != NO),
             SZUStringFromNSString(SZDirPathWithSeparator(folderPath)).Ptr(),
             pointers.ConstData(), pointers.Size(), cb.Interface());
@@ -481,6 +513,23 @@ static BOOL SZFinishOperation(HRESULT hr, NSString *message, NSString *operation
                                               progress:(id<SZProgressDelegate>)progress
                                                  error:(NSError **)error
 {
+    return [self extractItemsAtIndexes:indexes toPath:destinationPath pathMode:pathMode
+                         overwriteMode:overwriteMode testMode:testMode
+                              zoneMode:zoneMode zoneSourcePath:zoneSourcePath
+                    excludeMacMetadata:NO progress:progress error:error];
+}
+
+- (nullable SZOperationSummary *)extractItemsAtIndexes:(NSArray<NSNumber *> *)indexes
+                                                toPath:(NSString *)destinationPath
+                                              pathMode:(SZExtractPathMode)pathMode
+                                         overwriteMode:(SZOverwriteMode)overwriteMode
+                                              testMode:(BOOL)testMode
+                                              zoneMode:(SZZoneIDMode)zoneMode
+                                        zoneSourcePath:(NSString *)zoneSourcePath
+                                    excludeMacMetadata:(BOOL)excludeMacMetadata
+                                              progress:(id<SZProgressDelegate>)progress
+                                                 error:(NSError **)error
+{
     CMyComPtr<IArchiveFolder> archiveFolder;
     self.rawFolder->QueryInterface(IID_IArchiveFolder, (void **)&archiveFolder);
     if (!archiveFolder)
@@ -530,6 +579,8 @@ static BOOL SZFinishOperation(HRESULT hr, NSString *message, NSString *operation
                 [progress progressSetTotalFiles:(uint64_t)indices.Size()];
         }
 
+        // CAgentFolder::Extract asks g_Apple_Agent_ExtractCensor on this thread.
+        CMacMetadataExcludeScope excludeScope(excludeMacMetadata != NO && testMode == NO);
         const HRESULT res = archiveFolder->Extract(indices.ConstData(), indices.Size(),
             BoolToInt(false), 0,
             (NExtract::NPathMode::EEnum)pathMode,

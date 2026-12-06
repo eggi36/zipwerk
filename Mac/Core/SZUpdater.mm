@@ -25,6 +25,8 @@
 #include "../../CPP/7zip/UI/Common/Update.h"
 #include "../../CPP/7zip/UI/Common/UpdateAction.h"
 #include "../../CPP/7zip/UI/Common/WorkDir.h"
+#include "Platform/MacCodePage.h"      // MacCodePage_Invalidate
+#include "Platform/MacMetadataFiles.h" // CMacMetadataCompressScope
 #pragma pop_macro("BOOL")
 
 using namespace NWindows;
@@ -261,6 +263,7 @@ static NSError *SZRunCatchingPathException(NSString * _Nullable * _Nullable engi
   o.storeSymLinks = _storeSymLinks;
   o.storeHardLinks = _storeHardLinks;
   o.storeAltStreams = _storeAltStreams;
+  o.excludeMacMetadata = _excludeMacMetadata;
   o.storeNtSecurity = _storeNtSecurity;
   o.workingDirectory = _workingDirectory;
   o.emailMode = _emailMode;
@@ -344,6 +347,8 @@ public:
   __strong NSMutableArray<NSString *> *FailedFiles = [NSMutableArray array];
   /// The sources `-sdel` removed, in order.
   __strong NSMutableArray<NSString *> *DeletedFiles = [NSMutableArray array];
+  /// SZUpdateOptions.excludeMacMetadata: an emptied source folder's lone `.DS_Store` goes too.
+  bool LeaveOutMacFiles = false;
   UInt64 ScannedFiles = 0;
   UInt64 ScannedBytes = 0;
   CFinishArchiveStat FinishStat;
@@ -547,7 +552,11 @@ HRESULT CSZUpdateUICallback::FinishScanning(const CDirItemsStat &st)
   return S_OK;
 }
 
-HRESULT CSZUpdateUICallback::StartOpenArchive(const wchar_t * /* name */) { return S_OK; }
+HRESULT CSZUpdateUICallback::StartOpenArchive(const wchar_t * /* name */)
+{
+  MacCodePage_Invalidate();    // the name code page as set now (Options > Settings)
+  return S_OK;
+}
 
 HRESULT CSZUpdateUICallback::StartArchive(const wchar_t *name, bool /* updating */)
 {
@@ -566,6 +575,12 @@ HRESULT CSZUpdateUICallback::FinishArchive(const CFinishArchiveStat &st)
 
 HRESULT CSZUpdateUICallback::DeletingAfterArchiving(const FString &path, bool isDir)
 {
+  // Called right before RemoveDirAlways_if_Empty for a source folder: a `.DS_Store` the Mac-files
+  // filter kept out of the archive would keep the folder (MacMetadataFiles.cpp; only inside the
+  // CMacMetadataCompressScope of this update, which knows what was left out).
+  FString removed;
+  if (isDir && LeaveOutMacFiles && MacMetadata_RemoveLoneDSStore(path, removed))
+    [DeletedFiles addObject:SZStringFromFString(removed)];
   [DeletedFiles addObject:SZStringFromFString(path)];
   SetStatus(SZProgressStatusRemoving);
   SetCurrentFile(fs2us(path).Ptr(), isDir);
@@ -699,18 +714,21 @@ static void SZSetBoolPair(CBoolPair &pair, NSNumber *value)
 /// (`CCodecs::FindFormatForArchiveName`, what `7z a x.zip` does). -1 when nothing matches.
 /// `AddNameToCensor` (ArchiveCommandLine.cpp:474-495): the `r` modifier decides `Recursive`, and
 /// for `-r0` it does so per name, from whether that name contains a wildcard.
+static bool SZSpecIsRecursive(SZPathSpec *spec, const UString &name)
+{
+  switch (spec.recursedType)
+  {
+    case SZRecursedTypeWildcardOnlyRecursed: return DoesNameContainWildcard(name);
+    case SZRecursedTypeRecursed:             return true;
+    default:                                 return false;
+  }
+}
+
 static void SZAddSpecToCensor(NWildcard::CCensor &censor, SZPathSpec *spec)
 {
   const UString name = SZUStringFromNSString(spec.path);
-  bool recursed = false;
-  switch (spec.recursedType)
-  {
-    case SZRecursedTypeWildcardOnlyRecursed: recursed = DoesNameContainWildcard(name); break;
-    case SZRecursedTypeRecursed:             recursed = true; break;
-    default: break;
-  }
   NWildcard::CCensorPathProps props;
-  props.Recursive = recursed;
+  props.Recursive = SZSpecIsRecursive(spec, name);
   props.WildcardMatching = spec.wildcardMatching ? true : false;
   props.MarkMode = (Byte)spec.markMode;
   censor.AddPreItem(spec.include ? true : false, name, props);
@@ -1113,6 +1131,30 @@ static BOOL SZLooksLikeSFXStub(NSString *path)
     CObjectVector<COpenType> types;
     types.Add(uo.MethodMode.Type);
 
+    // "Leave out Mac files when compressing": the include entries as the censor gets them; the
+    // items they name are added whole, only what lies inside them is filtered, and a move removes
+    // the folders it empties (MacMetadataFiles.cpp).
+    CObjectVector<CMacMetadataIncludeSpec> macSpecs;
+    if (options.excludeMacMetadata)
+      for (SZPathSpec *spec in pathSpecs)
+        if (spec.include)
+        {
+          CMacMetadataIncludeSpec &macSpec = macSpecs.AddNew();
+          macSpec.Path = SZUStringFromNSString(spec.path);
+          macSpec.Recursive = SZSpecIsRecursive(spec, macSpec.Path);
+          macSpec.WildcardMatching = spec.wildcardMatching ? true : false;
+        }
+    if (options.excludeMacMetadata && !thereIsInclude)
+    {
+      // The `*` added above for no entries: judged below the current directory like any other.
+      CMacMetadataIncludeSpec &macSpec = macSpecs.AddNew();
+      macSpec.Path = L"*";
+      macSpec.Recursive = false;   // AddPreItem_Wildcard
+      macSpec.WildcardMatching = true;
+    }
+    CMacMetadataCompressScope macScope(macSpecs, options.excludeMacMetadata ? true : false);
+    callback.LeaveOutMacFiles = options.excludeMacMetadata ? true : false;
+
     CUpdateErrorInfo errorInfo;
     const HRESULT res = UpdateArchive(codecs, types,
                                       SZUStringFromNSString(options.archivePath),
@@ -1223,6 +1265,19 @@ static BOOL SZLooksLikeSFXStub(NSString *path)
                              progress:(nullable id<SZProgressDelegate>)progress
                                 error:(NSError **)error
 {
+  NSMutableArray<SZPathSpec *> *specs = [NSMutableArray arrayWithCapacity:sourcePaths.count];
+  for (NSString *path in sourcePaths)
+    [specs addObject:[SZPathSpec literalSpecWithPath:path]];
+  return [self addPathSpecs:specs toArchiveAtPath:archivePath options:options
+                   progress:progress error:error];
+}
+
++ (nullable SZUpdateResult *)addPathSpecs:(NSArray<SZPathSpec *> *)pathSpecs
+                          toArchiveAtPath:(NSString *)archivePath
+                                  options:(nullable SZUpdateOptions *)options
+                                 progress:(nullable id<SZProgressDelegate>)progress
+                                    error:(NSError **)error
+{
   SZUpdateOptions *o = [(options ?: [SZUpdateOptions optionsWithArchivePath:archivePath]) copy];
   o.archivePath = archivePath;
   o.formatIndex = -1;
@@ -1230,7 +1285,8 @@ static BOOL SZLooksLikeSFXStub(NSString *path)
   o.nameMode = SZArchiveNameModeExact;   // never rewrite the extension of an existing archive
   o.updateMode = SZUpdateModeAdd;
   o.volumeSizes = @[];                   // "Splitting to volumes is not supported" when updating
-  return [self updateWithOptions:o sourcePaths:sourcePaths progress:progress error:error];
+  return [self runUpdateWithOptions:o pathSpecs:pathSpecs renamePairs:@[]
+                           progress:progress error:error];
 }
 
 + (nullable SZUpdateResult *)deleteItemsWithSpecs:(NSArray<SZPathSpec *> *)itemSpecs

@@ -284,6 +284,13 @@ static NSString *SZEnvironmentValue(NSString *name)
   return MacCodePage_IsSupported(codePage);
 }
 
++ (NSString *)archiveNameFromBytes:(NSData *)bytes codePage:(uint32_t)codePage
+{
+  AString a;
+  a.SetFrom_CalcLen((const char *)bytes.bytes, (unsigned)bytes.length);
+  return SZStringFromUString(MultiByteToUnicodeString(a, (UINT)codePage));
+}
+
 @end
 
 @implementation SZWorkDirSettings

@@ -220,8 +220,10 @@ enum CommandExecutor {
 
         let options = SZExtractOptions()
         options.testMode = command.command.isTestCommand
-        // macOS: no __MACOSX, ._* or .DS_Store in the output (Options > Settings); a test reads all.
-        options.excludeMacMetadata = !options.testMode && Settings.extractExcludeMacMetadata
+        // macOS: no __MACOSX, ._* or .DS_Store in the output (Options > Settings), unless an
+        // archive is itself one (`._x.gz`, MacMetadataFiles); a test reads all.
+        options.excludeMacMetadata = !options.testMode
+            && MacMetadataFiles.leaveOutWhenExtracting(archivePaths: archives)
         options.outDirMode = .replaceAsterisk                 // 7zG's default, `*` per archive
         options.pathMode = SZExtractPathMode(rawValue: command.command.defaultExtractPathMode) ?? .fullPaths
         if let full = command.fullPathMode {
@@ -559,10 +561,9 @@ enum CommandExecutor {
         // `sub/x.c` rather than `x.c`: `UpdateArchive` calls `AddPathsToCensor` + `EnumerateItems`
         // itself (Update.cpp:1159-1161).
         // "Exclude Mac resource forks" from the -ad dialog (dlgfeel), without it the Options >
-        // Settings choice: the excludes -xr!._* -xr!.DS_Store -xr!__MACOSX.
+        // Settings choice: the excludes inside each picked item (CompressMacMetadata).
         CompressMacMetadata.apply(to: updateOptions, exclude: result.excludeMacResourceForks)
-        let bridgeSpecs = CompressMacMetadata.pathSpecs(items: itemSpecs.map(bridgeSpec),
-                                                        exclude: result.excludeMacResourceForks)
+        let bridgeSpecs = itemSpecs.map(bridgeSpec)
         let outcome = OperationRunner.run(runnerOptions) { runner -> SZUpdateResult in
             try SZUpdater.update(with: updateOptions, pathSpecs: bridgeSpecs, progress: runner)
         }

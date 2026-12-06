@@ -265,6 +265,7 @@ bool g_ForceToUTF8 = true; // false;
    Mac/docs/upstream-patches.md). The hook is installed by the Mac platform layer; it stays NULL in
    builds without it (the console 7zz), which keep the UTF-8 behaviour below. CP_ACP is left
    alone: file system paths use it. */
+extern bool (*g_Apple_MultiByteToUnicode)(UString &dest, const AString &src, UINT codePage);
 bool (*g_Apple_MultiByteToUnicode)(UString &dest, const AString &src, UINT codePage) = NULL;
 #endif
 

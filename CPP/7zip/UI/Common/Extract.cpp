@@ -32,6 +32,10 @@ static void SetErrorMessage(const char *message,
   s += fs2us(path);
 }
 
+#ifdef __APPLE__
+// ArchiveExtractCallback.cpp: whether a censor entry matches the item, and if so, include or exclude.
+bool CensorNode_CheckPath2(const NWildcard::CCensorNode &node, const CReadArcItem &item, bool &include);
+#endif
 
 static HRESULT DecompressArchive(
     CCodecs *codecs,
@@ -133,10 +137,15 @@ static HRESULT DecompressArchive(
       #endif
       
 #ifdef __APPLE__
-      // macOS: an excluded item (-xr!__MACOSX next to the folder Finder zipped) does not decide
-      // whether the root folder is a duplicate; it is not extracted.
-      if (!allFilesAreAllowed && !CensorNode_CheckPath(wildcardCensor, item))
-        continue;
+      // macOS: an item that an exclude entry matches (-xr!__MACOSX next to the folder Finder
+      // zipped) does not decide whether the root folder is a duplicate; it is not extracted.
+      // An item that is only not included (-i) still decides, as below.
+      if (!allFilesAreAllowed)
+      {
+        bool include;
+        if (CensorNode_CheckPath2(wildcardCensor, item, include) && !include)
+          continue;
+      }
 #endif
       if (elimIsPossible)
       {
@@ -161,13 +170,11 @@ static HRESULT DecompressArchive(
         }
       }
 
-#ifndef __APPLE__
       if (!allFilesAreAllowed)
       {
         if (!CensorNode_CheckPath(wildcardCensor, item))
           continue;
       }
-#endif
 
 #if 1 // 1 : v24.06 : to exclude AUX items from processing
       if (arc.Ask_Aux)

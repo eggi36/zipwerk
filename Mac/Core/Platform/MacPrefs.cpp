@@ -12,6 +12,8 @@
 
 #include <stdlib.h>
 
+#include <atomic>
+
 namespace NMacPrefs {
 
 const char * const kAppID = "io.github.eggi36.zipwerk";
@@ -60,6 +62,19 @@ AString ApplicationID()
   return DefaultApplicationID();
 }
 
+// Bumped by every write and by a change of domain (ChangeCount, MacPrefs.h).
+static std::atomic<UInt32> g_ChangeCount(1);
+
+UInt32 ChangeCount()
+{
+  return g_ChangeCount.load(std::memory_order_acquire);
+}
+
+void NoteExternalChange()
+{
+  g_ChangeCount.fetch_add(1, std::memory_order_acq_rel);
+}
+
 // The CFString of the current domain. The environment variable is re-read on every call so a
 // test can switch domains with setenv(); the string is rebuilt only when the value changed.
 static CFStringRef AppID()
@@ -74,6 +89,7 @@ static CFStringRef AppID()
       CFRelease(s_id);
     s_id = CFStringCreateWithCString(kCFAllocatorDefault, want.Ptr(), kCFStringEncodingUTF8);
     s_name = want;
+    g_ChangeCount.fetch_add(1, std::memory_order_acq_rel);   // another domain, other values
   }
   return s_id;
 }
@@ -136,6 +152,7 @@ static void SetValue(const char *key, CFPropertyListRef value)
   CFStringRef k = MakeKey(key);
   CFPreferencesSetAppValue(k, value, AppID());
   CFRelease(k);
+  g_ChangeCount.fetch_add(1, std::memory_order_acq_rel);
 }
 
 bool GetUInt32(const char *key, UInt32 &value)

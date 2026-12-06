@@ -196,6 +196,11 @@ typedef NS_ENUM(NSInteger, SZWildcardMarkMode) {
 @property (nonatomic, copy, nullable) NSNumber *storeHardLinks; ///< IDX_COMPRESS_NT_HARD_LINKS 4041 (-snh)
 @property (nonatomic, copy, nullable) NSNumber *storeAltStreams;///< IDX_COMPRESS_NT_ALT_STREAMS 4042 (-sns), hidden on macOS
 @property (nonatomic, copy, nullable) NSNumber *storeNtSecurity;///< IDX_COMPRESS_NT_SECUR 4043 (-sni), hidden on macOS
+/// "Leave out Mac files when compressing" (Options > Settings, the Add to Archive dialog's
+/// "Exclude Mac resource forks"): `__MACOSX`, `._*` and `.DS_Store` inside the items named in
+/// the path specs are not added; an item named itself always is; with `deleteAfterCompressing`
+/// a source folder left holding only its `.DS_Store` goes away too (MacMetadataFiles.cpp).
+@property (nonatomic) BOOL excludeMacMetadata;
 
 /// Where the temporary archive is built. nil = the work-directory policy from the settings
 /// (`NWorkDir::CInfo`, Options > Folders, 01b section 4.8); pass "" to force the archive's
@@ -272,6 +277,15 @@ typedef NS_ENUM(NSInteger, SZWildcardMarkMode) {
                          progress:(nullable id<SZProgressDelegate>)progress
                             error:(NSError **)error
     NS_SWIFT_NAME(addPaths(_:toArchiveAt:options:progress:));
+
+/// `addPaths` with the censor entries spelled out: the paths as `SZPathSpec.literal`.
+/// "Leave out Mac files when compressing" is `options.excludeMacMetadata` (`CompressMacMetadata`).
++ (nullable SZUpdateResult *)addPathSpecs:(NSArray<SZPathSpec *> *)pathSpecs
+                          toArchiveAtPath:(NSString *)archivePath
+                                  options:(nullable SZUpdateOptions *)options
+                                 progress:(nullable id<SZProgressDelegate>)progress
+                                    error:(NSError **)error
+    NS_SWIFT_NAME(addPathSpecs(_:toArchiveAt:options:progress:));
 
 /// `deleteItemsNamed:` with the censor entries spelled out, so `d -x!…` and a wildcard in a
 /// positional name reach the engine unexpanded. `itemSpecs` with **no include entry** is refused

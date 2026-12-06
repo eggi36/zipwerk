@@ -133,6 +133,10 @@ extension PanelViewController {
         if !item.fullPath.isEmpty {
             return NSURL(fileURLWithPath: item.fullPath)
         }
+        // Every row stays in the drag (a drop on another archive panel takes every item across).
+        // "Leave out Mac files when extracting" applies only when a promise is written, i.e. on
+        // a drop in Finder, and only inside the promised item: a promised file is always
+        // written, so a `__MACOSX` row dragged next to other items arrives whole.
         let type: UTType = item.isDirectory
             ? .folder
             : (UTType(filenameExtension: item.pathExtension) ?? .data)
@@ -280,13 +284,16 @@ extension PanelViewController {
                     guard source.copyItemsOut(rowIndices: rowIndices, to: temp + "/", move: false) else { return false }
                     let names = (try? FileManager.default.contentsOfDirectory(atPath: temp)) ?? []
                     let extracted = names.map { (temp as NSString).appendingPathComponent($0) }
-                    guard !extracted.isEmpty, copyItemsIn(paths: extracted, move: false) else { return false }
+                    // A transfer between archives, not compressing: every item goes across.
+                    guard !extracted.isEmpty,
+                          copyItemsIn(paths: extracted, move: false, leavingOutMacFiles: false) else { return false }
                     if move { source.deleteItems(rowIndices: rowIndices, toTrash: false, confirm: false) }
                     return true
                 }
                 return copyItemsIn(paths: paths, move: move)
             }
-            let ok = source.copyItemsOut(rowIndices: session.rowIndices, to: targetPath, move: move)
+            let ok = source.copyItemsOut(rowIndices: session.rowIndices, to: targetPath, move: move,
+                                         leavingOutMacFiles: true)
             if ok { refreshAfterOperation() }
             return ok
         }
@@ -352,7 +359,9 @@ extension PanelViewController: NSFilePromiseProviderDelegate {
             // dialog, maybe a password question from its worker), and a main-queue block is not
             // re-entered by the nested run loop, so a worker question would wait for ever
             // (requests.md, navgaps -> every scope).
-            Self.performOnMainRunLoop { ok = self.extractForPromise(engineIndex: index, toDirectory: directory) }
+            Self.performOnMainRunLoop {
+                ok = self.extractForPromise(engineIndex: index, toDirectory: directory)
+            }
             release.signal()
         }
         completionHandler(ok ? nil : SZErrors.error(with: .engine, message: "extraction failed"))
@@ -378,6 +387,7 @@ extension PanelViewController: NSFilePromiseProviderDelegate {
     /// (CFolderLink, PanelNavigation.passwordForArchive); passing it means a drag out of an
     /// archive that is already unlocked does not raise a second prompt (ai/requests.md,
     /// `cleanup` -> `extract`).
+    /// "Leave out Mac files when extracting" applies inside the promised item (MacMetadataFiles).
     func extractForPromise(engineIndex: Int, toDirectory directory: String) -> Bool {
         guard let folder = currentFolderForContext() else { return false }
         let destination = directory.hasSuffix("/") ? directory : directory + "/"
@@ -385,7 +395,8 @@ extension PanelViewController: NSFilePromiseProviderDelegate {
                                       archiveDisplayPath: currentPath,
                                       parentWindow: view.window,
                                       overwriteMode: .overwrite,
-                                      password: rememberedPassword) != nil
+                                      password: rememberedPassword,
+                                      leavesOutMacFiles: true) != nil
     }
 }
 

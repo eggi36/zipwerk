@@ -232,7 +232,7 @@ final class DlgFeelTests: AppHostTestCase {
             let options = SZUpdateOptions(archivePath: path)
             options.formatName = "7z"
             CompressMacMetadata.apply(to: options, exclude: exclude)
-            let specs = CompressMacMetadata.pathSpecs(items: [SZPathSpec.literal(src)], exclude: exclude)
+            let specs = [SZPathSpec.literal(src)]
             _ = try SZUpdater.update(with: options, pathSpecs: specs, progress: nil)
             var names: [String] = []
             let folder = try SZFolder.folder(forPath: path, passwordDelegate: nil)
@@ -269,8 +269,12 @@ final class DlgFeelTests: AppHostTestCase {
         Settings.compressExcludeMacResourceForks = false
         XCTAssertFalse(Settings.compressExcludeMacResourceForks)
         XCTAssertEqual(CompressMacMetadata.excludedNames, ["._*", ".DS_Store", "__MACOSX"])
-        let specs = CompressMacMetadata.excludeSpecs
-        XCTAssertTrue(specs.allSatisfy { !$0.include && $0.recursedType == .recursed && $0.wildcardMatching })
+        let options = SZUpdateOptions(archivePath: "/tmp/x.7z")
+        CompressMacMetadata.apply(to: options, exclude: true)
+        XCTAssertTrue(options.excludeMacMetadata)
+        XCTAssertEqual(options.storeAltStreams, false)
+        CompressMacMetadata.apply(to: options, exclude: false)
+        XCTAssertFalse(options.excludeMacMetadata)
     }
 
     // MARK: - the sweep

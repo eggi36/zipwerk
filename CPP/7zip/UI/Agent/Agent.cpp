@@ -1471,6 +1471,15 @@ void CAgentFolder::GetRealIndices(
   HeapSort(realIndices.NonConstData(), realIndices.Size());
 }
 
+#ifdef __APPLE__
+/* Zipwerk: Options > Settings "Leave out Mac files when extracting" for copying / extracting out
+   of an archive folder (Mac/Core/Platform/MacMetadataFiles.cpp, Mac/docs/upstream-patches.md).
+   The hook returns the censor node to apply (the excludes -xr!__MACOSX -xr!._* -xr!.DS_Store)
+   or NULL; it stays NULL in builds without the Mac layer, which extract as upstream. */
+extern const NWildcard::CCensorNode *(*g_Apple_Agent_ExtractCensor)();
+const NWildcard::CCensorNode *(*g_Apple_Agent_ExtractCensor)() = NULL;
+#endif
+
 Z7_COM7F_IMF(CAgentFolder::Extract(const UInt32 *indices,
     UInt32 numItems,
     Int32 includeAltStreams,
@@ -1546,7 +1555,12 @@ Z7_COM7F_IMF(CAgentFolder::Extract(const UInt32 *indices,
 
   extractCallbackSpec->Init(
       extractNtOptions,
-      NULL, &_agentSpec->GetArc(),
+     #ifdef __APPLE__
+      g_Apple_Agent_ExtractCensor ? g_Apple_Agent_ExtractCensor() : NULL,
+     #else
+      NULL,
+     #endif
+      &_agentSpec->GetArc(),
       extractCallback2,
       false, // stdOutMode
       IntToBool(testMode),

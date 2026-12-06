@@ -1,8 +1,24 @@
 diff --git a/CPP/7zip/UI/Agent/Agent.cpp b/CPP/7zip/UI/Agent/Agent.cpp
-index 47fc89a..93fa661 100644
+index 47fc89a..2874171 100644
 --- a/CPP/7zip/UI/Agent/Agent.cpp
 +++ b/CPP/7zip/UI/Agent/Agent.cpp
-@@ -1517,7 +1517,10 @@ Z7_COM7F_IMF(CAgentFolder::Extract(const UInt32 *indices,
+@@ -1471,6 +1471,15 @@ void CAgentFolder::GetRealIndices(
+   HeapSort(realIndices.NonConstData(), realIndices.Size());
+ }
+ 
++#ifdef __APPLE__
++/* Zipwerk: Options > Settings "Leave out Mac files when extracting" for copying / extracting out
++   of an archive folder (Mac/Core/Platform/MacMetadataFiles.cpp, Mac/docs/upstream-patches.md).
++   The hook returns the censor node to apply (the excludes -xr!__MACOSX -xr!._* -xr!.DS_Store)
++   or NULL; it stays NULL in builds without the Mac layer, which extract as upstream. */
++extern const NWildcard::CCensorNode *(*g_Apple_Agent_ExtractCensor)();
++const NWildcard::CCensorNode *(*g_Apple_Agent_ExtractCensor)() = NULL;
++#endif
++
+ Z7_COM7F_IMF(CAgentFolder::Extract(const UInt32 *indices,
+     UInt32 numItems,
+     Int32 includeAltStreams,
+@@ -1517,7 +1526,10 @@ Z7_COM7F_IMF(CAgentFolder::Extract(const UInt32 *indices,
    {
      pathU = us2fs(path);
      if (!pathU.IsEmpty()
@@ -14,7 +30,7 @@ index 47fc89a..93fa661 100644
      {
        NFile::NName::NormalizeDirPathPrefix(pathU);
        NFile::NDir::CreateComplexDir(pathU);
-@@ -1532,7 +1535,7 @@ Z7_COM7F_IMF(CAgentFolder::Extract(const UInt32 *indices,
+@@ -1532,7 +1544,7 @@ Z7_COM7F_IMF(CAgentFolder::Extract(const UInt32 *indices,
    
    extractCallbackSpec->InitBeforeNewArchive();
  
@@ -23,7 +39,21 @@ index 47fc89a..93fa661 100644
      if (_zoneMode != NExtract::NZoneIdMode::kNone)
      {
        ReadZoneFile_Of_BaseFile(us2fs(_agentSpec->_archiveFilePath), extractCallbackSpec->ZoneBuf);
-@@ -1645,8 +1648,13 @@ Z7_COM7F_IMF(CAgent::Open(
+@@ -1543,7 +1555,12 @@ Z7_COM7F_IMF(CAgentFolder::Extract(const UInt32 *indices,
+ 
+   extractCallbackSpec->Init(
+       extractNtOptions,
+-      NULL, &_agentSpec->GetArc(),
++     #ifdef __APPLE__
++      g_Apple_Agent_ExtractCensor ? g_Apple_Agent_ExtractCensor() : NULL,
++     #else
++      NULL,
++     #endif
++      &_agentSpec->GetArc(),
+       extractCallback2,
+       false, // stdOutMode
+       IntToBool(testMode),
+@@ -1645,8 +1662,13 @@ Z7_COM7F_IMF(CAgent::Open(
        return GetLastError_noZero_HRESULT();
      if (fi.IsDir())
        return E_FAIL;
@@ -37,7 +67,7 @@ index 47fc89a..93fa661 100644
      FString dirPrefix, fileName;
      if (NFile::NDir::GetFullPathAndSplit(us2fs(_archiveFilePath), dirPrefix, fileName))
      {
-@@ -1692,7 +1700,7 @@ Z7_COM7F_IMF(CAgent::Open(
+@@ -1692,7 +1714,7 @@ Z7_COM7F_IMF(CAgent::Open(
      if (!inStream)
      {
        arc.MTime.Set_From_FiTime(fi.MTime);
@@ -88,10 +118,26 @@ index e19ccd8..4712cc9 100644
  
    void LoadFormats();
 diff --git a/CPP/7zip/UI/Agent/AgentOut.cpp b/CPP/7zip/UI/Agent/AgentOut.cpp
-index 1caf1fc..d6fefd6 100644
+index 1caf1fc..aab085a 100644
 --- a/CPP/7zip/UI/Agent/AgentOut.cpp
 +++ b/CPP/7zip/UI/Agent/AgentOut.cpp
-@@ -283,13 +283,18 @@ Z7_COM7F_IMF(CAgent::DoOperation(
+@@ -252,6 +252,15 @@ struct CDirItemsCallback_AgentOut Z7_final: public IDirItemsCallback
+ };
+ 
+   
++#ifdef __APPLE__
++/* Zipwerk: Options > Settings "Leave out Mac files when compressing" for adding files to an open
++   archive (CopyFrom; Mac/Core/Platform/MacMetadataFiles.cpp, Mac/docs/upstream-patches.md). The
++   hook removes `__MACOSX`, `._*` and `.DS_Store` items from the enumerated list when the app asked
++   for it; it stays NULL in builds without the Mac layer, which add as upstream. */
++extern void (*g_Apple_Agent_FilterDirItems)(CDirItems &dirItems, const UString &logPrefix);
++void (*g_Apple_Agent_FilterDirItems)(CDirItems &dirItems, const UString &logPrefix) = NULL;
++#endif
++
+ Z7_COM7F_IMF(CAgent::DoOperation(
+     FStringVector *requestedPaths,
+     FStringVector *processedPaths,
+@@ -283,13 +292,22 @@ Z7_COM7F_IMF(CAgent::DoOperation(
  
    {
      FString folderPrefix = _folderPrefix;
@@ -101,6 +147,10 @@ index 1caf1fc..d6fefd6 100644
        NFile::NName::NormalizeDirPathPrefix(folderPrefix);
      
      RINOK(dirItems.EnumerateItems2(folderPrefix, _updatePathPrefix, _names, requestedPaths))
++   #ifdef __APPLE__
++    if (g_Apple_Agent_FilterDirItems)
++      g_Apple_Agent_FilterDirItems(dirItems, _updatePathPrefix);
++   #endif
  
      if (_updatePathPrefix_is_AltFolder)
      {
@@ -110,7 +160,7 @@ index 1caf1fc..d6fefd6 100644
        FOR_VECTOR(i, dirItems.Items)
        {
          CDirItem &item = dirItems.Items[i];
-@@ -297,6 +302,7 @@ Z7_COM7F_IMF(CAgent::DoOperation(
+@@ -297,6 +315,7 @@ Z7_COM7F_IMF(CAgent::DoOperation(
            return E_NOTIMPL;
          item.IsAltStream = true;
        }
@@ -118,7 +168,7 @@ index 1caf1fc..d6fefd6 100644
      }
    }
  
-@@ -566,7 +572,11 @@ HRESULT CAgent::CreateFolder(ISequentialOutStream *outArchiveStream,
+@@ -566,7 +585,11 @@ HRESULT CAgent::CreateFolder(ISequentialOutStream *outArchiveStream,
  
    CDirItem di;
  
@@ -130,7 +180,7 @@ index 1caf1fc..d6fefd6 100644
    di.Size = 0;
    if (_proxy2)
      di.Name = _proxy2->GetDirPath_as_Prefix(_agentFolder->_proxyDirIndex /* , isAltStreamFolder */);
-@@ -574,8 +584,8 @@ HRESULT CAgent::CreateFolder(ISequentialOutStream *outArchiveStream,
+@@ -574,8 +597,8 @@ HRESULT CAgent::CreateFolder(ISequentialOutStream *outArchiveStream,
      di.Name = _proxy->GetDirPath_as_Prefix(_agentFolder->_proxyDirIndex);
    di.Name += folderName;
  
@@ -320,10 +370,10 @@ index 8299902..42ebd40 100644
    if (Callback)
      return Callback->SetCompleted(completeValue);
 diff --git a/CPP/7zip/UI/Common/ArchiveExtractCallback.cpp b/CPP/7zip/UI/Common/ArchiveExtractCallback.cpp
-index d901b15..c39ced0 100644
+index d901b15..cac22d3 100644
 --- a/CPP/7zip/UI/Common/ArchiveExtractCallback.cpp
 +++ b/CPP/7zip/UI/Common/ArchiveExtractCallback.cpp
-@@ -28,6 +28,15 @@
+@@ -28,6 +28,18 @@
  #include "../../../Windows/SecurityUtils.h"
  #endif
  
@@ -332,14 +382,17 @@ index d901b15..c39ced0 100644
 +#endif
 +
 +#ifdef __APPLE__
++#include <errno.h>
 +#include <limits.h>
 +#include <stdlib.h>
++#include <sys/stat.h>
++#include <unistd.h>
 +#endif
 +
  #include "../../Common/FilePathAutoRename.h"
  #include "../../Common/StreamUtils.h"
  
-@@ -115,7 +124,7 @@ bool InitLocalPrivileges()
+@@ -115,7 +127,7 @@ bool InitLocalPrivileges()
  
  
  
@@ -348,7 +401,7 @@ index d901b15..c39ced0 100644
  
  static const char * const kOfficeExtensions =
    " doc dot wbk"
-@@ -166,6 +175,30 @@ bool Is_ZoneId_StreamName(const wchar_t *s)
+@@ -166,6 +178,30 @@ bool Is_ZoneId_StreamName(const wchar_t *s)
    return StringsAreEqualNoCase_Ascii(s2, k_ZoneId_StreamName_With_Colon_Prefix + 1);
  }
  
@@ -379,7 +432,7 @@ index d901b15..c39ced0 100644
  void ReadZoneFile_Of_BaseFile(CFSTR fileName, CByteBuffer &buf)
  {
    buf.Free();
-@@ -196,6 +229,8 @@ bool WriteZoneFile_To_BaseFile(CFSTR fileName, const CByteBuffer &buf)
+@@ -196,6 +232,8 @@ bool WriteZoneFile_To_BaseFile(CFSTR fileName, const CByteBuffer &buf)
    return file.WriteFull(buf, buf.Size());
  }
  
@@ -388,7 +441,7 @@ index d901b15..c39ced0 100644
  #endif
  
  
-@@ -313,7 +348,7 @@ CArchiveExtractCallback::CArchiveExtractCallback():
+@@ -313,7 +351,7 @@ CArchiveExtractCallback::CArchiveExtractCallback():
  
  void CArchiveExtractCallback::InitBeforeNewArchive()
  {
@@ -397,7 +450,7 @@ index d901b15..c39ced0 100644
    ZoneBuf.Free();
  #endif
  }
-@@ -2074,7 +2109,7 @@ HRESULT CArchiveExtractCallback::CloseFile()
+@@ -2074,7 +2112,7 @@ HRESULT CArchiveExtractCallback::CloseFile()
    _curSize = processedSize;
    _curSize_Defined = true;
  
@@ -406,7 +459,7 @@ index d901b15..c39ced0 100644
    if (ZoneBuf.Size() != 0
        && !_item.IsAltStream)
    {
-@@ -2201,6 +2236,91 @@ static bool CheckLinkPath_in_FS(
+@@ -2201,6 +2239,256 @@ static bool CheckLinkPath_in_FS(
  
  static const unsigned k_DangLevel_MAX_for_Link_over_Link = 9;
  
@@ -426,6 +479,7 @@ index d901b15..c39ced0 100644
 +  AString prefix = path;
 +  AString rest;
 +  AString resolved;
++  unsigned linksFollowed = 0;
 +  for (;;)
 +  {
 +    char buf[PATH_MAX];
@@ -433,6 +487,36 @@ index d901b15..c39ced0 100644
 +    {
 +      resolved = buf;
 +      break;
++    }
++    // A part that is missing (ENOENT), or a file in the middle of the path (ENOTDIR: the
++    // placeholder of a link set later, itself checked), is taken as plain text. Any other
++    // error (EACCES, ELOOP, ...) leaves the path unknown: refused.
++    if (errno != ENOENT && errno != ENOTDIR)
++      return false;
++    struct stat st;
++    if (lstat(prefix.Ptr(), &st) == 0 && S_ISLNK(st.st_mode))
++    {
++      // A link whose target does not exist yet (one already in the folder, or Versions/Current
++      // before Versions/A is written): a write would follow it, so its target takes its place,
++      // as the kernel does.
++      if (++linksFollowed > 40)
++        return false;
++      char target[PATH_MAX];
++      const ssize_t len = readlink(prefix.Ptr(), target, sizeof(target) - 1);
++      if (len <= 0)
++        return false;
++      target[len] = 0;
++      if (target[0] == '/')
++        prefix = target;
++      else
++      {
++        const int dirSlash = prefix.ReverseFind('/');
++        if (dirSlash < 0)
++          return false;
++        prefix.DeleteFrom((unsigned)dirSlash + 1);
++        prefix += target;
++      }
++      continue;
 +    }
 +    const int slash = prefix.ReverseFind('/');
 +    if (slash <= 0)
@@ -469,6 +553,24 @@ index d901b15..c39ced0 100644
 +}
 +
 +static bool Apple_CheckLinkPath_in_FS(
++    const AString &rootReal,
++    const FString &pathPrefix_in_FS,
++    const CPostLink &postLink,
++    const UString &relative_item_PathPrefix);
++
++static bool Apple_CheckLinkPath_in_FS(
++    const FString &pathPrefix_in_FS,
++    const CPostLink &postLink,
++    const UString &relative_item_PathPrefix)
++{
++  char buf[PATH_MAX];
++  if (!realpath(pathPrefix_in_FS.Ptr(), buf))
++    return false;
++  return Apple_CheckLinkPath_in_FS(AString(buf), pathPrefix_in_FS, postLink, relative_item_PathPrefix);
++}
++
++static bool Apple_CheckLinkPath_in_FS(
++    const AString &rootReal,
 +    const FString &pathPrefix_in_FS,
 +    const CPostLink &postLink,
 +    const UString &relative_item_PathPrefix)
@@ -476,10 +578,6 @@ index d901b15..c39ced0 100644
 +  const CLinkInfo &link = postLink.LinkInfo;
 +  if (postLink.item_PathParts.IsEmpty() || link.LinkPath.IsEmpty())
 +    return false;
-+  char buf[PATH_MAX];
-+  if (!realpath(pathPrefix_in_FS.Ptr(), buf))
-+    return false;
-+  const AString rootReal (buf);
 +  // where the link is created: its folder must not lead out of the output folder
 +  UStringVector dirParts = postLink.item_PathParts;
 +  dirParts.DeleteBack();
@@ -493,12 +591,132 @@ index d901b15..c39ced0 100644
 +  target += us2fs(link.LinkPath);
 +  return Apple_PathResolvesInside(rootReal, target);
 +}
++
++// The folder a relative link's target is relative to, as SetLink2 computes it; empty for an
++// absolute link.
++static UString Apple_RelativePathPrefix(const CPostLink &postLink)
++{
++  UString path;
++  if (!postLink.LinkInfo.isRelative)
++    return path;
++  UStringVector v = postLink.item_PathParts;
++  while (!v.IsEmpty())
++  {
++    const unsigned len = v.Back().Len();
++    v.DeleteBack();
++    if (len)
++      break;
++  }
++  path = MakePathFromParts(v);
++  NName::NormalizeDirPathPrefix(path);
++  return path;
++}
++
++/*
++Each link was checked when it was set, through the links that existed then; a link set
++later was still a placeholder file, taken as a plain folder name. With the links in place,
++check every symbolic link this run set (as SetLink2 reported it, not whatever is on disk at
++that path) once more, now resolved through each other: one that
++leads out of the output folder after all (a -> z/ext/x checked before z -> sub, with sub/ext
++an existing link out; or a -> z/../x before z -> . at -snld6..9) is removed. Repeat until
++nothing changes, since a removed link can change what others resolve to. It runs when
++SetPostLinks ends in any way, a cancel or an error included, and a message that answers
++E_ABORT (the user cancelled) does not stop it.
++*/
++static void Apple_RecheckPostLinks(const CArchiveExtractCallback &callback,
++    const CObjectVector<CPostLink> &postLinks, const CBoolVector &wasSet)
++{
++  if (callback._ntOptions.SymLinks_DangerousLevel > k_DangLevel_MAX_for_Link_over_Link)
++    return;
++  char buf[PATH_MAX];
++  if (!realpath(callback._dirPathPrefix_Full.Ptr(), buf))
++    return;
++  const AString rootReal (buf);
++  CRecordVector<unsigned> links; // the symbolic links this run set, as SetLink2 reported them
++  FOR_VECTOR (i, postLinks)
++    if (wasSet[i] && !postLinks[i].LinkInfo.Is_HardLink())
++      links.Add(i);
++  CBoolVector done;
++  done.ClearAndSetSize(links.Size());
++  FOR_VECTOR (k, done)
++    done[k] = false;
++  for (bool again = true; again;)
++  {
++    again = false;
++    FOR_VECTOR (k, links)
++    {
++      if (done[k])
++        continue;
++      const CPostLink &link = postLinks[links[k]];
++      if (Apple_CheckLinkPath_in_FS(rootReal, callback._dirPathPrefix_Full, link, Apple_RelativePathPrefix(link)))
++        continue;
++      done[k] = true;
++      again = true;
++      if (unlink(link.fullProcessedPath_from.Ptr()) == 0)
++        callback.SendMessageError2(0, "Dangerous link via another link was removed",
++            us2fs(link.item_Path), us2fs(link.LinkInfo.LinkPath));
++      else
++        callback.SendMessageError2_with_LastError("Dangerous link via another link could not be removed",
++            link.fullProcessedPath_from, us2fs(link.LinkInfo.LinkPath));
++    }
++  }
++}
++
++struct CApple_PostLinksRecheck
++{
++  const CArchiveExtractCallback &Callback;
++  const CObjectVector<CPostLink> &Links;
++  CBoolVector WasSet;              // [i]: SetLink2 set Links[i]
++  CBoolVector Known;               // [i]: Dev / Ino hold the link it set, as lstat found it then
++  CRecordVector<dev_t> Dev;
++  CRecordVector<ino_t> Ino;
++  CApple_PostLinksRecheck(const CArchiveExtractCallback &callback, const CObjectVector<CPostLink> &links):
++      Callback(callback), Links(links)
++  {
++    WasSet.ClearAndSetSize(links.Size());
++    Known.ClearAndSetSize(links.Size());
++    Dev.ClearAndSetSize(links.Size());
++    Ino.ClearAndSetSize(links.Size());
++    FOR_VECTOR (i, WasSet)
++    {
++      WasSet[i] = false;
++      Known[i] = false;
++    }
++  }
++  void NoteSet(unsigned i)
++  {
++    // Checked in any case; without its identity (lstat failed) it is never taken as replaced.
++    WasSet[i] = true;
++    struct stat st;
++    if (lstat(Links[i].fullProcessedPath_from.Ptr(), &st) != 0)
++      return;
++    Known[i] = true;
++    Dev[i] = st.st_dev;
++    Ino[i] = st.st_ino;
++  }
++  ~CApple_PostLinksRecheck()
++  {
++    // Only a link that is still the one this entry set counts: a later entry of the same path
++    // (a tar with appended items, "Link" then "link" on a case-insensitive volume) replaced it,
++    // and that link or hard link must not be checked or removed for this entry.
++    FOR_VECTOR (i, WasSet)
++    {
++      if (!WasSet[i] || !Known[i])
++        continue;
++      struct stat st;
++      if (lstat(Links[i].fullProcessedPath_from.Ptr(), &st) != 0
++          || st.st_dev != Dev[i] || st.st_ino != Ino[i])
++        WasSet[i] = false;
++    }
++    Apple_RecheckPostLinks(Callback, Links, WasSet);
++  }
++};
 +#endif
 +
  HRESULT CArchiveExtractCallback::CreateHardLink2(
      const FString &newFilePath, const FString &existFilePath, bool &link_was_Created) const
  {
-@@ -2362,8 +2482,13 @@ static HRESULT SetLink2(const CArchiveExtractCallback &callback,
+@@ -2362,8 +2650,13 @@ static HRESULT SetLink2(const CArchiveExtractCallback &callback,
      if (isDang)
        message = "Dangerous link path was ignored";
      else if (level <= k_DangLevel_MAX_for_Link_over_Link
@@ -512,6 +730,26 @@ index d901b15..c39ced0 100644
        message = "Dangerous link via another link was ignored";
      if (message)
         return callback.SendMessageError2(0, // errorCode
+@@ -3125,6 +3418,9 @@ bool CFiTimesCAM::SetLinkFileTime_to_FS(CFSTR path) const
+ 
+ HRESULT CArchiveExtractCallback::SetPostLinks() const
+ {
++#ifdef __APPLE__
++  CApple_PostLinksRecheck recheck(*this, _postLinks);
++#endif
+   FOR_VECTOR (i, _postLinks)
+   {
+     const CPostLink &link = _postLinks[i];
+@@ -3132,6 +3428,9 @@ HRESULT CArchiveExtractCallback::SetPostLinks() const
+     RINOK(SetLink2(*this, link, linkWasSet))
+     if (linkWasSet)
+     {
++#ifdef __APPLE__
++      recheck.NoteSet(i);
++#endif
+       // we set timestamps before SetAttrib(),
+       // because windows doesn't set timestamps, if file has read-only attribute
+       CFiTimesCAM pt;
 diff --git a/CPP/7zip/UI/Common/ArchiveExtractCallback.h b/CPP/7zip/UI/Common/ArchiveExtractCallback.h
 index 0bfd582..391b1e1 100644
 --- a/CPP/7zip/UI/Common/ArchiveExtractCallback.h
@@ -535,37 +773,39 @@ index 0bfd582..391b1e1 100644
  #else
       UNUSED_VAR(zoneMode)
 diff --git a/CPP/7zip/UI/Common/Extract.cpp b/CPP/7zip/UI/Common/Extract.cpp
-index ca56f72..ad13905 100644
+index ca56f72..3a5fffa 100644
 --- a/CPP/7zip/UI/Common/Extract.cpp
 +++ b/CPP/7zip/UI/Common/Extract.cpp
-@@ -132,6 +132,12 @@ static HRESULT DecompressArchive(
+@@ -32,6 +32,10 @@ static void SetErrorMessage(const char *message,
+   s += fs2us(path);
+ }
+ 
++#ifdef __APPLE__
++// ArchiveExtractCallback.cpp: whether a censor entry matches the item, and if so, include or exclude.
++bool CensorNode_CheckPath2(const NWildcard::CCensorNode &node, const CReadArcItem &item, bool &include);
++#endif
+ 
+ static HRESULT DecompressArchive(
+     CCodecs *codecs,
+@@ -132,6 +136,17 @@ static HRESULT DecompressArchive(
          continue;
        #endif
        
 +#ifdef __APPLE__
-+      // macOS: an excluded item (-xr!__MACOSX next to the folder Finder zipped) does not decide
-+      // whether the root folder is a duplicate; it is not extracted.
-+      if (!allFilesAreAllowed && !CensorNode_CheckPath(wildcardCensor, item))
-+        continue;
++      // macOS: an item that an exclude entry matches (-xr!__MACOSX next to the folder Finder
++      // zipped) does not decide whether the root folder is a duplicate; it is not extracted.
++      // An item that is only not included (-i) still decides, as below.
++      if (!allFilesAreAllowed)
++      {
++        bool include;
++        if (CensorNode_CheckPath2(wildcardCensor, item, include) && !include)
++          continue;
++      }
 +#endif
        if (elimIsPossible)
        {
          const UString &s =
-@@ -155,11 +161,13 @@ static HRESULT DecompressArchive(
-         }
-       }
- 
-+#ifndef __APPLE__
-       if (!allFilesAreAllowed)
-       {
-         if (!CensorNode_CheckPath(wildcardCensor, item))
-           continue;
-       }
-+#endif
- 
- #if 1 // 1 : v24.06 : to exclude AUX items from processing
-       if (arc.Ask_Aux)
-@@ -453,7 +461,7 @@ HRESULT Extract(
+@@ -453,7 +468,7 @@ HRESULT Extract(
        continue;
      }
  
@@ -605,6 +845,36 @@ index c944ee9..04fd973 100644
    
      {
        UString e, ae;
+diff --git a/CPP/7zip/UI/Common/Update.cpp b/CPP/7zip/UI/Common/Update.cpp
+index e0a6293..bd0f697 100644
+--- a/CPP/7zip/UI/Common/Update.cpp
++++ b/CPP/7zip/UI/Common/Update.cpp
+@@ -49,6 +49,14 @@ using namespace NName;
+ static CFSTR const kTempFolderPrefix = FTEXT("7zE");
+ #endif
+ 
++#ifdef __APPLE__
++/* "Leave out Mac files when compressing" (Mac/Core/Platform/MacMetadataFiles.cpp,
++   Mac/docs/upstream-patches.md): may remove items from the list EnumerateItems made before it
++   is used. NULL in builds without the Mac layer, which add as upstream. */
++extern void (*g_Apple_Update_FilterDirItems)(CDirItems &dirItems);
++void (*g_Apple_Update_FilterDirItems)(CDirItems &dirItems) = NULL;
++#endif
++
+ void CUpdateErrorInfo::SetFromLastError(const char *message)
+ {
+   SystemError = ::GetLastError();
+@@ -1405,6 +1413,10 @@ HRESULT UpdateArchive(
+           errorInfo.Message = "Scanning error";
+         return res;
+       }
++     #ifdef __APPLE__
++      if (g_Apple_Update_FilterDirItems)
++        g_Apple_Update_FilterDirItems(dirItems);
++     #endif
+       
+       RINOK(callback->FinishScanning(dirItems.Stat))
+ 
 diff --git a/CPP/7zip/UI/Common/WorkDir.cpp b/CPP/7zip/UI/Common/WorkDir.cpp
 index a492967..e452bc8 100644
 --- a/CPP/7zip/UI/Common/WorkDir.cpp
@@ -674,10 +944,10 @@ index d1d44e4..2a8b694 100644
  
  #endif
 diff --git a/CPP/Common/StringConvert.cpp b/CPP/Common/StringConvert.cpp
-index 79ff9e0..fd1d0ae 100644
+index 79ff9e0..2e24984 100644
 --- a/CPP/Common/StringConvert.cpp
 +++ b/CPP/Common/StringConvert.cpp
-@@ -259,12 +259,27 @@ static void MultiByteToUnicodeString2_Native(UString &dest, const AString &src)
+@@ -259,12 +259,28 @@ static void MultiByteToUnicodeString2_Native(UString &dest, const AString &src)
  
  bool g_ForceToUTF8 = true; // false;
  
@@ -687,6 +957,7 @@ index 79ff9e0..fd1d0ae 100644
 +   Mac/docs/upstream-patches.md). The hook is installed by the Mac platform layer; it stays NULL in
 +   builds without it (the console 7zz), which keep the UTF-8 behaviour below. CP_ACP is left
 +   alone: file system paths use it. */
++extern bool (*g_Apple_MultiByteToUnicode)(UString &dest, const AString &src, UINT codePage);
 +bool (*g_Apple_MultiByteToUnicode)(UString &dest, const AString &src, UINT codePage) = NULL;
 +#endif
 +

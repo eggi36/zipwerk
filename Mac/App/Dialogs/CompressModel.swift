@@ -1210,26 +1210,27 @@ struct CompressDialogResult {
 /// an archive: the files macOS writes next to the user's own -- AppleDouble `._*` companions (a
 /// resource fork and extended attributes on a volume that cannot hold them), Finder's
 /// `.DS_Store`, and Archive Utility's `__MACOSX` folder -- and any resource-fork or extended-
-/// attribute stream (`storeAltStreams` off; the engine stores none on macOS anyway). They are the
-/// censor's recursive excludes, exactly `-xr!._* -xr!.DS_Store -xr!__MACOSX` on the command line,
-/// so the engine's own matcher does the work (03 section 2.2).
+/// attribute stream (`storeAltStreams` off; the engine stores none on macOS anyway).
+/// `SZUpdateOptions.excludeMacMetadata` has the engine filter the list its own walk made
+/// (MacMetadataFiles.cpp), by each item's path on disk, so the rule holds in every path mode:
+///  - an item the user named (a dropped `._notes`, `.DS_Store` or `__MACOSX`) is always added,
+///    whole;
+///  - inside a picked Mac item, or a pick that lies inside `__MACOSX`, nothing is left out, as
+///    "Leave out Mac files when extracting" does (MacMetadataFiles.swift);
+///  - inside every other pick, and in what a wildcard finds below its literal folder
+///    (`7zG a arc.7z *.txt`), the Mac files are left out; with -r every item matching a name
+///    without a wildcard is a pick;
+///  - a move (delete after compressing) also removes a source folder it empties when a
+///    `.DS_Store` is all that is left in it; a `._X` (X's resource fork and extended
+///    attributes, not archived) is never deleted, and keeps its folder.
+/// MacMetadataFiles.cpp applies the same rule to CopyFrom (a drop on, or File > Add in a folder
+/// of, an archive open in a panel).
 enum CompressMacMetadata {
     static let excludedNames = ["._*", ".DS_Store", "__MACOSX"]
 
-    static var excludeSpecs: [SZPathSpec] {
-        excludedNames.map {
-            SZPathSpec.spec(path: $0, include: false, recursedType: .recursed,
-                            wildcardMatching: true, markMode: .fileOrDir)
-        }
-    }
-
-    /// The update's censor entries: the items, then the excludes when the box was checked.
-    static func pathSpecs(items: [SZPathSpec], exclude: Bool) -> [SZPathSpec] {
-        exclude ? items + excludeSpecs : items
-    }
-
-    /// Turns the stream options off when excluding.
+    /// Leaves the Mac files out and turns the stream options off when excluding.
     static func apply(to options: SZUpdateOptions, exclude: Bool) {
+        options.excludeMacMetadata = exclude
         if exclude { options.storeAltStreams = NSNumber(value: false) }
     }
 }

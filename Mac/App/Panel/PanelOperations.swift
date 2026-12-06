@@ -284,12 +284,19 @@ extension PanelViewController {
 
     /// CopyTo: copy or move the operated items out of this folder into `destination`
     /// (a directory path; the bridge keeps the trailing "/" meaning "into this folder").
+    /// `leavingOutMacFiles`: the user extracts to disk (F5, Extract, a drop on a folder), so
+    /// "Leave out Mac files when extracting" applies (`MacMetadataFiles`); false when the items
+    /// only pass through a temp folder on their way into another archive.
     @discardableResult
-    func copyItemsOut(rowIndices: [Int], to destination: String, move: Bool) -> Bool {
+    func copyItemsOut(rowIndices: [Int], to destination: String, move: Bool,
+                      leavingOutMacFiles: Bool = false) -> Bool {
         guard let snap = snapshot, snap.supportsOperations else { showUnsupportedOperation(); return false }
         if move, !checkBeforeUpdate() { return false }
         let engineIndices = rowIndices.map { NSNumber(value: rows[$0].engineIndex) }
         guard !engineIndices.isEmpty else { return false }
+        // Never for a move: what is left out would be deleted with the source.
+        let names = rowIndices.map { rows[$0].name }
+        let considersMacFiles = leavingOutMacFiles && !move && snap.isArchive
         var options = OperationRunner.Options(title: move ? Lang.text(6005, "Moving") : Lang.text(6004, "Copying"))
         options.initialStatus = move ? .moving : .copying
         options.titleFileName = snap.archivePath
@@ -303,14 +310,15 @@ extension PanelViewController {
             // CopyTo(..., usePassword, password) then fl.UsePassword / fl.Password = the answer
             // (PanelItemOpen.cpp:1650-1658): a password asked for here stays with this level.
             defer { Self.rememberPassword(of: runner, in: folder) }
+            let leaveOut = considersMacFiles
+                && MacMetadataFiles.leaveOutWhenExtracting(itemNames: names, folderPath: folder.path)
             if move {
                 try folder.moveItems(at: engineIndices, toPath: destination, progress: runner)
-            } else if let zoneSource {
+            } else {
+                // copyItems(at:toPath:progress:) is this with zoneSourcePath nil.
                 try folder.copyItems(at: engineIndices, toPath: destination,
                                      zoneMode: SZFolder.registryZoneMode, zoneSourcePath: zoneSource,
-                                     progress: runner)
-            } else {
-                try folder.copyItems(at: engineIndices, toPath: destination, progress: runner)
+                                     excludeMacMetadata: leaveOut, progress: runner)
             }
             return true
         }
@@ -321,8 +329,11 @@ extension PanelViewController {
     }
 
     /// CopyFrom / CopyFromNoAsk: bring outside files into this folder (paste, drop, FS -> archive).
+    /// `leavingOutMacFiles`: files from disk go into an archive, so "Leave out Mac files when
+    /// compressing" applies (`MacMetadataFiles`); false for items extracted from another archive
+    /// on their way here (a move would delete what was left out).
     @discardableResult
-    func copyItemsIn(paths: [String], move: Bool) -> Bool {
+    func copyItemsIn(paths: [String], move: Bool, leavingOutMacFiles: Bool = true) -> Bool {
         guard let snap = snapshot, snap.supportsOperations else { showUnsupportedOperation(); return false }
         guard checkBeforeUpdate() else { return false }
         guard !paths.isEmpty else { return false }
@@ -336,12 +347,14 @@ extension PanelViewController {
         options.initialStatus = move ? .moving : .copying
         options.titleFileName = snap.archivePath
         options.password = rememberedPassword
+        let leaveOut = leavingOutMacFiles && snap.isArchive && MacMetadataFiles.leaveOutWhenCompressing
         let result = runFolderOperation(options) { folder, runner -> Bool in
             // UpdateCallbackSpec->Password = fl.Password (PanelCopy.cpp:405-411); the re-open after
             // the update may ask, and the answer belongs to this level.
             defer { Self.rememberPassword(of: runner, in: folder) }
             for (source, names) in groups {
-                try folder.copyItems(named: names, fromFolderPath: source, moveMode: move, progress: runner)
+                try folder.copyItems(named: names, fromFolderPath: source, moveMode: move,
+                                     excludeMacMetadata: leaveOut, progress: runner)
             }
             return true
         }
