@@ -64,8 +64,21 @@ class AppHostTestCase: XCTestCase {
         return SZSettings.applicationID
     }()
 
+    /// AppKit's automatic window animations off for the whole host process, before the first
+    /// window of a test opens. Each order-in / close of an app window otherwise runs an
+    /// `_NSWindowTransformAnimation` in `NSAnimationNonblockingThreaded` mode on a GCD worker, and
+    /// in the hosted test process (an app that is not frontmost, windows opened and closed within
+    /// milliseconds) many of them never end: each one pins a worker thread for good. After some
+    /// two hundred tests the 64 threads of the GCD pool are all taken, and the next
+    /// `DispatchQueue.global().async` never runs -- MacFilesPanelTests' `offMain` timed out in the
+    /// full run only. The same registered defaults the app uses under `SZ_DISABLE_ANIMATIONS`.
+    static let windowAnimationsOff: Void = {
+        UserDefaults.standard.register(defaults: TestAnimations.defaults)
+    }()
+
     override func setUpWithError() throws {
         try super.setUpWithError()
+        Self.windowAnimationsOff
         XCTAssertTrue(Thread.isMainThread, "the app-hosted tests must run on the main thread")
         XCTAssertNotNil(NSApp, "no NSApplication: the target is not hosted by Zipwerk.app")
         XCTAssertTrue(SZSettings.usesOverrideSuite,
