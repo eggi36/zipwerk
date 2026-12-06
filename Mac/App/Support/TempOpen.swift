@@ -234,9 +234,11 @@ enum EditRecovery {
     /// Moves `path` into `directory` under its own name, numbered when the name is taken ("a 2.txt").
     /// Returns the new path, nil when nothing could be placed there (the file is then where it was).
     ///
-    /// When the move fails the file is copied and the copy compared with the original; a move
-    /// across volumes that copied and then failed to delete counts too. The original may then
-    /// stay behind: the caller removes its temp folder.
+    /// A rename first: atomic, and it never copies. Across volumes (or when the temp folder takes
+    /// no change) the file is copied under a hidden temporary name, the copy's size checked against
+    /// the original's, and only then renamed into place, so a copy cut short (the app killed at a
+    /// logout) never stands under the real name. The original may stay behind: the caller removes
+    /// its temp folder.
     static func keep(_ path: String) -> String? {
         let fileManager = FileManager.default
         let target = directory
@@ -252,27 +254,40 @@ enum EditRecovery {
             destination = (target as NSString).appendingPathComponent(numbered)
             number += 1
         }
-        if (try? fileManager.moveItem(atPath: path, toPath: destination)) != nil { return destination }
-        if fileManager.fileExists(atPath: destination) {
-            if !fileManager.fileExists(atPath: path) { return destination }     // moved after all
-            if fileManager.contentsEqual(atPath: path, andPath: destination) { return destination }
-            try? fileManager.removeItem(atPath: destination)                     // a partial copy of ours
+        if rename(path, destination) == 0 { return destination }
+        let partial = (target as NSString).appendingPathComponent(".partial-\(UUID().uuidString)")
+        guard (try? fileManager.copyItem(atPath: path, toPath: partial)) != nil,
+              let originalSize = totalSize(of: path), totalSize(of: partial) == originalSize,
+              rename(partial, destination) == 0 else {
+            try? fileManager.removeItem(atPath: partial)
+            return nil
         }
-        if (try? fileManager.copyItem(atPath: path, toPath: destination)) != nil,
-           fileManager.contentsEqual(atPath: path, andPath: destination) {
-            return destination
-        }
-        try? fileManager.removeItem(atPath: destination)
-        return nil
+        return destination
     }
 
-    /// Added to 3010 when the edit could only stay in the temp folder. Not a Windows string
-    /// (7zFM always leaves it there), so it has no language ID.
-    static let temporaryLocationNote =
-        "This folder is temporary and macOS may delete it after a few days. Move the file somewhere safe."
+    /// The size of a file, or the summed sizes of the files in a folder (an opened folder item).
+    /// Metadata only: no content is read.
+    static func totalSize(of path: String) -> UInt64? {
+        let fileManager = FileManager.default
+        guard let attributes = try? fileManager.attributesOfItem(atPath: path) else { return nil }
+        guard attributes[.type] as? FileAttributeType == .typeDirectory else {
+            return (attributes[.size] as? NSNumber)?.uint64Value
+        }
+        var total: UInt64 = 0
+        guard let items = fileManager.enumerator(atPath: path) else { return nil }
+        for case let item as String in items {
+            let attributes = try? fileManager.attributesOfItem(atPath: (path as NSString).appendingPathComponent(item))
+            if attributes?[.type] as? FileAttributeType == .typeRegular {
+                total += (attributes?[.size] as? NSNumber)?.uint64Value ?? 0
+            }
+        }
+        return total
+    }
 
-    /// Marks a temp folder whose edit stayed in it, so the launch sweep leaves it alone.
-    static func markKept(directory: String) {
+    /// Marks a temp folder that holds an edit, so the launch sweep leaves it alone. False when the
+    /// marker could not be written (the folder takes no change).
+    @discardableResult
+    static func markKept(directory: String) -> Bool {
         FileManager.default.createFile(atPath: (directory as NSString).appendingPathComponent(keptMarkerName),
                                        contents: Data())
     }
@@ -479,7 +494,9 @@ final class TempOpenSession: NSObject {
         let answer = WinMessageBox.run(question, buttons: .yesNoCancel, icon: .question, owner: window)
         guard !finished else { return }
         guard answer == .yes else {
-            if finishAfterwards { finish() }
+            // No / Cancel after the panel left the archive: the session cannot ask again, so the
+            // answer ends it, as No does at the editor's exit in 7zFM.
+            if finishAfterwards || archiveClosed { finish() }
             return
         }
         if archiveClosed {                          // the panel left the archive meanwhile
@@ -571,20 +588,26 @@ final class TempOpenSession: NSObject {
     /// sweeps; the launch sweep (`TempOpenJanitor`) would remove a `7zO*` folder an hour later. If
     /// the move fails the file stays where it is and its folder is marked so the sweep skips it.
     private func keepFileAndTell() {
-        let kept = keepFile()
+        let (kept, marked) = keepFile()
         var text = Lang.format(Lang.text(3010, "Cannot update file '{0}'"), tempFile.itemName)
             + "\n\n" + (kept ?? tempFile.filePath)
-        if kept == nil { text += "\n\n" + EditRecovery.temporaryLocationNote }
+        if kept == nil {
+            // Unmarked, the launch sweep may take the folder an hour from now: say so plainly.
+            text += "\n\n" + (marked ? MacTerm.keptInTemporaryFolder : MacTerm.keptInTemporaryFolderMoveNow).title
+        }
         showError(text)
         finish(removingFile: kept != nil)
     }
 
     /// Moves the edit to `EditRecovery.directory`; when that fails, marks its temp folder so the
     /// launch sweep keeps it. Returns the new path, nil when the file stayed.
-    private func keepFile() -> String? {
-        let kept = EditRecovery.keep(tempFile.filePath)
-        if kept == nil { EditRecovery.markKept(directory: tempFile.directoryPath) }
-        return kept
+    ///
+    /// The temp folder is marked first: if the app is killed while the file is copied, the
+    /// original is still there and the sweep leaves it. The marker goes with the folder once the
+    /// file is in place (`finish(removingFile: true)`).
+    private func keepFile() -> (path: String?, marked: Bool) {
+        let marked = EditRecovery.markKept(directory: tempFile.directoryPath)
+        return (EditRecovery.keep(tempFile.filePath), marked)
     }
 
     /// Stops watching and removes the temp folder (the last step of OpenItemInArchive), unless
@@ -619,7 +642,7 @@ final class TempOpenSession: NSObject {
             finish()
         } else if isAsking {
             if tempFile.wasModified {
-                let kept = keepFile()
+                let kept = keepFile().path
                 NSLog("Zipwerk: the edit of %@ was kept at %@", tempFile.itemName, kept ?? tempFile.filePath)
                 finish(removingFile: kept != nil)
             } else {
@@ -701,4 +724,16 @@ final class TempOpenManager {
 
     /// True while a question or message of an edited item is up (`AppDelegate` holds a quit).
     var isAsking: Bool { sessions.contains { $0.isAsking } }
+
+    /// A held quit shows what it waits for: the box that is up, with the window it belongs to
+    /// brought back from the Dock.
+    func bringQuestionForward() {
+        guard let box = NSApp.windows.last(where: { $0 is WinMessageBoxWindow && $0.isVisible })
+                as? WinMessageBoxWindow else { return }
+        if let owner = box.sheetParent ?? box.ownerWindow {
+            if owner.isMiniaturized { owner.deminiaturize(nil) }
+            owner.orderFront(nil)
+        }
+        box.makeKeyAndOrderFront(nil)
+    }
 }

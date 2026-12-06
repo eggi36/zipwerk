@@ -1267,7 +1267,7 @@ final class WindowModalProgressTests: AppHostTestCase {
 
         session.finishAtShutdown()
         XCTAssertTrue(seen().last?.contains("\n\n" + session.tempFile.filePath + "\n\n") ?? false, "\(seen())")
-        XCTAssertTrue(seen().last?.hasSuffix(EditRecovery.temporaryLocationNote) ?? false,
+        XCTAssertTrue(seen().last?.hasSuffix(MacTerm.keptInTemporaryFolder.title) ?? false,
                       "says the place is temporary: \(seen())")
         XCTAssertTrue(FileManager.default.fileExists(atPath: session.tempFile.filePath), "the edit stays")
         XCTAssertTrue(EditRecovery.isKept(session.tempFile.directoryPath))
@@ -1332,7 +1332,10 @@ final class WindowModalProgressTests: AppHostTestCase {
         let path = seen().last?.components(separatedBy: "\n\n").last ?? ""
         XCTAssertTrue(path.hasPrefix(recoveryFolder + "/"), "the copy is named: \(seen())")
         XCTAssertEqual(FileManager.default.contents(atPath: path), Data("edited\n".utf8))
-        XCTAssertFalse(seen().last?.contains(EditRecovery.temporaryLocationNote) ?? true)
+        XCTAssertFalse(seen().last?.contains(MacTerm.keptInTemporaryFolder.title) ?? true)
+        XCTAssertFalse(seen().last?.contains(MacTerm.keptInTemporaryFolderMoveNow.title) ?? true)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: recoveryFolder),
+                       [(path as NSString).lastPathComponent], "no partial copy is left")
     }
 
     /// A save while the update's progress window is up is not taken for the one the update read:
@@ -1413,6 +1416,85 @@ final class WindowModalProgressTests: AppHostTestCase {
         XCTAssertEqual(seen().filter { $0.contains("was modified") }.count, 1, "\(seen())")
         assertKept(session, message: seen().last)
         XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: archive)), before, "no update went in")
+    }
+
+    /// Nothing can be placed in Recovered Edits and the temp folder takes no marker either: the
+    /// message says to move the file now, since the launch sweep may take it (review 7, finding 5).
+    func testAKeptEditThatCannotBeMarkedSaysToMoveItNow() throws {
+        let b = makeWindow()
+        let folder = try scratchFolder()
+        let archive = folder + "/test.7z"
+        try FileManager.default.copyItem(atPath: TestPaths.fixtures + "/test.7z", toPath: archive)
+        let panel = b.focusedPanel
+        bind(panel, to: archive)
+        let session = try editedSession(in: panel, archive: archive, writeBack: .readOnly(warned: true),
+                                        window: b.window)
+        let directory = session.tempFile.directoryPath
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory)
+        }
+        EditRecovery.directoryOverride = "/dev/null/recovered"      // cannot be created
+        let (answerer, seen) = answerBoxes(update: { true })
+        defer { answerer.invalidate() }
+
+        session.finishAtShutdown()
+        XCTAssertTrue(seen().last?.contains(session.tempFile.filePath) ?? false, "\(seen())")
+        XCTAssertTrue(seen().last?.hasSuffix(MacTerm.keptInTemporaryFolderMoveNow.title) ?? false, "\(seen())")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: session.tempFile.filePath), "the edit stays")
+    }
+
+    /// The panel leaves the archive while a save's question is up and the user says No: the No
+    /// ends the session without an update and without an error box (review 7, finding 3).
+    func testNoAfterTheArchiveClosedEndsTheSessionQuietly() throws {
+        let b = makeWindow()
+        let folder = try scratchFolder()
+        let archive = folder + "/test.7z"
+        try FileManager.default.copyItem(atPath: TestPaths.fixtures + "/test.7z", toPath: archive)
+        let panel = b.focusedPanel
+        bind(panel, to: archive)
+        let session = try editedSession(in: panel, archive: archive, window: b.window)
+        let archiveObject = try XCTUnwrap(panel.currentFolderForContext()?.archive)
+        let (answerer, seen) = answerBoxes(update: {
+            TempOpenManager.shared.finishSessions(inside: archiveObject)
+            return false
+        })
+        defer { answerer.invalidate() }
+
+        session.offerUpdate(finishAfterwards: false)
+        _ = wait(for: "a box that must not come", timeout: 1) { seen().count > 1 }
+        XCTAssertEqual(seen().count, 1, "only the question: \(seen())")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: session.tempFile.directoryPath), "ended")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: recoveryFolder + "/readme.txt"), "nothing kept")
+    }
+
+    /// A quit held by an edited item's question brings that question forward, with its window
+    /// (review 7, finding 2).
+    func testAHeldQuitBringsTheQuestionForward() throws {
+        let b = makeWindow()
+        let folder = try scratchFolder()
+        let archive = folder + "/test.7z"
+        try FileManager.default.copyItem(atPath: TestPaths.fixtures + "/test.7z", toPath: archive)
+        let panel = b.focusedPanel
+        bind(panel, to: archive)
+        let session = try editedSession(in: panel, archive: archive, window: b.window)
+        let other = makeWindow()
+        let delegate = try XCTUnwrap(NSApp.delegate as? AppDelegate)
+        var reply: NSApplication.TerminateReply?
+        var frontAfterQuit: NSWindow?
+        let (answerer, _) = answerBoxes(update: {
+            other.window?.orderFront(nil)                       // the user went to another window
+            b.window?.orderBack(nil)
+            reply = delegate.terminateReply(systemQuit: true)
+            let mine = Set([ObjectIdentifier(b.window!), ObjectIdentifier(other.window!)])
+            frontAfterQuit = NSApp.orderedWindows.first { mine.contains(ObjectIdentifier($0)) }
+            return false
+        })
+        defer { answerer.invalidate() }
+
+        session.offerUpdate(finishAfterwards: false)
+        XCTAssertEqual(reply, .terminateCancel)
+        XCTAssertTrue(frontAfterQuit === b.window, "the question's window comes forward")
     }
 }
 

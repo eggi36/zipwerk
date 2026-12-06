@@ -20,6 +20,7 @@ enum MacTerm: String {
     case combine, split
     case links, defaultValue
     case replace, skip, keepBoth, applyToAll, alreadyExists, existingItem, newItem
+    case keptInTemporaryFolder, keptInTemporaryFolderMoveNow
 
     private var table: [String: String] {
         switch self {
@@ -87,6 +88,14 @@ enum MacTerm: String {
                                      "de": "Ein Objekt mit dem Namen „%1“ ist an diesem Ort bereits vorhanden."]
         case .existingItem: return ["en": "Existing item", "de": "Vorhandenes Objekt"]
         case .newItem: return ["en": "New item", "de": "Neues Objekt"]
+        // 3010 for an edit that could not be moved out of its temp folder (EditRecovery); 7zFM
+        // always leaves it there, so there is no Windows text.
+        case .keptInTemporaryFolder:
+            return ["en": "This folder is temporary and macOS may delete it after a few days. Move the file somewhere safe.",
+                    "de": "Dieser Ordner ist temporär und macOS kann ihn nach einigen Tagen löschen. Bewege die Datei an einen sicheren Ort."]
+        case .keptInTemporaryFolderMoveNow:
+            return ["en": "This folder is temporary and may be deleted the next time the app starts. Move the file somewhere safe now.",
+                    "de": "Dieser Ordner ist temporär und kann beim nächsten Start der App gelöscht werden. Bewege die Datei jetzt an einen sicheren Ort."]
         }
     }
 

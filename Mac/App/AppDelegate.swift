@@ -220,6 +220,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if let window = NSApp.windows.last(where: { OperationRunner.isBlocked($0) }) {
             OperationRunner.bringProgressForward(of: window)
+        } else if TempOpenManager.shared.isAsking {
+            TempOpenManager.shared.bringQuestionForward()
         }
         // A refused system quit is not kept, but it leaves a Quit the user chose pending.
         if !systemQuit {
