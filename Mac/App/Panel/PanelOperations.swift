@@ -21,6 +21,7 @@ extension PanelViewController {
 
     /// The same with the rows captured by the caller (a move that already killed the selection).
     func deleteItems(rowIndices: [Int], toTrash: Bool, confirm: Bool) {
+        guard !refusesOperationWhileParked() else { return }   // before any dialog (parkPanels)
         cancelRenameEditing()
         guard let snap = snapshot else { return }
         guard snap.supportsOperations else { showUnsupportedOperation(); return }
@@ -81,6 +82,7 @@ extension PanelViewController {
     // MARK: - Rename (PanelOperations.cpp:478, in-place label editing)
 
     func renameFocusedItem() {
+        guard !refusesOperationWhileParked() else { return }   // before any dialog (parkPanels)
         guard let snap = snapshot, snap.supportsOperations else { showUnsupportedOperation(); return }
         guard checkBeforeUpdate() else { return }
         let index = focusedIndex
@@ -183,6 +185,7 @@ extension PanelViewController {
     // MARK: - Create folder / file (PanelOperations.cpp:363-476)
 
     func createFolder() {
+        guard !refusesOperationWhileParked() else { return }   // before any dialog (parkPanels)
         guard let snap = snapshot, snap.supportsOperations else { showUnsupportedOperation(); return }
         guard checkBeforeUpdate() else { return }
         guard let name = ComboDialog.run(title: Lang.text(6300, "Create Folder"),
@@ -203,6 +206,7 @@ extension PanelViewController {
     }
 
     func createFile() {
+        guard !refusesOperationWhileParked() else { return }   // before any dialog (parkPanels)
         guard let snap = snapshot, snap.supportsOperations else { showUnsupportedOperation(); return }
         guard checkBeforeUpdate() else { return }
         guard let name = ComboDialog.run(title: Lang.text(6301, "Create File"),
@@ -225,6 +229,7 @@ extension PanelViewController {
     // MARK: - Comment (PanelOperations.cpp:487+, Ctrl+Z)
 
     func changeComment() {
+        guard !refusesOperationWhileParked() else { return }   // before any dialog (parkPanels)
         guard let snap = snapshot, snap.supportsOperations, !snap.isHashFolder else {
             showUnsupportedOperation()
             return
@@ -253,6 +258,7 @@ extension PanelViewController {
     // MARK: - Calculate full size (F3 on a folder / Space, 01 §3.11)
 
     func calcFocusedItemSize() {
+        guard !refusesOperationWhileParked() else { return }   // before any dialog (parkPanels)
         var indices = operatedRowIndices()
         // EditItem on a folder calculates the *focused* item, selected or not (PanelItemOpen.cpp).
         if indices.isEmpty, focusedIndex >= 0, focusedIndex < rows.count, !rows[focusedIndex].isParentRow {

@@ -159,7 +159,7 @@ extension PanelViewController {
     func validateListDrop(info: NSDraggingInfo, proposedRow: Int) -> (row: Int, effect: NSDragOperation) {
         // A window a running operation blocks takes no drop: it would start a second operation in
         // it (OperationRunner.isBlocked; the window-modal loop filters events, not drags).
-        guard !OperationRunner.isBlocked(view.window) else { return (-1, []) }
+        guard !OperationRunner.isBlocked(view.window), !isOperating else { return (-1, []) }
         guard let snap = snapshot, snap.supportsOperations, !snap.chainIsReadOnly else { return (-1, []) }
         let targetRow = dropTargetRow(proposedRow)
         if targetRow < 0, let session = PanelDragDrop.current, session.panel === self { return (-1, []) }

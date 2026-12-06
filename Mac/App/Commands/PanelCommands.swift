@@ -36,6 +36,10 @@ extension MainWindowController {
         }
         let destinationPanel = otherPanel(of: source)
         let destinationSnapshot = (numPanels == 2 && !copyToSame) ? destinationPanel?.snapshot : nil
+        // Before the dialog: a panel another window's operation parked takes no operation
+        // (PanelViewController.parkPanels), and the answer would be thrown away.
+        if source.refusesOperationWhileParked() { return }
+        if destinationSnapshot != nil, let destinationPanel, destinationPanel.refusesOperationWhileParked() { return }
 
         // Destination proposal (01 §3.10 step 3).
         let proposal: String

@@ -807,12 +807,15 @@ final class WindowModalProgressTests: AppHostTestCase {
         let parking = try XCTUnwrap(PanelViewController.parkPanels(showing: archiveFolder))
         var checked = false
         var bBlocked = true, bOperating = false, secondPark = true, panelRefused = false, bCloses = true
+        var refusesBeforeDialog = false, archiveRefusesBeforeDialog = false
         let probe = Timer(timeInterval: 0.05, repeats: true) { timer in
             guard OperationRunner.isBlocked(windowA), !checked else { return }
             checked = true
             timer.invalidate()
             bBlocked = OperationRunner.isBlocked(windowB)
             bOperating = panelB.isOperating
+            refusesBeforeDialog = panelB.refusesOperationWhileParked()
+            archiveRefusesBeforeDialog = PanelViewController.refusesOperation(showing: archiveFolder)
             let again = PanelViewController.parkPanels(showing: archiveFolder)
             secondPark = again != nil
             again?.release()
@@ -842,6 +845,9 @@ final class WindowModalProgressTests: AppHostTestCase {
         XCTAssertTrue(bOperating, "but its panel is parked")
         XCTAssertFalse(secondPark, "a second operation on the archive is refused")
         XCTAssertTrue(panelRefused, "and one on the parked panel")
+        XCTAssertTrue(refusesBeforeDialog, "Copy, Delete, Rename ... refuse before their dialog")
+        XCTAssertTrue(archiveRefusesBeforeDialog, "so does Extract")
+        XCTAssertFalse(panelB.refusesOperationWhileParked(), "afterwards nothing is refused")
         XCTAssertFalse(bCloses, "B does not close meanwhile")
         XCTAssertFalse(panelB.isOperating)
         XCTAssertTrue(b.windowShouldClose(windowB), "afterwards it closes")

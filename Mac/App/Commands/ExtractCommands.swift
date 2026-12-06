@@ -195,6 +195,9 @@ enum ExtractCommands {
             controller.performCopyOrMove(move: false, copyToSame: false)
             return
         }
+        // Before the dialog (no history written, no folder created): the archive is in use by
+        // another window's operation (PanelViewController.parkPanels).
+        if PanelViewController.refusesOperation(showing: context.folder) { return }
         let archivePath = realFileSystemPath(context.displayPath)
         let proposal = ExtractCommands.normalizeDirectory(
             context.otherPanelPath ?? (archivePath as NSString).deletingLastPathComponent)

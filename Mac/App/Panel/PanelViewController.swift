@@ -490,8 +490,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         // Nor a panel another window's operation has parked (`parkPanels`): it would wait for that
         // operation's work to end behind a progress window of its own.
         guard !isOperating else {
-            NSSound.beep()
-            OperationRunner.bringAnyProgressForward()
+            Self.refuseBecauseParked()
             return nil
         }
         guard let folder else { return nil }
@@ -596,8 +595,43 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     /// new operation would only get the park after the 2 s timeout and then use the archive
     /// alongside that operation's worker. The caller does nothing then, as in a blocked window.
     static func parkPanels(showing folder: SZFolder) -> FolderParking? {
-        guard let archive = folder.archive else { return FolderParking(panels: []) }
-        let panels = NSApp.windows
+        let panels = panelsToPark(showing: folder)
+        if panels.contains(where: { $0.isOperating }) {
+            refuseBecauseParked()
+            return nil
+        }
+        return FolderParking(panels: panels)
+    }
+
+    /// The check of `parkPanels` without parking anything, for a command to make before it shows
+    /// its dialog (Extract): true -- after the beep -- when the operation would be refused.
+    static func refusesOperation(showing folder: SZFolder) -> Bool {
+        guard panelsToPark(showing: folder).contains(where: { $0.isOperating }) else { return false }
+        refuseBecauseParked()
+        return true
+    }
+
+    /// The same for an operation of this panel, made before its dialog (Copy, Delete, Rename,
+    /// Create Folder ...): this panel parked by another window's operation, or its archive in use
+    /// by one.
+    func refusesOperationWhileParked() -> Bool {
+        if isOperating {
+            Self.refuseBecauseParked()
+            return true
+        }
+        guard let folder = currentFolderForContext() else { return false }
+        return Self.refusesOperation(showing: folder)
+    }
+
+    private static func refuseBecauseParked() {
+        NSSound.beep()
+        OperationRunner.bringAnyProgressForward()
+    }
+
+    /// Every panel whose archive chain contains `folder`'s archive (none for a file-system folder).
+    private static func panelsToPark(showing folder: SZFolder) -> [PanelViewController] {
+        guard let archive = folder.archive else { return [] }
+        return NSApp.windows
             .compactMap { $0.windowController as? MainWindowController }
             .flatMap { $0.panels }
             .filter { $0.queueHeldForMain == 0 }
@@ -611,12 +645,6 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
                 }
                 return false
             }
-        if panels.contains(where: { $0.isOperating }) {
-            NSSound.beep()
-            OperationRunner.bringAnyProgressForward()
-            return nil
-        }
-        return FolderParking(panels: panels)
     }
 
     /// Reads everything the main thread needs from the folder (queue only).
