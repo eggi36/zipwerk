@@ -207,6 +207,62 @@ enum SuspiciousName {
     }
 }
 
+// MARK: - edits that could not go back
+
+/// Where an edit that could not go back into its archive is kept (read-only archive, failed or
+/// cancelled update, archive in use at quit). Not Windows parity: 7zFM leaves the file in its
+/// `7zO*` temp folder, which our launch sweep (`TempOpenJanitor`) removes after an hour, so the
+/// file is moved to a folder of its own that nothing sweeps.
+enum EditRecovery {
+
+    /// The marker a temp folder gets when the move failed and the file stayed there.
+    static let keptMarkerName = ".kept-edit"
+
+    /// Tests point this elsewhere.
+    static var directoryOverride: String?
+
+    /// `~/Library/Application Support/<product>/Recovered Edits`; the instance's state directory
+    /// under the test-support contract.
+    static var directory: String {
+        if let directoryOverride { return directoryOverride }
+        if let state = TestSupport.stateSubdirectory("Recovered Edits") { return state }
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)
+            .first?.path ?? (NSHomeDirectory() + "/Library/Application Support")
+        return support + "/" + SevenZipBundle.productName + "/Recovered Edits"
+    }
+
+    /// Moves `path` into `directory` under its own name, numbered when the name is taken ("a 2.txt").
+    /// Returns the new path, nil when the move failed (the file is then where it was).
+    static func keep(_ path: String) -> String? {
+        let fileManager = FileManager.default
+        let target = directory
+        guard (try? fileManager.createDirectory(atPath: target, withIntermediateDirectories: true)) != nil
+        else { return nil }
+        let name = (path as NSString).lastPathComponent
+        let base = (name as NSString).deletingPathExtension
+        let ext = (name as NSString).pathExtension
+        var destination = (target as NSString).appendingPathComponent(name)
+        var number = 2
+        while fileManager.fileExists(atPath: destination) {
+            let numbered = ext.isEmpty ? "\(base) \(number)" : "\(base) \(number).\(ext)"
+            destination = (target as NSString).appendingPathComponent(numbered)
+            number += 1
+        }
+        guard (try? fileManager.moveItem(atPath: path, toPath: destination)) != nil else { return nil }
+        return destination
+    }
+
+    /// Marks a temp folder whose edit stayed in it, so the launch sweep leaves it alone.
+    static func markKept(directory: String) {
+        FileManager.default.createFile(atPath: (directory as NSString).appendingPathComponent(keptMarkerName),
+                                       contents: Data())
+    }
+
+    static func isKept(_ directory: String) -> Bool {
+        FileManager.default.fileExists(atPath: (directory as NSString).appendingPathComponent(keptMarkerName))
+    }
+}
+
 // MARK: - one open item and its watcher
 
 /// CTempFileInfo + the watcher thread of PanelItemOpen.cpp, as one object.
@@ -463,10 +519,16 @@ final class TempOpenSession: NSObject {
 
     /// The update cannot go in and the session must end now: the edited file stays on disk, and
     /// the user is told where (IDS_CANNOT_UPDATE_FILE 3010 + the path).
+    ///
+    /// The file is moved out of the temp folder into `EditRecovery.directory`, which nothing
+    /// sweeps; the launch sweep (`TempOpenJanitor`) would remove a `7zO*` folder an hour later. If
+    /// the move fails the file stays where it is and its folder is marked so the sweep skips it.
     private func keepFileAndTell() {
+        let kept = EditRecovery.keep(tempFile.filePath)
+        if kept == nil { EditRecovery.markKept(directory: tempFile.directoryPath) }
         showError(Lang.format(Lang.text(3010, "Cannot update file '{0}'"), tempFile.itemName)
-                  + "\n\n" + tempFile.filePath)
-        finish(removingFile: false)
+                  + "\n\n" + (kept ?? tempFile.filePath))
+        finish(removingFile: kept != nil)
     }
 
     /// Stops watching and removes the temp folder (the last step of OpenItemInArchive), unless

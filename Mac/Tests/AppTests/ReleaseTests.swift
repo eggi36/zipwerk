@@ -44,6 +44,11 @@ final class ReleaseTests: AppHostTestCase {
         XCTAssertEqual(Set(swept), ["/t/7zO1A2B3C4D", "/t/7zE00000001", "/t/7zE-5678-uuid"])
         // A folder whose date cannot be read is never taken.
         XCTAssertTrue(TempOpenJanitor.staleDirectories(["/t/7zOFFFFFFFF"], now: now) { _ in nil }.isEmpty)
+        // A folder holding an edit the user was told about (EditRecovery.markKept) stays.
+        XCTAssertEqual(TempOpenJanitor.staleDirectories(["/t/7zO1A2B3C4D", "/t/7zE00000001"], now: now,
+                                                        modificationDate: { ages[$0] },
+                                                        isKept: { $0 == "/t/7zO1A2B3C4D" }),
+                       ["/t/7zE00000001"])
     }
 
     func testCodecsAreLoadedAfterLaunch() {

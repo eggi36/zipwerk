@@ -11,6 +11,7 @@
 //   second one, and they share the temp folder);
 // - it only takes folders whose own modification date is older than `minimumAge`, so a folder made
 //   moments ago by a process that is starting up at the same time is left alone;
+// - it never takes a folder marked as holding a kept edit (`EditRecovery.markKept`);
 // - it removes only through `SZTempOpen.removeTemporaryDirectory(atPath:)`, which refuses anything
 //   outside the temp folder or without one of the two prefixes;
 // - it is off under the test-support contract (`SZ_TEST_SUPPORT`), whose instances each have their
@@ -33,17 +34,21 @@ enum TempOpenJanitor {
         guard !TestSupport.isEnabled, !anotherInstanceIsRunning() else { return }
         DispatchQueue.global(qos: .utility).async {
             for path in staleDirectories(SZTempOpen.temporaryDirectories(), now: Date(),
-                                         modificationDate: modificationDate(of:)) {
+                                         modificationDate: modificationDate(of:),
+                                         isKept: EditRecovery.isKept) {
                 SZTempOpen.removeTemporaryDirectory(atPath: path)
             }
         }
     }
 
     /// The candidates that are old enough. Split out, with the clock and the file system passed
-    /// in, so a unit test can check the rule without touching the real temp folder.
+    /// in, so a unit test can check the rule without touching the real temp folder. A folder that
+    /// holds an edit the user was told about (`EditRecovery.markKept`) is never taken.
     static func staleDirectories(_ candidates: [String], now: Date,
-                                 modificationDate: (String) -> Date?) -> [String] {
+                                 modificationDate: (String) -> Date?,
+                                 isKept: (String) -> Bool = { _ in false }) -> [String] {
         candidates.filter { path in
+            guard !isKept(path) else { return false }
             let name = (path as NSString).lastPathComponent
             guard name.hasPrefix(SZTempOpen.openDirectoryPrefix)
                     || name.hasPrefix(SZTempOpen.extractDirectoryPrefix) else { return false }

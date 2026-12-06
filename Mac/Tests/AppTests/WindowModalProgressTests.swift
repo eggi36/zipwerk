@@ -13,10 +13,15 @@ final class WindowModalProgressTests: AppHostTestCase {
 
     private var controllers: [MainWindowController] = []
     private var savedPanelPaths: [String?] = []
+    /// Where kept edits go in these tests (`EditRecovery.directoryOverride`).
+    private var recoveryFolder = ""
 
     override func setUpWithError() throws {
         try super.setUpWithError()
         savedPanelPaths = [Settings.panelPath(0), Settings.panelPath(1)]
+        recoveryFolder = (NSTemporaryDirectory() as NSString)
+            .appendingPathComponent("recovered-\(UUID().uuidString)")
+        EditRecovery.directoryOverride = recoveryFolder
     }
 
     override func tearDown() {
@@ -26,6 +31,8 @@ final class WindowModalProgressTests: AppHostTestCase {
         }
         controllers = []
         for (i, path) in savedPanelPaths.enumerated() { Settings.setPanelPath(path, i) }
+        EditRecovery.directoryOverride = nil
+        try? FileManager.default.removeItem(atPath: recoveryFolder)
         super.tearDown()
     }
 
@@ -1029,8 +1036,7 @@ final class WindowModalProgressTests: AppHostTestCase {
 
         // At shutdown (or when the panel leaves the archive) the file stays and the user is told where.
         atShutdown.finishAtShutdown()
-        XCTAssertTrue(seen.last?.contains(atShutdown.tempFile.filePath) ?? false, "the path is shown: \(seen)")
-        XCTAssertTrue(FileManager.default.fileExists(atPath: atShutdown.tempFile.filePath), "and the file kept")
+        assertKept(atShutdown, message: seen.last)
         XCTAssertFalse(seen.contains { $0.contains("was modified") }, "no question yet")
 
         // Once the archive is free the waiting session asks.
@@ -1061,6 +1067,21 @@ final class WindowModalProgressTests: AppHostTestCase {
         TempOpenManager.shared.track(session)
         addTeardownBlock { session.finish(removingFile: false) }
         return session
+    }
+
+    /// The session ended with its edit kept: the message ends with the path of the kept file,
+    /// which is in the recovery folder (nothing sweeps it) and holds the edit; the temp folder,
+    /// which the launch sweep would remove an hour later, is gone (review 5, finding 1).
+    private func assertKept(_ session: TempOpenSession, message: String?, as name: String? = nil,
+                            file: StaticString = #filePath, line: UInt = #line) {
+        let path = message?.components(separatedBy: "\n\n").last ?? ""
+        XCTAssertTrue(path.hasPrefix(recoveryFolder + "/"), "kept outside the temp folder: \(message ?? "-")",
+                      file: file, line: line)
+        if let name { XCTAssertEqual((path as NSString).lastPathComponent, name, file: file, line: line) }
+        XCTAssertEqual(FileManager.default.contents(atPath: path), Data("edited\n".utf8), "the edit",
+                       file: file, line: line)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: session.tempFile.directoryPath),
+                       "the temp folder goes", file: file, line: line)
     }
 
     /// Answers every message box: Yes / No to the "was modified" question as `update` says,
@@ -1098,16 +1119,14 @@ final class WindowModalProgressTests: AppHostTestCase {
         defer { answerer.invalidate() }
 
         readOnly.finishAtShutdown()
-        XCTAssertTrue(seen().last?.contains(readOnly.tempFile.filePath) ?? false, "read-only: \(seen())")
-        XCTAssertTrue(FileManager.default.fileExists(atPath: readOnly.tempFile.filePath))
+        assertKept(readOnly, message: seen().last, as: "readme.txt")
 
         // The update fails: the archive's folder takes no new file.
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder) }
         failing.finishAtShutdown()
         XCTAssertTrue(seen().contains { $0.contains("was modified") }, "asked: \(seen())")
-        XCTAssertTrue(seen().last?.contains(failing.tempFile.filePath) ?? false, "failed: \(seen())")
-        XCTAssertTrue(FileManager.default.fileExists(atPath: failing.tempFile.filePath))
+        assertKept(failing, message: seen().last, as: "readme 2.txt")   // the name is taken
     }
 
     /// A save that reaches the session after the archive became free asks once; the retry that
@@ -1178,7 +1197,7 @@ final class WindowModalProgressTests: AppHostTestCase {
         XCTAssertEqual(cannot().count, 1, "the open already said it: \(seen())")
         edited.finishAtShutdown()
         XCTAssertEqual(cannot().count, 2, "the end says where the edit is: \(seen())")
-        XCTAssertTrue(cannot().last?.contains("readme.txt") ?? false)
+        assertKept(edited, message: cannot().last)
     }
 
     /// The editor quits while the save's question is up: no second question opens on top of the
@@ -1225,6 +1244,33 @@ final class WindowModalProgressTests: AppHostTestCase {
         XCTAssertEqual(questions, 2, "the save's question, then the quit's")
         XCTAssertFalse(FileManager.default.fileExists(atPath: session.tempFile.directoryPath),
                        "a non-Yes answer to the quit's question ends the session, as in 7zFM")
+    }
+
+    /// When the edit cannot be moved out of the temp folder it stays there, its path is shown,
+    /// and the folder is marked so the launch sweep never takes it (review 5, finding 1).
+    func testAKeptEditThatCannotMoveIsLeftForTheSweepToSkip() throws {
+        let b = makeWindow()
+        let folder = try scratchFolder()
+        let archive = folder + "/test.7z"
+        try FileManager.default.copyItem(atPath: TestPaths.fixtures + "/test.7z", toPath: archive)
+        let panel = b.focusedPanel
+        bind(panel, to: archive)
+        let session = try editedSession(in: panel, archive: archive, writeBack: .readOnly(warned: true),
+                                        window: b.window)
+        let (answerer, seen) = answerBoxes(update: { true })
+        defer { answerer.invalidate() }
+        EditRecovery.directoryOverride = "/dev/null/recovered"      // cannot be created
+
+        session.finishAtShutdown()
+        XCTAssertTrue(seen().last?.hasSuffix("\n\n" + session.tempFile.filePath) ?? false, "\(seen())")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: session.tempFile.filePath), "the edit stays")
+        XCTAssertTrue(EditRecovery.isKept(session.tempFile.directoryPath))
+        let directory = session.tempFile.directoryPath
+        let inAWeek = Date().addingTimeInterval(7 * 24 * 60 * 60)
+        XCTAssertEqual(TempOpenJanitor.staleDirectories([directory], now: inAWeek,
+                                                        modificationDate: { _ in Date() },
+                                                        isKept: EditRecovery.isKept), [],
+                       "the sweep skips it")
     }
 }
 
