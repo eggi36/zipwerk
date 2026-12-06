@@ -17,7 +17,8 @@ namespace NMacPrefs {
 const char * const kAppID = "io.github.eggi36.zipwerk";
 const char * const kSuiteEnvVar = "SEVENZIP_DEFAULTS_SUITE";
 
-static NWindows::NSynchronization::CCriticalSection g_AppIDCS;
+// Never destroyed, like the names below (a setting can be read while exit() runs).
+static NWindows::NSynchronization::CCriticalSection &g_AppIDCS = *new NWindows::NSynchronization::CCriticalSection;
 
 static AString MainApplicationBundleID()
 {
@@ -39,13 +40,16 @@ static AString MainApplicationBundleID()
 
 AString DefaultApplicationID()
 {
-  // The main bundle cannot change during the process's life: resolve it once.
-  static const AString s_default = []()
+  // The main bundle cannot change during the process's life: resolve it once. Never destroyed:
+  // a panel queue can still read a setting while exit() runs the static destructors, and a
+  // destroyed name made the app ID NULL and CFPreferences crash (SIGSEGV on quitting after a
+  // command-mode extraction).
+  static const AString *s_default = []()
   {
     const AString id = MainApplicationBundleID();
-    return id.IsEmpty() ? AString(kAppID) : id;
+    return new AString(id.IsEmpty() ? AString(kAppID) : id);
   }();
-  return s_default;
+  return *s_default;
 }
 
 AString ApplicationID()
@@ -62,7 +66,7 @@ static CFStringRef AppID()
 {
   NWindows::NSynchronization::CCriticalSectionLock lock(g_AppIDCS);
   static CFStringRef s_id = NULL;
-  static AString s_name;
+  static AString &s_name = *new AString;     // never destroyed, see DefaultApplicationID
   const AString want = ApplicationID();
   if (!s_id || !s_name.IsEqualTo(want.Ptr()))
   {

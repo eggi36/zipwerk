@@ -18,6 +18,12 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 - A running extraction, compression or other operation blocks only the window it was started in.
   Other windows stay usable, as with a second 7-Zip window on Windows. The window of the operation
   does not close, and Quit waits until the operation has ended.
+- An app extracted from a zip starts again. Links inside its frameworks that point through other
+  links (`Headers -> Versions/Current/Headers`) were refused as "dangerous" and left as plain
+  files. That broke the signature, and macOS reported the app as damaged. A link is now accepted
+  when it stays inside the destination folder.
+- Zipwerk no longer crashes on quitting after an extraction started from the command line or
+  from Finder.
 
 ## [2.0.1] — 2026-11-29
 
