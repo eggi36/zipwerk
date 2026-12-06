@@ -132,6 +132,12 @@ static HRESULT DecompressArchive(
         continue;
       #endif
       
+#ifdef __APPLE__
+      // macOS: an excluded item (-xr!__MACOSX next to the folder Finder zipped) does not decide
+      // whether the root folder is a duplicate; it is not extracted.
+      if (!allFilesAreAllowed && !CensorNode_CheckPath(wildcardCensor, item))
+        continue;
+#endif
       if (elimIsPossible)
       {
         const UString &s =
@@ -155,11 +161,13 @@ static HRESULT DecompressArchive(
         }
       }
 
+#ifndef __APPLE__
       if (!allFilesAreAllowed)
       {
         if (!CensorNode_CheckPath(wildcardCensor, item))
           continue;
       }
+#endif
 
 #if 1 // 1 : v24.06 : to exclude AUX items from processing
       if (arc.Ask_Aux)

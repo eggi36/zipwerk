@@ -149,6 +149,7 @@ enum CompressCommands {
         result.formatName = formatName
         result.formatIndex = SZCodecs.format(named: formatName)?.index ?? -1
         result.level = -1                 // nothing emitted: the handler's own default
+        result.excludeMacResourceForks = Settings.compressExcludeMacResourceForks   // Options > Settings
         run(result, sourcePaths: sourcePaths, email: email, context: context)
     }
 

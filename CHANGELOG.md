@@ -7,6 +7,17 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
 ## [Unreleased]
 
+### Added
+
+- Options ▸ Settings has two checkboxes for the files macOS writes next to your own (`.DS_Store`,
+  AppleDouble `._*`, Finder's `__MACOSX` folder):
+  - *Leave out Mac files when compressing* applies to every way of compressing, not only to
+    the Add to Archive dialog. That includes Add to "name.7z", the Finder menu, Quick Actions and
+    Services. It is off by default.
+  - *Leave out Mac files when extracting* is on by default. A zip made with Finder then extracts
+    without a `__MACOSX` folder. "Eliminate duplication of root folder" also works for such zips
+    now, so `Foo.zip` no longer lands in `Foo/Foo/`.
+
 ### Changed
 
 - A disc image's only data track is named after the image: opening `Game.cue` lists `Game.iso`

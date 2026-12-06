@@ -78,6 +78,8 @@ enum Settings {
         static let compressPreserveATime = "Compression.PreserveATime"
         /// macOS only (dlgfeel): the Add to Archive dialog's "Exclude Mac resource forks".
         static let compressExcludeMacResourceForks = "Compression.ExcludeMacResourceForks"
+        /// macOS only: leave `__MACOSX`, `._*` and `.DS_Store` out when extracting.
+        static let extractExcludeMacMetadata = "Extraction.ExcludeMacMetadata"
         static let formatOptionsPrefix = "Compression.Options."            // + <FormatID>.<name>
 
         // HKCU\Software\7-Zip\Options (5.5)
@@ -604,11 +606,21 @@ enum Settings {
         set { setBool(newValue, Key.compressShowPassword) }
     }
 
-    /// `Compression.ExcludeMacResourceForks` (bool, default false): the Add to Archive dialog's
-    /// macOS checkbox, remembered like Compression.ShowPassword.
+    /// `Compression.ExcludeMacResourceForks` (bool, default false): leave `.DS_Store`, `._*` and
+    /// `__MACOSX` out of every archive Zipwerk writes. Options > Settings shows it, and the Add
+    /// to Archive dialog's macOS checkbox starts from it and writes it back; the quick commands
+    /// (Add to "name.7z", the Finder menu, Quick Actions, Services) follow it too.
     static var compressExcludeMacResourceForks: Bool {
         get { bool(Key.compressExcludeMacResourceForks) }
         set { setBool(newValue, Key.compressExcludeMacResourceForks) }
+    }
+
+    /// `Extraction.ExcludeMacMetadata` (bool, default true): extracting leaves out Archive
+    /// Utility's `__MACOSX` folder, the AppleDouble `._*` files and `.DS_Store`, as Archive
+    /// Utility does not show them either. Testing still reads every item.
+    static var extractExcludeMacMetadata: Bool {
+        get { bool(Key.extractExcludeMacMetadata, default: true) }
+        set { setBool(newValue, Key.extractExcludeMacMetadata) }
     }
 
     static var compressEncryptHeaders: Bool {

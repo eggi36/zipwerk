@@ -11,6 +11,7 @@ import SevenZipKit
 enum MacTerm: String {
     case settings, newTab, newFolder, newFile, getInfo, moveToTrash, deleteImmediately, closeWindow
     case go, enclosingFolder, sortBy, customizeToolbar, showToolbar, showPathBar, hidePathBar, help
+    case excludeMacFilesCompressing, excludeMacFilesExtracting
 
     private var table: [String: String] {
         switch self {
@@ -30,6 +31,13 @@ enum MacTerm: String {
         case .showPathBar: return ["en": "Show Path Bar", "de": "Pfadleiste einblenden"]
         case .hidePathBar: return ["en": "Hide Path Bar", "de": "Pfadleiste ausblenden"]
         case .help: return ["en": "\(SevenZipBundle.productName) Help", "de": "\(SevenZipBundle.productName)-Hilfe"]
+        // Options > Settings (OptionsMacSettings.swift): no Windows counterpart.
+        case .excludeMacFilesCompressing:
+            return ["en": "Leave out Mac files when compressing (.DS_Store, ._*, __MACOSX)",
+                    "de": "Beim Komprimieren Mac-Dateien weglassen (.DS_Store, ._*, __MACOSX)"]
+        case .excludeMacFilesExtracting:
+            return ["en": "Leave out Mac files when extracting (__MACOSX, ._*, .DS_Store)",
+                    "de": "Beim Entpacken Mac-Dateien weglassen (__MACOSX, ._*, .DS_Store)"]
         }
     }
 

@@ -136,6 +136,7 @@ enum ExtractCommands {
         options.pathMode = SZExtractPathMode(rawValue: Settings.extractPathModeValue) ?? .curPaths
         options.overwriteMode = SZOverwriteMode(rawValue: Settings.extractOverwriteModeValue) ?? .ask
         options.outputDirectory = outputDirectory
+        options.excludeMacMetadata = Settings.extractExcludeMacMetadata   // macOS: no __MACOSX
 
         if showDialog {
             var dialogOptions = ExtractDialog.Options()

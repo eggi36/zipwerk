@@ -34,6 +34,8 @@ final class OptionsSettingsPage: OptionsPageBase {
     let themePopup = NSPopUpButton(frame: .zero, pullsDown: false)
     var resetButton: NSButton!
     var quickLookBox: NSButton!
+    var excludeMacCompressBox: NSButton!
+    var excludeMacExtractBox: NSButton!
     /// The preview extension's state as `pluginkit` last reported it (nil while checking).
     var quickLookState: QuickLookExtensionControl.State?
     /// The appex this copy carries; nil disables the box. Tests inject a path.
