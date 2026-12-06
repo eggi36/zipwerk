@@ -396,45 +396,17 @@ final class Fix111Tests: AppHostTestCase {
         }, "status: \(panels.map(\.statusBarTexts))")
         controller.window?.contentView?.layoutSubtreeIfNeeded()
         if let window = controller.window { attach(window, "04-status") }
+        // The four Windows parts stay computed (the texts above) but the bar shows one sentence in
+        // its middle (PanelStatusSentence.swift), clear of the window's rounded corners.
         for (index, panel) in panels.enumerated() {
             panel.view.layoutSubtreeIfNeeded()
-            let starts = [0] + PanelMetrics.statusSectionEdges
-            let ink = statusInk(panel)
-            XCTAssertEqual(ink.count, 4, "panel \(index): ink runs \(ink), width \(panel.view.bounds.width), "
-                           + "texts \(panel.statusBarTexts), hidden \(panel.statusSections.map(\.isHidden))")
-            guard ink.count == 4 else { continue }
-            let first = index == 0 ? 2 + PanelMetrics.statusCornerInset : 2
-            XCTAssertEqual(ink[0], first, accuracy: 1, "panel \(index) part 0 ink at \(ink[0])")
-            for part in 1...3 {
-                XCTAssertEqual(ink[part] - starts[part], 2, accuracy: 1, "panel \(index) part \(part) ink at \(ink[part])")
-            }
+            XCTAssertTrue(panel.statusSections.allSatisfy(\.isHidden), "panel \(index): a Windows part is shown")
+            let sentence = panel.statusSentence
+            let frame = sentence.convert(sentence.bounds, to: panel.view)
+            XCTAssertEqual(frame.midX, panel.view.bounds.midX, accuracy: 1.5, "panel \(index) sentence \(frame)")
+            XCTAssertGreaterThanOrEqual(frame.minX, PanelMetrics.statusCornerInset, "panel \(index) sentence \(frame)")
         }
         if #available(macOS 26, *) { XCTAssertEqual(PanelMetrics.statusCornerInset, 8) }
-    }
-
-    /// The first ink column of each status part's text, in points from the panel's left edge.
-    private func statusInk(_ panel: PanelViewController) -> [CGFloat] {
-        let view = panel.view
-        let rect = NSRect(x: 0, y: 0, width: view.bounds.width, height: 22)
-        let area = view.isFlipped ? NSRect(x: 0, y: view.bounds.height - 22, width: rect.width, height: 22) : rect
-        guard let rep = view.bitmapImageRepForCachingDisplay(in: area) else { return [] }
-        view.cacheDisplay(in: area, to: rep)
-        let scale = CGFloat(rep.pixelsWide) / area.width
-        let starts = [0] + PanelMetrics.statusSectionEdges
-        var result: [CGFloat] = []
-        for (i, start) in starts.enumerated() {
-            let end = i + 1 < starts.count ? starts[i + 1] - 2 : min(start + 200, area.width)
-            var found: CGFloat?
-            columns: for x in Int(start * scale)..<Int(end * scale) {
-                for y in 0..<rep.pixelsHigh {
-                    guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
-                    let lum = (c.redComponent + c.greenComponent + c.blueComponent) / 3 * c.alphaComponent + (1 - c.alphaComponent)
-                    if lum < 0.45 { found = CGFloat(x) / scale; break columns }
-                }
-            }
-            if let found { result.append(found) }
-        }
-        return result
     }
 
     // MARK: - rendering helpers

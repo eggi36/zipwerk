@@ -161,6 +161,11 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     /// The first part's text from the status bar's left edge; moved in at the window's rounded
     /// corner (PanelMetrics.statusLeadingInset, fix111).
     private var statusLabelLeading: NSLayoutConstraint?
+    /// The status bar as shown: one sentence in the middle (PanelStatusSentence.swift). The four
+    /// Windows parts above stay computed but hidden.
+    let statusSentence = NSTextField(labelWithString: "")
+    /// Free space of the listed folder's volume (`refreshAvailableSpace`).
+    var availableSpace: UInt64?
 
     init(index: Int) {
         panelIndex = index
@@ -279,6 +284,23 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
                 statusConstraints.append(label.trailingAnchor.constraint(lessThanOrEqualTo: status.trailingAnchor, constant: -2))
             }
         }
+
+        statusLabel.isHidden = true
+        for label in statusSections { label.isHidden = true }
+        statusSentence.font = PanelMetrics.statusFont
+        statusSentence.textColor = .secondaryLabelColor
+        statusSentence.alignment = .center
+        statusSentence.lineBreakMode = .byTruncatingMiddle
+        statusSentence.translatesAutoresizingMaskIntoConstraints = false
+        statusSentence.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        statusSentence.setAccessibilityIdentifier("panelStatus")
+        status.addSubview(statusSentence)
+        statusConstraints += [
+            statusSentence.centerXAnchor.constraint(equalTo: status.centerXAnchor),
+            statusSentence.leadingAnchor.constraint(greaterThanOrEqualTo: status.leadingAnchor, constant: 16),
+            statusSentence.trailingAnchor.constraint(lessThanOrEqualTo: status.trailingAnchor, constant: -16),
+            statusSentence.firstBaselineAnchor.constraint(equalTo: status.topAnchor, constant: textBaseline),
+        ]
 
         let statusLine = PanelColorView(.separatorColor)
         listFrame.translatesAutoresizingMaskIntoConstraints = false
@@ -688,6 +710,9 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         }
         updateAddressBar(snap)
         if previousPath != snap.fullPath { noteFolderVisited(snap.fullPath, previous: previousPath) }
+        // A new folder, or a panel that has none yet (a window restored on the folder it shows).
+        if previousPath != snap.fullPath { availableSpace = nil }
+        if availableSpace == nil { refreshAvailableSpace() }
         updateSortIndicator()
         refreshStatusBar()
         delegate?.panelDidChangeFolder(self)
@@ -1123,17 +1148,15 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
             statusSections[1].stringValue = ""
             statusSections[2].stringValue = ""
         }
+        statusSentence.stringValue = Bidi.isolate(statusFacts(
+            operated: operated, total: total,
+            windowsText: Lang.format(template, "\(operated.count) / \(total)")).sentence())
     }
 
     /// A section that starts beyond a narrow panel's edge is not there at all (a Win32 status bar
     /// part past the window edge is not drawn), rather than a view hanging outside the window.
     override func viewDidLayout() {
         super.viewDidLayout()
-        let width = view.bounds.width
-        for (i, edge) in Self.statusSectionEdges.enumerated() {
-            let hidden = edge + 12 > width
-            if statusSections[i].isHidden != hidden { statusSections[i].isHidden = hidden }
-        }
         updateStatusLeadingInset()
     }
 
