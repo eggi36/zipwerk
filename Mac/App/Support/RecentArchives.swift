@@ -54,10 +54,10 @@ enum RecentArchives {
         return String(cString: resolved)
     }
 
-    /// The paths in order, each once (standardised as text, without asking the file system).
+    /// The paths in order, each once (normalised as text, without asking the file system).
     private static func unique(_ list: [String]) -> [String] {
         var seen = Set<String>()
-        return list.map { ($0 as NSString).standardizingPath }.filter { seen.insert($0).inserted }
+        return list.map(MountTable.normalized).filter { seen.insert($0).inserted }
     }
 
     /// A copy Zipwerk made itself (a nested archive opened outside, a drag-out): not a file the
@@ -81,13 +81,20 @@ enum RecentArchives {
     /// Each entry by the path its volume is found at (an old entry stored through a /Volumes
     /// symlink is shown, and listed once, by its target).
     static func available(in mounts: MountTable) -> [String] {
-        Array(unique(paths.map { mounts.locate($0).path }).filter { path in
-            switch mounts.volume(of: path) {
-            case .notMounted: return false
-            case .local: return FileManager.default.fileExists(atPath: path)
-            case .network: return true            // shown without a look: the volume may hang
+        var seen = Set<String>()
+        var shown: [String] = []
+        for stored in paths {
+            let (path, volume) = mounts.locate(MountTable.normalized(stored))
+            guard seen.insert(path).inserted else { continue }
+            switch volume {
+            case .notMounted: continue
+            case .local: if !FileManager.default.fileExists(atPath: path) { continue }
+            case .network: break                    // shown without a look: the volume may hang
             }
-        }.prefix(limit))
+            shown.append(path)
+            if shown.count == limit { break }
+        }
+        return shown
     }
 
     /// Menu titles: the file name, and the folder after it when two listed files share a name
@@ -125,7 +132,10 @@ struct MountTable {
     /// type -- autofs (an automount point that mounts on first look), FUSE (macfuse, osxfuse,
     /// fuse-t: a user process that may not answer, even when it says `local`) -- counts as
     /// network: shown without a look.
-    static let lookableTypes: Set<String> = ["apfs", "hfs", "msdos", "exfat", "ntfs", "udf", "cd9660", "lifs", "devfs"]
+    /// Not `lifs`: the type of user-space (UserFS / FSKit) volumes, which a module outside the
+    /// kernel answers for. The names are what each file system reports, so a third-party module
+    /// that reports one of these names is trusted like Apple's.
+    static let lookableTypes: Set<String> = ["apfs", "hfs", "msdos", "exfat", "ntfs", "udf", "cd9660", "devfs"]
 
     init(mounts: [(path: String, type: String, isLocal: Bool)],
          symlinkTarget: @escaping (String) -> String? = MountTable.readSymlink) {
@@ -188,11 +198,21 @@ struct MountTable {
             if let best = mount(of: path), best.path.count >= entry.count { break }   // mounted there
             guard let target = symlinkTarget(entry) else { break }
             let base = target.hasPrefix("/") ? target : "/Volumes/" + target
-            let rest = parts.dropFirst(2).joined(separator: "/")
-            path = ((rest.isEmpty ? base : (base as NSString).appendingPathComponent(rest)) as NSString)
-                .standardizingPath
+            path = MountTable.normalized(base + "/" + parts.dropFirst(2).joined(separator: "/"))
         }
         return (path, volume(ofResolved: path))
+    }
+
+    /// `path` with `.`, `..` and repeated or trailing slashes taken out, as text only (unlike
+    /// `standardizingPath`, which looks at the file system for `/private` and symlinks).
+    static func normalized(_ path: String) -> String {
+        var parts: [Substring] = []
+        for part in path.split(separator: "/", omittingEmptySubsequences: true) {
+            if part == "." { continue }
+            if part == ".." { _ = parts.popLast(); continue }
+            parts.append(part)
+        }
+        return "/" + parts.joined(separator: "/")
     }
 
     /// The volume holding `path` (see `locate`).

@@ -157,13 +157,15 @@ final class RecentArchivesTests: AppHostTestCase {
     func testAutomountAndFuseAreNotLookedAt() {
         let table = MountTable(mounts: [("/", "apfs", true), ("/System/Volumes/Data", "apfs", true),
                                         ("/net", "autofs", true), ("/System/Volumes/Data/home", "autofs", true),
-                                        ("/Volumes/fuse", "macfuse", true), ("/Volumes/t", "fuse-t", true)],
+                                        ("/Volumes/fuse", "macfuse", true), ("/Volumes/t", "fuse-t", true),
+                                        ("/Volumes/user", "lifs", true)],
                                symlinkTarget: { _ in nil })
         XCTAssertEqual(table.volume(of: "/net/host/a.zip"), .network)
         XCTAssertEqual(table.volume(of: "/home/x/a.zip"), .network)
         XCTAssertEqual(table.volume(of: "/System/Volumes/Data/home/x/a.zip"), .network)
         XCTAssertEqual(table.volume(of: "/Volumes/fuse/a.zip"), .network)
         XCTAssertEqual(table.volume(of: "/Volumes/t/a.zip"), .network)
+        XCTAssertEqual(table.volume(of: "/Volumes/user/a.zip"), .network, "a user-space (FSKit) volume")
         XCTAssertEqual(table.volume(of: "/Users/x/a.zip"), .local)
     }
 
@@ -176,6 +178,10 @@ final class RecentArchivesTests: AppHostTestCase {
                                         ("/Volumes/USB", "msdos", true)],
                                symlinkTarget: { asked.append($0); return $0 == "/Volumes/Macintosh HD" ? "/" : nil })
         XCTAssertEqual(table.locate("/Volumes/Macintosh HD" + file).path, file)
+        // Resolved as text: a relative or `..` target is joined by hand.
+        let relative = MountTable(mounts: [("/", "apfs", true)], symlinkTarget: { $0 == "/Volumes/Data" ? "../x/./" : nil })
+        XCTAssertEqual(relative.locate("/Volumes/Data/a//b.zip").path, "/x/a/b.zip")
+        XCTAssertEqual(MountTable.normalized("/private/tmp/../x/./a.zip/"), "/private/x/a.zip")
         XCTAssertEqual(table.volume(of: "/Volumes/Macintosh HD" + file), .local)
         XCTAssertEqual(table.volume(of: "/Volumes/Gone/a.zip"), .notMounted)
         _ = table.volume(of: "/Volumes/USB/a.zip")
