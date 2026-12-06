@@ -267,7 +267,8 @@ final class DlgFeelTests: AppHostTestCase {
         extract.directoryPath = fixtures + "/"
         extract.archivePath = archive
         probe("Extract") { _ = ExtractDialog.run(extract) } _: { window in
-            XCTAssertEqual(self.views(WinGroupBox.self, in: window.contentView).map(\.title), ["Password"])
+            // The Mac layout has no group box (extract-layout): the password is a labelled row.
+            XCTAssertEqual(self.views(WinGroupBox.self, in: window.contentView).map(\.title), [])
         }
         probe("Link") {
             _ = LinkDialog.run(currentDirPrefix: self.fixtures + "/", filePath: self.archive,

@@ -15,6 +15,7 @@ enum MacTerm: String {
     case archiveNames, automatic, utf8Only
     case openRecent, clearMenu
     case details
+    case destination, choose, intoNewFolder, pathsLabel, existingFiles, extractAction, showShort
 
     private var table: [String: String] {
         switch self {
@@ -49,6 +50,14 @@ enum MacTerm: String {
         case .utf8Only: return ["en": "UTF-8 only", "de": "Nur UTF-8"]
         // The progress window's disclosure for the Windows values (01b §4.17)
         case .details: return ["en": "Details", "de": "Details"]
+        // the Extract dialog's Mac labels (01b §4.25; the Windows texts are 3401, 3410, 3420, OK)
+        case .destination: return ["en": "Destination:", "de": "Ziel:"]
+        case .choose: return ["en": "Choose…", "de": "Wählen …"]
+        case .intoNewFolder: return ["en": "Into new folder:", "de": "In neuen Ordner:"]
+        case .pathsLabel: return ["en": "Paths:", "de": "Pfade:"]
+        case .existingFiles: return ["en": "Existing files:", "de": "Vorhandene:"]
+        case .extractAction: return ["en": "Extract", "de": "Entpacken"]
+        case .showShort: return ["en": "Show", "de": "Zeigen"]
         }
     }
 
