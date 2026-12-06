@@ -102,11 +102,15 @@ struct PanelStatusFacts {
 extension PanelViewController {
 
     /// What a free-space read is keyed by, without touching the disk: the mount point for a
-    /// path under /Volumes (one read per mounted volume), else the path itself, so a hung mount
-    /// elsewhere (/net, an NFS home) blocks only its own folder and never the startup volume.
+    /// path under /Volumes (one read per mounted volume), the server under /net and
+    /// /Network/Servers, else the path itself, so a hung mount blocks only itself and never the
+    /// startup volume.
     static func volumeKey(_ path: String) -> String {
         let parts = path.split(separator: "/", omittingEmptySubsequences: true)
         if parts.count >= 2, parts[0] == "Volumes" { return "/Volumes/" + parts[1] }
+        // The automounted network roots: one key per server.
+        if parts.count >= 2, parts[0] == "net" { return "/net/" + parts[1] }
+        if parts.count >= 3, parts[0] == "Network", parts[1] == "Servers" { return "/Network/Servers/" + parts[2] }
         return path
     }
 

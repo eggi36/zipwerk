@@ -20,10 +20,12 @@ enum MacTerm: String {
     case combine, split
     case links, defaultValue
     case replace, skip, keepBoth, applyToAll, alreadyExists, existingItem, newItem
+    case benchmarkLog
 
     private var table: [String: String] {
         switch self {
         case .settings: return ["en": "Settings…", "de": "Einstellungen …"]
+        case .benchmarkLog: return ["en": "Log", "de": "Protokoll"]
         case .newTab: return ["en": "New Tab", "de": "Neuer Tab"]
         case .newFolder: return ["en": "New Folder", "de": "Neuer Ordner"]
         case .newFile: return ["en": "New File", "de": "Neue Datei"]

@@ -101,6 +101,29 @@ final class NativeDialogsTests: AppHostTestCase {
         XCTAssertEqual(PanelViewController.volumeKey("/Volumes/nas/a/b"), "/Volumes/nas")
         XCTAssertEqual(PanelViewController.volumeKey("/Volumes/nas"), "/Volumes/nas")
         XCTAssertEqual(PanelViewController.volumeKey("/Users/me"), "/Users/me")
-        XCTAssertEqual(PanelViewController.volumeKey("/net/server/share"), "/net/server/share")
+        XCTAssertEqual(PanelViewController.volumeKey("/net/server/share/a"), "/net/server")
+        XCTAssertEqual(PanelViewController.volumeKey("/Network/Servers/nas/x"), "/Network/Servers/nas")
+    }
+
+    /// The benchmark log (IDT_BENCH_LOG 160) appears with the first pass as a scrolling text of
+    /// fixed height whose text is laid out (not a 0 pt document view), inside the window.
+    func testBenchmarkLogShowsItsLines() {
+        let appeared = ModalProbe.present(timeout: 90, { BenchmarkDialog.run(totalMode: false, parent: nil) }) { window in
+            guard let log = window.contentView.map(self.all)?.compactMap({ $0 as? NSTextView })
+                    .first(where: { $0.accessibilityLabel() == MacTerm.benchmarkLog.title }),
+                  let scroll = log.enclosingScrollView else { return XCTFail("no log view") }
+            let deadline = Date().addingTimeInterval(60)
+            while (scroll.isHidden || log.string.isEmpty) && Date() < deadline {
+                RunLoop.current.run(mode: .modalPanel, before: Date().addingTimeInterval(0.2))
+            }
+            XCTAssertFalse(scroll.isHidden, "the log appears with the first pass")
+            window.contentView?.layoutSubtreeIfNeeded()
+            XCTAssertGreaterThan(log.frame.height, 10, "the text view grows with its text")
+            XCTAssertGreaterThan(scroll.frame.height, 100)
+            let inWindow = scroll.convert(scroll.bounds, to: nil)
+            XCTAssertTrue(window.contentView.map { $0.bounds.contains(inWindow) } ?? false, "inside the window")
+            DlgSnap.write(window, "bench-log")
+        }
+        XCTAssertTrue(appeared, "Benchmark never came up")
     }
 }

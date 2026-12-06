@@ -45,6 +45,8 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
     private let errorMessage = DialogKit.label("", alignment: .right)   // IDT_BENCH_ERROR_MESSAGE 161
     private let logView = NSTextView()                                  // IDT_BENCH_LOG 160 (a static)
     private let logScroll = NSScrollView()
+    /// The results layout, refitted when the log appears or goes.
+    private var resultsBody: NSStackView?
     private let consoleEdit = NSTextView()                    // IDE_BENCH2_EDIT 100
     private let consoleScroll = NSScrollView()
     private let restartButton: NSButton                       // IDB_RESTART 443
@@ -231,6 +233,7 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
             return
         }
         let body = buildResultsView()
+        resultsBody = body
         DialogKit.install(body, in: window, parent: parent, minimumWidth: 600)
     }
 
@@ -319,12 +322,16 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
         logView.font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
         logView.textColor = .secondaryLabelColor
         logView.textContainerInset = .zero
+        logView.textContainer?.lineFragmentPadding = 0
+        logView.isVerticallyResizable = true
         logView.isHorizontallyResizable = true
+        logView.autoresizingMask = [.width]
+        logView.minSize = .zero
         logView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         logView.textContainer?.widthTracksTextView = false
         logView.textContainer?.containerSize = NSSize(width: CGFloat.greatestFiniteMagnitude,
                                                       height: CGFloat.greatestFiniteMagnitude)
-        logView.setAccessibilityLabel("Log")
+        logView.setAccessibilityLabel(MacTerm.benchmarkLog.title)
         logScroll.documentView = logView
         logScroll.drawsBackground = false
         logScroll.borderType = .noBorder
@@ -599,8 +606,18 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
         let clip = logScroll.contentView
         let atEnd = clip.bounds.maxY >= logView.frame.height - 2
         logView.string = text
-        logScroll.isHidden = text.isEmpty
-        if atEnd { logView.scrollToEndOfDocument(nil) }
+        if logScroll.isHidden != text.isEmpty {
+            logScroll.isHidden = text.isEmpty
+            if let body = resultsBody, window.isVisible { MacForm.refit(window, content: body, minimumWidth: 600) }
+        }
+        guard atEnd, let layout = logView.layoutManager, let container = logView.textContainer else { return }
+        // To the last line, keeping the horizontal position (scrollToEndOfDocument would also
+        // scroll right to the end of a long line).
+        layout.ensureLayout(for: container)
+        let height = layout.usedRect(for: container).height
+        let y = max(0, height - clip.bounds.height)
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: y))
+        logScroll.reflectScrolledClipView(clip)
     }
 
     /// PrintBenchRes (:1139-1170): [usage, speed, rpu, rating, size].
