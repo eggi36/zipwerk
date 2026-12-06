@@ -576,7 +576,8 @@ HRESULT CSZUpdateUICallback::FinishArchive(const CFinishArchiveStat &st)
 HRESULT CSZUpdateUICallback::DeletingAfterArchiving(const FString &path, bool isDir)
 {
   // Called right before RemoveDirAlways_if_Empty for a source folder: a `.DS_Store` the Mac-files
-  // filter kept out of the archive would keep the folder (MacMetadataFiles.cpp).
+  // filter kept out of the archive would keep the folder (MacMetadataFiles.cpp; only inside the
+  // CMacMetadataCompressScope of this update, which knows what was left out).
   FString removed;
   if (isDir && LeaveOutMacFiles && MacMetadata_RemoveLoneDSStore(path, removed))
     [DeletedFiles addObject:SZStringFromFString(removed)];

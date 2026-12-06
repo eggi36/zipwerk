@@ -26,6 +26,7 @@
 #include <unistd.h>
 
 #include <string>
+#include <unordered_set>
 
 #include "../../../CPP/7zip/UI/Common/DirItem.h"
 
@@ -175,6 +176,8 @@ struct CRoot
 struct CMacMetadataCompressState
 {
   CObjectVector<CRoot> Roots;
+  // The `.DS_Store` files the filter left out, by physical path (MacMetadata_RemoveLoneDSStore).
+  std::unordered_set<std::string> LeftOutDSStores;
 };
 
 static thread_local CMacMetadataCompressState *t_Compress = NULL;
@@ -345,7 +348,9 @@ static void Apple_Update_FilterDirItems(CDirItems &dirItems)
       if (root.Kind == CRoot::kRecursiveName)
       {
         // The deepest component with the name that is not inside Mac content: the pick that
-        // holds this item. A `Foo` inside `Foo/__MACOSX` is part of what is left out.
+        // holds this item. A `Foo` inside `Foo/__MACOSX` is part of what is left out, and so is
+        // a `._notes` inside `__MACOSX/sub` (`-r ._notes`): no root holds it then, and the
+        // fallback below leaves it out by its archive path.
         int match = -1;
         FOR_VECTOR (k, below)
         {
@@ -382,8 +387,12 @@ static void Apple_Update_FilterDirItems(CDirItems &dirItems)
     }
     else
       excluded = !bestIsPick && !bestInMac && HasMacName(bestBelow);
-    if (excluded)
-      RemoveItem(dirItems, i);
+    if (!excluded)
+      continue;
+    const CDirItem &item = dirItems.Items[i];
+    if (!item.IsDir() && item.Name == L".DS_Store")
+      t_Compress->LeftOutDSStores.insert(std::string(dirItems.GetPhyPath(i).Ptr()));
+    RemoveItem(dirItems, i);
   }
 }
 
@@ -416,19 +425,49 @@ static std::string LoneDSStore(const std::string &dir)
   return found;
 }
 
+static const unsigned kNoRemoveFlags = UF_IMMUTABLE | SF_IMMUTABLE | UF_APPEND | SF_APPEND;
+
+// Whether rmdir(dir) can succeed once dir is empty: the parent writable and searchable, neither
+// folder locked (uchg / schg / append-only), and in a sticky parent the folder or the parent
+// ours (or we are root).
+static bool CanRemoveDir(const std::string &dir, const struct stat &dirSt)
+{
+  const size_t slash = dir.rfind('/');
+  const std::string parent = slash == std::string::npos ? "." : (slash == 0 ? "/" : dir.substr(0, slash));
+  struct stat parentSt;
+  if (lstat(parent.c_str(), &parentSt) != 0)
+    return false;
+  if (access(parent.c_str(), W_OK | X_OK) != 0 || access(dir.c_str(), W_OK | X_OK) != 0)
+    return false;
+  if ((dirSt.st_flags & kNoRemoveFlags) != 0 || (parentSt.st_flags & kNoRemoveFlags) != 0)
+    return false;
+  if ((parentSt.st_mode & S_ISVTX) != 0)
+  {
+    const uid_t me = geteuid();
+    if (me != 0 && dirSt.st_uid != me && parentSt.st_uid != me)
+      return false;
+  }
+  return true;
+}
+
 bool MacMetadata_RemoveLoneDSStore(const FString &dirPath, FString &removedPath)
 {
+  if (!t_Compress)
+    return false;
   std::string dir(dirPath.Ptr());
   while (dir.size() > 1 && dir.back() == '/')
     dir.pop_back();
   struct stat st;
   if (dir.empty() || lstat(dir.c_str(), &st) != 0 || !S_ISDIR(st.st_mode))
     return false;     // gone, or a symlink: its target is not this move's to clean
-  if (LoneDSStore(dir).empty())
-    return false;
+  const std::string lone = LoneDSStore(dir);
+  if (lone.empty() || t_Compress->LeftOutDSStores.count(lone) == 0)
+    return false;     // not left out by this archive: archived (and kept by the engine), or new
+  if (!CanRemoveDir(dir, st))
+    return false;     // the folder would stay anyway: leave its view settings alone
   // Looked at again right before the unlink: something may have arrived meanwhile.
   const std::string path = LoneDSStore(dir);
-  if (path.empty() || unlink(path.c_str()) != 0)
+  if (path != lone || unlink(path.c_str()) != 0)
     return false;
   removedPath = path.c_str();
   return true;

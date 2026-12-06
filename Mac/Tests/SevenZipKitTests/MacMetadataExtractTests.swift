@@ -396,7 +396,58 @@ final class MacMetadataExtractTests: XCTestCase {
         XCTAssertFalse(there("B/b.txt"))
         XCTAssertTrue(there("C/__MACOSX/C/._c.txt"), "a __MACOSX folder stays")
         XCTAssertTrue(there("D/._Sub/d.txt") && there("D/.DS_Store"), "a ._ folder keeps D")
+        // E was moved through the link: its file is gone. The engine's folder step skips a
+        // symlinked folder itself (DoesDirExist uses lstat), so E is not offered for removal and
+        // the cleanup's own lstat check is a second guard; the target's .DS_Store stays.
+        XCTAssertFalse(there("Target/t.txt"), "moved through the symlinked folder")
+        XCTAssertTrue(result.deletedPaths.contains(src + "/E/t.txt"), "\(result.deletedPaths)")
+        XCTAssertFalse(result.deletedPaths.contains { $0 == src + "/E" || $0 == src + "/E/" },
+                       "a symlinked folder is not removed: \(result.deletedPaths)")
         XCTAssertTrue(there("Target/.DS_Store"), "a symlinked folder's target is not cleaned")
+    }
+
+    /// The `.DS_Store` cleanup only takes one the filter left out: a `.DS_Store` that was
+    /// archived (in a picked `__MACOSX`) and changed during the move is kept by the engine, and
+    /// stays. Nor is one removed from a folder that could not be removed after it (a locked
+    /// parent).
+    func testAMoveKeepsADSStoreItDidNotLeaveOut() throws {
+        let src = try tempDir("move2")
+        try fm.createDirectory(atPath: src + "/M/__MACOSX", withIntermediateDirectories: true)
+        try "ds".write(toFile: src + "/M/__MACOSX/.DS_Store", atomically: true, encoding: .utf8)
+        try fm.createDirectory(atPath: src + "/P/L", withIntermediateDirectories: true)
+        try "l".write(toFile: src + "/P/L/l.txt", atomically: true, encoding: .utf8)
+        try "ds".write(toFile: src + "/P/L/.DS_Store", atomically: true, encoding: .utf8)
+        XCTAssertEqual(chflags(src + "/P", UInt32(UF_IMMUTABLE)), 0)
+        addTeardownBlock { _ = chflags(src + "/P", 0) }
+
+        let archive = (try tempDir("moved2") as NSString).appendingPathComponent("moved.7z")
+        let options = SZUpdateOptions(archivePath: archive)
+        options.formatName = "7z"
+        options.excludeMacMetadata = true
+        options.deleteAfterCompressing = true
+        let changer = ChangeFileWhenArchiving(path: src + "/M/__MACOSX/.DS_Store")
+        _ = try onWorker {
+            try SZUpdater.update(with: options, pathSpecs: [SZPathSpec.literal(src + "/M/__MACOSX"),
+                                                            SZPathSpec.literal(src + "/P/L")],
+                                 progress: changer)
+        }
+        XCTAssertTrue(changer.changed)
+        XCTAssertTrue(try storedPaths(archive).contains("__MACOSX/.DS_Store"))
+        XCTAssertTrue(fm.fileExists(atPath: src + "/M/__MACOSX/.DS_Store"), "archived, changed, kept")
+        XCTAssertFalse(fm.fileExists(atPath: src + "/P/L/l.txt"), "moved")
+        XCTAssertTrue(fm.fileExists(atPath: src + "/P/L/.DS_Store"), "L cannot be removed from a locked P")
+    }
+
+    /// With -r a name matched inside Mac content is part of it: `7zG a -r arc.7z ._notes` leaves
+    /// out `__MACOSX/sub/._notes` and keeps `./._notes`.
+    func testARecursiveMacNameInsideMacContentIsLeftOut() throws {
+        let src = try tempDir("notes")
+        try fm.createDirectory(atPath: src + "/__MACOSX/sub", withIntermediateDirectories: true)
+        try "n".write(toFile: src + "/._notes", atomically: true, encoding: .utf8)
+        try "n".write(toFile: src + "/__MACOSX/sub/._notes", atomically: true, encoding: .utf8)
+        let stored = try inDirectory(src) { try compress([wildcard("._notes", .recursed)]) }
+        XCTAssertTrue(stored.contains("._notes"), "\(stored)")
+        XCTAssertFalse(stored.contains("__MACOSX/sub/._notes"), "\(stored)")
     }
 
     /// A wildcard item does not take a pick away: `7zG a arc.7z *.txt ._notes` stores the picked
@@ -491,4 +542,34 @@ final class MacMetadataExtractTests: XCTestCase {
         }
         XCTAssertTrue(fm.fileExists(atPath: plain + "/__MACOSX/Foo/._a.txt"))
     }
+}
+
+/// Changes a file once the update has scanned (StartArchive), so the engine keeps it after
+/// archiving it (Update.cpp compares size and time before deleting).
+private final class ChangeFileWhenArchiving: NSObject, SZProgressDelegate {
+    private let path: String
+    private(set) var changed = false
+    init(path: String) { self.path = path }
+
+    func progressSetTitleFileName(_ name: String) {
+        guard !changed, let handle = FileHandle(forWritingAtPath: path) else { return }
+        handle.seekToEndOfFile()
+        handle.write(Data("changed".utf8))
+        handle.closeFile()
+        changed = true
+    }
+    func progressSetTotal(_ total: UInt64) {}
+    func progressSetCompleted(_ completed: UInt64) {}
+    func progressSetRatioInfo(inSize: UInt64, outSize: UInt64) {}
+    func progressSetCurrentFile(_ path: String, isDirectory: Bool) {}
+    func progressSetNumFilesProcessed(_ numFiles: UInt64) {}
+    func progressShowMessage(_ message: String) {}
+    func progressSetOperationResult(_ result: SZOperationResult, path: String, isEncrypted: Bool) {}
+    func progressAskOverwriteExisting(_ existName: String, existTime: Date?, existSize: NSNumber?,
+                                     newName: String, newTime: Date?, newSize: NSNumber?,
+                                     suggestedName: AutoreleasingUnsafeMutablePointer<NSString?>?) -> SZOverwriteAnswer {
+        .yesToAll
+    }
+    func progressAskPassword(forPath path: String) -> String? { nil }
+    func progressCheckBreak() -> Bool { false }
 }

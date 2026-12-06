@@ -32,14 +32,17 @@ public:
   CMacMetadataExcludeScope &operator=(const CMacMetadataExcludeScope &) = delete;
 };
 
-// One include entry of the censor, as SZUpdater gives it (SZAddSpecToCensor).
-// A move (delete after compressing) with the Mac files left out: before UpdateArchive removes an
-// emptied source folder, the `.DS_Store` that is the folder's only entry (Finder's view settings,
-// nothing of the user's) is removed so the folder can go. Nothing happens to a symlink, or to a
-// folder holding anything else: a `._X` keeps X's resource fork and extended attributes, which
-// were not archived. True with the removed file's path in `removedPath`.
+// A move (delete after compressing) with the Mac files left out, inside a
+// CMacMetadataCompressScope: before UpdateArchive removes an emptied source folder, the
+// `.DS_Store` that is the folder's only entry (Finder's view settings, nothing of the user's) is
+// removed so the folder can go -- only one the filter left out of this archive (one that was
+// archived and then changed is kept, as the engine keeps it), and only when the folder can then
+// be removed. Nothing happens to a symlink, or to a folder holding anything else: a `._X` keeps
+// X's resource fork and extended attributes, which were not archived. True with the removed
+// file's path in `removedPath`.
 bool MacMetadata_RemoveLoneDSStore(const FString &dirPath, FString &removedPath);
 
+// One include entry of the censor, as SZUpdater gives it (SZAddSpecToCensor).
 struct CMacMetadataIncludeSpec
 {
   UString Path;           // as given: absolute, or relative to the current directory
