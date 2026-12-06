@@ -332,15 +332,16 @@ final class ListFeelTests: AppHostTestCase {
         XCTAssertEqual(inSub.names.first, "Name")
         XCTAssertEqual(inSub.values.first, "sub/", "GetFolderProperty(kpidPath) under the name of kpidName")
 
-        // The dialog: autosized columns, 80 / text + 12 as on Windows, 17 pt rows.
+        // The dialog: autosized columns, 80 / text + 12 as on Windows, the Mac list's rows
+        // (native-dialogs: inset, alternating).
         let widths = ListViewMetrics.autosizedWidths(strings: file.names, values: file.values)
         XCTAssertEqual(widths.strings, 84, accuracy: 0.5, "the separator (72 px in Segoe UI, 76 pt in SF Pro 12.2) + 8")
         let appeared = ModalProbe.present({ PropertiesDialog.show(lines: file, parent: controller.window) }) { window in
             guard let table = Self.firstTable(in: window.contentView) else { return XCTFail("no list") }
             XCTAssertEqual(table.tableColumns[0].width, widths.strings, accuracy: 0.5)
             XCTAssertEqual(table.tableColumns[1].width, widths.values, accuracy: 0.5)
-            XCTAssertEqual(table.rect(ofRow: 1).minY - table.rect(ofRow: 0).minY, 17)
-            XCTAssertFalse(table.usesAlternatingRowBackgroundColors)
+            XCTAssertGreaterThanOrEqual(table.rect(ofRow: 1).minY - table.rect(ofRow: 0).minY, 17)
+            XCTAssertTrue(table.usesAlternatingRowBackgroundColors)
             XCTAssertEqual(table.headerView?.frame.height, 24)
             _ = self.attach(window, "listfeel-02-properties")
         }

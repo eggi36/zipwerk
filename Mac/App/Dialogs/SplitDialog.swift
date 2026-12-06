@@ -36,29 +36,29 @@ final class SplitDialog: NSObject {
         volumeCombo.addItems(withObjectValues: SZSplitVolumePresets())     // AddVolumeItems
         volumeCombo.stringValue = SZSplitVolumePresets().first ?? "10M"    // first entry selected
 
-        // IDD_SPLIT 7300 (SplitDialog.rc): 304 x 112 DLU = 456 x 182 px, resizable; OnSize
-        // (SplitDialog.cpp:50-74) keeps "..." at the right, stretches the path combo and keeps
-        // OK / Cancel at the bottom right (dlgfeel).
-        let rc = RcDialog(7300)
-        let form = RcFormView()
-        form.add(DialogKit.label(Lang.text(7301, "Split to:")), rc, 7301)                          // IDT_SPLIT_PATH 7301
-        form.add(pathCombo, rc, 100)
-        // IDB_SPLIT_PATH 101 "..." -> MyBrowseForFolder(IDS_SET_FOLDER)
-        let dots = form.add(DialogKit.button("...", target: self, action: #selector(browseClicked)), rc, 101)
-        form.add(DialogKit.label(Lang.dialogText(7300, 7302, "Split to volumes,  bytes:")), rc, 7302)  // IDT_SPLIT_VOLUME 7302
-        form.add(volumeCombo, rc, 102)
-        let ok = form.add(DialogKit.button(Lang.text(401, "OK"), target: self, action: #selector(okClicked), key: "\r"), rc, 1)
-        let cancel = form.add(DialogKit.button(Lang.text(402, "Cancel"), target: self, action: #selector(cancelClicked),
-                                               key: "\u{1b}"), rc, 2)
-        let pathRect = rc.rect(100), dotsRect = rc.rect(101)
-        form.onResize = { [pathCombo] size in
-            let mx = RcResize.mx
-            RcResize.bottomRightButtons([(cancel, rc.rect(2).size), (ok, rc.rect(1).size)], in: size)
-            RcPlace.button(dots, NSRect(x: size.width - mx - dotsRect.width, y: dotsRect.minY,
-                                        width: dotsRect.width, height: dotsRect.height))
-            RcResize.setWidth(pathCombo, size.width - mx - mx - dotsRect.width - mx, rect: pathRect)
-        }
-        RcPlace.install(form, in: window, size: rc.size, parent: parent)
+        // IDD_SPLIT 7300 the Mac way (MacForm): the file as a heading (a sheet has no title bar),
+        // the labels left of the path and the volume size, "Choose…" for IDB_SPLIT_PATH 101 "...",
+        // the confirming button "Split".
+        let heading = MacForm.section(caption + " " + (filePath as NSString).lastPathComponent)
+        heading.lineBreakMode = .byTruncatingMiddle
+        MacForm.width(pathCombo, 340, minimum: true)
+        MacForm.width(volumeCombo, 160)
+        let choose = MacForm.chooseButton(target: self, action: #selector(browseClicked))      // IDB_SPLIT_PATH 101
+        let volumeText = Lang.dialogText(7300, 7302, "Split to volumes,  bytes:")
+            .replacingOccurrences(of: ",  ", with: ", ")
+        let grid = MacForm.grid([
+            [MacForm.label(Lang.text(7301, "Split to:")), MacForm.row([pathCombo, choose], alignment: .centerY)], // IDT_SPLIT_PATH 7301 / IDC 100
+            [MacForm.label(volumeText), volumeCombo],                                                             // IDT_SPLIT_VOLUME 7302 / IDC 102
+        ])
+        MacForm.centre(grid.row(at: 0))
+        MacForm.centre(grid.row(at: 1))
+        let buttons = MacForm.buttonRow(trailing: [
+            MacForm.cancelButton(target: self, action: #selector(cancelClicked)),                                  // IDCANCEL
+            MacForm.confirmButton(MacTerm.split.title(windows: Lang.text(401, "OK")), target: self, action: #selector(okClicked)), // IDOK
+        ])
+        let body = MacForm.body([heading, grid], buttons: buttons)
+        body.setCustomSpacing(12, after: heading)
+        DialogKit.install(body, in: window, parent: parent, minimumWidth: 560)
         window.initialFirstResponder = pathCombo           // CSplitDialog: the path has the focus (recheck §6)
     }
 

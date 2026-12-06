@@ -60,6 +60,19 @@ class OptionsPageBase: NSViewController, OptionsPage {
         view = RcFormView(frame: NSRect(origin: .zero, size: OptionsWindowController.pageSize))
     }
 
+    /// Puts `content` (laid out with MacForm) at the top of the page, across its width: the Mac
+    /// layout of the IDD_* template (the user asked for no Windows look, 2026-12-06).
+    func installMac(_ content: NSView) {
+        content.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(content)
+        NSLayoutConstraint.activate([
+            content.topAnchor.constraint(equalTo: view.topAnchor, constant: 12),
+            content.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            content.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor),
+        ])
+    }
+
     /// Changed(): enables the Apply button.
     func changed() {
         guard !initMode else { return }
@@ -88,7 +101,7 @@ class OptionsPageBase: NSViewController, OptionsPage {
 enum OptionsUI {
 
     static func label(_ langID: UInt32, _ fallback: String) -> NSTextField {
-        RcPlace.makeLabel(Lang.text(langID, fallback))
+        NSTextField(labelWithString: Lang.text(langID, fallback))
     }
 
     static func checkbox(_ langID: UInt32, _ fallback: String, _ target: AnyObject, _ action: Selector) -> NSButton {
@@ -103,9 +116,9 @@ enum OptionsUI {
         return b
     }
 
-    /// The `"..."` browse button next to a path field.
+    /// The browse button next to a path field: "Choose…" for Windows' "...".
     static func browseButton(_ target: AnyObject, _ action: Selector) -> NSButton {
-        let b = NSButton(title: "...", target: target, action: action)
+        let b = NSButton(title: MacForm.chooseTitle(), target: target, action: action)
         b.bezelStyle = .rounded
         return b
     }
@@ -121,29 +134,20 @@ enum OptionsUI {
         return f
     }
 
-    /// A report-style list view (SysListView32 with WS_BORDER): the list font, 17 px rows, a
-    /// 24 px header (or none), full-row selection, no alternating rows -- as the Windows control
-    /// draws in the Options pages.
+    /// A report-style list view (SysListView32) the Mac way: an inset list with alternating
+    /// rows in a bezelled scroll view, full-row selection.
     static func listTable(_ table: NSTableView, header: Bool) -> NSScrollView {
-        table.style = .plain
-        table.rowHeight = 17
-        table.intercellSpacing = NSSize(width: 0, height: 0)
-        table.usesAlternatingRowBackgroundColors = false
-        table.gridStyleMask = []
-        table.columnAutoresizingStyle = .noColumnAutoresizing
+        table.style = .inset
+        table.usesAlternatingRowBackgroundColors = true
+        table.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
         table.allowsColumnReordering = false
-        if header {
-            let headerView = NSTableHeaderView(frame: NSRect(x: 0, y: 0, width: 100, height: 24))
-            table.headerView = headerView
-        } else {
-            table.headerView = nil
-        }
-        let scroll = WinScrollView()
+        if !header { table.headerView = nil }
+        let scroll = NSScrollView()
         scroll.documentView = table
         scroll.hasVerticalScroller = true
         scroll.hasHorizontalScroller = false
         scroll.autohidesScrollers = true
-        scroll.borderType = .lineBorder
+        scroll.borderType = .bezelBorder
         return scroll
     }
 
@@ -152,9 +156,8 @@ enum OptionsUI {
         c.title = title
         c.width = width
         c.minWidth = 10
-        c.resizingMask = .userResizingMask
+        c.resizingMask = [.userResizingMask, .autoresizingMask]
         c.headerCell.alignment = alignment
-        WinHeaderCell.install(on: c, font: PanelMetrics.listFont)   // datecols: drawn in the font
         return c
     }
 
@@ -369,6 +372,7 @@ final class OptionsWindowController: NSWindowController, NSWindowDelegate, NSTab
     /// window takes it with its top edge kept, as System Settings-style windows do; the page view
     /// keeps the template's full size (the content view is flipped, so the part below is clipped).
     func macContentHeight(for page: OptionsPageBase) -> CGFloat {
+        page.view.layoutSubtreeIfNeeded()                  // the pages are Auto Layout (MacForm)
         let bottom = page.view.subviews.filter { !$0.isHidden }.map(\.frame.maxY).max() ?? Self.macPageRect.height
         return min(Self.clientSize.height, max(220, Self.macPageRect.minY + ceil(bottom) + 10 + 44))
     }

@@ -92,26 +92,37 @@ final class MemoryUseDialog: NSObject {
         let cancelButton = DialogKit.button(Lang.text(402, "Cancel"), target: self,
                                            action: #selector(cancelClicked), key: "\u{1b}")
 
-        // IDD_MEM 7800 (MemDialog.rc): 336 x 216 DLU = 504 x 351 px, fixed; every control on its
-        // template rect, the up-down control at the right end of its 75 px edit (dlgfeel).
-        let rc = RcDialog(7800)
-        let form = RcFormView()
-        form.add(messageLabel, rc, 101)
-        form.add(saveLimitBox, rc, 7801)
-        let edit = rc.rect(110)
-        form.addSubview(limitField)
-        RcPlace.edit(limitField, NSRect(x: edit.minX, y: edit.minY, width: edit.width - 16, height: edit.height))
-        form.addSubview(limitStepper)
-        limitStepper.controlSize = .small
-        limitStepper.frame = NSRect(x: edit.maxX - 18, y: edit.minY - 1, width: 18, height: edit.height + 2)
-        form.add(unitLabel, rc, 112)
-        form.add(WinGroupBox(title: Lang.text(7803, "Action")), rc, 7803)       // IDG_MEM_ACTION 7803
-        form.add(allowRadio, rc, 7820)
-        form.add(skipRadio, rc, 7821)
-        form.add(rememberBox, rc, 7802)
-        form.add(continueButton, rc, 11)
-        form.add(cancelButton, rc, 2)
-        RcPlace.install(form, in: window, size: rc.size, parent: parent)
+        // IDD_MEM 7800 the Mac way, as a macOS warning: the caution icon, the first line of
+        // IDT_MEM_MESSAGE 101 as the heading and the rest under it, the limit row, the action as a
+        // radio column without IDG_MEM_ACTION 7803's box, Cancel and Continue.
+        let icon = NSImageView(image: NSImage(named: NSImage.cautionName) ?? NSImage())
+        icon.translatesAutoresizingMaskIntoConstraints = false
+        icon.widthAnchor.constraint(equalToConstant: 48).isActive = true
+        icon.heightAnchor.constraint(equalToConstant: 48).isActive = true
+        var lines = messageLabel.stringValue.components(separatedBy: "\n")
+        let heading = MacForm.section(lines.isEmpty ? "" : lines.removeFirst())
+        heading.lineBreakMode = .byWordWrapping
+        heading.preferredMaxLayoutWidth = 400
+        let details = MacForm.note(lines.map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: "\n"))
+        details.preferredMaxLayoutWidth = 400
+        messageLabel.isHidden = true
+        MacForm.width(limitField, 56)
+        limitStepper.controlSize = .regular
+        let limitRow = MacForm.row([limitField, limitStepper, unitLabel], spacing: 4, alignment: .centerY)
+        let limitColumn = MacForm.column([saveLimitBox, limitRow], spacing: 6)                       // IDX_MEM_SAVE_LIMIT 7801, 110-112
+        limitRow.edgeInsets = NSEdgeInsets(top: 0, left: 20, bottom: 0, right: 0)
+        let actions = MacForm.column([allowRadio, skipRadio], spacing: 6)                            // IDR_MEM_ACTION_ALLOW 7820 / _SKIP_ARC 7821
+        let grid = MacForm.grid([
+            [MacForm.label(Lang.text(7803, "Action") + ":"), actions],                                // IDG_MEM_ACTION 7803
+            [NSGridCell.emptyContentView, rememberBox],                                               // IDX_MEM_REMEMBER 7802
+        ])
+        let text = MacForm.column([heading, details, limitColumn, grid, messageLabel], spacing: 6)
+        text.setCustomSpacing(16, after: details)
+        text.setCustomSpacing(16, after: limitColumn)
+        let top = MacForm.row([icon, text], spacing: 16, alignment: .top)
+        let buttons = MacForm.buttonRow(trailing: [cancelButton, continueButton])                    // IDCANCEL, IDCONTINUE
+        let body = MacForm.body([top], buttons: buttons)
+        DialogKit.install(body, in: window, parent: parent, minimumWidth: 500)
     }
 
     /// MemDialog.cpp:82-127 (AddInfoMessage_To_String).

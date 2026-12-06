@@ -271,6 +271,7 @@ final class QuickLookPreviewTests: AppHostTestCase {
         XCTAssertNotNil(page.quickLookBox.superview)
         XCTAssertFalse(page.quickLookBox.isEnabled, "the host app carries no QuickLook.appex")
         XCTAssertEqual(page.quickLookBox.state, .off)
+        page.view.layoutSubtreeIfNeeded()
         XCTAssertNotEqual(page.quickLookBox.frame.minY, page.resetButton.frame.minY, "no overlap with Reset")
     }
 

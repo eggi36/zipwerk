@@ -30,15 +30,23 @@ final class OptionsFoldersPage: OptionsPageBase {
         browseButton = OptionsUI.browseButton(self, #selector(browse(_:)))
         removableCheckbox = OptionsUI.checkbox(2405, "Use for removable drives only", self, #selector(removableChanged(_:)))
 
-        // IDD_FOLDERS (FoldersPage2.rc): every control on its template rect, no note (dlgfeel).
-        let rc = self.rc
-        form.add(workingLabel, rc, 2401)
-        form.add(systemRadio, rc, 2402)
-        form.add(currentRadio, rc, 2403)
-        form.add(specifiedRadio, rc, 2404)
-        form.add(pathField, rc, 100)
-        form.add(browseButton, rc, 101)
-        form.add(removableCheckbox, rc, 2405)
+        // IDD_FOLDERS the Mac way (MacForm): "Working folder:" left of the three radios, the path
+        // and "Choose…" on the "Specified:" line, the removable-drives box under them.
+        workingLabel.alignment = .right
+        MacForm.width(pathField, 120, minimum: true)
+        pathField.setContentCompressionResistancePriority(.init(200), for: .horizontal)
+        browseButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+        let specifiedRow = MacForm.row([specifiedRadio, pathField, browseButton], alignment: .centerY)
+        let grid = MacForm.grid([
+            [workingLabel, systemRadio],                              // IDT 2401 / IDR 2402
+            [NSGridCell.emptyContentView, currentRadio],              // IDR 2403
+            [NSGridCell.emptyContentView, specifiedRow],              // IDR 2404 / IDE 100 / IDB 101
+            [NSGridCell.emptyContentView, removableCheckbox],         // IDX 2405
+        ])
+        grid.rowSpacing = 6
+        MacForm.centre(grid.row(at: 2))
+        grid.row(at: 3).topPadding = 8
+        installMac(grid)
     }
 
     // MARK: OnInit (m_WorkDirInfo.Load())
@@ -56,7 +64,8 @@ final class OptionsFoldersPage: OptionsPageBase {
     }
 
     override func relabelPage() {
-        workingLabel.stringValue = Lang.text(2401, "Working folder")
+        let working = Lang.text(2401, "Working folder")
+        workingLabel.stringValue = working.hasSuffix(":") ? working : working + ":"
         systemRadio.title = Lang.text(2402, "System temp folder")
         currentRadio.title = Lang.text(2403, "Current")
         specifiedRadio.title = Lang.text(2404, "Specified:")

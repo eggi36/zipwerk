@@ -232,7 +232,8 @@ final class RecheckTests: AppHostTestCase {
     /// Tab walks the controls in .rc template order, as on 7zFM (recheck-data/win/keys.txt).
     func testDialogTabOrderFollowsTheTemplate() {
         let copy = tabChain { _ = CopyMoveDialog.run(move: false, value: "/tmp/", history: [], info: "", parent: nil) }
-        XCTAssertEqual(copy, ["NSButton '...'", "NSButton 'OK'", "NSButton 'Cancel'", "WinComboBox '/tmp/'"])   // feel3: the Windows-drawn combo
+        // native-dialogs: the Mac layout's order -- the combo, "Choose…", then Cancel and Copy.
+        XCTAssertEqual(copy, ["NSButton 'Choose…'", "NSButton 'Cancel'", "NSButton 'Copy'", "WinComboBox '/tmp/'"])
         let link = tabChain {
             _ = LinkDialog.run(currentDirPrefix: TestPaths.fixtures + "/", filePath: TestPaths.fixture("test.7z"),
                                anotherPath: "/tmp", parent: nil)
@@ -242,7 +243,7 @@ final class RecheckTests: AppHostTestCase {
         var pw = PasswordDialog.Options()
         pw.subject = "a.7z"
         let password = tabChain { _ = PasswordDialog.run(pw, parent: nil) }
-        XCTAssertEqual(password, ["NSButton 'Show password'", "NSButton 'OK'", "NSButton 'Cancel'", "NSSecureTextField ''"])
+        XCTAssertEqual(password, ["NSButton 'Show password'", "NSButton 'Cancel'", "NSButton 'OK'", "NSSecureTextField ''"])
     }
 
     /// Esc closes About, which has no Cancel button (DefDlgProc -> IDCANCEL).

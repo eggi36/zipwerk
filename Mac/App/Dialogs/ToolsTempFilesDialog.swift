@@ -49,7 +49,10 @@ final class ToolsTempFilesDialog: NSObject, NSTableViewDataSource, NSTableViewDe
         self.tempRoot = Self.normalized(tempRoot)
         self.directory = self.tempRoot
         window = DialogKit.window(title: title, resizable: true)
-        parentButton = DialogKit.button("<--", target: nil, action: #selector(parentClicked))
+        // IDB_BROWSE2_PARENT 110 "<--" as a back chevron
+        parentButton = NSButton(image: NSImage(systemSymbolName: "chevron.left", accessibilityDescription: "<--") ?? NSImage(),
+                                target: nil, action: #selector(parentClicked))
+        parentButton.bezelStyle = .texturedRounded
         deleteButton = DialogKit.button(Lang.text(7205, "Delete"), target: nil, action: #selector(deleteClicked))
         super.init()
         parentButton.target = self
@@ -66,12 +69,13 @@ final class ToolsTempFilesDialog: NSObject, NSTableViewDataSource, NSTableViewDe
         filterCombo.addItem(withTitle: "\(SevenZipBundle.productName) temp files (7z*)")      // the single fixed string (:349)
         filterCombo.isEnabled = false
 
-        // IDT_BROWSE2_FOLDER: a read-only EDITTEXT (ES_READONLY), drawn on the dialog face
+        // IDT_BROWSE2_FOLDER: a read-only EDITTEXT (ES_READONLY); on macOS the folder as the
+        // list's caption next to the back button
         folderLabel.isEditable = false
         folderLabel.isSelectable = true
-        folderLabel.isBezeled = true
-        folderLabel.drawsBackground = true
-        folderLabel.backgroundColor = .windowBackgroundColor
+        folderLabel.isBezeled = false
+        folderLabel.drawsBackground = false
+        folderLabel.textColor = .secondaryLabelColor
         folderLabel.lineBreakMode = .byTruncatingHead
 
         // BrowseDialog2.cpp:398-422 sizes every column with LVSCW_AUTOSIZE over a sample row
@@ -94,14 +98,11 @@ final class ToolsTempFilesDialog: NSObject, NSTableViewDataSource, NSTableViewDe
             }
             column.width = width
             column.minWidth = 10
-            WinHeaderCell.install(on: column, font: PanelMetrics.listFont)   // datecols: drawn in the font
             tableView.addTableColumn(column)
         }
-        tableView.usesAlternatingRowBackgroundColors = false
+        tableView.usesAlternatingRowBackgroundColors = true
         tableView.allowsMultipleSelection = true
-        tableView.style = .plain
-        tableView.rowHeight = 17
-        tableView.intercellSpacing = .zero
+        tableView.style = .inset
         tableView.columnAutoresizingStyle = .noColumnAutoresizing
         tableView.headerView = NSTableHeaderView(frame: NSRect(x: 0, y: 0, width: 100, height: 24))
         tableView.dataSource = self
@@ -144,47 +145,27 @@ final class ToolsTempFilesDialog: NSObject, NSTableViewDataSource, NSTableViewDe
             }
         }
 
-        let scroll = WinScrollView()
+        let scroll = NSScrollView()
         scroll.documentView = tableView
         scroll.hasVerticalScroller = true
-        scroll.borderType = .lineBorder
+        scroll.borderType = .noBorder
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        scroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 300).isActive = true
+        scroll.widthAnchor.constraint(greaterThanOrEqualToConstant: 640).isActive = true
+        scroll.setContentHuggingPriority(.init(1), for: .vertical)
 
-        // IDD_BROWSE2 93 (BrowseDialog2.rc): 466 x 344 DLU = 699 x 559 px, resizable; OnSize
-        // (BrowseDialog2.cpp:483-530) stretches the folder edit, the list and the filter combo and
-        // keeps Close / Help at the bottom right (dlgfeel).
-        let rc = RcDialog(93)
-        let form = RcFormView()
-        form.add(deleteButton, rc, 7205)                                         // IDS_BUTTON_DELETE 7205
-        form.add(refresh, rc, 737)                                               // IDM_VIEW_REFRESH 737
-        form.add(parentButton, rc, 110)                                          // IDB_BROWSE2_PARENT 110
-        form.add(folderLabel, rc, 101)                                           // IDT_BROWSE2_FOLDER 101
-        form.addSubview(scroll)
-        form.tabStop(scroll, rc, 100)
-        scroll.frame = rc.rect(100)                                              // IDL_BROWSE2 100
-        form.add(filterCombo, rc, 103)                                           // IDC_BROWSE2_FILTER 103
-        form.add(close, rc, 8)                                                   // IDCLOSE
-        form.add(help, rc, 9)                                                    // IDHELP
-        form.addSubview(escape)
-        let mx = rc.rect(7205).minX, my = rc.rect(7205).minY
-        let folderRect = rc.rect(101), listRect = rc.rect(100), filterRect = rc.rect(103)
-        let closeSize = rc.rect(8).size, helpSize = rc.rect(9).size
-        form.onResize = { [folderLabel, filterCombo] size in
-            let xLim = size.width - mx
-            RcPlace.edit(folderLabel, NSRect(x: folderRect.minX, y: folderRect.minY,
-                                             width: xLim - folderRect.minX, height: folderRect.height))
-            let y = size.height - my - closeSize.height
-            let x = xLim - closeSize.width
-            RcPlace.button(close, NSRect(x: x - mx - helpSize.width, y: y, width: closeSize.width, height: closeSize.height))
-            RcPlace.button(help, NSRect(x: x, y: y, width: helpSize.width, height: helpSize.height))
-            // yFilterSize: GetClientRectOfItem gives the closed combo 23 px here (the list ends at
-            // 471 and the combo starts at 484 in 7zFM 26.03's 559 px client, dlg-tempfiles.txt).
-            let filterY = y - my - 23
-            RcPlace.popup(filterCombo, NSRect(x: filterRect.minX, y: filterY, width: xLim - filterRect.minX,
-                                              height: RcPlace.comboHeight))
-            scroll.frame = NSRect(x: listRect.minX, y: listRect.minY, width: xLim - listRect.minX,
-                                  height: max(0, filterY - my - listRect.minY))
-        }
-        RcPlace.install(form, in: window, size: rc.size, parent: parent)
+        // IDD_BROWSE2 93 the Mac way (MacForm): the back button and the folder above the list,
+        // the list filling the window, IDC_BROWSE2_FILTER 103 (one fixed entry) as a note under
+        // it, and "?", Delete and Refresh at the left, Close at the right.
+        let filterNote = MacForm.note(filterCombo.titleOfSelectedItem ?? "")
+        filterCombo.isHidden = true
+        let header = MacForm.row([parentButton, folderLabel], alignment: .centerY)               // IDB_BROWSE2_PARENT 110, IDT_BROWSE2_FOLDER 101
+        folderLabel.setContentCompressionResistancePriority(.init(1), for: .horizontal)
+        let buttons = MacForm.buttonRow(leading: [MacForm.makeHelp(help), deleteButton, refresh, escape, filterCombo], // IDHELP, 7205, 737
+                                        trailing: [close])                                                         // IDCLOSE
+        let body = MacForm.body([header, scroll, filterNote], buttons: buttons, spacing: 10)       // IDL_BROWSE2 100
+        for view in [header, scroll] { MacForm.fullWidth(view, in: body) }
+        DialogKit.install(body, in: window, parent: parent, minimumWidth: 700)
         window.initialFirstResponder = tableView
         reload()
     }

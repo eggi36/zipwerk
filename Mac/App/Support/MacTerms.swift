@@ -11,6 +11,9 @@ import SevenZipKit
 enum MacTerm: String {
     case settings, newTab, newFolder, newFile, getInfo, moveToTrash, deleteImmediately, closeWindow
     case go, enclosingFolder, sortBy, customizeToolbar, showToolbar, showPathBar, hidePathBar, help
+    case choose, combine, create, split
+    case passwordLabel, links, defaultValue
+    case replace, skip, keepBoth, applyToAll, alreadyExists, existingItem, newItem
 
     private var table: [String: String] {
         switch self {
@@ -30,6 +33,24 @@ enum MacTerm: String {
         case .showPathBar: return ["en": "Show Path Bar", "de": "Pfadleiste einblenden"]
         case .hidePathBar: return ["en": "Hide Path Bar", "de": "Pfadleiste ausblenden"]
         case .help: return ["en": "\(SevenZipBundle.productName) Help", "de": "\(SevenZipBundle.productName)-Hilfe"]
+        // the "..." browse buttons of every dialog (MacForm)
+        case .choose: return ["en": "Choose…", "de": "Wählen …"]
+        case .combine: return ["en": "Combine", "de": "Zusammenfügen"]
+        case .create: return ["en": "Create", "de": "Erstellen"]
+        case .split: return ["en": "Split", "de": "Aufteilen"]
+        case .passwordLabel: return ["en": "Password:", "de": "Passwort:"]
+        // Compress Options: IDG_COMPRESS_NTFS 115 and the tri-state pop-ups' "not set" entry
+        case .links: return ["en": "Links:", "de": "Verknüpfungen:"]
+        case .defaultValue: return ["en": "Default (%1)", "de": "Standard (%1)"]
+        // the Overwrite dialog as Finder asks (01b §4.15)
+        case .replace: return ["en": "Replace", "de": "Ersetzen"]
+        case .skip: return ["en": "Skip", "de": "Überspringen"]
+        case .keepBoth: return ["en": "Keep Both", "de": "Beide behalten"]
+        case .applyToAll: return ["en": "Apply to all", "de": "Für alle übernehmen"]
+        case .alreadyExists: return ["en": "An item named “%1” already exists in this location.",
+                                     "de": "Ein Objekt mit dem Namen „%1“ ist an diesem Ort bereits vorhanden."]
+        case .existingItem: return ["en": "Existing item", "de": "Vorhandenes Objekt"]
+        case .newItem: return ["en": "New item", "de": "Neues Objekt"]
         }
     }
 

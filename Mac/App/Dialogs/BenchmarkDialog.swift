@@ -43,9 +43,9 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
     private let elapsedValue = DialogKit.label("", alignment: .right)   // IDT_BENCH_ELAPSED_VAL 140
     private let passesValue = DialogKit.label("", alignment: .right)    // IDT_BENCH_PASSES_VAL 142
     private let errorMessage = DialogKit.label("", alignment: .right)   // IDT_BENCH_ERROR_MESSAGE 161
-    private let logLabel = RcPlace.makeWrappingLabel("")      // IDT_BENCH_LOG 160 (a static)
+    private let logLabel = NSTextField(wrappingLabelWithString: "")   // IDT_BENCH_LOG 160 (a static)
     private let consoleEdit = NSTextView()                    // IDE_BENCH2_EDIT 100
-    private let consoleScroll = WinScrollView()
+    private let consoleScroll = NSScrollView()
     private let restartButton: NSButton                       // IDB_RESTART 443
     private let stopButton: NSButton                          // IDB_STOP 442
     private let helpButton: NSButton                          // IDHELP
@@ -206,124 +206,124 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
         (0..<5).map { _ in DialogKit.label(Self.processingString, alignment: .right) }
     }
 
-    /// IDD_BENCH 7600 (BenchmarkDialog.rc): 488 x 264 DLU = 732 x 429 px, every control on its
-    /// template rect; the value columns never move. The window is resizable as on Windows
-    /// (WS_THICKFRAME, measured), and OnSize only stretches the log static IDT_BENCH_LOG
-    /// (BenchmarkDialog.cpp:645-659, dlgfeel-data/win/dlg-bench-resized.txt).
-    /// IDD_BENCH_TOTAL 7699 for TotalMode: the console edit fills the window, Help / Cancel stay
-    /// at the bottom right.
+    /// IDD_BENCH 7600 the Mac way (MacForm; the user asked for no Windows look, 2026-12-06): the
+    /// settings as label / pop-up rows, the results as one table with the Windows column order
+    /// (Size, Speed, CPU Usage, Rating / Usage, Rating) and bold section rows where Windows draws
+    /// group boxes, elapsed time and passes under it, the machine and the log as notes, and the
+    /// "?" , Restart, Stop and Cancel in the bottom row. Every control and its id stays.
+    /// IDD_BENCH_TOTAL 7699 for TotalMode: the console text fills the window.
     private func buildLayout(parent: NSWindow?) {
-        let form = RcFormView()
-        let rc: RcDialog
+        let restartStop = [restartButton, stopButton]
+        MacForm.makeHelp(helpButton)
         if totalMode {
-            rc = RcDialog(7699)
-            form.add(DialogKit.label(Lang.text(3900, "Elapsed time:")), rc, 3900)       // IDT_BENCH_ELAPSED 3900
-            form.add(elapsedValue, rc, 140)
             consoleScroll.documentView = consoleEdit
             consoleScroll.hasVerticalScroller = true
             consoleScroll.hasHorizontalScroller = true
-            consoleScroll.borderType = .lineBorder
+            consoleScroll.borderType = .bezelBorder
             consoleEdit.autoresizingMask = [.width]
-            form.addSubview(consoleScroll)
-            consoleScroll.frame = rc.rect(100)
-            form.add(helpButton, rc, 9)
-            form.add(cancelButton, rc, 2)
-            let margin = RcDialog.margin
-            form.onResize = { [weak self] size in
-                guard let self else { return }
-                // OnSize (TotalMode): Cancel and Help at the bottom right, the edit above them.
-                let cancel = rc.rect(2), help = rc.rect(9)
-                let y = size.height - margin.height - cancel.height
-                RcPlace.button(self.cancelButton, NSRect(x: size.width - margin.width - cancel.width, y: y,
-                                                         width: cancel.width, height: cancel.height))
-                RcPlace.button(self.helpButton, NSRect(x: size.width - margin.width - cancel.width - margin.width - help.width,
-                                                       y: y, width: help.width, height: help.height))
-                let top = rc.rect(100).minY
-                self.consoleScroll.frame = NSRect(x: margin.width, y: top, width: size.width - 2 * margin.width,
-                                                  height: max(20, y - margin.height - top))
-            }
-        } else {
-            rc = RcDialog(7600)
-            buildResultsView(form, rc)
-            form.onResize = { [weak self] size in
-                guard let self else { return }
-                let log = rc.rect(160)
-                let margin = RcDialog.margin
-                RcPlace.label(self.logLabel, NSRect(x: log.minX, y: log.minY,
-                                                    width: max(0, size.width - log.minX - margin.width),
-                                                    height: max(0, size.height - log.minY - margin.height)))
-            }
+            let buttons = MacForm.buttonRow(leading: [helpButton], trailing: [cancelButton])   // IDHELP / IDCANCEL
+            let body = MacForm.fill(consoleScroll, buttons: buttons, size: NSSize(width: 640, height: 420)) // IDE_BENCH2_EDIT 100
+            let elapsed = MacForm.row([DialogKit.label(Lang.text(3900, "Elapsed time:")), elapsedValue])   // IDT 3900 / 140
+            body.insertArrangedSubview(elapsed, at: 0)
+            for view in restartStop { view.isHidden = true }
+            DialogKit.install(body, in: window, parent: parent, minimumWidth: 480)
+            return
         }
-        window.contentView = form
-        RcPlace.install(form, in: window, size: rc.size, parent: parent)
+        let body = buildResultsView()
+        DialogKit.install(body, in: window, parent: parent, minimumWidth: 600)
     }
 
-    private func buildResultsView(_ form: RcFormView, _ rc: RcDialog) {
+    private func buildResultsView() -> NSStackView {
         compressCurrent = valueRow()          // IDT_BENCH_COMPRESS_SIZE1 170 is element [4]
         compressResulting = valueRow()
         decompressCurrent = valueRow()        // the IDT_BENCH_CURRENT2 7656 row
         decompressResulting = valueRow()      // the IDT_BENCH_RESULTING2 7657 row
         totalValues = (0..<3).map { _ in DialogKit.label(Self.processingString, alignment: .right) }
-
-        form.add(DialogKit.label(Lang.text(4006, "Dictionary size:")), rc, 4006)        // IDT_BENCH_DICTIONARY 4006
-        form.add(dictionaryCombo, rc, 101)
-        form.add(DialogKit.label(Lang.text(7601, "Memory usage:")), rc, 7601)           // IDT_BENCH_MEMORY 7601
-        form.add(memoryValue, rc, 102)
-        form.add(DialogKit.label(Lang.dialogText(7600, 4009, "Number of CPU threads:")), rc, 4009)  // IDT_BENCH_NUM_THREADS 4009
-        form.add(threadsCombo, rc, 103)
-        form.add(hardwareThreads, rc, 104)
-        form.add(restartButton, rc, 443)
-        form.add(stopButton, rc, 442)
-
-        // Column headers (RTEXT), localized with the colon removed (kLangIDs_RemoveColon: Speed).
-        func header(_ id: UInt32, _ text: String) {
-            form.add(DialogKit.label(Lang.text(id, text).replacingOccurrences(of: ":", with: ""), alignment: .right),
-                     rc, Int(id))
+        let digits = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        for field in compressCurrent + compressResulting + decompressCurrent + decompressResulting + totalValues
+            + [elapsedValue, passesValue] {
+            field.font = digits
         }
-        header(1007, "Size")             // IDT_BENCH_SIZE 1007
-        header(7608, "CPU Usage")        // IDT_BENCH_USAGE_LABEL 7608
-        header(3903, "Speed:")           // IDT_BENCH_SPEED 3903
-        header(7609, "Rating / Usage")   // IDT_BENCH_RPU_LABEL 7609
-        header(7604, "Rating")           // IDT_BENCH_RATING_LABEL 7604
 
-        form.add(WinGroupBox(title: Lang.text(7602, "Compressing")), rc, 7602)          // IDG_BENCH_COMPRESSING 7602
-        form.add(WinGroupBox(title: Lang.text(7603, "Decompressing")), rc, 7603)        // IDG_BENCH_DECOMPRESSING 7603
-        form.add(WinGroupBox(title: Lang.text(7605, "Total Rating")), rc, 7605)         // IDG_BENCH_TOTAL_RATING 7605
-        // IDT_BENCH_CURRENT 7606 / IDT_BENCH_RESULTING 7607, and their decompress twins 7656 / 7657
-        // (labelled with the 7606 / 7607 texts, BenchmarkDialog.cpp kLangIDs).
-        form.add(DialogKit.label(Lang.text(7606, "Current")), rc, 7606)
-        form.add(DialogKit.label(Lang.text(7607, "Resulting")), rc, 7607)
-        form.add(DialogKit.label(Lang.text(7606, "Current")), rc, 7656)
-        form.add(DialogKit.label(Lang.text(7607, "Resulting")), rc, 7657)
-        // [usage, speed, rpu, rating, size] -> the k_Ids_* of each row
-        let rows: [([NSTextField], [Int])] = [(compressCurrent, [114, 110, 116, 112, 170]),
-                                              (compressResulting, [115, 111, 117, 113, 171]),
-                                              (decompressCurrent, [122, 118, 124, 120, 172]),
-                                              (decompressResulting, [123, 119, 125, 121, 173])]
-        for (fields, ids) in rows {
-            for (field, id) in zip(fields, ids) { form.add(field, rc, id) }
+        // Settings: IDT_BENCH_DICTIONARY 4006 / IDC 101 with IDT_BENCH_MEMORY 7601 / 102 beside it,
+        // IDT_BENCH_NUM_THREADS 4009 / IDC 103 with IDT_BENCH_HARDWARE_THREADS 104.
+        let memory = MacForm.row([DialogKit.label(Lang.text(7601, "Memory usage:")), memoryValue])
+        memoryValue.textColor = .secondaryLabelColor
+        hardwareThreads.textColor = .secondaryLabelColor
+        let settings = MacForm.grid([
+            [MacForm.label(Lang.text(4006, "Dictionary size:")), MacForm.row([dictionaryCombo, memory], spacing: 16)],
+            [MacForm.label(Lang.dialogText(7600, 4009, "Number of CPU threads:")), MacForm.row([threadsCombo, hardwareThreads])],
+        ])
+
+        // The results. Column headers (RTEXT), the colon removed (kLangIDs_RemoveColon: Speed).
+        func header(_ id: UInt32, _ text: String) -> NSTextField {
+            let field = DialogKit.label(Lang.text(id, text).replacingOccurrences(of: ":", with: ""), alignment: .right)
+            field.textColor = .secondaryLabelColor
+            return field
         }
-        for (field, id) in zip(totalValues, [133, 131, 130]) { form.add(field, rc, id) }  // IDT_BENCH_TOTAL_*_VAL
-        form.add(errorMessage, rc, 161)
-        form.add(DialogKit.label(Lang.text(3900, "Elapsed time:")), rc, 3900)           // IDT_BENCH_ELAPSED 3900
-        form.add(DialogKit.label(Lang.text(7610, "Passes:")), rc, 7610)                 // IDT_BENCH_PASSES 7610
-        form.add(elapsedValue, rc, 140)
-        form.add(passesValue, rc, 142)
-        form.add(passesCombo, rc, 143)
-        form.add(cpuLabel, rc, 106)
-        form.add(versionLabel, rc, 105)
-        form.add(featureLabel, rc, 109)
-        form.add(sys1Label, rc, 107)
-        form.add(sys2Label, rc, 108)
-        // The machine's own description (uname, the CPU's name and features) is longer on a Mac
-        // than Windows' and has no room to grow: its last visible line ends in an ellipsis rather
-        // than half a line (sffont).
-        for label in [cpuLabel, versionLabel, featureLabel, sys1Label, sys2Label] {
-            label.cell?.truncatesLastVisibleLine = true
+        let empty = { NSGridCell.emptyContentView }
+        // [usage, speed, rpu, rating, size] -> shown as size, speed, usage, rpu, rating
+        func shown(_ row: [NSTextField]) -> [NSView] { [row[4], row[1], row[0], row[2], row[3]] }
+        func indented(_ id: UInt32, _ text: String) -> NSView {
+            let row = MacForm.row([DialogKit.label(Lang.text(id, text))])
+            row.edgeInsets = NSEdgeInsets(top: 0, left: 12, bottom: 0, right: 0)
+            return row
         }
-        form.add(logLabel, rc, 160)
-        form.add(helpButton, rc, 9)
-        form.add(cancelButton, rc, 2)
+        let table = NSGridView(views: [
+            [empty(), header(1007, "Size"), header(3903, "Speed:"), header(7608, "CPU Usage"),     // IDT 1007 / 3903 / 7608
+             header(7609, "Rating / Usage"), header(7604, "Rating")],                                // IDT 7609 / 7604
+            [MacForm.section(Lang.text(7602, "Compressing")), empty(), empty(), empty(), empty(), empty()],   // IDG 7602
+            [indented(7606, "Current")] + shown(compressCurrent),                                    // IDT 7606: 114 110 116 112 170
+            [indented(7607, "Resulting")] + shown(compressResulting),                                // IDT 7607: 115 111 117 113 171
+            [MacForm.section(Lang.text(7603, "Decompressing")), empty(), empty(), empty(), empty(), empty()], // IDG 7603
+            [indented(7606, "Current")] + shown(decompressCurrent),                                  // IDT 7656: 122 118 124 120 172
+            [indented(7607, "Resulting")] + shown(decompressResulting),                              // IDT 7657: 123 119 125 121 173
+            [MacForm.section(Lang.text(7605, "Total Rating")), empty(), empty(),                      // IDG 7605
+             totalValues[0], totalValues[1], totalValues[2]],                                        // IDT_BENCH_TOTAL_*_VAL 133 131 130
+        ])
+        table.rowSpacing = 4
+        table.columnSpacing = 18
+        table.rowAlignment = .firstBaseline
+        for column in 1..<6 { table.column(at: column).xPlacement = .trailing }
+        for row in [1, 4, 7] { table.row(at: row).topPadding = 8 }
+        // A wider window stretches the notes, not the table: the values stay where they are.
+        table.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+
+        // Elapsed time / passes: IDT_BENCH_ELAPSED 3900 / 140, IDT_BENCH_PASSES 7610 / 142 / IDC 143.
+        let progress = MacForm.row([DialogKit.label(Lang.text(3900, "Elapsed time:")), elapsedValue,
+                                    DialogKit.label(Lang.text(7610, "Passes:")), passesValue, passesCombo])
+        progress.setCustomSpacing(24, after: elapsedValue)
+        MacForm.width(passesCombo, 110)
+        errorMessage.alignment = .left                                                                // IDT 161
+
+        // The machine (IDT_BENCH_CPU 106, _VER 105, _CPU_FEATURE 109, _SYS1 107, _SYS2 108) and the
+        // log (IDT_BENCH_LOG 160) as notes that wrap with the window's width.
+        for label in [cpuLabel, versionLabel, featureLabel, sys1Label, sys2Label, logLabel] {
+            label.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+            label.textColor = .secondaryLabelColor
+            label.alignment = .left
+            label.lineBreakMode = .byWordWrapping
+            label.cell?.wraps = true
+            label.cell?.truncatesLastVisibleLine = false
+            label.isSelectable = true
+            label.setContentCompressionResistancePriority(.init(250), for: .horizontal)
+        }
+        logLabel.font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
+        let machine = MacForm.column([cpuLabel, versionLabel, featureLabel, sys1Label, sys2Label], spacing: 2)
+
+        let buttons = MacForm.buttonRow(leading: [helpButton],                                        // IDHELP
+                                        trailing: [restartButton, stopButton, cancelButton])         // 443 / 442 / IDCANCEL
+        let body = MacForm.body([settings, table, progress, errorMessage, logLabel, machine], buttons: buttons)
+        body.setCustomSpacing(20, after: settings)
+        body.setCustomSpacing(20, after: table)
+        body.setCustomSpacing(8, after: progress)
+        for view in [logLabel, machine, cpuLabel, versionLabel, featureLabel, sys1Label, sys2Label, errorMessage] {
+            view.widthAnchor.constraint(lessThanOrEqualTo: body.widthAnchor).isActive = true
+        }
+        MacForm.fullWidth(logLabel, in: body)
+        MacForm.fullWidth(errorMessage, in: body)
+        MacForm.fullWidth(machine, in: body)
+        return body
     }
 
     // MARK: current combo values

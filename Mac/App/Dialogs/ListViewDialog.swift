@@ -171,12 +171,10 @@ private final class ListViewDialogController: NSObject, NSTableViewDataSource, N
         table.allowsMultipleSelection = true
         table.allowsColumnSelection = false
         table.allowsEmptySelection = true
-        // A plain report list: no alternating rows, 17 px rows, no gaps (7zFM 26.03, listfeel §3).
-        table.usesAlternatingRowBackgroundColors = false
-        table.style = .plain
+        // A Mac list: alternating rows at the system's height (no Windows 17 px report list).
+        table.usesAlternatingRowBackgroundColors = true
+        table.style = .inset
         table.usesAutomaticRowHeights = false
-        table.rowHeight = ListViewMetrics.rowHeight
-        table.intercellSpacing = .zero
         table.columnAutoresizingStyle = .noColumnAutoresizing
         table.dataSource = self
         table.delegate = self
@@ -187,30 +185,21 @@ private final class ListViewDialogController: NSObject, NSTableViewDataSource, N
             table.action = #selector(rowActivated(_:))      // LVS_EX_ONECLICKACTIVATE | LVS_EX_TRACKSELECT
         }
 
-        let scrollView = WinScrollView()
+        let scrollView = NSScrollView()
         scrollView.documentView = table
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = true
         scrollView.autohidesScrollers = true
-        scrollView.borderType = .lineBorder
+        scrollView.borderType = .bezelBorder
 
-        // IDD_LISTVIEW 99 (ListViewDialog.rc): 496 x 336 DLU = 744 x 546 px, resizable. OnSize
-        // (ListViewDialog.cpp:133-160) puts OK / Cancel at the bottom right and gives the list the
-        // rest, inside the 8 DLU margins (12,13 720x481 at the template size, dlgfeel).
-        let rc = RcDialog(99)
-        let form = RcFormView()
-        form.addSubview(scrollView)
-        form.tabStop(scrollView, rc, 100)                                        // IDL_LISTVIEW 100
-        // OK_CANCEL: OK is the default button, Cancel answers Escape.
-        let ok = form.add(DialogKit.button(Lang.text(401, "OK"), target: self, action: #selector(okClicked), key: "\r"), rc, 1)
-        let cancel = form.add(DialogKit.button(Lang.text(402, "Cancel"), target: self,
-                                               action: #selector(cancelClicked), key: "\u{1b}"), rc, 2)
-        form.onResize = { size in
-            let mx = RcResize.mx, my = RcResize.my
-            let y = RcResize.bottomRightButtons([(cancel, rc.rect(2).size), (ok, rc.rect(1).size)], in: size)
-            scrollView.frame = NSRect(x: mx, y: my, width: max(0, size.width - 2 * mx), height: max(0, y - 2 * my))
-        }
-        RcPlace.install(form, in: window, size: rc.size, parent: parent)
+        // IDD_LISTVIEW 99 the Mac way (MacForm): the list (IDL_LISTVIEW 100) fills the window,
+        // Cancel and OK at the bottom right.
+        let buttons = MacForm.buttonRow(trailing: [
+            MacForm.cancelButton(target: self, action: #selector(cancelClicked)),                         // IDCANCEL
+            MacForm.confirmButton(Lang.text(401, "OK"), target: self, action: #selector(okClicked)),       // IDOK
+        ])
+        DialogKit.install(MacForm.fill(scrollView, buttons: buttons, size: NSSize(width: 640, height: 420)),
+                          in: window, parent: parent, minimumWidth: 480)
         if options.selectFirst, !strings.isEmpty {              // SelectFirst: first row focused + selected
             table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
             table.scrollRowToVisible(0)
@@ -404,27 +393,19 @@ private final class TextViewerDialogController: NSObject {
         textView.string = text
         textView.onClose = { NSApp.stopModal() }
 
-        let scrollView = WinScrollView()
+        let scrollView = NSScrollView()
         scrollView.documentView = textView
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = true
         scrollView.autohidesScrollers = true
-        scrollView.borderType = .lineBorder
+        scrollView.borderType = .bezelBorder
 
-        // IDD_EDIT_DLG 94 (EditDialog.rc): 336 x 256 DLU = 504 x 416 px, resizable; OnSize
-        // (EditDialog.cpp:28-55): Close at the bottom right, the edit above it in the margins.
-        let rc = RcDialog(94)
-        let form = RcFormView()
-        form.addSubview(scrollView)
-        // MY_BUTTON__CLOSE: IDCLOSE "&Close" (IDS_CLOSE 408), DEFPUSHBUTTON.
-        let close = form.add(DialogKit.button(Lang.text(408, "Close"), target: self, action: #selector(closeClicked),
-                                              key: "\r"), rc, 8)
-        form.onResize = { size in
-            let mx = RcResize.mx, my = RcResize.my
-            let y = RcResize.bottomRightButtons([(close, rc.rect(8).size)], in: size)
-            scrollView.frame = NSRect(x: mx, y: my, width: max(0, size.width - 2 * mx), height: max(0, y - 2 * my))
-        }
-        RcPlace.install(form, in: window, size: rc.size, parent: parent)
+        // IDD_EDIT_DLG 94 the Mac way (MacForm): the text (IDE_EDIT 100) fills the window, Close
+        // (IDCLOSE, IDS_CLOSE 408) at the bottom right.
+        let close = MacForm.confirmButton(Lang.text(408, "Close"), target: self, action: #selector(closeClicked))
+        DialogKit.install(MacForm.fill(scrollView, buttons: MacForm.buttonRow(trailing: [close]),
+                                       size: NSSize(width: 520, height: 380)),
+                          in: window, parent: parent, minimumWidth: 400)
         window.initialFirstResponder = textView
     }
 

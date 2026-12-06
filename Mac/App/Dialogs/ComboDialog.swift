@@ -12,10 +12,11 @@ import AppKit
 enum ComboDialog {
 
     /// Returns the edit-field text, or nil when the user cancelled.
+    /// `confirm` names the confirming button after the action (HIG); OK when nil.
     static func run(title: String, label: String, value: String = "",
-                    strings: [String] = [], parent: NSWindow?) -> String? {
+                    strings: [String] = [], parent: NSWindow?, confirm: String? = nil) -> String? {
         let dialog = ComboDialogController(title: title, label: label, value: value,
-                                           strings: strings, parent: parent)
+                                           strings: strings, parent: parent, confirm: confirm)
         return dialog.run()
     }
 }
@@ -26,7 +27,7 @@ private final class ComboDialogController: NSObject {
     private let combo = WinComboBox()                  // IDC_COMBO 101 (MY_COMBO_WITH_EDIT)
     private var result: String?
 
-    init(title: String, label: String, value: String, strings: [String], parent: NSWindow?) {
+    init(title: String, label: String, value: String, strings: [String], parent: NSWindow?, confirm: String?) {
         // IDD_COMBO 98: caption "Combo" in the .rc, replaced by Title at OnInit.
         window = DialogKit.window(title: title, resizable: true)
         super.init()
@@ -39,65 +40,33 @@ private final class ComboDialogController: NSObject {
         if !strings.isEmpty { combo.addItems(withObjectValues: strings) }
         combo.stringValue = value
 
-        // IDD_COMBO 98 (ComboDialog.rc): 256 x 80 DLU = 384 x 130 px, resizable (WS_THICKFRAME);
-        // OnSize keeps OK / Cancel at the bottom right and stretches the combo (dlgfeel).
-        let rc = RcDialog(98)
-        let form = RcFormView()
-        form.add(DialogKit.label(label), rc, 100)                                // IDT_COMBO 100 (LTEXT)
-        form.add(combo, rc, 101)
-        // OK_CANCEL: OK is the default button, Cancel answers Escape.
-        let ok = form.add(DialogKit.button(Lang.text(401, "OK"), target: self, action: #selector(okClicked), key: "\r"), rc, 1)
-        let cancel = form.add(DialogKit.button(Lang.text(402, "Cancel"), target: self,
-                                               action: #selector(cancelClicked), key: "\u{1b}"), rc, 2)
-        let comboRect = rc.rect(101)
-        form.onResize = { [combo] size in
-            RcResize.bottomRightButtons([(cancel, rc.rect(2).size), (ok, rc.rect(1).size)], in: size)
-            RcResize.setWidth(combo, size.width - 2 * RcResize.mx, rect: comboRect)
-        }
-        RcPlace.install(form, in: window, size: rc.size, parent: parent)
+        // IDD_COMBO 98 the Mac way (MacForm): the caption as a bold heading (a sheet has no title
+        // bar, and this one dialog serves Rename, Create Folder, Create File, Comment and Select),
+        // the label left of the combo, Cancel and the confirming button.
+        let heading = MacForm.section(title)
+        heading.lineBreakMode = .byTruncatingMiddle
+        MacForm.width(combo, 300, minimum: true)
+        let text = label.replacingOccurrences(of: "&", with: "")
+        let grid = MacForm.grid([[MacForm.label(text.hasSuffix(":") ? text : text + ":"), combo]])  // IDT_COMBO 100 / IDC_COMBO 101
+        MacForm.centre(grid.row(at: 0))
+        let buttons = MacForm.buttonRow(trailing: [
+            MacForm.cancelButton(target: self, action: #selector(cancelClicked)),                    // IDCANCEL
+            MacForm.confirmButton(confirm ?? Lang.text(401, "OK"), target: self, action: #selector(okClicked)), // IDOK
+        ])
+        let body = MacForm.body([heading, grid], buttons: buttons)
+        body.setCustomSpacing(12, after: heading)
+        DialogKit.install(body, in: window, parent: parent, minimumWidth: 440)
         window.initialFirstResponder = combo
     }
 
     /// Runs modally on the main thread; the whole value is selected first so typing replaces it.
     func run() -> String? {
         // native-look: a sheet of the main window (DialogKit.sheetParent), else a window.
-        if DialogKit.sheetParent(for: window) == nil {
-            window.makeKeyAndOrderFront(nil)
-        } else {
-            addSheetHeading()
-        }
+        if DialogKit.sheetParent(for: window) == nil { window.makeKeyAndOrderFront(nil) }
         combo.selectText(nil)
         DialogKit.runModal(for: window, asSheet: true)
         window.orderOut(nil)
         return result
-    }
-
-    /// native-look: a sheet has no title bar, and this one dialog serves Rename, Create Folder,
-    /// Create File, Comment and Select -- so the caption becomes a bold heading above the field,
-    /// as an NSAlert's message text names what a sheet asks.
-    private func addSheetHeading() {
-        guard let form = window.contentView else { return }
-        let heading = NSTextField(labelWithString: window.title)
-        heading.font = NSFont.boldSystemFont(ofSize: NSFont.systemFontSize)
-        heading.lineBreakMode = .byTruncatingMiddle
-        let height: CGFloat = 26
-        let size = form.frame.size
-        let container = NSView(frame: NSRect(x: 0, y: 0, width: size.width, height: size.height + height))
-        let x = RcDialog(98).rect(100).minX
-        heading.frame = NSRect(x: x, y: size.height + 2, width: size.width - 2 * x, height: 18)
-        heading.autoresizingMask = [.width, .minYMargin]
-        form.frame = NSRect(origin: .zero, size: size)
-        form.autoresizingMask = [.width, .height]
-        window.contentView = container
-        container.addSubview(form)
-        container.addSubview(heading)
-        // The new content view takes the window's old size, so the target is computed up front.
-        window.contentMinSize = NSSize(width: window.contentMinSize.width, height: window.contentMinSize.height + height)
-        window.setContentSize(NSSize(width: size.width, height: size.height + height))
-        form.frame = NSRect(origin: .zero, size: size)                         // then the final frames
-        heading.frame = NSRect(x: x, y: size.height + 2, width: size.width - 2 * x, height: 18)
-        window.initialFirstResponder = combo
-        window.makeFirstResponder(combo)
     }
 
     @objc private func okClicked() {

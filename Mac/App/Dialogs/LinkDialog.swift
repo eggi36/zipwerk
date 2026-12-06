@@ -95,39 +95,36 @@ final class LinkDialog: NSObject {
             radio.isEnabled = false
         }
 
-        // IDD_LINK 7700 (LinkDialog.rc): 304 x 230 DLU = 456 x 374 px, resizable; OnSize
-        // (LinkDialog.cpp:182-212) keeps the two "..." at the right, stretches the combos and keeps
-        // Link / Cancel at the bottom right (dlgfeel).
-        let rc = RcDialog(7700)
-        let form = RcFormView()
-        form.add(DialogKit.label(Lang.text(7702, "Link from:")), rc, 7702)       // IDT_LINK_PATH_FROM 7702
-        form.add(fromCombo, rc, 100)
-        let browseFrom = form.add(DialogKit.button("...", target: self, action: #selector(browseFromClicked)), rc, 103)  // IDB_LINK_PATH_FROM 103
-        form.add(DialogKit.label(Lang.text(7703, "Link to:")), rc, 7703)         // IDT_LINK_PATH_TO 7703
-        form.add(toCombo, rc, 101)
-        let browseTo = form.add(DialogKit.button("...", target: self, action: #selector(browseToClicked)), rc, 104)      // IDB_LINK_PATH_TO 104
-        form.add(currentTarget, rc, 102)
-        form.add(WinGroupBox(title: Lang.text(7710, "Link Type")), rc, 7710)     // IDG_LINK_TYPE 7710
-        form.add(hardRadio, rc, 7711)
-        form.add(symFileRadio, rc, 7712)
-        form.add(symDirRadio, rc, 7713)
-        form.add(junctionRadio, rc, 7714)
-        form.add(wslRadio, rc, 7715)
-        let link = form.add(DialogKit.button(Lang.text(7701, "Link"), target: self, action: #selector(linkClicked),
-                                             key: "\r"), rc, 7701)             // IDB_LINK_LINK 7701
-        let cancel = form.add(DialogKit.button(Lang.text(402, "Cancel"), target: self, action: #selector(cancelClicked),
-                                               key: "\u{1b}"), rc, 2)
-        let fromRect = rc.rect(100), toRect = rc.rect(101), dotsFrom = rc.rect(103), dotsTo = rc.rect(104)
-        form.onResize = { [fromCombo, toCombo] size in
-            let mx = RcResize.mx
-            RcResize.bottomRightButtons([(cancel, rc.rect(2).size), (link, rc.rect(7701).size)], in: size)
-            let x = size.width - mx - dotsFrom.width
-            RcPlace.button(browseFrom, NSRect(x: x, y: dotsFrom.minY, width: dotsFrom.width, height: dotsFrom.height))
-            RcPlace.button(browseTo, NSRect(x: x, y: dotsTo.minY, width: dotsTo.width, height: dotsTo.height))
-            RcResize.setWidth(fromCombo, x - mx - mx, rect: fromRect)
-            RcResize.setWidth(toCombo, x - mx - mx, rect: toRect)
-        }
-        RcPlace.install(form, in: window, size: rc.size, parent: parent)
+        // IDD_LINK 7700 the Mac way (MacForm): labels left of the two paths with "Choose…"
+        // (IDB_LINK_PATH_FROM 103 / IDB_LINK_PATH_TO 104), the link type as a radio column without
+        // IDG_LINK_TYPE 7710's box. Junction and WSL (7714 / 7715) are NTFS-only and never
+        // selectable, so they are not shown.
+        for combo in [fromCombo, toCombo] { MacForm.width(combo, 360, minimum: true) }
+        let browseFrom = MacForm.chooseButton(target: self, action: #selector(browseFromClicked))
+        let browseTo = MacForm.chooseButton(target: self, action: #selector(browseToClicked))
+        junctionRadio.isHidden = true
+        wslRadio.isHidden = true
+        currentTarget.textColor = .secondaryLabelColor
+        let types = MacForm.column([hardRadio, symFileRadio, symDirRadio, junctionRadio, wslRadio], spacing: 6)
+        let grid = MacForm.grid([
+            [MacForm.label(Lang.text(7702, "Link from:")), MacForm.row([fromCombo, browseFrom], alignment: .centerY)], // IDT_LINK_PATH_FROM 7702 / IDC 100
+            [MacForm.label(Lang.text(7703, "Link to:")), MacForm.row([toCombo, browseTo], alignment: .centerY)],       // IDT_LINK_PATH_TO 7703 / IDC 101
+            [NSGridCell.emptyContentView, currentTarget],                                                               // IDT_LINK_PATH_TO_CUR 102
+            [MacForm.label(Lang.text(7710, "Link Type") + ":"), types],                                                 // IDG_LINK_TYPE 7710, 7711-7715
+        ])
+        MacForm.centre(grid.row(at: 0))
+        MacForm.centre(grid.row(at: 1))
+        grid.row(at: 2).isHidden = currentTarget.stringValue.isEmpty
+        grid.row(at: 3).topPadding = 8
+        let buttons = MacForm.buttonRow(trailing: [
+            MacForm.cancelButton(target: self, action: #selector(cancelClicked)),                                     // IDCANCEL
+            MacForm.confirmButton(Lang.text(7701, "Link"), target: self, action: #selector(linkClicked)),            // IDB_LINK_LINK 7701
+        ])
+        let body = MacForm.body([grid], buttons: buttons)
+        DialogKit.install(body, in: window, parent: parent, minimumWidth: 600)
+        // The radio group is one Tab stop (the arrow keys move inside it): Tab leaves the first
+        // radio for what follows the last.
+        hardRadio.nextKeyView = symDirRadio.nextKeyView
         window.initialFirstResponder = fromCombo
     }
 

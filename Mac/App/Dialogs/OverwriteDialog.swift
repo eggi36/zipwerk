@@ -51,40 +51,55 @@ final class OverwriteDialog: NSObject {
         window = DialogKit.window(title: Lang.text(3500, "Confirm File Replace"), resizable: false)
         super.init()
 
-        // IDD_OVERWRITE 3500 (OverwriteDialog.rc): 356 x 216 DLU = 534 x 351 px, fixed; every
-        // control on its template rect (dlgfeel). No DEFPUSHBUTTON in the resource.
-        let rc = RcDialog(3500)
-        let form = RcFormView()
-        form.add(DialogKit.label(Lang.text(3501, "Destination folder already contains processed file.")), rc, 3501)  // IDT_OVERWRITE_HEADER 3501
-        form.add(DialogKit.label(Lang.text(3502, "Would you like to replace the existing file")), rc, 3502)  // IDT_OVERWRITE_QUESTION_BEGIN 3502
-        // IDI_OVERWRITE_OLD_FILE 100 / IDT_OVERWRITE_OLD_FILE_SIZE_TIME 102
-        form.add(Self.iconView(oldInfo), rc, 100).frame.size = NSSize(width: 32, height: 32)
-        form.add(RcPlace.makeWrappingLabel(Self.infoText(oldInfo)), rc, 102)
-        form.add(DialogKit.label(Lang.text(3503, "with this one?")), rc, 3503)                            // IDT_OVERWRITE_QUESTION_END 3503
-        // IDI_OVERWRITE_NEW_FILE 110 / IDT_OVERWRITE_NEW_FILE_SIZE_TIME 112
-        form.add(Self.iconView(newInfo), rc, 110).frame.size = NSSize(width: 32, height: 32)
-        form.add(RcPlace.makeWrappingLabel(Self.infoText(newInfo)), rc, 112)
+        // IDD_OVERWRITE 3500 the Mac way, as Finder asks: the question as a heading, the existing
+        // and the new item with icon, size and date, "Apply to all", and Replace / Skip / Keep
+        // Both. The six answers stay: Replace = IDYES, Skip = IDNO, Keep Both = IDB_AUTO_RENAME
+        // 3505, and with "Apply to all" Replace / Skip answer IDB_YES_TO_ALL 440 / IDB_NO_TO_ALL
+        // 441; Cancel = IDCANCEL.
+        let name = (newInfo.path as NSString).lastPathComponent
+        let question = MacTerm.alreadyExists.title(windows: Lang.text(3501, "Destination folder already contains processed file."))
+            .replacingOccurrences(of: "%1", with: name)
+        let heading = MacForm.section(question)                                                   // IDT_OVERWRITE_HEADER 3501
+        heading.lineBreakMode = .byWordWrapping
+        heading.maximumNumberOfLines = 3
+        heading.preferredMaxLayoutWidth = 440
+        func item(_ caption: String, _ info: FileInfo) -> NSView {
+            let icon = Self.iconView(info)
+            icon.translatesAutoresizingMaskIntoConstraints = false
+            icon.widthAnchor.constraint(equalToConstant: 48).isActive = true
+            icon.heightAnchor.constraint(equalToConstant: 48).isActive = true
+            let title = NSTextField(labelWithString: caption)
+            title.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold)
+            title.textColor = .secondaryLabelColor
+            let details = MacForm.note(Self.infoText(info))
+            details.textColor = .labelColor
+            details.preferredMaxLayoutWidth = 380
+            return MacForm.row([icon, MacForm.column([title, details], spacing: 2)], spacing: 12, alignment: .top)
+        }
+        let old = item(MacTerm.existingItem.title(windows: Lang.text(3502, "Would you like to replace the existing file")), oldInfo) // 100 / 102
+        let new = item(MacTerm.newItem.title(windows: Lang.text(3503, "with this one?")), newInfo)                                   // 110 / 112
+        applyToAllBox = DialogKit.checkbox(MacTerm.applyToAll.title, target: nil, action: nil)
+        applyToAllBox.isHidden = !showExtraButtons     // ShowItem_Bool(false) for a single item (:248)
 
-        let yes = form.add(DialogKit.button(Lang.text(406, "Yes"), target: self, action: #selector(answerYes)), rc, 6)
-        let yesToAll = form.add(DialogKit.button(Lang.text(440, "Yes to All"), target: self,
-                                                 action: #selector(answerYesToAll)), rc, 440)
-        let autoRename = form.add(DialogKit.button(Lang.text(3505, "Auto Rename"), target: self,
-                                                   action: #selector(answerAutoRename)), rc, 3505)
-        let no = form.add(DialogKit.button(Lang.text(407, "No"), target: self, action: #selector(answerNo)), rc, 7)
-        let noToAll = form.add(DialogKit.button(Lang.text(441, "No to All"), target: self,
-                                                action: #selector(answerNoToAll)), rc, 441)
-        form.add(DialogKit.button(Lang.text(402, "Cancel"), target: self, action: #selector(answerCancel),
-                                  key: "\u{1b}"), rc, 2)
-        // ShowItem_Bool(false) when a single item is processed (:248): the places stay empty.
-        yesToAll.isHidden = !showExtraButtons
-        noToAll.isHidden = !showExtraButtons
-        autoRename.isHidden = !showExtraButtons
-
-        RcPlace.install(form, in: window, size: rc.size, parent: parent)
+        let replace = DialogKit.button(MacTerm.replace.title(windows: Lang.text(406, "Yes")), target: self, action: #selector(answerReplace))
+        let skip = DialogKit.button(MacTerm.skip.title(windows: Lang.text(407, "No")), target: self, action: #selector(answerSkip))
+        let keepBoth = DialogKit.button(MacTerm.keepBoth.title(windows: Lang.text(3505, "Auto Rename")), target: self,
+                                        action: #selector(answerAutoRename))
+        keepBoth.isHidden = !showExtraButtons
+        let cancel = MacForm.cancelButton(target: self, action: #selector(answerCancel))
+        replace.setAccessibilityIdentifier("overwriteReplace")
+        skip.setAccessibilityIdentifier("overwriteSkip")
+        keepBoth.setAccessibilityIdentifier("overwriteKeepBoth")
+        let buttons = MacForm.buttonRow(leading: [cancel], trailing: [skip, keepBoth, replace])
+        let body = MacForm.body([heading, old, new, applyToAllBox], buttons: buttons)
+        body.setCustomSpacing(20, after: heading)
+        DialogKit.install(body, in: window, parent: parent, minimumWidth: 520)
         // DefaultButton_is_NO (:255-261)
-        window.initialFirstResponder = defaultIsNo ? no : yes
-        (defaultIsNo ? no : yes).keyEquivalent = "\r"
+        window.initialFirstResponder = defaultIsNo ? skip : replace
+        (defaultIsNo ? skip : replace).keyEquivalent = "\r"
     }
+
+    private var applyToAllBox = NSButton()
 
     /// The 32 x 32 file icon (SHGetFileInfo SHGFI_ICON), at the static's top left.
     private static func iconView(_ info: FileInfo) -> NSImageView {
@@ -143,10 +158,9 @@ final class OverwriteDialog: NSObject {
         NSApp.stopModal()
     }
 
-    @objc private func answerYes() { finish(.yes) }
-    @objc private func answerYesToAll() { finish(.yesToAll) }
-    @objc private func answerNo() { finish(.no) }
-    @objc private func answerNoToAll() { finish(.noToAll) }
+    private var appliesToAll: Bool { !applyToAllBox.isHidden && applyToAllBox.state == .on }
+    @objc private func answerReplace() { finish(appliesToAll ? .yesToAll : .yes) }     // IDB_YES_TO_ALL 440 / IDYES
+    @objc private func answerSkip() { finish(appliesToAll ? .noToAll : .no) }          // IDB_NO_TO_ALL 441 / IDNO
     @objc private func answerCancel() { finish(.cancel) }
 
     /// The engine names the copy itself (AutoRenamePath, FilePathAutoRename.cpp: "name_1.ext"), for

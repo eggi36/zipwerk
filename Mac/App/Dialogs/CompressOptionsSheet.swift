@@ -150,21 +150,119 @@ final class CompressOptionsSheet: NSObject {
         preserveATimeBox.target = self
         preserveATimeBox.action = #selector(valueChanged(_:))
 
-        let rc = RcDialog(14001)
-        let form = RcFormView()
-        for (view, id) in [(ntfsGroup, 115), (symLinksBox, 4040), (hardLinksBox, 4041),
-                           (altStreamsBox, 4042), (ntSecurityBox, 4043), (typeInfoLabel, 191),
-                           (timeGroup, 4080), (precSetBox, 201), (precLabel, 4081), (precCombo, 190),
-                           (mTimeSetBox, 202), (mTimeBox, 4082), (cTimeSetBox, 203), (cTimeBox, 4083),
-                           (aTimeSetBox, 204), (aTimeBox, 4084), (zTimeSetBox, 205), (zTimeBox, 4085),
-                           (preserveATimeBox, 4086)] as [(NSView, Int)] {
-            form.add(view, rc, id)
+        // IDD_COMPRESS_OPTIONS 14001 the Mac way (MacForm): no group boxes, and each tri-state
+        // pair -- the ":" set-box next to its checkbox (CheckButton_BoolBox) -- is one pop-up
+        // "Default (Yes)" / "Yes" / "No" beside the checkbox's text. The pairs stay the model:
+        // the pop-ups set them and call the same handlers, so the CBoolPair logic is unchanged.
+        let prec = timePopup(precPopup)
+        precLabel.alignment = .right
+        rows = [(mTimeSetBox, mTimeBox, timePopup(mTimePopup)), (cTimeSetBox, cTimeBox, timePopup(cTimePopup)),
+                (aTimeSetBox, aTimeBox, timePopup(aTimePopup)), (zTimeSetBox, zTimeBox, timePopup(zTimePopup))]
+        typeInfoLabel.textColor = .secondaryLabelColor
+        let links = MacForm.column([symLinksBox, hardLinksBox, altStreamsBox, ntSecurityBox], spacing: 6) // 4040-4043
+        linksLabel.stringValue = MacTerm.links.title(windows: Lang.text(115, "NTFS") + ":")             // IDG_COMPRESS_NTFS 115
+        linksLabel.alignment = .right
+        var gridRows: [[NSView]] = [[NSGridCell.emptyContentView, typeInfoLabel],                       // IDT_COMPRESS_TIME_INFO 191
+                                    [linksLabel, links],
+                                    [precLabel, prec]]                                                  // IDT 4081 / IDC 190 / IDX 201
+        for (_, box, popup) in rows {                                                                    // IDX 4082-4085 with 202-205
+            gridRows.append([MacForm.label(box.title + ":"), popup])
         }
-        form.add(DialogKit.button(Lang.text(401, "OK"), target: self, action: #selector(okPressed(_:)), key: "\r"), rc, 1)
-        form.add(DialogKit.button(Lang.text(402, "Cancel"), target: self,
-                                  action: #selector(cancelPressed(_:)), key: "\u{1b}"), rc, 2)
-        form.add(DialogKit.button(Lang.text(409, "Help"), target: self, action: #selector(helpPressed(_:))), rc, 9)
-        RcPlace.install(form, in: window, size: rc.size, parent: nil)
+        gridRows.append([NSGridCell.emptyContentView, preserveATimeBox])                                 // IDX_COMPRESS_PRESERVE_ATIME 4086
+        let grid = MacForm.grid(gridRows)
+        linksRow = grid.row(at: 1)
+        precRow = grid.row(at: 2)
+        grid.row(at: 2).topPadding = 8
+        timeRows = (3..<7).map { grid.row(at: $0) }
+        let buttons = MacForm.buttonRow(leading: [MacForm.helpButton(target: self, action: #selector(helpPressed(_:)))], // IDHELP
+                                        trailing: [MacForm.cancelButton(target: self, action: #selector(cancelPressed(_:))),
+                                                   MacForm.confirmButton(Lang.text(401, "OK"), target: self, action: #selector(okPressed(_:)))])
+        body = MacForm.body([grid], buttons: buttons)
+        DialogKit.install(body!, in: window, parent: nil, minimumWidth: 460)
+    }
+
+    // MARK: the Mac pop-ups over the tri-state pairs
+
+    private let precPopup = NSPopUpButton()
+    private let mTimePopup = NSPopUpButton()
+    private let cTimePopup = NSPopUpButton()
+    private let aTimePopup = NSPopUpButton()
+    private let zTimePopup = NSPopUpButton()
+    private let linksLabel = NSTextField(labelWithString: "")
+    private var rows: [(set: NSButton, box: NSButton, popup: NSPopUpButton)] = []
+    private var linksRow: NSGridRow?
+    private var precRow: NSGridRow?
+    private var timeRows: [NSGridRow] = []
+    private var body: NSStackView?
+
+    private func timePopup(_ popup: NSPopUpButton) -> NSPopUpButton {
+        popup.target = self
+        popup.action = #selector(popupChanged(_:))
+        MacForm.width(popup, 200, minimum: true)
+        return popup
+    }
+
+    private static func defaultTitle(_ value: String) -> String {
+        MacTerm.defaultValue.title(windows: "* %1").replacingOccurrences(of: "%1", with: value)
+    }
+
+    /// Shows the pairs' state in the pop-ups (after every SetPrec / SetTimeMAC).
+    private func syncPopups() {
+        let yes = Lang.text(406, "Yes"), no = Lang.text(407, "No")
+        for (set, box, popup) in rows {
+            popup.removeAllItems()
+            // box.state is DefaultVal while the pair is not set (configure)
+            let defaultOn = set.state == .off ? box.state == .on
+                : (box === mTimeBox ? state.mTimeDefault : box === cTimeBox ? state.cTimeDefault
+                   : box === aTimeBox ? state.aTimeDefault : false)
+            popup.addItems(withTitles: [Self.defaultTitle(defaultOn ? yes : no), yes, no])
+            popup.selectItem(at: set.state == .off ? 0 : (box.state == .on ? 1 : 2))
+            popup.isEnabled = !set.isHidden && set.isEnabled
+        }
+        for (row, (_, box, _)) in zip(timeRows, rows) { row.isHidden = box.isHidden }
+        linksRow?.isHidden = symLinksBox.isHidden && hardLinksBox.isHidden
+        precPopup.removeAllItems()
+        let titles = precCombo.itemTitles
+        let auto = precisions.firstIndex(of: autoPrecision).map { titles[$0] } ?? ""
+        precPopup.addItems(withTitles: [Self.defaultTitle(auto)] + titles)
+        precPopup.selectItem(at: precSetBox.state == .off ? 0 : precCombo.indexOfSelectedItem + 1)
+        precPopup.isEnabled = !precSetBox.isHidden && precSetBox.isEnabled
+        precRow?.isHidden = precCombo.isHidden
+        if let body { MacForm.refit(window, content: body, minimumWidth: 460) }   // also before it shows: rows were hidden
+    }
+
+    @objc private func popupChanged(_ sender: NSPopUpButton) {
+        let index = sender.indexOfSelectedItem
+        if sender === precPopup {
+            if index == 0 {
+                precSetBox.state = .off
+                precSetToggled(precSetBox)
+            } else {
+                precCombo.selectItem(at: index - 1)
+                if precSetBox.state == .off {
+                    precSetBox.state = .on
+                    precSetToggled(precSetBox)            // takes the selected precision
+                } else {
+                    precChanged(precCombo)
+                }
+            }
+            syncPopups()
+            return
+        }
+        guard let (set, box, _) = rows.first(where: { $0.popup === sender }) else { return }
+        if index == 0 {
+            set.state = .off
+            setBoxToggled(set)
+        } else {
+            if set.state == .off {
+                set.state = .on
+                setBoxToggled(set)
+            }
+            box.state = index == 1 ? .on : .off
+            valueChanged(box)
+            setTimeMAC()
+        }
+        syncPopups()
     }
 
     // MARK: - OnInit / SetPrec / SetTimeMAC
@@ -269,6 +367,7 @@ final class CompressOptionsSheet: NSObject {
         zTimeSetBox.state = state.setArcMTime != nil ? .on : .off
         zTimeBox.state = (state.setArcMTime ?? false) ? .on : .off
         zTimeBox.isEnabled = state.setArcMTime != nil
+        syncPopups()
     }
 
     /// `CheckButton_BoolBox`: the tri-state pair.

@@ -5,7 +5,7 @@
 // Windows writes HKCU|HKLM\Software\Classes entries (two state columns: current user / all
 // users). macOS has no machine-wide association store, so the page is the NUM_EXT_GROUPS == 1
 // build of SystemPage.cpp: the Type column and one state column, headed with the user's name.
-// The controls sit on the IDD_SYSTEM template's rects (dlgfeel): no Description or Default
+// The page is laid out the Mac way (MacForm): no Description or Default
 // application column, no extra buttons, no note. Associating calls
 // NSWorkspace.setDefaultApplication(at:toOpen:),
 // which shows the system's own confirmation and answers asynchronously; releasing a type hands it
@@ -98,14 +98,17 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
         setButton.target = self
         setButton.action = #selector(setSelected(_:))
 
-        let rc = self.rc
-        form.add(associateLabel, rc, 2201)
-        // IDB_SYSTEM_CURRENT sits over the user's column (x 138 = list 12 + Type 80 + 46); the
-        // All-users button IDB_SYSTEM_ALL 102 has no column to sit over on macOS.
-        form.add(setButton, rc, 101)
-        let scroll = OptionsUI.listTable(table, header: true)
-        form.addSubview(scroll)
-        scroll.frame = rc.rect(100)
+        // IDD_SYSTEM the Mac way (MacForm): the label, the list across the page, and
+        // IDB_SYSTEM_CURRENT 101 "+" as the list's add button under it (the All-users button
+        // IDB_SYSTEM_ALL 102 has no store to write on macOS).
+        setButton.setAccessibilityLabel(Lang.text(2201, "Associate 7-Zip with:"))
+        let scroll = OptionsUI.listTable(table, header: true)              // IDL_SYSTEM_ASSOCIATE 100
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        scroll.heightAnchor.constraint(equalToConstant: 380).isActive = true
+        let content = MacForm.column([associateLabel, scroll, setButton], spacing: 6)   // IDT 2201
+        content.setCustomSpacing(8, after: scroll)
+        scroll.widthAnchor.constraint(equalTo: content.widthAnchor).isActive = true
+        installMac(content)
     }
 
     // MARK: OnInit (CExtDatabase::Read + CShellExtInfo::ReadFromRegistry)

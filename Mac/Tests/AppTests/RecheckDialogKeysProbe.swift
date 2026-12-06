@@ -29,6 +29,7 @@ enum DialogKeys {
     /// The views a Tab can reach with Full Keyboard Access on: controls and lists.
     static func isTabStop(_ v: NSView) -> Bool {
         if v.isHiddenOrHasHiddenAncestor { return false }
+        if let image = v as? NSImageView, !image.isEditable { return false }   // an icon (native-dialogs)
         if let c = v as? NSControl { return c.isEnabled && !(c is NSTextField && !((c as! NSTextField).isEditable || (c as! NSTextField).isSelectable)) }
         return v is NSTableView || v is NSCollectionView
     }

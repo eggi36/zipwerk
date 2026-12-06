@@ -1,7 +1,7 @@
 // OptionsMacSettings.swift -- the macOS additions on Options > Settings (IDD_SETTINGS 2500). 7zFM
 // has no theme, Quick Look or reset; until 1.3.0 they were a "macOS" tab after Language, and the
 // user had them moved onto the Settings page, under its own controls (OptionsSettingsPage.swift).
-// The rows, in dialog units on the 316 x 296 DLU page, below IDD_SETTINGS' last row (y 158):
+// The rows, under IDD_SETTINGS' own controls:
 //
 //   Theme:  [System v]          label + CBS_DROPDOWNLIST row, as "Archive format:" in IDD_COMPRESS
 //                               (LTEXT 2 DLU under the combo's top). `AppTheme`, FM.Theme.
@@ -19,29 +19,17 @@
 
 import Cocoa
 
-extension RcDialog {
-    /// A template that is not in the generated `RcTemplates` (a page with macOS rows).
-    init(template: RcTemplate) { self.template = template }
-}
-
-/// The macOS rows' control IDs and template places (macOS only, outside every 7-Zip ID block).
+/// The macOS rows' control IDs (macOS only, outside every 7-Zip ID block).
 enum OptionsMacSettings {
     static let themeLabel = 9900        // LTEXT "Theme:"
     static let themeCombo = 9910        // COMBOBOX, CBS_DROPDOWNLIST
     static let quickLook = 9935         // checkbox, lang 9970 "Quick Look preview for archives" (quicklook)
     static let resetAll = 9940          // PUSHBUTTON, lang 9960 "Reset All Settings..." (fix112)
-
-    static let controls: [RcControl] = [
-        RcControl(id: themeLabel, kind: .ltext, x: 8, y: 184, width: 76, height: 8, text: "Theme:"),
-        RcControl(id: themeCombo, kind: .comboList, x: 88, y: 182, width: 120, height: 64, text: ""),
-        RcControl(id: quickLook, kind: .check, x: 8, y: 202, width: 300, height: 10, text: "Quick Look preview for archives"),
-        RcControl(id: resetAll, kind: .push, x: 8, y: 220, width: 100, height: 14, text: "Reset All Settings..."),
-    ]
 }
 
 extension OptionsSettingsPage {
 
-    func loadMacRows(_ rc: RcDialog) {
+    func loadMacRows(into content: NSStackView) {
         themePopup.removeAllItems()
         for theme in AppTheme.allCases {
             themePopup.addItem(withTitle: theme.title)
@@ -51,16 +39,17 @@ extension OptionsSettingsPage {
         themePopup.action = #selector(themeChosen(_:))
         themePopup.setAccessibilityIdentifier("optionsTheme")
         themeLabel.setAccessibilityIdentifier("optionsThemeLabel")
-        form.add(themeLabel, rc, OptionsMacSettings.themeLabel)
-        form.add(themePopup, rc, OptionsMacSettings.themeCombo)
         quickLookBox = OptionsUI.checkbox(PreviewLangID.checkbox, "Quick Look preview for archives",
                                           self, #selector(quickLookClicked(_:)))
         quickLookBox.setAccessibilityIdentifier("optionsMacQuickLook")
-        form.add(quickLookBox, rc, OptionsMacSettings.quickLook)
         resetButton = NSButton(title: SettingsReset.buttonTitle, target: self, action: #selector(resetAllClicked(_:)))
         resetButton.bezelStyle = .rounded
         resetButton.setAccessibilityIdentifier("optionsMacResetAll")
-        form.add(resetButton, rc, OptionsMacSettings.resetAll)
+        // Theme: [pop-up] (9900 / 9910), the Quick Look box (9935), Reset All Settings... (9940)
+        content.addArrangedSubview(MacForm.row([themeLabel, themePopup]))
+        content.addArrangedSubview(quickLookBox)
+        content.setCustomSpacing(8, after: content.arrangedSubviews[content.arrangedSubviews.count - 2])
+        content.addArrangedSubview(resetButton)
     }
 
     func macPageDidLoad() {
@@ -72,24 +61,10 @@ extension OptionsSettingsPage {
 
     func relabelMacRows() {
         themeLabel.stringValue = AppTheme.labelText
-        fitThemeRow()
         for (i, theme) in AppTheme.allCases.enumerated() { themePopup.item(at: i)?.title = theme.title }
         themePopup.needsDisplay = true
         quickLookBox.title = Lang.text(PreviewLangID.checkbox, "Quick Look preview for archives")
         resetButton.title = SettingsReset.buttonTitle
-    }
-
-    /// The pop-up follows its label, 8 pt after the text, like the rows above start at the
-    /// margin: the template's 76-DLU label leaves room for a long translation, and the Mac rule
-    /// that a label left of its control hugs it (RcFormView) put a short "Theme:" far right.
-    func fitThemeRow() {
-        guard themeLabel.frame.width > 0 else { return }
-        let needed = ceil(themeLabel.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: 100_000, height: 100_000)).width
-                          ?? themeLabel.intrinsicContentSize.width)
-        var label = themeLabel.frame
-        label.size.width = needed
-        themeLabel.frame = label
-        themePopup.setFrameOrigin(NSPoint(x: label.maxX + 8, y: themePopup.frame.minY))
     }
 
     func applyMacRows() {

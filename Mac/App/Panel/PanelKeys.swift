@@ -298,7 +298,7 @@ extension PanelViewController {
     func selectSpec(_ select: Bool) {
         let title = select ? Lang.text(6402, "Select") : Lang.text(6403, "Deselect")    // IDS_SELECT / IDS_DESELECT
         guard let mask = ComboDialog.run(title: title, label: Lang.text(6404, "Mask:"), value: "*",
-                                        strings: [], parent: view.window) else { return }
+                                        strings: [], parent: view.window, confirm: title) else { return }
         applyMask(mask, select: select)
     }
 

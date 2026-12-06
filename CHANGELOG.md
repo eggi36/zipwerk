@@ -9,6 +9,14 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
 ### Changed
 
+- The other dialogs are laid out the Mac way too: Copy / Move, Rename, Create Folder / File,
+  Split, Combine, Link, Password, the overwrite question, the memory warning, Delete Temporary
+  Files, the lists and messages, Benchmark, Compression Options and every page of Settings. Labels
+  sit left of their control, "Choose…" replaces "...", there are no group boxes, the "?" is at the
+  bottom left, and the confirming button says what it does (Copy, Move, Split, Replace). The
+  overwrite question asks "An item named … already exists" with Replace, Skip and Keep Both, and the
+  tri-state time options of Compression Options are pop-ups ("Default (Yes)", Yes, No). Every
+  setting stays where it can be reached.
 - A disc image's only data track is named after the image: opening `Game.cue` lists `Game.iso`
   (and a Video CD's folder `Game/`) instead of `Track01.iso`. Audio tracks stay `TrackNN.wav`;
   a disc with several data tracks keeps the `TrackNN` names.
