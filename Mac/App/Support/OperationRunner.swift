@@ -103,13 +103,32 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
         let runner = OperationRunner(options: options)
         // The window the operation was started in: another window can have become the active one
         // while it ran (only its own window is blocked), and the caller's follow-up
-        // (`ActiveContext.refresh()` and the like) is about the window that started it.
-        let origin = ActiveContext.provider
+        // (`ActiveContext.refresh()` and the like) is about the window that started it. Read
+        // through the pins: a run started by a follow-up belongs to that same window.
+        let origin = ActiveContext.effective
         let result = runner.execute(work: work)
         ActiveContext.pin(origin)
-        DispatchQueue.main.async { ActiveContext.unpin(origin) }
+        unpinAfterFollowUp(origin, depth: DialogKit.modalDepth, modalWindow: NSApp.modalWindow)
         completion?(result)
         return result
+    }
+
+    /// Undoes the pin once the caller's follow-up is over: on the first turn of the run loop the
+    /// caller returned to. A turn of a loop nested in the follow-up -- a message box, a dialog, a
+    /// second operation it runs -- is not that turn, so the pin stays until that is closed and
+    /// the follow-up has finished.
+    private static func unpinAfterFollowUp(_ origin: OperationContextProviding?, depth: Int,
+                                           modalWindow: NSWindow?) {
+        weak let expectedModal = modalWindow
+        weak let pinned = origin                    // a closed window is not kept alive for this
+        func attempt() {
+            if DialogKit.modalDepth > depth || NSApp.modalWindow !== expectedModal {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { attempt() }
+            } else {
+                ActiveContext.unpin(pinned)
+            }
+        }
+        DispatchQueue.main.async { attempt() }
     }
 
     private func execute<T>(work: @escaping (OperationRunner) throws -> T) -> Result<T, Error> {

@@ -408,6 +408,10 @@ extension DialogKit {
     /// The exceptions `runModal(for:)` caught, newest last (logged; read by tests).
     private(set) static var caughtModalExceptions: [String] = []
 
+    /// How many of this file's modal loops (`runModal(for:)`, the window-modal loop) are running
+    /// right now, nested in each other. Main thread only.
+    private(set) static var modalDepth = 0
+
     /// `NSApp.runModal(for:)` that keeps its session through an Objective-C exception -- the
     /// DoModal of every dialog in the port.
     ///
@@ -426,6 +430,8 @@ extension DialogKit {
         var response = NSApplication.ModalResponse.abort
         // 7zG mode: the dialog of a shell command comes forward on its own (Integration/GMode.swift).
         GMode.prepareModal(window)
+        modalDepth += 1
+        defer { modalDepth -= 1 }
         while true {
             let exception = SZCatchException { response = NSApp.runModal(for: window) }
             guard let exception else { return response }
@@ -455,6 +461,8 @@ extension DialogKit {
     static func runModal(for window: NSWindow, session: WindowModalSession,
                          isBlocked: (NSWindow) -> Bool, onBlockedClick: (NSWindow) -> Void) {
         GMode.prepareModal(window)
+        modalDepth += 1
+        defer { modalDepth -= 1 }
         while !session.isStopped {
             let exception = SZCatchException {
                 while !session.isStopped {

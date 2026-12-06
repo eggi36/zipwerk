@@ -126,6 +126,46 @@ final class WindowModalProgressTests: AppHostTestCase {
         XCTAssertTrue(ActiveContext.current()?.window === b.window, "afterwards: the active window again")
     }
 
+    /// The pin outlives what the follow-up does: a message box it shows (the unpin used to fire
+    /// inside that box's modal session) and a second operation it starts (which used to read the
+    /// raw active window, and pinned that one).
+    func testTheFollowUpKeepsItsWindowThroughADialogAndASecondRun() throws {
+        let a = makeWindow()
+        let b = makeWindow()
+        ActiveContext.register(a)
+
+        var options = OperationRunner.Options(title: "First")
+        options.waitMode = false
+        options.parentWindow = a.window
+        OperationRunner.run(options) { _ -> Int in
+            DispatchQueue.main.sync { ActiveContext.register(b) }   // the user clicked into B
+            return 0
+        }
+        XCTAssertTrue(ActiveContext.current()?.window === a.window)
+
+        // A message box of the follow-up, up for a few turns of its modal session.
+        let box = DialogKit.window(title: "Follow-up", resizable: false)
+        DialogKit.install(NSView(frame: NSRect(x: 0, y: 0, width: 200, height: 60)), in: box,
+                          parent: a.window, minimumWidth: 200)
+        let close = Timer(timeInterval: 0.3, repeats: false) { _ in NSApp.stopModal() }
+        RunLoop.main.add(close, forMode: .common)
+        DialogKit.runModal(for: box)
+        box.orderOut(nil)
+        XCTAssertTrue(ActiveContext.current()?.window === a.window, "after a dialog of the follow-up")
+
+        // A second operation started by the follow-up belongs to the same window.
+        var second = OperationRunner.Options(title: "Second")
+        second.waitMode = false
+        OperationRunner.run(second) { _ -> Int in
+            Thread.sleep(forTimeInterval: 0.2)
+            return 0
+        }
+        XCTAssertTrue(ActiveContext.current()?.window === a.window, "after a second run of the follow-up")
+
+        XCTAssertTrue(wait(for: "unpinned", timeout: 5) { ActiveContext.current()?.window === b.window },
+                      "afterwards: the active window again")
+    }
+
     // MARK: - nested operations (review finding 1)
 
     private func scratchFolder() throws -> String {

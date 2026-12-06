@@ -66,7 +66,8 @@ enum ActiveContext {
     private static var pinned: [Weak] = []
     private struct Weak { weak var provider: OperationContextProviding? }
 
-    private static var effective: OperationContextProviding? {
+    /// The provider commands read now: the newest pinned one, else the registered one.
+    static var effective: OperationContextProviding? {
         pinned.last?.provider ?? provider
     }
 
