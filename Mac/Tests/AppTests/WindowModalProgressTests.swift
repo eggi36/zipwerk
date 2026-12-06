@@ -214,6 +214,7 @@ final class WindowModalProgressTests: AppHostTestCase {
         var stillBlocked = false, closes = true, menuEnabled = true, queueFree = false
         var secondRefused = false, bBlocked = false, aOperatingAfterWork = true
         var resultB: Result<Bool, Error>?
+        var checkedAt = Date.distantFuture
 
         // A watchdog so that a regression fails the test instead of hanging it.
         let watchdog = Timer(timeInterval: 30, repeats: false) { _ in
@@ -233,6 +234,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             // Wait until A's worker has handed its queue back (through the main run loop).
             guard !panelA.isOperating, !checked else { return }
             checked = true
+            checkedAt = Date()
             timer.invalidate()
             aOperatingAfterWork = panelA.isOperating
             stillBlocked = OperationRunner.isBlocked(windowA)
@@ -271,6 +273,9 @@ final class WindowModalProgressTests: AppHostTestCase {
             return true
         }
 
+        // B was started from a timer, inside A's `nextEvent` wait, and A's wake-up went to B's
+        // loop: without a fresh one A slept on until the next event (here: the watchdog).
+        XCTAssertLessThan(Date().timeIntervalSince(checkedAt), 5, "A's loop woke up once B's ended")
         XCTAssertTrue(checked, "the nested state was never reached")
         if case .success = resultA {} else { XCTFail("A: \(String(describing: resultA))") }
         if case .success = resultB {} else { XCTFail("B: \(String(describing: resultB))") }
@@ -438,6 +443,51 @@ final class WindowModalProgressTests: AppHostTestCase {
         XCTAssertTrue(worksWhenModal, "the progress window works while another window's dialog is modal")
         XCTAssertTrue(droppedWithout, "control: without the pass-through the click is dropped")
         XCTAssertTrue(pausedWith, "the progress window's Pause takes the click")
+    }
+
+    // MARK: - window tabs (review finding 5)
+
+    private static func views(in view: NSView) -> [NSView] {
+        [view] + view.subviews.flatMap { views(in: $0) }
+    }
+
+    /// With native tabs the tab bar is part of the selected tab's window. A click on the bar -- on
+    /// another tab's title -- goes through even when that window is blocked, so the user can
+    /// switch to the usable tab; a click in the window's content is still dropped.
+    func testTheTabBarOfABlockedWindowStillSwitchesTabs() throws {
+        let a = makeWindow()
+        let b = makeWindow()
+        let windowA = try XCTUnwrap(a.window)
+        let windowB = try XCTUnwrap(b.window)
+        windowA.tabbingMode = .preferred       // TestAnimations turns tabbing off for every test window
+        windowB.tabbingMode = .preferred
+        windowA.addTabbedWindow(windowB, ordered: .above)
+        defer { windowB.moveTabToNewWindow(nil) }
+        windowA.makeKeyAndOrderFront(nil)
+        windowA.layoutIfNeeded()
+        XCTAssertEqual(windowA.tabbedWindows?.count, 2)
+
+        let frameView = try XCTUnwrap(windowA.contentView?.superview)
+        let all = Self.views(in: frameView)
+        let bar = all.first { DialogKit.isTabBarView($0) && !$0.isHidden && $0.bounds.width > 100 }
+        let tabBar = try XCTUnwrap(bar, "no tab bar among \(Set(all.map { NSStringFromClass(type(of: $0)) }))")
+        let barRect = tabBar.convert(tabBar.bounds, to: nil)
+        // The tabs share the bar's width; B's is the right half.
+        let onB = NSPoint(x: barRect.minX + barRect.width * 0.75, y: barRect.midY)
+        let onContent = NSPoint(x: 20, y: 20)
+        func event(_ type: NSEvent.EventType, at point: NSPoint) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: 0,
+                               windowNumber: windowA.windowNumber, context: nil, eventNumber: 0,
+                               clickCount: 1, pressure: 1)!
+        }
+        let isBlocked: (NSWindow) -> Bool = { $0 === windowA }
+        XCTAssertTrue(DialogKit.isTabBarMouseEvent(event(.leftMouseDown, at: onB)))
+        XCTAssertNil(DialogKit.blockedWindow(of: event(.leftMouseDown, at: onB), isBlocked: isBlocked),
+                     "a click on another tab goes through")
+        XCTAssertNil(DialogKit.blockedWindow(of: event(.leftMouseUp, at: onB), isBlocked: isBlocked))
+        XCTAssertTrue(DialogKit.blockedWindow(of: event(.leftMouseDown, at: onContent),
+                                              isBlocked: isBlocked) === windowA,
+                      "a click in the blocked window's content is still dropped")
     }
 }
 

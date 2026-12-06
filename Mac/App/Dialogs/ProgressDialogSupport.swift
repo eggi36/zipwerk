@@ -431,7 +431,10 @@ extension DialogKit {
         // 7zG mode: the dialog of a shell command comes forward on its own (Integration/GMode.swift).
         GMode.prepareModal(window)
         modalDepth += 1
-        defer { modalDepth -= 1 }
+        defer {
+            modalDepth -= 1
+            WindowModalSession.wakeStoppedLoops()
+        }
         while true {
             let exception = SZCatchException { response = NSApp.runModal(for: window) }
             guard let exception else { return response }
@@ -462,7 +465,12 @@ extension DialogKit {
                          isBlocked: (NSWindow) -> Bool, onBlockedClick: (NSWindow) -> Void) {
         GMode.prepareModal(window)
         modalDepth += 1
-        defer { modalDepth -= 1 }
+        WindowModalSession.running.append(session)
+        defer {
+            modalDepth -= 1
+            WindowModalSession.running.removeAll { $0 === session }
+            WindowModalSession.wakeStoppedLoops()
+        }
         while !session.isStopped {
             let exception = SZCatchException {
                 while !session.isStopped {
@@ -500,7 +508,7 @@ extension DialogKit {
     /// The blocked window `event` is aimed at -- its own window, or the window that window is a
     /// sheet or a child of -- or nil when the event may be dispatched.
     static func blockedWindow(of event: NSEvent, isBlocked: (NSWindow) -> Bool) -> NSWindow? {
-        guard blockedEventTypes.contains(event.type) else { return nil }
+        guard blockedEventTypes.contains(event.type), !isTabBarMouseEvent(event) else { return nil }
         var candidate = event.window
         while let window = candidate {
             if isBlocked(window) { return window }
@@ -510,15 +518,62 @@ extension DialogKit {
     }
 }
 
+extension DialogKit {
+
+    /// The mouse event types a window tab bar takes.
+    private static let tabBarEventTypes: Set<NSEvent.EventType> = [
+        .leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .rightMouseUp,
+        .otherMouseDown, .otherMouseUp,
+    ]
+
+    /// True for a mouse event on the tab bar of a window that has tabs. The tab bar belongs to
+    /// the selected tab's window, so a click on another tab's title has the blocked window as its
+    /// `event.window`; it must go through, or the user could not switch to the tab that is usable.
+    /// Selecting, reordering and closing tabs is all the bar does (a tab of a running operation
+    /// refuses to close: MainWindowController.windowShouldClose). The bar is AppKit's private
+    /// `NSTabBar`, found by class name; an AppKit without it only loses the pass-through.
+    static func isTabBarMouseEvent(_ event: NSEvent) -> Bool {
+        guard tabBarEventTypes.contains(event.type), let window = event.window,
+              (window.tabbedWindows?.count ?? 0) > 1, let frameView = window.contentView?.superview
+        else { return false }
+        var view = frameView.hitTest(event.locationInWindow)
+        while let current = view, current !== frameView {
+            if isTabBarView(current) { return true }
+            view = current.superview
+        }
+        return false
+    }
+
+    static func isTabBarView(_ view: NSView) -> Bool {
+        NSStringFromClass(type(of: view)).hasPrefix("NSTabBar")
+    }
+}
+
 /// The stop flag of `DialogKit.runModal(for:session:isBlocked:onBlockedClick:)`.
 final class WindowModalSession {
     private(set) var isStopped = false
+
+    /// The loops running now, outermost first. Main thread only.
+    fileprivate static var running: [WindowModalSession] = []
 
     /// Ends the loop. It may be called from a timer inside the loop's own `nextEvent` wait, so it
     /// posts an empty event to wake that wait up.
     func stop() {
         guard !isStopped else { return }
         isStopped = true
+        Self.postWakeEvent()
+    }
+
+    /// Called whenever a modal loop nested in a window-modal loop returns. A loop entered from a
+    /// timer or a run-loop block -- not from an event -- runs inside the outer loop's `nextEvent`
+    /// wait, and when the outer loop was stopped meanwhile, its wake-up event went to the inner
+    /// loop. Without a fresh one the outer loop slept on until the next event of any kind (the
+    /// mouse moving), with its caller -- and every loop outside it -- suspended.
+    fileprivate static func wakeStoppedLoops() {
+        if running.contains(where: { $0.isStopped }) { postWakeEvent() }
+    }
+
+    private static func postWakeEvent() {
         if let wake = NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [],
                                          timestamp: 0, windowNumber: 0, context: nil,
                                          subtype: 0, data1: 0, data2: 0) {

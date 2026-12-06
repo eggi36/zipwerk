@@ -55,9 +55,14 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         set { archiveLevel.current?.password = newValue }
     }
     /// Set while an operation owns the folder on another thread (CDisableTimerProcessing).
-    var isOperating: Bool { operationDepth > 0 }
-    /// How many parks (`FolderParking`) hold this panel right now. Main thread only.
-    fileprivate(set) var operationDepth = 0
+    /// Main thread only.
+    var isOperating: Bool {
+        parkings.removeAll { $0.isReleased }
+        return !parkings.isEmpty
+    }
+    /// The parks (`FolderParking`) that hold this panel, released ones dropped when read. Main
+    /// thread only; a worker releases a park without the main thread's help.
+    fileprivate var parkings: [FolderParking] = []
     /// > 0 while this panel's queue is blocked waiting for a block it put on the main thread (the
     /// archive open's progress, a nested write-back): the queue cannot run a park block then, and
     /// does not need to, because it is not touching the folder. `parkPanels(showing:)` skips it.
@@ -509,13 +514,20 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         private let parked = DispatchSemaphore(value: 0)
         private let released = DispatchSemaphore(value: 0)
         private let lock = NSLock()
-        private var isReleased = false
+        private var released_ = false
+
+        /// Any thread.
+        var isReleased: Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            return released_
+        }
 
         /// Main thread.
         fileprivate init(panels: [PanelViewController]) {
             self.panels = panels
             for panel in panels {
-                panel.operationDepth += 1                   // CDisableTimerProcessing
+                panel.parkings.append(self)                 // CDisableTimerProcessing
                 panel.queue.async { [parked, released] in
                     parked.signal()
                     released.wait()
@@ -549,26 +561,15 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
             }
         }
 
-        /// Gives the queues back. Any thread; only the first call does anything. From the worker,
-        /// the panels' timer refresh is switched back on through the main run loop.
+        /// Gives the queues back, and with them the panels' timer refresh (`isOperating`). Any
+        /// thread; only the first call does anything.
         func release() {
             lock.lock()
-            let first = !isReleased
-            isReleased = true
+            let first = !released_
+            released_ = true
             lock.unlock()
             guard first else { return }
             for _ in panels { released.signal() }
-            let panels = self.panels
-            let reenable = { for panel in panels { panel.operationDepth -= 1 } }
-            if Thread.isMainThread {
-                reenable()
-            } else {
-                // Not `DispatchQueue.main.async`: a modal loop entered from inside a main-queue
-                // block does not deliver another one (see `OperationRunner.onMain`).
-                let mainLoop = CFRunLoopGetMain()
-                CFRunLoopPerformBlock(mainLoop, CFRunLoopMode.commonModes.rawValue, reenable)
-                CFRunLoopWakeUp(mainLoop)
-            }
         }
     }
 
