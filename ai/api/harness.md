@@ -13,9 +13,9 @@ Five targets, in order of what a test costs. **Write the test in the cheapest on
 |---|---|---|---|
 | `SevenZipKitTests` | `Mac/Tests/SevenZipKitTests` | its own process, no app | the bridge, and any app source that is Foundation-only |
 | `SevenZipAppTests` | `Mac/Tests/AppTests` | **inside the app's process** (`TEST_HOST`) | anything that needs real AppKit objects but no live window: dialog layout, menu and toolbar inventory, localization, view-model behaviour |
-| `7-ZipUITestsProbe1` | `Mac/Tests/UIProbe1` | XCUITest, app `7-Zip-Probe1` | a live app that is only **read** — URL-driven commands, launch state |
-| `7-ZipUITestsProbe2` | `Mac/Tests/UIProbe2` | XCUITest, app `7-Zip-Probe2` | the same, second shard |
-| `7-ZipUITests` | `Mac/Tests/UITests` | XCUITest, the real `7-Zip` | anything that **clicks, double-clicks, drags or types** |
+| `7-ZipUITestsProbe1` | `Mac/Tests/UIProbe1` | XCUITest, app `Zipwerk-Probe1` (target `7-Zip-Probe1`) | a live app that is only **read** — URL-driven commands, launch state |
+| `7-ZipUITestsProbe2` | `Mac/Tests/UIProbe2` | XCUITest, app `Zipwerk-Probe2` (target `7-Zip-Probe2`) | the same, second shard |
+| `7-ZipUITests` | `Mac/Tests/UITests` | XCUITest, the real `Zipwerk` (target `7-Zip`) | anything that **clicks, double-clicks, drags or types** |
 
 The `UIProbe*` and `UITests` targets share the driver in `Mac/Tests/UIDriver` (`SevenZipApp`,
 `SevenZipPanel`, `SevenZipUITestCase`, `SettingsDomain`, `TestPaths`, `TestSupport`).
