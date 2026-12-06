@@ -31,12 +31,13 @@ private let log = Logger(subsystem: ExtensionHandoff.subsystem, category: "Finde
 
 final class FinderSync: FIFinderSync {
 
-    /// The 16 pt menu image, built once (`IDB_MENU_LOGO` / `MenuLogo.bmp`, 03 section 1.3).
-    private lazy var menuImage: NSImage? = {
-        let icon = NSWorkspace.shared.icon(forFile: SevenZipBundle.containingAppURL.path)
-        icon.size = NSSize(width: 16, height: 16)
-        return icon
-    }()
+    /// The 16 pt menu image (`IDB_MENU_LOGO` / `MenuLogo.bmp`, 03 section 1.3): the Zipwerk
+    /// zipper in the menu's text colour. Finder can ask on a thread that keeps the appearance of
+    /// an earlier request, so light or dark comes from the system setting itself.
+    private var menuImage: NSImage {
+        let dark = UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark"
+        return FinderMenuBuilder.zipperGlyph(dark: dark)
+    }
 
     override init() {
         super.init()
@@ -103,8 +104,11 @@ final class FinderSync: FIFinderSync {
 
         // Finder inserts the extension's items into its own menu, so the flat mode's leading
         // separator is already the one `:667-675` adds; keep it for the same visual grouping.
+        // The cascaded "Zipwerk" item always shows the zipper, like the symbols on Finder's own
+        // items; "Icons in context menu" (Options > 7-Zip) puts it on every command as well.
+        let glyph = menuImage
         let menu = FinderMenuBuilder.menu(for: nodes, action: #selector(invoke(_:)),
-                                          image: settings.menuIcons ? menuImage : nil)
+                                          image: settings.menuIcons ? glyph : nil, rootImage: glyph)
         log.log("menu: \(FinderMenuModel.flattenCommands(nodes).count, privacy: .public) commands for \(urls.count, privacy: .public) items")
         return menu
     }
