@@ -611,6 +611,12 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         return true
     }
 
+    /// True when a running operation is using `folder`'s archive (one of its panels is parked):
+    /// `parkPanels` would refuse. No beep -- for a caller that waits instead (TempOpenSession).
+    static func operationIsUsingArchive(of folder: SZFolder) -> Bool {
+        panelsToPark(showing: folder).contains { $0.isOperating }
+    }
+
     /// The same for an operation of this panel, made before its dialog (Copy, Delete, Rename,
     /// Create Folder ...): this panel parked by another window's operation, or its archive in use
     /// by one.

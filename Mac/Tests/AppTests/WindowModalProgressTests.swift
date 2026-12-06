@@ -974,6 +974,70 @@ final class WindowModalProgressTests: AppHostTestCase {
         XCTAssertTrue(pendingAfterOpen, "an open is not a new operation")
         XCTAssertTrue(wait(for: "the pending quit", timeout: 5) { quits == 1 }, "then it quits")
     }
+
+    // MARK: - an edited item while an operation uses its archive (review 3, finding 1)
+
+    /// An item opened from an archive and edited while another operation is using that archive:
+    /// the update cannot go in, and the edited file is never deleted. The question waits until the
+    /// archive is free and is asked then; at shutdown the file is kept and its path is shown.
+    func testAnEditedItemIsKeptWhileAnOperationUsesItsArchive() throws {
+        let b = makeWindow()
+        let folder = try scratchFolder()
+        try FileManager.default.copyItem(atPath: TestPaths.fixtures + "/test.7z", toPath: folder + "/test.7z")
+        let panel = b.focusedPanel
+        bind(panel, to: folder + "/test.7z")
+        let archiveFolder = try XCTUnwrap(panel.currentFolderForContext())
+
+        func editedSession() throws -> TempOpenSession {
+            let temp: SZTempFile = try panel.queue.sync {
+                let index = try XCTUnwrap((0..<archiveFolder.itemCount).first {
+                    archiveFolder.nameOfItem(at: $0) == "readme.txt"
+                })
+                return try SZTempOpen.extractItem(at: index, of: archiveFolder, archiveFilePath: nil,
+                                                  archiveLevelCount: 1, zoneMode: .none, progress: nil)
+            }
+            addTeardownBlock { SZTempOpen.removeTemporaryDirectory(atPath: temp.directoryPath) }
+            Thread.sleep(forTimeInterval: 1.1)                  // a later modification time
+            try Data("edited\n".utf8).write(to: URL(fileURLWithPath: temp.filePath))
+            XCTAssertTrue(temp.wasModified)
+            let session = TempOpenSession(tempFile: temp, folder: archiveFolder, archiveIsReadOnly: false,
+                                          displayPath: folder + "/test.7z", window: b.window)
+            TempOpenManager.shared.track(session)
+            addTeardownBlock { session.finish(removingFile: false) }
+            return session
+        }
+
+        var seen: [String] = []
+        let answerer = Timer(timeInterval: 0.05, repeats: true) { _ in
+            guard let box = NSApp.modalWindow as? WinMessageBoxWindow, box.isVisible else { return }
+            seen.append(box.message)
+            box.answer(box.boxButtons.escapeResult ?? .no)      // Cancel / OK
+        }
+        for mode: RunLoop.Mode in [.modalPanel, .default, .common] { RunLoop.main.add(answerer, forMode: mode) }
+        defer { answerer.invalidate() }
+
+        // Both made before the park (extracting goes through the panel queue).
+        let waiting = try editedSession()
+        let atShutdown = try editedSession()
+        let parking = try XCTUnwrap(PanelViewController.parkPanels(showing: archiveFolder))
+        defer { parking.release() }
+
+        // The editor quit with the archive in use: nothing is asked, nothing is deleted.
+        waiting.offerUpdate(finishAfterwards: true)
+        XCTAssertTrue(seen.isEmpty, "no question while the archive is in use: \(seen)")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: waiting.tempFile.filePath), "the edit is kept")
+
+        // At shutdown (or when the panel leaves the archive) the file stays and the user is told where.
+        atShutdown.finishAtShutdown()
+        XCTAssertTrue(seen.last?.contains(atShutdown.tempFile.filePath) ?? false, "the path is shown: \(seen)")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: atShutdown.tempFile.filePath), "and the file kept")
+        XCTAssertFalse(seen.contains { $0.contains("was modified") }, "no question yet")
+
+        // Once the archive is free the waiting session asks.
+        parking.release()
+        XCTAssertTrue(wait(for: "the question", timeout: 5) { seen.contains { $0.contains("was modified") } },
+                      "asked once the archive is free: \(seen)")
+    }
 }
 
 /// Just enough of a drag for the drop handlers: a pasteboard, nothing else.

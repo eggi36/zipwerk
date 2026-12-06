@@ -224,6 +224,9 @@ final class TempOpenSession: NSObject {
     private var launched: NSRunningApplication?
     private var finished = false
     private var changeSeen = false
+    /// Set while the update waits for an operation that is using the archive (`offerLater`).
+    private var retryTimer: Timer?
+    private var retryFinishes = false
 
     init(tempFile: SZTempFile, folder: SZFolder, archiveIsReadOnly: Bool,
          displayPath: String, window: NSWindow?) {
@@ -292,11 +295,20 @@ final class TempOpenSession: NSObject {
     }
 
     /// IDS_WANT_UPDATE_MODIFIED_FILE 3009 -> CopyFromFile under the Progress dialog.
-    private func offerUpdate(finishAfterwards: Bool) {
+    ///
+    /// While another operation is using the archive the update cannot go in (parkPanels refuses).
+    /// The edited file is never deleted then: the question waits until that operation has ended
+    /// (`offerLater`), and at shutdown -- or when the panel leaves a nested archive -- the file
+    /// is kept and the user is told where it is (`keepFileAndTell`).
+    func offerUpdate(finishAfterwards: Bool, atShutdown: Bool = false) {
         if archiveIsReadOnly {
             // Step 3 of OpenItemInArchive: a read-only archive cannot take the change back.
             showError(Lang.format(Lang.text(3010, "Cannot update file '{0}'"), tempFile.itemName))
             if finishAfterwards { finish() }
+            return
+        }
+        if PanelViewController.operationIsUsingArchive(of: folder) {
+            if atShutdown { keepFileAndTell() } else { offerLater(finishAfterwards: finishAfterwards) }
             return
         }
         // PanelItemOpen.cpp:1282: "7-Zip", MB_YESNOCANCEL | MB_ICONQUESTION; only Yes updates.
@@ -319,9 +331,8 @@ final class TempOpenSession: NSObject {
         // The panels inside this archive chain are parked: the folder captured when the item was
         // opened belongs to the same archive objects the panel may be using right now.
         guard let parking = PanelViewController.parkPanels(showing: folder) else {
-            // Another operation is using this archive right now: the change cannot go in.
-            showError(Lang.format(Lang.text(3010, "Cannot update file '{0}'"), tempFile.itemName))
-            if finishAfterwards { finish() }
+            // An operation took the archive while the question was up: keep the file and wait.
+            if atShutdown { keepFileAndTell() } else { offerLater(finishAfterwards: finishAfterwards) }
             return
         }
         let result = OperationRunner.run(runnerOptions) { runner -> Void in
@@ -343,10 +354,43 @@ final class TempOpenSession: NSObject {
         if finishAfterwards { finish() }
     }
 
-    /// Stops watching and removes the temp folder (the last step of OpenItemInArchive).
-    func finish() {
+    /// Asks again once no operation runs and no dialog is up. The session and its file stay.
+    private func offerLater(finishAfterwards: Bool) {
+        retryFinishes = retryFinishes || finishAfterwards
+        guard retryTimer == nil else { return }
+        let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] timer in
+            guard let self, !self.finished else { timer.invalidate(); return }
+            guard !OperationRunner.hasActiveOperation, NSApp.modalWindow == nil, DialogKit.modalDepth == 0,
+                  !PanelViewController.operationIsUsingArchive(of: self.folder) else { return }
+            timer.invalidate()
+            self.retryTimer = nil
+            let finishes = self.retryFinishes
+            self.retryFinishes = false
+            if self.tempFile.wasModified {
+                self.offerUpdate(finishAfterwards: finishes)
+            } else if finishes {
+                self.finish()                       // updated meanwhile (a later save was offered)
+            }
+        }
+        RunLoop.main.add(timer, forMode: .default)
+        retryTimer = timer
+    }
+
+    /// The update cannot go in and the session must end now: the edited file stays on disk, and
+    /// the user is told where (IDS_CANNOT_UPDATE_FILE 3010 + the path).
+    private func keepFileAndTell() {
+        showError(Lang.format(Lang.text(3010, "Cannot update file '{0}'"), tempFile.itemName)
+                  + "\n\n" + tempFile.filePath)
+        finish(removingFile: false)
+    }
+
+    /// Stops watching and removes the temp folder (the last step of OpenItemInArchive), unless
+    /// `removingFile` is false (an edit that could not go back into the archive).
+    func finish(removingFile: Bool = true) {
         guard !finished else { return }
         finished = true
+        retryTimer?.invalidate()
+        retryTimer = nil
         NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(settle), object: nil)
         watcher?.cancel()
         watcher = nil
@@ -354,7 +398,7 @@ final class TempOpenSession: NSObject {
             NSWorkspace.shared.notificationCenter.removeObserver(observer)
             applicationObserver = nil
         }
-        SZTempOpen.removeTemporaryDirectory(atPath: tempFile.directoryPath)
+        if removingFile { SZTempOpen.removeTemporaryDirectory(atPath: tempFile.directoryPath) }
         TempOpenManager.shared.forget(self)
     }
 
@@ -364,7 +408,7 @@ final class TempOpenSession: NSObject {
     /// Called at quit: 7zFM waits for every watcher before the window closes (01 §1.1).
     func finishAtShutdown() {
         if !finished, tempFile.wasModified, !archiveIsReadOnly {
-            offerUpdate(finishAfterwards: true)
+            offerUpdate(finishAfterwards: true, atShutdown: true)
         } else {
             finish()
         }
