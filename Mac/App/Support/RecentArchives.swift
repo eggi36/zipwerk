@@ -9,9 +9,12 @@
 // Up to `storedLimit` entries are kept, and the submenu shows the first `limit` of them that are
 // available. Nothing is deleted because it is missing: an archive on an ejected disk or an
 // unmounted share comes back with its volume. Listing never touches a volume that may hang: an
-// entry is looked for only on a mounted local volume (`getfsstat` with MNT_NOWAIT reads the
-// kernel's mount table and asks no file system); on a mounted network volume it is shown without a
-// look; under /Volumes/<name> with nothing mounted there it is hidden.
+// entry is looked for only on a mounted local volume of a type macOS itself provides (`getfsstat`
+// with MNT_NOWAIT reads the kernel's mount table and asks no file system); on a network volume, an
+// automount point (autofs: /net, /home) or a volume of another type (FUSE) it is shown without a
+// look; under /Volumes/<name> with nothing mounted there it is hidden. A /Volumes/<name> that is a
+// symlink on the root volume (/Volumes/Macintosh HD -> /) stands for its target: `lstat` and
+// `readlink` of that one entry of /Volumes, which is on the root volume.
 //
 // An entry opens the way a Finder double-click does (`CommandExecutor.openInFileManager`: a window
 // of its own). The same files go to macOS's recent documents, so the Dock menu and Apple menu >
@@ -75,12 +78,14 @@ enum RecentArchives {
     /// The first `limit` stored archives that are available (see the header), each once.
     static var existing: [String] { available(in: MountTable.current()) }
 
+    /// Each entry by the path its volume is found at (an old entry stored through a /Volumes
+    /// symlink is shown, and listed once, by its target).
     static func available(in mounts: MountTable) -> [String] {
-        Array(unique(paths).filter { path in
+        Array(unique(paths.map { mounts.locate($0).path }).filter { path in
             switch mounts.volume(of: path) {
             case .notMounted: return false
             case .local: return FileManager.default.fileExists(atPath: path)
-            case .network: return true            // shown without a look: the share may hang
+            case .network: return true            // shown without a look: the volume may hang
             }
         }.prefix(limit))
     }
@@ -111,40 +116,98 @@ enum RecentArchives {
 struct MountTable {
     enum Volume { case local, network, notMounted }
 
-    let mounts: [(path: String, isLocal: Bool)]
+    /// A mount point, its file-system type (`f_fstypename`) and MNT_LOCAL.
+    let mounts: [(path: String, type: String, isLocal: Bool)]
+    /// The target of a symlink, nil for anything else (`lstat` + `readlink`).
+    var symlinkTarget: (String) -> String? = MountTable.readSymlink
+
+    /// The local file systems macOS itself provides, where a look does not hang. Every other
+    /// type -- autofs (an automount point that mounts on first look), FUSE (macfuse, osxfuse,
+    /// fuse-t: a user process that may not answer, even when it says `local`) -- counts as
+    /// network: shown without a look.
+    static let lookableTypes: Set<String> = ["apfs", "hfs", "msdos", "exfat", "ntfs", "udf", "cd9660", "lifs", "devfs"]
+
+    init(mounts: [(path: String, type: String, isLocal: Bool)],
+         symlinkTarget: @escaping (String) -> String? = MountTable.readSymlink) {
+        // /System/Volumes/Data/home is /home too (the root volume's firmlinks): an automount
+        // point there also covers the path the user sees.
+        let data = "/System/Volumes/Data/"
+        let aliases = mounts.filter { $0.path.hasPrefix(data) }
+            .map { (path: "/" + String($0.path.dropFirst(data.count)), type: $0.type, isLocal: $0.isLocal) }
+        self.mounts = mounts + aliases.filter { alias in !mounts.contains { $0.path == alias.path } }
+        self.symlinkTarget = symlinkTarget
+    }
 
     static func current() -> MountTable {
         // getmntinfo_r_np: getfsstat into a buffer of its own, which the caller frees.
         var list: UnsafeMutablePointer<statfs>?
         let count = getmntinfo_r_np(&list, MNT_NOWAIT)
-        guard count > 0, let list else { return MountTable(mounts: [("/", true)]) }
+        guard count > 0, let list else { return MountTable(mounts: [("/", "apfs", true)]) }
         defer { free(list) }
-        let mounts = UnsafeBufferPointer(start: list, count: Int(count)).map { fs -> (path: String, isLocal: Bool) in
+        let mounts = UnsafeBufferPointer(start: list, count: Int(count)).map { fs -> (path: String, type: String, isLocal: Bool) in
             var name = fs.f_mntonname
             let path = withUnsafeBytes(of: &name) { raw in
                 String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self)
             }
-            return (path, fs.f_flags & UInt32(MNT_LOCAL) != 0)
+            var typeName = fs.f_fstypename
+            let type = withUnsafeBytes(of: &typeName) { raw in
+                String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self)
+            }
+            return (path, type, fs.f_flags & UInt32(MNT_LOCAL) != 0)
         }
         return MountTable(mounts: mounts)
     }
 
-    /// The volume holding `path`: the mount with the longest matching prefix. A path under
-    /// /Volumes/<name> with no volume mounted at /Volumes/<name> is `.notMounted` (it would
-    /// otherwise belong to the root volume, where it simply does not exist).
-    func volume(of path: String) -> Volume {
-        var best: (path: String, isLocal: Bool)?
+    static func readSymlink(_ path: String) -> String? {
+        var info = stat()
+        guard lstat(path, &info) == 0, info.st_mode & S_IFMT == S_IFLNK else { return nil }
+        var buffer = [CChar](repeating: 0, count: Int(PATH_MAX) + 1)
+        let length = readlink(path, &buffer, Int(PATH_MAX))
+        guard length > 0 else { return nil }
+        return String(decoding: buffer.prefix(length).map { UInt8(bitPattern: $0) }, as: UTF8.self)
+    }
+
+    private func mount(of path: String) -> (path: String, type: String, isLocal: Bool)? {
+        var best: (path: String, type: String, isLocal: Bool)?
         for mount in mounts {
             let prefix = mount.path.hasSuffix("/") ? mount.path : mount.path + "/"
             guard path == mount.path || path.hasPrefix(prefix) else { continue }
             if best == nil || mount.path.count > best!.path.count { best = mount }
         }
-        guard let best else { return .notMounted }
+        return best
+    }
+
+    /// `path` with a leading /Volumes/<name> that nothing is mounted at but that is a symlink
+    /// (/Volumes/Macintosh HD -> /) replaced by its target, and the volume it is then on.
+    func locate(_ path: String) -> (path: String, volume: Volume) {
+        var path = path
+        for _ in 0..<4 {
+            let parts = path.split(separator: "/", omittingEmptySubsequences: true)
+            guard parts.count >= 2, parts[0] == "Volumes" else { break }
+            let entry = "/Volumes/\(parts[1])"
+            if let best = mount(of: path), best.path.count >= entry.count { break }   // mounted there
+            guard let target = symlinkTarget(entry) else { break }
+            let base = target.hasPrefix("/") ? target : "/Volumes/" + target
+            let rest = parts.dropFirst(2).joined(separator: "/")
+            path = ((rest.isEmpty ? base : (base as NSString).appendingPathComponent(rest)) as NSString)
+                .standardizingPath
+        }
+        return (path, volume(ofResolved: path))
+    }
+
+    /// The volume holding `path` (see `locate`).
+    func volume(of path: String) -> Volume { locate(path).volume }
+
+    /// The mount with the longest matching prefix. A path under /Volumes/<name> with no volume
+    /// mounted at /Volumes/<name> is `.notMounted` (it would otherwise belong to the root volume,
+    /// where it simply does not exist).
+    private func volume(ofResolved path: String) -> Volume {
+        guard let best = mount(of: path) else { return .notMounted }
         let parts = path.split(separator: "/", omittingEmptySubsequences: true)
         if parts.count >= 2, parts[0] == "Volumes", best.path.count < "/Volumes/\(parts[1])".count {
             return .notMounted
         }
-        return best.isLocal ? .local : .network
+        return best.isLocal && MountTable.lookableTypes.contains(best.type) ? .local : .network
     }
 }
 

@@ -1,7 +1,8 @@
 // RecentArchivesTests.swift -- File > Open Recent (RecentArchives.swift): entering an archive
 // notes it, newest first and without duplicates (by canonical path: symlinks and case); missing
 // archives stay stored but are not shown and do not take one of the ten places; volumes come from
-// the mount table, not from looking; the submenu ends with Clear Menu, which
+// the mount table, not from looking (automount points and FUSE are never looked at, a /Volumes
+// symlink stands for its target); the submenu ends with Clear Menu, which
 // AppDelegate.validateMenuItem enables while anything is stored; temporary copies are not listed.
 
 import AppKit
@@ -136,8 +137,9 @@ final class RecentArchivesTests: AppHostTestCase {
     /// Which volume an entry is on comes from the mount table alone: under /Volumes/<name> with
     /// nothing mounted it is hidden without a look, on a network volume it is shown unlooked.
     func testVolumesFromTheMountTable() {
-        let table = MountTable(mounts: [("/", true), ("/System/Volumes/Data", true),
-                                        ("/Volumes/USB", true), ("/Volumes/share", false)])
+        let table = MountTable(mounts: [("/", "apfs", true), ("/System/Volumes/Data", "apfs", true),
+                                        ("/Volumes/USB", "msdos", true), ("/Volumes/share", "smbfs", false)],
+                               symlinkTarget: { _ in nil })
         XCTAssertEqual(table.volume(of: "/Users/x/a.zip"), .local)
         XCTAssertEqual(table.volume(of: "/Volumes/USB/a.zip"), .local)
         XCTAssertEqual(table.volume(of: "/Volumes/share/d/a.zip"), .network)
@@ -147,6 +149,41 @@ final class RecentArchivesTests: AppHostTestCase {
         XCTAssertEqual(RecentArchives.available(in: table), ["/Volumes/share/d/a.zip"])
         XCTAssertFalse(MountTable.current().mounts.isEmpty)
         XCTAssertEqual(MountTable.current().volume(of: "/"), .local)
+    }
+
+    /// Automount points (autofs, also through the root volume's firmlinks: /home is
+    /// /System/Volumes/Data/home) and file systems macOS does not provide itself (FUSE, even with
+    /// MNT_LOCAL) are never looked at: shown without a look.
+    func testAutomountAndFuseAreNotLookedAt() {
+        let table = MountTable(mounts: [("/", "apfs", true), ("/System/Volumes/Data", "apfs", true),
+                                        ("/net", "autofs", true), ("/System/Volumes/Data/home", "autofs", true),
+                                        ("/Volumes/fuse", "macfuse", true), ("/Volumes/t", "fuse-t", true)],
+                               symlinkTarget: { _ in nil })
+        XCTAssertEqual(table.volume(of: "/net/host/a.zip"), .network)
+        XCTAssertEqual(table.volume(of: "/home/x/a.zip"), .network)
+        XCTAssertEqual(table.volume(of: "/System/Volumes/Data/home/x/a.zip"), .network)
+        XCTAssertEqual(table.volume(of: "/Volumes/fuse/a.zip"), .network)
+        XCTAssertEqual(table.volume(of: "/Volumes/t/a.zip"), .network)
+        XCTAssertEqual(table.volume(of: "/Users/x/a.zip"), .local)
+    }
+
+    /// An old entry stored through /Volumes/<boot volume> (a symlink to /) is found on the boot
+    /// volume, shown by its target and listed once; nothing is looked up for a mounted volume.
+    func testVolumesSymlinkStandsForItsTarget() throws {
+        let file = try archives(1)[0]
+        var asked: [String] = []
+        let table = MountTable(mounts: [("/", "apfs", true), ("/System/Volumes/Data", "apfs", true),
+                                        ("/Volumes/USB", "msdos", true)],
+                               symlinkTarget: { asked.append($0); return $0 == "/Volumes/Macintosh HD" ? "/" : nil })
+        XCTAssertEqual(table.locate("/Volumes/Macintosh HD" + file).path, file)
+        XCTAssertEqual(table.volume(of: "/Volumes/Macintosh HD" + file), .local)
+        XCTAssertEqual(table.volume(of: "/Volumes/Gone/a.zip"), .notMounted)
+        _ = table.volume(of: "/Volumes/USB/a.zip")
+        XCTAssertEqual(asked, ["/Volumes/Macintosh HD", "/Volumes/Macintosh HD", "/Volumes/Gone"])
+        Settings.setStringArray(["/Volumes/Macintosh HD" + file, file], RecentArchives.key)
+        XCTAssertEqual(RecentArchives.available(in: table), [file])
+        // The real one: whatever /Volumes holds for the boot volume is a symlink to /.
+        XCTAssertEqual(MountTable.readSymlink("/Volumes/zipwerk-no-such-volume"), nil)
     }
 
     func testSameNamesShowTheirFolder() {
