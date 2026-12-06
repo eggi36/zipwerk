@@ -97,16 +97,22 @@ final class OptionsMenuPage: OptionsPageBase, NSTableViewDataSource, NSTableView
         itemsTable.delegate = self
         let itemsScroll = OptionsUI.listTable(itemsTable, header: false)
 
-        let rc = self.rc
-        form.add(integrateCheckbox, rc, 2301)
-        form.add(cascadedCheckbox, rc, 2302)
-        form.add(iconsCheckbox, rc, 2304)
-        form.add(elimDupCheckbox, rc, 3430)
-        form.add(zoneLabel, rc, 3440)
-        form.add(zoneCombo, rc, 101)
-        form.add(itemsLabel, rc, 2303)
-        form.addSubview(itemsScroll)
-        itemsScroll.frame = rc.rect(100)
+        // IDD_MENU the Mac way (MacForm): the boxes in one column, the Zone.Id pop-up beside
+        // its label, the item list across the page.
+        itemsScroll.translatesAutoresizingMaskIntoConstraints = false
+        itemsScroll.heightAnchor.constraint(equalToConstant: 350).isActive = true
+        let content = MacForm.column([
+            integrateCheckbox,                                    // IDX_SYSTEM_INTEGRATE_TO_MENU 2301
+            MacForm.column([cascadedCheckbox,                     // IDX_SYSTEM_CASCADED_MENU 2302
+                            iconsCheckbox,                        // IDX_SYSTEM_ICON_IN_MENU 2304
+                            elimDupCheckbox], spacing: 6),        // IDX_EXTRACT_ELIM_DUP 3430
+            MacForm.row([zoneLabel, zoneCombo]),                  // IDT_SYSTEM_ZONE 3440 / IDC_SYSTEM_ZONE 101
+            itemsLabel,                                           // IDT_SYSTEM_CONTEXT_MENU_ITEMS 2303
+            itemsScroll,                                          // IDL_SYSTEM_OPTIONS 100
+        ], spacing: 12)
+        content.setCustomSpacing(6, after: itemsLabel)
+        itemsScroll.widthAnchor.constraint(equalTo: content.widthAnchor).isActive = true
+        installMac(content)
     }
 
     /// MenuPage.cpp:241-278.

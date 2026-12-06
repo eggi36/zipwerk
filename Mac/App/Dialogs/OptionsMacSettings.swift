@@ -1,7 +1,7 @@
 // OptionsMacSettings.swift -- the macOS additions on Options > Settings (IDD_SETTINGS 2500). 7zFM
 // has no theme, Quick Look or reset; until 1.3.0 they were a "macOS" tab after Language, and the
 // user had them moved onto the Settings page, under its own controls (OptionsSettingsPage.swift).
-// The rows, in dialog units on the 316 x 296 DLU page, below IDD_SETTINGS' last row (y 158):
+// The rows, under IDD_SETTINGS' own controls:
 //
 //   Theme:  [System v]          label + CBS_DROPDOWNLIST row, as "Archive format:" in IDD_COMPRESS
 //                               (LTEXT 2 DLU under the combo's top). `AppTheme`, FM.Theme.
@@ -27,12 +27,7 @@
 
 import Cocoa
 
-extension RcDialog {
-    /// A template that is not in the generated `RcTemplates` (a page with macOS rows).
-    init(template: RcTemplate) { self.template = template }
-}
-
-/// The macOS rows' control IDs and template places (macOS only, outside every 7-Zip ID block).
+/// The macOS rows' control IDs (macOS only, outside every 7-Zip ID block).
 enum OptionsMacSettings {
     static let themeLabel = 9900        // LTEXT "Theme:"
     static let themeCombo = 9910        // COMBOBOX, CBS_DROPDOWNLIST
@@ -42,24 +37,11 @@ enum OptionsMacSettings {
     static let excludeMacCompress = 9936 // checkbox, MacTerm.excludeMacFilesCompressing
     static let excludeMacExtract = 9937  // checkbox, MacTerm.excludeMacFilesExtracting
     static let resetAll = 9940          // PUSHBUTTON, lang 9960 "Reset All Settings..." (fix112)
-
-    static let controls: [RcControl] = [
-        RcControl(id: themeLabel, kind: .ltext, x: 8, y: 184, width: 76, height: 8, text: "Theme:"),
-        RcControl(id: themeCombo, kind: .comboList, x: 88, y: 182, width: 120, height: 64, text: ""),
-        RcControl(id: namesLabel, kind: .ltext, x: 8, y: 202, width: 76, height: 8, text: "File names in old archives:"),
-        RcControl(id: namesCombo, kind: .comboList, x: 88, y: 200, width: 200, height: 120, text: ""),
-        RcControl(id: quickLook, kind: .check, x: 8, y: 220, width: 300, height: 10, text: "Quick Look preview for archives"),
-        RcControl(id: excludeMacCompress, kind: .check, x: 8, y: 234, width: 300, height: 10,
-                  text: "Leave out Mac files when compressing"),
-        RcControl(id: excludeMacExtract, kind: .check, x: 8, y: 248, width: 300, height: 10,
-                  text: "Leave out Mac files when extracting"),
-        RcControl(id: resetAll, kind: .push, x: 8, y: 266, width: 100, height: 14, text: "Reset All Settings..."),
-    ]
 }
 
 extension OptionsSettingsPage {
 
-    func loadMacRows(_ rc: RcDialog) {
+    func loadMacRows(into content: NSStackView) {
         themePopup.removeAllItems()
         for theme in AppTheme.allCases {
             themePopup.addItem(withTitle: theme.title)
@@ -69,31 +51,31 @@ extension OptionsSettingsPage {
         themePopup.action = #selector(themeChosen(_:))
         themePopup.setAccessibilityIdentifier("optionsTheme")
         themeLabel.setAccessibilityIdentifier("optionsThemeLabel")
-        form.add(themeLabel, rc, OptionsMacSettings.themeLabel)
-        form.add(themePopup, rc, OptionsMacSettings.themeCombo)
         namesPopup.target = self
         namesPopup.action = #selector(namesChosen(_:))
         namesPopup.setAccessibilityIdentifier("optionsArchiveNames")
         namesLabel.setAccessibilityIdentifier("optionsArchiveNamesLabel")
         fillNamesPopup()
-        form.add(namesLabel, rc, OptionsMacSettings.namesLabel)
-        form.add(namesPopup, rc, OptionsMacSettings.namesCombo)
         quickLookBox = OptionsUI.checkbox(PreviewLangID.checkbox, "Quick Look preview for archives",
                                           self, #selector(quickLookClicked(_:)))
         quickLookBox.setAccessibilityIdentifier("optionsMacQuickLook")
-        form.add(quickLookBox, rc, OptionsMacSettings.quickLook)
         excludeMacCompressBox = NSButton(checkboxWithTitle: MacTerm.excludeMacFilesCompressing.title,
                                          target: self, action: #selector(macFilesClicked(_:)))
         excludeMacCompressBox.setAccessibilityIdentifier("optionsMacExcludeCompress")
-        form.add(excludeMacCompressBox, rc, OptionsMacSettings.excludeMacCompress)
         excludeMacExtractBox = NSButton(checkboxWithTitle: MacTerm.excludeMacFilesExtracting.title,
                                         target: self, action: #selector(macFilesClicked(_:)))
         excludeMacExtractBox.setAccessibilityIdentifier("optionsMacExcludeExtract")
-        form.add(excludeMacExtractBox, rc, OptionsMacSettings.excludeMacExtract)
         resetButton = NSButton(title: SettingsReset.buttonTitle, target: self, action: #selector(resetAllClicked(_:)))
         resetButton.bezelStyle = .rounded
         resetButton.setAccessibilityIdentifier("optionsMacResetAll")
-        form.add(resetButton, rc, OptionsMacSettings.resetAll)
+        // Theme: and File names in old archives: with their pop-ups (9900 / 9910, 9901 / 9911),
+        // the Quick Look and Mac-files boxes (9935, 9936, 9937), Reset All Settings... (9940).
+        let popups = MacForm.grid([[themeLabel, themePopup], [namesLabel, namesPopup]])
+        popups.column(at: 0).xPlacement = .leading
+        content.addArrangedSubview(popups)
+        let boxes = MacForm.column([quickLookBox, excludeMacCompressBox, excludeMacExtractBox], spacing: 6)
+        content.addArrangedSubview(boxes)
+        content.addArrangedSubview(resetButton)
     }
 
     func macPageDidLoad() {
@@ -109,40 +91,16 @@ extension OptionsSettingsPage {
 
     func relabelMacRows() {
         themeLabel.stringValue = AppTheme.labelText
-        fitThemeRow()
         for (i, theme) in AppTheme.allCases.enumerated() { themePopup.item(at: i)?.title = theme.title }
         themePopup.needsDisplay = true
         let names = selectedNames
         fillNamesPopup()
         selectNames(names)
         namesLabel.stringValue = MacTerm.archiveNames.title
-        fitLabelRow(namesLabel, namesPopup)
         quickLookBox.title = Lang.text(PreviewLangID.checkbox, "Quick Look preview for archives")
         excludeMacCompressBox.title = MacTerm.excludeMacFilesCompressing.title
         excludeMacExtractBox.title = MacTerm.excludeMacFilesExtracting.title
         resetButton.title = SettingsReset.buttonTitle
-    }
-
-    /// The pop-up follows its label, 8 pt after the text, like the rows above start at the
-    /// margin: the template's 76-DLU label leaves room for a long translation, and the Mac rule
-    /// that a label left of its control hugs it (RcFormView) put a short "Theme:" far right.
-    func fitThemeRow() {
-        fitLabelRow(themeLabel, themePopup)
-    }
-
-    func fitLabelRow(_ labelField: NSTextField, _ popup: NSPopUpButton) {
-        guard labelField.frame.width > 0 else { return }
-        let needed = ceil(labelField.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: 100_000, height: 100_000)).width
-                          ?? labelField.intrinsicContentSize.width)
-        var label = labelField.frame
-        label.size.width = needed
-        labelField.frame = label
-        popup.setFrameOrigin(NSPoint(x: label.maxX + 8, y: popup.frame.minY))
-        // The pop-up keeps the template's width but never runs past the page's right margin.
-        let limit = form.bounds.maxX - 12 - popup.frame.minX
-        if limit > 80, popup.frame.width > limit {
-            popup.setFrameSize(NSSize(width: limit, height: popup.frame.height))
-        }
     }
 
     func applyMacRows() {

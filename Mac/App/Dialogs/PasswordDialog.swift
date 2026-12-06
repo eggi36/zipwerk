@@ -68,16 +68,28 @@ final class PasswordDialog: NSObject, NSTextFieldDelegate {
             field.delegate = self
         }
 
-        let rc = RcDialog(3800)
-        let form = RcFormView()
-        form.add(DialogKit.label(Lang.dialogText(3800, 3801, "Enter password:")), rc, 3801)  // IDT_PASSWORD_ENTER 3801
-        form.add(passwordField, rc, 120)
-        form.addSubview(plainField)
-        RcPlace.edit(plainField, rc.rect(120))
-        form.add(showBox, rc, 3803)
-        form.add(okButton, rc, 1)
-        form.add(cancel, rc, 2)
-        RcPlace.install(form, in: window, size: rc.size, parent: parent)
+        // IDD_PASSWORD 3800 the Mac way (MacForm), as macOS asks for a password: the app icon
+        // at the left, the question as a heading with the archive's name, the field
+        // with "Show password" under it, Cancel and OK.
+        let icon = NSImageView(image: NSApp.applicationIconImage ?? NSImage())
+        icon.translatesAutoresizingMaskIntoConstraints = false
+        icon.widthAnchor.constraint(equalToConstant: 56).isActive = true
+        icon.heightAnchor.constraint(equalToConstant: 56).isActive = true
+        let heading = MacForm.section(Lang.text(3800, "Enter password"))
+        let subject = MacForm.note(options.subject)
+        subject.isHidden = options.subject.isEmpty
+        for field in [passwordField, plainField] { MacForm.width(field, 260) }
+        let enter = MacForm.label(MacTerm.passwordLabel.title(windows: Lang.dialogText(3800, 3801, "Enter password:")))     // IDT_PASSWORD_ENTER 3801
+        let grid = MacForm.grid([
+            [enter, MacForm.row([passwordField, plainField])],                          // IDE_PASSWORD_PASSWORD 120
+            [NSGridCell.emptyContentView, showBox],                                     // IDX_PASSWORD_SHOW 3803
+        ])
+        let text = MacForm.column([heading, subject, grid], spacing: 6)
+        text.setCustomSpacing(14, after: subject)
+        let top = MacForm.row([icon, text], spacing: 16, alignment: .top)
+        let buttons = MacForm.buttonRow(trailing: [cancel, okButton])
+        let body = MacForm.body([top], buttons: buttons)
+        DialogKit.install(body, in: window, parent: parent, minimumWidth: 460)
         applyShowPassword()
         window.initialFirstResponder = options.showPassword ? plainField : passwordField
     }

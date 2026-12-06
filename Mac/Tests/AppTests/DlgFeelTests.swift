@@ -96,23 +96,29 @@ final class DlgFeelTests: AppHostTestCase {
     func testSystemPageColumnsAreWindows() throws {
         let page = try optionsPage(OptionsSystemPage.self)
         let table = try XCTUnwrap(views(NSTableView.self, in: page.view).first)
-        XCTAssertEqual(table.tableColumns.map(\.width), [80, 152])
+        // Type 80 px (SystemPage.cpp); the user's column takes the rest of the list (Mac layout).
+        XCTAssertEqual(table.tableColumns[0].width, 80)
+        XCTAssertGreaterThanOrEqual(table.tableColumns[1].width, 152)
         XCTAssertEqual(table.tableColumns[1].title, NSUserName())
         XCTAssertEqual(table.tableColumns[1].headerCell.alignment, .center)
-        // one "+" (IDB_SYSTEM_CURRENT 101) over the user's column, no "-" / "*" buttons
+        // one "+" (IDB_SYSTEM_CURRENT 101) under the list, no "-" / "*" buttons
         let buttons = views(NSButton.self, in: page.view).map(\.title)
         XCTAssertEqual(buttons, ["+"])
     }
 
+    /// The Mac layout (native-dialogs): each label left of its field, the field wide, "Choose…".
     func testEditorPageIsLabelThenFullWidthField() throws {
         let page = try optionsPage(OptionsEditorPage.self)
-        let fields = views(NSTextField.self, in: page.view).filter(\.isEditable).sorted { $0.frame.minY < $1.frame.minY }
+        page.view.layoutSubtreeIfNeeded()
+        let inPage = { (view: NSView) in view.convert(view.bounds, to: page.view) }
+        let fields = views(NSTextField.self, in: page.view).filter(\.isEditable).sorted { inPage($0).midY < inPage($1).midY }
         XCTAssertEqual(fields.count, 3)
-        let labels = views(NSTextField.self, in: page.view).filter { !$0.isEditable }.sorted { $0.frame.minY < $1.frame.minY }
+        let labels = views(NSTextField.self, in: page.view).filter { !$0.isEditable }.sorted { inPage($0).midY < inPage($1).midY }
         XCTAssertEqual(labels.count, 3)
         for (label, field) in zip(labels, fields) {
-            XCTAssertLessThan(label.frame.maxY, field.frame.maxY, "label above its field")
-            XCTAssertGreaterThan(field.frame.width, 400, "the field spans the page (408 px)")
+            XCTAssertLessThanOrEqual(inPage(label).maxX, inPage(field).minX, "label left of its field")
+            XCTAssertEqual(inPage(label).midY, inPage(field).midY, accuracy: 4, "on one line")
+            XCTAssertGreaterThan(field.frame.width, 250, "the field takes the page's width")
         }
     }
 
@@ -151,19 +157,23 @@ final class DlgFeelTests: AppHostTestCase {
 
     // MARK: - Benchmark (finding 23)
 
+    /// The Mac layout (native-dialogs): bold section rows where Windows draws group boxes.
     func testBenchmarkColumnsDoNotMoveAndHaveGroupBoxes() {
         probe("Benchmark", timeout: 60) { BenchmarkDialog.run(totalMode: false, parent: nil) } _: { window in
             let content = window.contentView
-            let groups = self.views(WinGroupBox.self, in: content).map(\.title)
-            XCTAssertEqual(groups, ["Compressing", "Decompressing", "Total Rating"])
+            XCTAssertTrue(self.views(WinGroupBox.self, in: content).isEmpty)
+            let bold = self.views(NSTextField.self, in: content)
+                .filter { $0.font?.fontDescriptor.symbolicTraits.contains(.bold) == true }.map(\.stringValue)
+            XCTAssertEqual(bold, ["Compressing", "Decompressing", "Total Rating"])
             let rightAligned = self.views(NSTextField.self, in: content).filter { $0.stringValue == "..." }
             XCTAssertFalse(rightAligned.isEmpty)
             XCTAssertTrue(rightAligned.allSatisfy { $0.alignment == .right }, "the values are RTEXT")
-            let before = rightAligned.map(\.frame)
+            // The values arrive while the window is resized, so compare where they end (RTEXT).
+            let before = rightAligned.map(\.frame.maxX)
             // A wider window only stretches the log (OnSize); the values stay where they were.
             window.setContentSize(NSSize(width: 900, height: 520))
             content?.layoutSubtreeIfNeeded()
-            XCTAssertEqual(rightAligned.map(\.frame), before)
+            XCTAssertEqual(rightAligned.map(\.frame.maxX), before)
         }
     }
 
@@ -274,7 +284,8 @@ final class DlgFeelTests: AppHostTestCase {
             _ = LinkDialog.run(currentDirPrefix: self.fixtures + "/", filePath: self.archive,
                                anotherPath: TestPaths.realHome, parent: nil)
         } _: { window in
-            XCTAssertEqual(self.views(WinGroupBox.self, in: window.contentView).map(\.title), ["Link Type"])
+            // The Mac layout (native-dialogs): "Link Type:" labels the radios, no group box.
+            XCTAssertEqual(self.views(WinGroupBox.self, in: window.contentView).map(\.title), [])
             let radios = self.views(NSButton.self, in: window.contentView).filter { $0.title == "WSL" || $0.title == "Directory Junction" }
             XCTAssertEqual(radios.count, 2, "all five link types, the NTFS ones disabled")
             XCTAssertTrue(radios.allSatisfy { !$0.isEnabled })
@@ -290,7 +301,9 @@ final class DlgFeelTests: AppHostTestCase {
         probe("Checksum") { HashResultsDialog.show(results: results, parent: nil) } _: { window in
             XCTAssertEqual(self.views(NSButton.self, in: window.contentView).filter { !$0.isHidden }.map(\.title).sorted(),
                            ["Cancel", "OK"])
-            self.assertWindow(window, "Checksum", size: NSSize(width: 744, height: 546), resizable: true)
+            // The Mac layout (native-dialogs): the list fills a resizable window, 640 x 420 at first.
+            XCTAssertTrue(window.styleMask.contains(.resizable))
+            XCTAssertGreaterThanOrEqual(window.contentView?.bounds.width ?? 0, 640)
         }
     }
 

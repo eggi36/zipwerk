@@ -16,7 +16,10 @@ enum MacTerm: String {
     case openRecent, clearMenu
     case details
     case destination, choose, intoNewFolder, pathsLabel, existingFiles, extractAction, showShort
-    case saveAs, whereLabel, formatLabel, levelLabel, passwordLabel, verifyLabel, moreOptions, create, choose
+    case saveAs, whereLabel, formatLabel, levelLabel, passwordLabel, verifyLabel, moreOptions, create
+    case combine, split
+    case links, defaultValue
+    case replace, skip, keepBoth, applyToAll, alreadyExists, existingItem, newItem
 
     private var table: [String: String] {
         switch self {
@@ -69,7 +72,21 @@ enum MacTerm: String {
         case .verifyLabel: return ["en": "Verify:", "de": "Bestätigen:"]
         case .moreOptions: return ["en": "More Options", "de": "Weitere Optionen"]
         case .create: return ["en": "Create", "de": "Erstellen"]
-        case .choose: return ["en": "Choose…", "de": "Wählen …"]
+        // the confirming buttons of Combine and Split (MacForm)
+        case .combine: return ["en": "Combine", "de": "Zusammenfügen"]
+        case .split: return ["en": "Split", "de": "Aufteilen"]
+        // Compress Options: IDG_COMPRESS_NTFS 115 and the tri-state pop-ups' "not set" entry
+        case .links: return ["en": "Links:", "de": "Verknüpfungen:"]
+        case .defaultValue: return ["en": "Default (%1)", "de": "Standard (%1)"]
+        // the Overwrite dialog as Finder asks (01b §4.15)
+        case .replace: return ["en": "Replace", "de": "Ersetzen"]
+        case .skip: return ["en": "Skip", "de": "Überspringen"]
+        case .keepBoth: return ["en": "Keep Both", "de": "Beide behalten"]
+        case .applyToAll: return ["en": "Apply to all", "de": "Für alle übernehmen"]
+        case .alreadyExists: return ["en": "An item named “%1” already exists in this location.",
+                                     "de": "Ein Objekt mit dem Namen „%1“ ist an diesem Ort bereits vorhanden."]
+        case .existingItem: return ["en": "Existing item", "de": "Vorhandenes Objekt"]
+        case .newItem: return ["en": "New item", "de": "Neues Objekt"]
         }
     }
 

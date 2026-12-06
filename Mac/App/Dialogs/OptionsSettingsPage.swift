@@ -3,14 +3,13 @@
 // 01b-fm-dialogs-settings.md section 4.19 / 5.2, 01-fm-feature-inventory.md section 9 #16.
 //
 // Windows-only rows: "Use large memory pages" (IDX_SETTINGS_LARGE_PAGES 2508) is not shown
-// (dlgfeel finding 19; macOS has no SeLockMemoryPrivilege, 01 section 9 #16) and the controls
-// under it keep their template places. "Show system menu" is kept with its Windows caption: on
-// macOS it adds Finder's own commands to the panel context menu (01 section 9 #2). Every control
-// sits on the IDD_SETTINGS template's rect (dlgfeel).
+// (dlgfeel finding 19; macOS has no SeLockMemoryPrivilege, 01 section 9 #16). "Show system menu" is kept with its Windows caption: on
+// macOS it adds Finder's own commands to the panel context menu (01 section 9 #2). The page is
+// laid out the Mac way (MacForm), not on the template's rects.
 //
 // Under the template's controls the macOS additions that used to be a tab of their own (the
 // user's request; OptionsMacSettings.swift): Theme, "Quick Look preview for archives" and Reset
-// All Settings..., in rows of the same 8-DLU margin.
+// All Settings....
 
 import Cocoa
 import SevenZipKit
@@ -21,18 +20,10 @@ final class OptionsSettingsPage: OptionsPageBase {
     override var fallbackTitle: String { "Settings" }
     override var helpTopic: String { "FM/options.htm#settings" }
 
-    /// IDD_SETTINGS plus the macOS rows (`OptionsMacSettings.controls`).
-    static let template: RcTemplate = {
-        let base = RcTemplates.template(2500)
-        return RcTemplate(id: base.id, caption: base.caption, width: base.width, height: base.height,
-                          resizable: base.resizable, controls: base.controls + OptionsMacSettings.controls)
-    }()
-    override var rc: RcDialog { RcDialog(template: Self.template) }
-
     // The macOS rows (OptionsMacSettings.swift).
-    let themeLabel = RcPlace.makeLabel(AppTheme.labelText)
+    let themeLabel = NSTextField(labelWithString: AppTheme.labelText)
     let themePopup = NSPopUpButton(frame: .zero, pullsDown: false)
-    let namesLabel = RcPlace.makeLabel(MacTerm.archiveNames.title)
+    let namesLabel = NSTextField(labelWithString: MacTerm.archiveNames.title)
     let namesPopup = NSPopUpButton(frame: .zero, pullsDown: false)
     var namesChanged = false
     var resetButton: NSButton!
@@ -59,7 +50,7 @@ final class OptionsSettingsPage: OptionsPageBase {
     private var memSetBox: NSButton!          // IDX_SETTINGS_MEM_SET 100
     private var memField: NSTextField!        // IDE_SETTINGS_MEM_SPIN_EDIT 101
     private var memStepper: NSStepper!        // IDC_SETTINGS_MEM_SPIN 102
-    private let memLabel = OptionsUI.label(7816, "Maximum amount of RAM memory usage allowed to unpack archives:")  // IDT_MEM_USAGE_EXTRACT
+    private let memLabel = NSTextField(wrappingLabelWithString: "")   // IDT_MEM_USAGE_EXTRACT 7816
     private let memUnit = NSTextField(labelWithString: "GB")   // IDT_SETTINGS_MEM_GB 103
     private var fmChanged = false
     private var memChanged = false
@@ -99,16 +90,13 @@ final class OptionsSettingsPage: OptionsPageBase {
             Flag(langID: 2503, fallback: "Show system menu", get: { Settings.showSystemMenu },
                  set: { Settings.showSystemMenu = $0 }),
         ]
-        let rc = self.rc
         boxes = flags.map { flag in
-            let box = OptionsUI.checkbox(flag.langID, flag.fallback, self, #selector(flagClicked(_:)))
-            form.add(box, rc, Int(flag.langID))
-            return box
+            OptionsUI.checkbox(flag.langID, flag.fallback, self, #selector(flagClicked(_:)))
         }
 
-        memSetBox = NSButton(checkboxWithTitle: ":", target: self, action: #selector(memSetClicked(_:)))
+        memSetBox = NSButton(checkboxWithTitle: "", target: self, action: #selector(memSetClicked(_:)))
         memField = NSTextField(string: "1")
-        memField.alignment = .center                                  // ES_CENTER
+        memField.alignment = .right
         memField.delegate = self
         memStepper = NSStepper()
         memStepper.target = self
@@ -117,21 +105,22 @@ final class OptionsSettingsPage: OptionsPageBase {
         memStepper.maxValue = Double(maxMemGB)
         memStepper.increment = 1
         memStepper.valueWraps = false
-        memUnit.font = DialogMetrics.font
-        memUnit.textColor = .labelColor
+        memUnit.textColor = .secondaryLabelColor
+        MacForm.width(memField, 56)
 
-        form.add(memLabel, rc, 7816)
-        form.add(memSetBox, rc, 100)
-        // UDS_ALIGNRIGHT | UDS_AUTOBUDDY: the up-down control (18 x 20) takes the right end of the
-        // 75 px edit, which keeps 59 px (measured: edit 57,254 59x20, up-down 114,254 18x20).
-        let editRect = rc.rect(101)
-        form.addSubview(memField)
-        RcPlace.edit(memField, NSRect(x: editRect.minX, y: editRect.minY, width: editRect.width - 16, height: 20))
-        form.addSubview(memStepper)
-        memStepper.controlSize = .small
-        memStepper.frame = NSRect(x: editRect.maxX - 18, y: editRect.minY - 1, width: 18, height: 22)
-        form.add(memUnit, rc, 103)
-        loadMacRows(rc)
+        // IDD_SETTINGS the Mac way (MacForm): the seven boxes in one column; IDT_MEM_USAGE_EXTRACT
+        // 7816 wrapping over IDX_SETTINGS_MEM_SET 100 (no ":"), the field with its stepper and
+        // "GB / n GB (RAM)"; then the macOS rows.
+        let flagColumn = MacForm.column(boxes, spacing: 6)               // IDX 2501-2507
+        flagColumn.setCustomSpacing(14, after: boxes[boxes.count - 2])     // Show system menu stands apart
+        let memRow = MacForm.row([memSetBox, memField, memStepper, memUnit], spacing: 4, alignment: .centerY) // IDX 100 / IDE 101 / IDC 102 / IDT 103
+        memRow.setCustomSpacing(2, after: memSetBox)
+        let memColumn = MacForm.column([memLabel, memRow], spacing: 6)                           // IDT_MEM_USAGE_EXTRACT 7816
+        let content = MacForm.column([flagColumn, memColumn], spacing: 20)
+        installMac(content)
+        memLabel.preferredMaxLayoutWidth = OptionsWindowController.pageWidth
+        memLabel.widthAnchor.constraint(lessThanOrEqualTo: content.widthAnchor).isActive = true
+        loadMacRows(into: content)
     }
 
     // MARK: OnInit
@@ -156,6 +145,7 @@ final class OptionsSettingsPage: OptionsPageBase {
     override func relabelPage() {
         for (index, flag) in flags.enumerated() { boxes[index].title = Lang.text(flag.langID, flag.fallback) }
         memLabel.stringValue = Lang.text(7816, "Maximum amount of RAM memory usage allowed to unpack archives:")
+        memSetBox.setAccessibilityLabel(memLabel.stringValue)
         // IDT_SETTINGS_MEM_GB 103 becomes "GB / <RAM> GB (RAM)" once the RAM size is known.
         memUnit.stringValue = ramGB > 0 ? "GB / \(ramGB) GB (RAM)" : "GB"
         relabelMacRows()

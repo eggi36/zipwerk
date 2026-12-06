@@ -126,7 +126,7 @@ final class OptGapsTests: AppHostTestCase {
         let system = try optionsPage(OptionsSystemPage.self)
         let systemTable = try XCTUnwrap(firstTable(in: system.view))
         XCTAssertEqual(systemTable.tableColumns.map(\.identifier.rawValue), ["type", "user"])
-        XCTAssertEqual(systemTable.tableColumns.map(\.width), [80, 152])
+        XCTAssertEqual(systemTable.tableColumns[0].width, 80)          // the user's column fills the rest
         XCTAssertEqual(systemTable.tableColumns[1].headerCell.alignment, .center)
         let language = try optionsPage(OptionsLanguagePage.self)
         XCTAssertNil(firstTable(in: language.view), "the Language page is a combo box, not a list")

@@ -20,19 +20,12 @@ final class MessagesDialog: NSObject {
 
         list.setMessages(messages)
 
-        // IDD_MESSAGES 6602 (MessagesDialog.rc): 456 x 176 DLU = 684 x 286 px, resizable; OnSize
-        // (MessagesDialog.cpp:62-76): Close at the bottom right, the list above it in the margins.
-        let rc = RcDialog(6602)
-        let form = RcFormView()
-        form.addSubview(list)
-        let close = form.add(DialogKit.button(Lang.text(408, "Close"), target: self, action: #selector(closeClicked),
-                                              key: "\r"), rc, 1)
-        form.onResize = { [list] size in
-            let mx = RcResize.mx, my = RcResize.my
-            let y = RcResize.bottomRightButtons([(close, rc.rect(1).size)], in: size)
-            list.frame = NSRect(x: mx, y: my, width: max(0, size.width - 2 * mx), height: max(0, y - 2 * my))
-        }
-        RcPlace.install(form, in: window, size: rc.size, parent: parent)
+        // IDD_MESSAGES 6602 the Mac way (MacForm): the list (IDL_MESSAGE 100) fills the window,
+        // Close at the bottom right.
+        let close = MacForm.confirmButton(Lang.text(408, "Close"), target: self, action: #selector(closeClicked))
+        DialogKit.install(MacForm.fill(list, buttons: MacForm.buttonRow(trailing: [close]),
+                                       size: NSSize(width: 620, height: 240)),
+                          in: window, parent: parent, minimumWidth: 420)
     }
 
     @objc private func closeClicked() { NSApp.stopModal() }

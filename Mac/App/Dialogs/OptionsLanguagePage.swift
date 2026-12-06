@@ -32,7 +32,7 @@ final class OptionsLanguagePage: OptionsPageBase {
     private let combo = NSPopUpButton(frame: .zero, pullsDown: false)   // IDC_LANG_LANG 100
     private let langLabel = OptionsUI.label(2102, "Language:")      // IDT_LANG_LANG 2102
     // IDT_LANG_INFO 101: a multi-line static (SS_NOPREFIX) the text simply overflows.
-    private let infoField = RcPlace.makeWrappingLabel("")
+    private let infoField = MacForm.note("")
     /// The files that did not load, reported once per page load (LangPage.cpp:262-263).
     private(set) var reportedLoadErrors: [String] = []
 
@@ -49,11 +49,16 @@ final class OptionsLanguagePage: OptionsPageBase {
         combo.action = #selector(comboChanged(_:))
         infoField.lineBreakMode = .byWordWrapping
         infoField.cell?.truncatesLastVisibleLine = false
-        let rc = self.rc
-        form.add(langLabel, rc, 2102)
-        form.add(combo, rc, 100)
-        form.add(infoField, rc, 101)
-        infoField.frame.size.height = rc.rect(101).height
+        // IDD_LANG the Mac way (MacForm): "Language:" left of the pop-up, the info as a note
+        // under it.
+        langLabel.alignment = .right
+        MacForm.width(infoField, 340, minimum: false)
+        let grid = MacForm.grid([
+            [langLabel, combo],                                 // IDT_LANG_LANG 2102 / IDC_LANG_LANG 100
+            [NSGridCell.emptyContentView, infoField],           // IDT_LANG_INFO 101
+        ])
+        grid.rowSpacing = 6
+        installMac(grid)
     }
 
     // MARK: OnInit (LangPage.cpp:57-265)

@@ -11,6 +11,8 @@ enum CombineDialog {
     /// Returns the destination directory, or nil when cancelled.
     static func run(title: String, prompt: String, info: String, path: String,
                     parent: NSWindow? = nil) -> String? {
-        CopyMoveDialog.run(title: title, label: prompt, value: path, history: [], info: info, parent: parent)
+        // the confirming button: IDS_COMBINE 7400's verb ("Combine"), not OK (MacForm)
+        CopyMoveDialog.run(title: title, label: prompt, value: path, history: [], info: info, parent: parent,
+                           confirm: MacTerm.combine.title(windows: Lang.text(401, "OK")))
     }
 }

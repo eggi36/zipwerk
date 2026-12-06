@@ -637,6 +637,8 @@ enum DialogKit {
         // a shape the spec asks for).
         window.contentMinSize = size
         host.layoutSubtreeIfNeeded()
+        // Tab walks the controls as they are laid out now: top to bottom, left to right.
+        window.recalculateKeyViewLoop()
         center(window, over: parent)
     }
 

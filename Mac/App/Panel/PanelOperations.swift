@@ -148,7 +148,8 @@ extension PanelViewController {
     private func renameWithDialog(_ index: Int) {
         let old = rows[index].name
         guard let name = ComboDialog.run(title: Lang.text(545, "Rename"), label: Lang.text(1004, "Name"),
-                                         value: old, strings: [], parent: view.window) else { return }
+                                         value: old, strings: [], parent: view.window,
+                                         confirm: Lang.text(545, "Rename")) else { return }
         performRename(index: index, to: name)
     }
 
@@ -187,7 +188,8 @@ extension PanelViewController {
         guard let name = ComboDialog.run(title: Lang.text(6300, "Create Folder"),
                                          label: Lang.text(6302, "Folder name:"),
                                          value: Lang.text(6304, "New Folder"),
-                                         strings: [], parent: view.window),
+                                         strings: [], parent: view.window,
+                                         confirm: MacTerm.create.title(windows: Lang.text(401, "OK"))),
               !name.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         var options = OperationRunner.Options(title: Lang.text(6300, "Create Folder"))
         options.mainTitle = Lang.text(6306, "Cannot create folder")     // IDS_CREATE_FOLDER_ERROR
@@ -206,7 +208,8 @@ extension PanelViewController {
         guard let name = ComboDialog.run(title: Lang.text(6301, "Create File"),
                                          label: Lang.text(6303, "File name:"),
                                          value: Lang.text(6305, "New File"),
-                                         strings: [], parent: view.window),
+                                         strings: [], parent: view.window,
+                                         confirm: MacTerm.create.title(windows: Lang.text(401, "OK"))),
               !name.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         var options = OperationRunner.Options(title: Lang.text(6301, "Create File"))
         options.mainTitle = Lang.text(6307, "Cannot create file")       // IDS_CREATE_FILE_ERROR

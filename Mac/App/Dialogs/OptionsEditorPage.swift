@@ -6,7 +6,7 @@
 // macOS a "program" is usually an application bundle, so the browse panel accepts both a bundle
 // and a plain executable; the stored string may still carry arguments, exactly like Windows (the
 // file path is appended as the last argument). The page is IDD_EDIT's template: label, then the
-// full-width field and its "..." button, three times (dlgfeel finding 18), no placeholders.
+// field and its "Choose…" button, three times, no placeholders (Mac layout, MacForm).
 
 import Cocoa
 import UniformTypeIdentifiers
@@ -42,9 +42,8 @@ final class OptionsEditorPage: OptionsPageBase {
             Row(langID: 2105, fallback: "Diff", get: { Settings.diffPath }, set: { Settings.diffPath = $0 }),
         ]
 
-        // (label, field, button) ids of each row in EditPage.rc
-        let ids: [(Int, Int, Int)] = [(543, 100, 101), (2104, 102, 103), (2105, 104, 105)]
-        let rc = self.rc
+        // IDD_EDIT the Mac way (MacForm): the label left of its field, "Choose…" right of it.
+        var gridRows: [[NSView]] = []
         for (index, row) in rows.enumerated() {
             let label = OptionsUI.label(row.langID, row.fallback)
             let field = OptionsUI.textField(self, #selector(fieldEdited(_:)))
@@ -54,10 +53,17 @@ final class OptionsEditorPage: OptionsPageBase {
             button.tag = index
             labels.append(label)
             fields.append(field)
-            form.add(label, rc, ids[index].0)
-            form.add(field, rc, ids[index].1)
-            form.add(button, rc, ids[index].2)
+            label.alignment = .right
+            MacForm.width(field, 160, minimum: true)
+            field.setContentCompressionResistancePriority(.init(200), for: .horizontal)
+            button.setContentCompressionResistancePriority(.required, for: .horizontal)
+            gridRows.append([label, MacForm.row([field, button], alignment: .centerY)])
         }
+        // (label, field, button): IDT_EDIT_VIEWER 543 / IDE 100 / IDB 101, IDT_EDIT_EDITOR 2104 /
+        // IDE 102 / IDB 103, IDT_EDIT_DIFF 2105 / IDE 104 / IDB 105 (EditPage.rc)
+        let grid = MacForm.grid(gridRows)
+        for i in 0..<gridRows.count { MacForm.centre(grid.row(at: i)) }
+        installMac(grid)
     }
 
     // MARK: OnInit
