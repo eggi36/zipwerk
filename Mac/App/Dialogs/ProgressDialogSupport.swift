@@ -292,6 +292,21 @@ final class DialogWindow: NSWindow {
     /// The parent the dialog was installed with (nil = the key / main window, resolved late).
     weak var owner: NSWindow?
 
+    /// While this returns true the window takes clicks and keys during another window's modal
+    /// session (`NSApp.runModal`). The progress window of a window-modal operation sets it, so a
+    /// dialog opened in another window (Add, Extract, Options) does not freeze the running
+    /// operation's Pause / Cancel and its messages (OperationRunner).
+    var worksWhenModalIf: (() -> Bool)?
+
+    override var worksWhenModal: Bool { worksWhenModalIf?() ?? super.worksWhenModal }
+
+    /// The window `window` belongs to: the owner a dialog or message box was installed with, else
+    /// the window it is a sheet or child of.
+    static func ownerWindow(of window: NSWindow) -> NSWindow? {
+        (window as? DialogWindow)?.owner ?? (window as? WinMessageBoxWindow)?.ownerWindow
+            ?? window.sheetParent ?? window.parent
+    }
+
     override func center() {
         DialogKit.center(self, over: owner)
     }

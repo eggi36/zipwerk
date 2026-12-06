@@ -307,6 +307,98 @@ final class WindowModalProgressTests: AppHostTestCase {
         XCTAssertFalse(backgroundAccepted)
         XCTAssertNotEqual(otherEffect, [], "the other window still takes it")
     }
+
+    // MARK: - a dialog of another window (review finding 3)
+
+    private static func button(titled title: String, in view: NSView?) -> NSButton? {
+        guard let view else { return nil }
+        if let button = view as? NSButton, button.title == title, !button.isHidden { return button }
+        for subview in view.subviews {
+            if let found = button(titled: title, in: subview) { return found }
+        }
+        return nil
+    }
+
+    private func postClick(on button: NSButton) {
+        guard let window = button.window else { return }
+        let point = button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: 0,
+                                           windowNumber: window.windowNumber, context: nil,
+                                           eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0)!
+            NSApp.postEvent(event, atStart: false)
+        }
+    }
+
+    /// A dialog opened in another window runs `NSApp.runModal`; the running operation's progress
+    /// window still takes clicks (here: Pause), where before it was frozen until the dialog
+    /// closed. The control half shows the click is really dropped without the pass-through.
+    func testAnotherWindowsDialogDoesNotFreezeTheProgressWindow() throws {
+        let a = makeWindow()
+        let b = makeWindow()
+        let windowA = try XCTUnwrap(a.window)
+        let pause = Lang.text(446, "Pause")
+        let resume = Lang.text(411, "Continue")
+
+        let dialog = DialogKit.window(title: "Other", resizable: false)
+        DialogKit.install(NSView(frame: NSRect(x: 0, y: 0, width: 200, height: 60)), in: dialog,
+                          parent: b.window, minimumWidth: 200)
+
+        var opened = false, worksWhenModal = false, droppedWithout = false, pausedWith = false
+        var phase = 0, phaseStart = Date()
+        var progress: DialogWindow?, saved: (() -> Bool)?
+        var pauseButton: NSButton?
+        let inDialog = Timer(timeInterval: 0.05, repeats: true) { timer in
+            guard NSApp.modalWindow === dialog, let progress, let pauseButton else { return }
+            switch phase {
+            case 0:                                             // control: no pass-through
+                worksWhenModal = progress.worksWhenModal
+                saved = progress.worksWhenModalIf
+                progress.worksWhenModalIf = { false }
+                self.postClick(on: pauseButton)
+                phase = 1; phaseStart = Date()
+            case 1:
+                guard Date().timeIntervalSince(phaseStart) > 0.5 else { return }
+                droppedWithout = pauseButton.title == pause
+                progress.worksWhenModalIf = saved
+                self.postClick(on: pauseButton)
+                phase = 2; phaseStart = Date()
+            default:
+                pausedWith = pauseButton.title == resume
+                guard pausedWith || Date().timeIntervalSince(phaseStart) > 3 else { return }
+                timer.invalidate()
+                NSApp.stopModal()
+            }
+        }
+        let probe = Timer(timeInterval: 0.05, repeats: true) { timer in
+            guard OperationRunner.isBlocked(windowA), !opened else { return }
+            progress = NSApp.windows.compactMap { $0 as? DialogWindow }
+                .first { $0.isVisible && Self.button(titled: pause, in: $0.contentView) != nil }
+            pauseButton = Self.button(titled: pause, in: progress?.contentView)
+            guard progress != nil else { return }
+            opened = true
+            timer.invalidate()
+            RunLoop.main.add(inDialog, forMode: .common)
+            DialogKit.runModal(for: dialog)                 // the other window's dialog, app-modal
+            dialog.orderOut(nil)
+            OperationRunner.cancelActiveOperations()
+        }
+        RunLoop.main.add(probe, forMode: .common)
+        defer { probe.invalidate(); inDialog.invalidate() }
+
+        var options = OperationRunner.Options(title: "A")
+        options.waitMode = false
+        options.parentWindow = windowA
+        let gate = DispatchSemaphore(value: 0)
+        OperationRunner.run(options) { runner -> Bool in
+            try Self.hold(gate, runner)
+            return true
+        }
+        XCTAssertTrue(opened)
+        XCTAssertTrue(worksWhenModal, "the progress window works while another window's dialog is modal")
+        XCTAssertTrue(droppedWithout, "control: without the pass-through the click is dropped")
+        XCTAssertTrue(pausedWith, "the progress window's Pause takes the click")
+    }
 }
 
 /// Just enough of a drag for the drop handlers: a pasteboard, nothing else.

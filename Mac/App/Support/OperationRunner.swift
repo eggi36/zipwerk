@@ -157,6 +157,9 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
         progressDialog.mainWindow = options.parentWindow.flatMap { $0.windowController is MainWindowController ? $0 : nil }
             ?? NSApp.windows.first { $0.isMainWindow && $0.windowController is MainWindowController }
         dialog = progressDialog
+        (progressDialog.window as? DialogWindow)?.worksWhenModalIf = { [weak self] in
+            self?.worksWhenOtherWindowIsModal ?? false
+        }
         ProgressDockTile.shared.begin(self)          // the taskbar button's progress (01b §4.17)
         update()
         progressDialog.window.makeKeyAndOrderFront(nil)
@@ -333,6 +336,26 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     }
 
     // MARK: blocking one window (window-modal progress)
+
+    /// How many questions of this operation's worker are on screen (`onMain`). Main thread only.
+    private var questionDepth = 0
+
+    /// The progress window of a window-modal operation stays usable while a dialog opened in
+    /// another window runs its own `NSApp.runModal` (`DialogWindow.worksWhenModal`): that dialog
+    /// has nothing to do with this operation, which must not be frozen behind it. Not while the
+    /// modal window is one of this operation's own questions or the progress window's own message
+    /// box (Cancel's "Are you sure"): the progress window waits behind those, as in 7zFM.
+    private var worksWhenOtherWindowIsModal: Bool {
+        guard windowModal != nil, questionDepth == 0, let progress = dialog?.window else { return false }
+        var candidate = NSApp.modalWindow
+        var seen = 0
+        while let window = candidate, seen < 16 {
+            if window === progress { return false }
+            candidate = DialogWindow.ownerWindow(of: window)
+            seen += 1
+        }
+        return true
+    }
 
     /// The file-manager windows a running operation blocks.
     private static var blockedWindows: [NSWindow] = []
@@ -567,12 +590,17 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     /// navgaps -> every scope). A run-loop block in the common modes is delivered by the modal
     /// session, the event-tracking loop and the post-cancel spin alike.
     private func onMain<T>(_ body: @escaping () -> T) -> T {
-        if Thread.isMainThread { return body() }
+        let question = { () -> T in
+            self.questionDepth += 1                 // the progress window waits behind it
+            defer { self.questionDepth -= 1 }
+            return body()
+        }
+        if Thread.isMainThread { return question() }
         var value: T?
         let done = DispatchSemaphore(value: 0)
         let mainLoop = CFRunLoopGetMain()
         CFRunLoopPerformBlock(mainLoop, CFRunLoopMode.commonModes.rawValue) {
-            value = body()
+            value = question()
             done.signal()
         }
         CFRunLoopWakeUp(mainLoop)
