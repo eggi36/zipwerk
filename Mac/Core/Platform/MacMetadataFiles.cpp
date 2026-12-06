@@ -478,12 +478,18 @@ bool MacMetadata_RemoveLoneDSStore(const FString &dirPath, FString &removedPath)
   struct stat fileSt;
   if (lone.empty() || lstat(lone.c_str(), &fileSt) != 0
       || t_Compress->LeftOutDSStores.count(std::make_pair((UInt64)fileSt.st_dev, (UInt64)fileSt.st_ino)) == 0)
-    return false;     // not left out by this archive: archived (and kept by the engine), or new
+    return false;     // not left out by this archive: archived (and kept by the engine), or new.
+                      // A left-out one that Finder replaced atomically during the move has a new
+                      // inode and is kept too, and so is its folder: the intended, safe outcome.
   if (!CanRemoveDir(dir, st))
     return false;     // the folder would stay anyway: leave its view settings alone
-  // Looked at again right before the unlink: something may have arrived meanwhile.
+  // Looked at again right before the unlink: something may have arrived meanwhile, or the file
+  // may have been replaced (same name, another inode).
   const std::string path = LoneDSStore(dir);
-  if (path != lone || unlink(path.c_str()) != 0)
+  struct stat again;
+  if (path != lone || lstat(path.c_str(), &again) != 0 || !S_ISREG(again.st_mode)
+      || again.st_dev != fileSt.st_dev || again.st_ino != fileSt.st_ino
+      || unlink(path.c_str()) != 0)
     return false;
   removedPath = path.c_str();
   return true;
