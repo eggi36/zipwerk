@@ -44,12 +44,14 @@ Zipwerk 2.1.0, based on 7-Zip 26.06.
 
 - The Zipwerk entry in Finder's context menu shows the Zipwerk zipper as a one-colour symbol,
   like the symbols on Finder's own items, in light and dark mode. With *Icons in context menu*
-  (Options ▸ 7-Zip) every command shows it, in place of the full-colour app icon.
+  (Options ▸ Zipwerk) every command shows it, in place of the full-colour app icon.
 - The status bar under each list is one sentence in its middle, as in Finder: "13 items ·
   104 GB available", "1 of 13 selected · 296 bytes", and inside an archive the number of files
-  and folders with the unpacked and packed size. Languages without Mac texts keep their own
-  "object(s) selected" text with the same sizes.
-
+  and folders with the unpacked and packed size. Its tooltip shows the full counts and sizes, as
+  7-Zip's four status fields do, and the free space is read again whenever the folder's contents
+  change, at most every two seconds. The sentence is translated into the 35 languages with Mac
+  texts, with each language's plural forms; the others keep their own "object(s) selected" text
+  with the same sizes and their "Free Space" text.
 - The progress window is compact: what is being done, the file, the bar, "done / total · remaining
   time" and Pause / Cancel. Elapsed time, speed, files, sizes, ratio, errors and Background are
   under "Details", which stays open once opened.
@@ -69,10 +71,6 @@ Zipwerk 2.1.0, based on 7-Zip 26.06.
   overwrite question asks "An item named … already exists" with Replace, Skip and Keep Both, and the
   tri-state time options of Compression Options are pop-ups ("Default (Yes)", Yes, No). Every
   setting stays where it can be reached.
-- The status bar's tooltip shows the full counts and sizes, as 7-Zip's four status fields do, and
-  the free space shown there is read again whenever the folder's contents change, at most every
-  two seconds. Languages without their own status wording show their "Free Space" text with the
-  size.
 - The Benchmark window shows its log under the results, as on Windows.
 - Keep Both in the overwrite question has a tooltip saying it applies to every later conflict
   of the same operation.
@@ -90,11 +88,11 @@ Zipwerk 2.1.0, based on 7-Zip 26.06.
   - Open With, Show in Finder and Quick Look in the context menu;
   - Theme, Reset All Settings and Quick Look in Options ▸ Settings, and the Quick Look preview's
     notes;
-  - the Mac labels of Extract and Add to Archive (Destination, Save As, Where, Level, Create …),
-    the Finder-style overwrite question (Replace, Skip, Keep Both) and the Mac settings in
-    Options ▸ Settings;
-  - the status bar sentence ("13 items · 182 GB available"), with each language's plural forms;
   - the messages of the Finder menu and of Compress and email.
+
+  The new texts of this release are translated too: the Mac labels of Extract and Add to Archive
+  (Destination, Save As, Where, Level, Create …), the overwrite question (Replace, Skip, Keep
+  Both) and the new settings.
 
   With macOS itself in one of these languages, so are the Services and Quick Action names in
   Finder, the archive kinds Finder shows, the permission prompts and macOS's own texts (Open and
@@ -117,8 +115,7 @@ Zipwerk 2.1.0, based on 7-Zip 26.06.
 - A window stays busy until its operation has fully finished: it no longer accepts dropped files
   meanwhile, and another panel or tab showing that opened archive (or an archive inside it) refuses
   a second operation on it (Copy, Move, Delete, Rename, Create, Comment, Extract) until the first is
-  done. Overlapping operations
-  can no longer hang the app.
+  done. Overlapping operations can no longer hang the app.
 - Quit during an operation waits for it and then quits. Starting another operation yourself
   meanwhile cancels the quit. A logout or shutdown is refused while an operation runs, without
   quitting later on its own. Quitting also waits while a question about an edited item is open,
