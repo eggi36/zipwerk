@@ -86,6 +86,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSSplitV
         }
         window.delegate = self
         TestAnimations.apply(to: window)
+        InactiveWindowAnimations.adopt(window)
         // native-look: File > New Tab still works under the test harness. Nothing tabs on its own
         // there: TestAnimations turns NSWindow.allowsAutomaticWindowTabbing off for the process.
         window.tabbingMode = .automatic

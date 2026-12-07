@@ -34,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // created. Both are no-ops unless SZ_TEST_SUPPORT=1 is in the environment.
         TestSupport.prepareForLaunch()
         TestAnimations.installIfNeeded()
+        InactiveWindowAnimations.install()          // no threaded window animation while inactive
         // zipwerk: the first launch takes the settings of "7-Zip for macOS" 1.x over, before
         // anything reads a setting (LegacyMigration.swift). A no-op in a test instance.
         LegacyMigration.copySettingsIfNeeded()
