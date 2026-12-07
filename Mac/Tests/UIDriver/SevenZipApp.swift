@@ -85,9 +85,9 @@ public final class SevenZipApp {
         if let path { args.append(path) }                 // AppDelegate reads argv[1] as the path
         if let formatHint { args.append("-t" + formatHint) }
         args += arguments
-        // After the path, which AppDelegate reads as argv[1]. A 7zG command line (`path` a command
-        // word such as "x") is parsed whole, so it gets none.
-        if path.map({ $0.hasPrefix("/") }) ?? true { args += Self.englishArguments }
+        // After the path, which AppDelegate reads as argv[1]. A 7zG command line (argv[1] a
+        // command word, `SevenZipCommandType.parse`) is parsed whole, so it gets none.
+        if !(args.first.map { Self.isCommandWord($0) } ?? false) { args += Self.englishArguments }
         app.launchArguments = args
         var env = environment
         env["SEVENZIP_UITEST"] = "1"
@@ -211,6 +211,12 @@ public final class SevenZipApp {
     /// app's system language and region. `launch` adds them; a test that launches the app itself
     /// adds them too where its argv allows (not to a 7zG command line, which the app parses whole).
     public static let englishArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+
+    /// `SevenZipCommandType.parse`: one letter of "audtexlbih", any case, or "rn".
+    static func isCommandWord(_ token: String) -> Bool {
+        let s = token.lowercased()
+        return s == "rn" || (s.count == 1 && "audtexlbih".contains(s))
+    }
     /// CApp::RefreshTitle: the focused panel's path, "7-Zip" when it is empty.
     public var windowTitle: String { window.title }
     private var splitGroup: XCUIElement { window.splitGroups.element(boundBy: 0) }

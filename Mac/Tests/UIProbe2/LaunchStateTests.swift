@@ -22,7 +22,9 @@ final class LaunchStateTests: SevenZipUITestCase {
         let panel = sevenZip.panel(0)
         XCTAssertTrue(panel.waitForPath(TestPaths.realHome), "panel 0 shows \(panel.path)")
         XCTAssertGreaterThan(panel.rowCount, 0, "home directory listed no items")
-        XCTAssertTrue(panel.selection.hasSuffix("/ \(panel.rowCount)"), "status bar reads '\(panel.status)'")
+        XCTAssertTrue(waitFor("status matches the listing", timeout: 10) {
+            panel.selection.hasSuffix("/ \(panel.rowCount)")
+        }, "status bar reads '\(panel.status)'")
         // Finder's title: the folder's name (no path subtitle, the address bar shows the path).
         let home = TestPaths.realHome as NSString
         XCTAssertEqual(sevenZip.windowTitle, home.lastPathComponent,

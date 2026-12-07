@@ -74,6 +74,7 @@ final class GModeUITests: SevenZipUITestCase {
             addTeardownBlock { seed.remove() }
             env.merge(seed.launchEnvironment) { _, new in new }
             configuration.environment = env
+            configuration.arguments = SevenZipApp.englishArguments
         }
         var outcome: Error??
         NSWorkspace.shared.open([url], withApplicationAt: appURL, configuration: configuration) { _, error in
