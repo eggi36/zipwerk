@@ -190,6 +190,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// instead of toggling the window behind it.
     private var toolbarWindow: NSWindow? { NSApp.keyWindow ?? NSApp.mainWindow }
 
+    /// Show / Hide Toolbar for `window`: off with no toolbar, and off for Settings' page bar (a
+    /// .preference toolbar), which hidden would leave no way to choose another page.
+    static func toolbarItemState(for window: NSWindow?) -> (enabled: Bool, title: String) {
+        guard let window, let toolbar = window.toolbar, window.toolbarStyle != .preference else {
+            return (false, MacTerm.showToolbar.title)
+        }
+        return (true, toolbar.isVisible ? MacTerm.hideToolbar.title : MacTerm.showToolbar.title)
+    }
+
     /// File > New Window (macOS addition, no Windows resource ID): what a second 7zFM.exe launch
     /// gives on Windows -- a window that starts from the saved settings.
     @objc func fileNewWindow(_ sender: Any?) {
@@ -310,11 +319,9 @@ extension AppDelegate: NSMenuItemValidation {
             menuItem.title = MacPathBar.isShown ? MacTerm.hidePathBar.title : MacTerm.showPathBar.title
         }
         if menuItem.action == #selector(toggleMacToolbar(_:)) {
-            guard let toolbar = toolbarWindow?.toolbar else {
-                menuItem.title = MacTerm.showToolbar.title
-                return false
-            }
-            menuItem.title = toolbar.isVisible ? MacTerm.hideToolbar.title : MacTerm.showToolbar.title
+            let state = Self.toolbarItemState(for: toolbarWindow)
+            menuItem.title = state.title
+            if !state.enabled { return false }
         }
         // File > Open Recent > Clear Menu: whenever something is stored, shown or not (archives
         // on an ejected disk stay stored, as do the system's recent documents). No file-system look.

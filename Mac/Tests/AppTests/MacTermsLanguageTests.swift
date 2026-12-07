@@ -113,6 +113,21 @@ final class MacTermsLanguageTests: AppHostTestCase {
         }
     }
 
+    /// Show / Hide Toolbar leaves Settings' page bar alone: hidden, no other page could be chosen.
+    func testToolbarItemIsOffForTheSettingsPageBar() throws {
+        let settings = try XCTUnwrap(OptionsWindowController.shared.window)
+        XCTAssertEqual(settings.toolbarStyle, .preference)
+        XCTAssertFalse(AppDelegate.toolbarItemState(for: settings).enabled)
+        XCTAssertFalse(AppDelegate.toolbarItemState(for: nil).enabled)
+        let plain = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.titled],
+                             backing: .buffered, defer: true)
+        XCTAssertFalse(AppDelegate.toolbarItemState(for: plain).enabled, "no toolbar")
+        plain.toolbar = NSToolbar(identifier: "test.toolbar")
+        plain.toolbarStyle = .unified
+        XCTAssertEqual(AppDelegate.toolbarItemState(for: plain).enabled, true)
+        XCTAssertEqual(AppDelegate.toolbarItemState(for: plain).title, MacTerm.hideToolbar.title)
+    }
+
     /// Placeholders: "%1", "%2" in order, in one pass (an argument's own "%2" stays).
     func testFormatFillsThePlaceholders() {
         XCTAssertEqual(MacTerm.finderExtOtherCopy.format("%2", "/p"), "Finder uses another copy's extension (%2): /p")
