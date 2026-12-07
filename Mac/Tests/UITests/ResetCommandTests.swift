@@ -60,6 +60,7 @@ final class ResetCommandTests: XCTestCase {
             environment["SEVENZIP_DEFAULTS_SUITE"] = path.path
         }
         application.launchEnvironment = environment
+        application.launchArguments = SevenZipApp.englishArguments
         // `XCUIApplication.launch()` *attaches* to an instance that is already running instead of
         // replacing it, so a leftover from an earlier test would be used with the earlier test's
         // environment (measured: "Running Background" activation failures and a generation of "1"
@@ -380,6 +381,7 @@ final class ResetCommandTests: XCTestCase {
                                TestShard.urlTokenVariable: TestShard.urlToken]
             if animationsDisabled { environment["SZ_DISABLE_ANIMATIONS"] = "1" }
             application.launchEnvironment = environment
+            application.launchArguments = SevenZipApp.englishArguments
             if application.state != .notRunning {
                 application.terminate()
                 _ = waitFor(timeout: 15) { application.state == .notRunning }
@@ -454,6 +456,7 @@ final class ResetCommandTests: XCTestCase {
                                             "SZ_DISABLE_ANIMATIONS": "1",
                                             "SZ_STATE_DIR": stateDirectory.path,
                                             "SEVENZIP_DEFAULTS_SUITE": seed]
+            application.launchArguments = SevenZipApp.englishArguments
             application.launch()
             app = application
             XCTAssertTrue(application.windows.firstMatch.tables.firstMatch

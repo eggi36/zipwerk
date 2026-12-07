@@ -263,6 +263,9 @@ Consequences worth knowing:
 // lifecycle
 prepare(seed:path:formatHint:arguments:environment:timeout:) -> XCUIElement  // reset or launch (§2)
 launch(seed:path:formatHint:arguments:environment:timeout:) -> XCUIElement   // always a new process
+englishArguments                 // -AppleLanguages (en) -AppleLocale en_US: AppKit's texts and
+                                 // number formats in English whatever the Mac's language; launch
+                                 // adds them unless `path` is a 7zG command word (argv parsed whole)
 relaunch()                       // graceful quit + launch(seed: .keep): asserts persistence
 quit() -> Bool                   // "7-Zip > Quit 7-Zip", waits for exit (state is saved)
 terminate()                      // SIGKILL, no state saved

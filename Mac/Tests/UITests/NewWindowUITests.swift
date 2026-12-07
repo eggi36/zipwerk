@@ -282,7 +282,7 @@ final class NewWindowUITests: SevenZipUITestCase {
         var environment = TestShard.environment(for: NSStringFromClass(Self.self))
         environment.merge(seed.launchEnvironment) { _, new in new }
         environment["SEVENZIP_UITEST"] = "1"
-        app.launchArguments = []
+        app.launchArguments = SevenZipApp.englishArguments
         app.launchEnvironment = environment
         app.open(URL(fileURLWithPath: TestPaths.fixture("test.7z")))
         XCTAssertTrue(waitFor("the archive window", timeout: 60) {

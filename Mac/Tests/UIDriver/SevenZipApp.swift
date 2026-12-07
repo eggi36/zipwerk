@@ -82,14 +82,12 @@ public final class SevenZipApp {
                        environment: [String: String] = [:],
                        timeout: TimeInterval = 60) -> XCUIElement {
         var args: [String] = []
-        if let path { args.append(path) }                 // AppDelegate reads argv[0] as the path
+        if let path { args.append(path) }                 // AppDelegate reads argv[1] as the path
         if let formatHint { args.append("-t" + formatHint) }
         args += arguments
-        // The app has a .lproj for every language it supports, so on a Mac set to another
-        // language AppKit's own texts (Undo, Writing Tools, the Quick Look window) and the number
-        // formats follow the Mac, not the test. The tests expect English: fix the app's system
-        // language and region. After the path and -t, which AppDelegate reads first.
-        args += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        // After the path, which AppDelegate reads as argv[1]. A 7zG command line (`path` a command
+        // word such as "x") is parsed whole, so it gets none.
+        if path.map({ $0.hasPrefix("/") }) ?? true { args += Self.englishArguments }
         app.launchArguments = args
         var env = environment
         env["SEVENZIP_UITEST"] = "1"
@@ -206,6 +204,13 @@ public final class SevenZipApp {
     // MARK: - Window, panels
 
     public var window: XCUIElement { app.windows.element(boundBy: 0) }
+
+    /// The app has a .lproj for every language it supports, so on a Mac set to another language
+    /// AppKit's own texts (Undo, Writing Tools, the Quick Look window) and the number formats
+    /// follow the Mac, not the test. The tests expect English: these launch arguments fix the
+    /// app's system language and region. `launch` adds them; a test that launches the app itself
+    /// adds them too where its argv allows (not to a 7zG command line, which the app parses whole).
+    public static let englishArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
     /// CApp::RefreshTitle: the focused panel's path, "7-Zip" when it is empty.
     public var windowTitle: String { window.title }
     private var splitGroup: XCUIElement { window.splitGroups.element(boundBy: 0) }
@@ -352,6 +357,7 @@ public final class SevenZipApp {
         // 7zFM titles an operation's dialog "<title> : <path>" (Extract : /…/arc.zip).
         let titled = NSPredicate(format: "title == %@ OR title BEGINSWITH %@", title, title + " : ")
         let texted = NSPredicate(format: "value BEGINSWITH %@ OR label BEGINSWITH %@", title, title)
+        let notMain = NSPredicate(format: "identifier != %@", "SZFileManagerWindow")
         let deadline = Date().addingTimeInterval(timeout)
         repeat {
             // A dialog run in its own modal session is listed twice when it is a sheet: as the
@@ -361,12 +367,10 @@ public final class SevenZipApp {
             for query in [app.dialogs, app.sheets, app.descendants(matching: .sheet), app.windows] {
                 let byTitle = query.matching(titled).firstMatch
                 if byTitle.exists { return byTitle }
-                // The main window is no dialog, though its toolbar buttons ("Extract", "Add") match
-                // `texted`: it is the one window whose split group holds the panel lists. A dialog
-                // found by its text (Compress: "Format:") may be the next match, not the first.
-                let byText = query.containing(texted).allElementsBoundByIndex
-                    .first { $0.exists && !$0.splitGroups.firstMatch.tables.firstMatch.exists }
-                if let byText { return byText }
+                // The main window (MainWindowController's identifier) is no dialog, though its
+                // toolbar buttons ("Extract", "Add") match `texted`.
+                let byText = query.matching(notMain).containing(texted).firstMatch
+                if byText.exists { return byText }
             }
             usleep(200_000)
         } while Date() < deadline
