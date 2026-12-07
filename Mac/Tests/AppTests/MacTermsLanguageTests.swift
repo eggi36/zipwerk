@@ -44,18 +44,29 @@ final class MacTermsLanguageTests: AppHostTestCase {
         XCTAssertEqual(window?.title, "Fenster")
         XCTAssertEqual(window?.items.first?.title, "Im Dock ablegen")
 
-        let english = ["Services", "Hide \(name)", "Hide Others", "Show All", "Quit \(name)", "Undo", "Redo",
-                       "Cut", "Copy", "Paste", "Window", "Minimize", "Zoom", "Bring All to Front"]
-        var titles: [String] = []
-        func walk(_ menu: NSMenu) {
-            titles.append(menu.title)
-            for item in menu.items {
-                titles.append(item.title)
-                if let sub = item.submenu { walk(sub) }
+        // Every item: the German bar against the English one, item by item (the same structure).
+        // A title that is the same in both is English left over, unless it is a word German uses
+        // too or a name.
+        useLanguage("-")
+        let englishBar = MainMenu.build()
+        var same: [String] = []
+        func compare(_ german: NSMenu, _ english: NSMenu) {
+            if german.title == english.title { same.append(german.title) }
+            // Hidden items (IDM_VER_* 580-583, which Windows does not translate either) and items
+            // with a digit (the timestamp formats, dates) are not English words.
+            for (g, e) in zip(german.items, english.items)
+            where !g.isSeparatorItem && !g.isHidden && !g.title.contains(where: \.isNumber) {
+                if g.title == e.title { same.append(g.title) }
+                if let gs = g.submenu, let es = e.submenu { compare(gs, es) }
             }
         }
-        walk(bar)
-        XCTAssertEqual(titles.filter(english.contains), [], "English left in the German menu bar")
+        compare(bar, englishBar)
+        let alike: Set<String> = [name, "", "CRC", "CRC-32", "CRC-64", "XXH64", "MD5", "SHA-1", "SHA-256",
+                                  "SHA-384", "SHA-512", "SHA3-256", "BLAKE2sp", "*", "Details", "Diff",
+                                  "Benchmark", "Link...", "Kommentar...", "Name", "UTC", "-",
+                                  "NSMenuItem", "MainMenu", NSUserName(),
+                                  (NSHomeDirectory() as NSString).lastPathComponent]
+        XCTAssertEqual(Set(same).subtracting(alike), [], "English left in the German menu bar")
     }
 
     /// The macOS additions in Options > Settings, from LangMac/de.txt.
@@ -102,13 +113,21 @@ final class MacTermsLanguageTests: AppHostTestCase {
         }
     }
 
-    /// Placeholders: "%1", "%2" in order.
+    /// Placeholders: "%1", "%2" in order, in one pass (an argument's own "%2" stays).
     func testFormatFillsThePlaceholders() {
+        XCTAssertEqual(MacTerm.finderExtOtherCopy.format("%2", "/p"), "Finder uses another copy's extension (%2): /p")
+        XCTAssertEqual(MacTerm.newWindow.format("x"), "New Window")
+        XCTAssertEqual(URLCommands.text(of: .notAvailable), CommandURL.ExtensionFailure.notAvailable.message,
+                       "the English of the box is the appexes' text")
         defer { useLanguage("-") }
         useLanguage("de")
         XCTAssertEqual(MacTerm.finderExtOtherCopy.format(MacTerm.extensionOn.title, "/x"),
                        "Der Finder verwendet die Erweiterung einer anderen Kopie (ein): /x")
         XCTAssertTrue(LegacyMigration.trashQuestion(appPath: "/Applications/7-Zip.app").contains("/Applications/7-Zip.app"))
         XCTAssertTrue(LegacyMigration.trashQuestion(appPath: "/a").contains("Papierkorb"))
+        for failure in CommandURL.ExtensionFailure.allCases {
+            XCTAssertNotEqual(URLCommands.text(of: failure), failure.message, "\(failure) stays English")
+        }
+        XCTAssertEqual(MainWindowController.macExtraSpec(.szBack)?.label, "Zurück")
     }
 }

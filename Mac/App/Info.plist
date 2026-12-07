@@ -6,7 +6,7 @@
 	<string>en</string>
 	<!-- The macOS languages 7-Zip has a Lang/*.txt for: AppKit's own texts (the Services
 	     menu, Undo/Redo titles, Open and Save panels, Enter Full Screen) follow the system
-	     language instead of staying English, as the app has no .lproj folders. -->
+	     language instead of staying English, also where the app has no <code>.lproj folder. -->
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>ar</string>

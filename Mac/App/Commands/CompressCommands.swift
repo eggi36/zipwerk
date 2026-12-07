@@ -280,7 +280,7 @@ enum CompressCommands {
     static func compose(email archivePath: String, address: String?) {
         guard FileManager.default.fileExists(atPath: archivePath) else { return }
         guard let service = NSSharingService(named: .composeEmail) else {
-            showError("No mail application is configured", parent: nil)
+            showError(MacTerm.noMailApp.title, parent: nil)
             return
         }
         if let address, !address.isEmpty { service.recipients = [address] }

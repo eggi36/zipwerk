@@ -136,7 +136,7 @@ enum MainMenu {
         let newWindow = item(menu, 0, lang: noLangID, "New Window", key: "n", mods: [.command, .option],
                              action: #selector(a.fileNewWindow(_:)))
         // native-look: Cmd+N opens a window, as in Finder; Create File moves to Option+Cmd+N.
-        macify(newWindow, key: "n", mods: [.command], keepWindowsKey: false)
+        macify(newWindow, MacTerm.newWindow.title, key: "n", mods: [.command], keepWindowsKey: false)
         // native-look: window tabs (HIG "Windows": tabs), Cmd+T as in Finder and Safari.
         menu.addItem(NSMenuItem(title: MacTerm.newTab.title, action: #selector(NSResponder.newWindowForTab(_:)),
                                 keyEquivalent: "t"))
@@ -336,7 +336,9 @@ enum MainMenu {
         let a = MenuActions.self
         // Back / Forward: not in 7zFM (which has no navigation stack), added for macOS.
         item(menu, 0, lang: noLangID, "Back", key: "[", mods: [.command], action: #selector(a.viewGoBack(_:)), tag: 780)
+            .title = MacTerm.back.title
         item(menu, 0, lang: noLangID, "Forward", key: "]", mods: [.command], action: #selector(a.viewGoForward(_:)), tag: 781)
+            .title = MacTerm.forward.title
         let up = item(menu, 735, lang: 735, "Up One Level\tBackspace", key: String(UnicodeScalar(NSUpArrowFunctionKey)!), mods: [.command], action: #selector(a.viewOpenParentFolder(_:)))   // IDM_OPEN_PARENT_FOLDER
         up.title = MacTerm.enclosingFolder.title(windows: up.title)
         menu.addItem(.separator())

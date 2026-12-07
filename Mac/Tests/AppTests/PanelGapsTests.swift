@@ -510,8 +510,9 @@ final class PanelGapsTests: AppHostTestCase {
             if item.tag == 780 || item.tag == 781 { found[item.tag] = item.title }
             if let sub = item.submenu { stack += sub.items }
         }
-        XCTAssertEqual(found[780], "Back")
-        XCTAssertEqual(found[781], "Forward")
+        // Their own names, not lang id 0 ("7-Zip"); in German the Mac names (MacTerm, 2026-12-07).
+        XCTAssertEqual(found[780], "Zurück")
+        XCTAssertEqual(found[781], "Vorwärts")
     }
 
     // MARK: - parity item 9: File-menu rules that live on the window (01 §2.1)

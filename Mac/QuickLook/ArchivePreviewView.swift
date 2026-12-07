@@ -80,7 +80,7 @@ enum PreviewMetrics {
 }
 
 /// The texts (lang IDs: the panel's column names 1000 + kpid, 01 §7.2; macOS additions from 9970,
-/// next to the theme's 9900s and Reset's 9960s, so a translator can add them to a Lang/*.txt).
+/// next to the theme's 9900s and Reset's 9960s; translated in Mac/Resources/LangMac/<code>.txt).
 /// 9971 ("Open in 7-Zip", 1.2.0) is retired with the button: Quick Look's title bar has its own.
 enum PreviewText {
     enum LangID {

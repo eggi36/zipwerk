@@ -31,7 +31,7 @@ expects from Windows (string resources, settings, volume type) are implemented i
   (the folders a panel shows: archives, the file system, the volume list),
   `SZFolderOperations` (copy, move, delete, rename),
 - `SZExtractor`, `SZUpdater` (add / update / delete), `SZHasher`, `SZBenchmark`, `SZSplitFile`,
-- `SZLang` (the official `Lang/*.txt` files), `SZSettings` (settings under the Windows registry
+- `SZLang` (the official `Lang/*.txt` files, plus `LangMac/<code>.txt` for the macOS additions), `SZSettings` (settings under the Windows registry
   value names, stored in `UserDefaults`),
 - `SZProgressDelegate` (progress, overwrite and password questions, messages).
 

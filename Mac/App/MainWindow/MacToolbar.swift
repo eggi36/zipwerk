@@ -106,8 +106,8 @@ extension MainWindowController: NSToolbarDelegate {
     /// The label and command of a Mac-only or extra item (the seven buttons use `toolbarSpec`).
     static func macExtraSpec(_ id: NSToolbarItem.Identifier) -> (label: String, action: Selector)? {
         switch id {
-        case .szBack: return ("Back", #selector(MenuActions.viewGoBack(_:)))
-        case .szForward: return ("Forward", #selector(MenuActions.viewGoForward(_:)))
+        case .szBack: return (MacTerm.back.title, #selector(MenuActions.viewGoBack(_:)))
+        case .szForward: return (MacTerm.forward.title, #selector(MenuActions.viewGoForward(_:)))
         case .szUp: return (Lang.text(735, "Up One Level"), #selector(MenuActions.viewOpenParentFolder(_:)))
         case .szRefresh: return (Lang.text(737, "Refresh"), #selector(MenuActions.viewRefresh(_:)))
         case .szCreateFolder: return (Lang.text(555, "Create Folder"), #selector(MenuActions.fileCreateFolder(_:)))

@@ -31,6 +31,8 @@ enum MacTerm: String, CaseIterable {
     case quickLookExtNotEmbedded, quickLookExtNotRegistered, quickLookExtEnabled, quickLookExtDisabled
     case quickLookExtOtherCopy, extensionOn, extensionOff
     case legacyTrashQuestion, legacyTrashFailed, noResult
+    case newWindow, back, forward, noMailApp
+    case extNoItems, extUnknownCommand, extNotAvailable, extNotReady
 
     private var table: [String: String] {
         switch self {
@@ -165,6 +167,27 @@ enum MacTerm: String, CaseIterable {
                     "de": "\(SevenZipBundle.productName) ersetzt 7-Zip for macOS und hat dessen Einstellungen übernommen.\n\nDie alte App ist noch installiert:\n%1\n\nIn den Papierkorb legen? Ihr Finder-Menü ist so oder so ausgeschaltet."]
         case .legacyTrashFailed: return ["en": "The old app could not be moved to the Trash: %1",
                                          "de": "Die alte App konnte nicht in den Papierkorb gelegt werden: %1"]
+        // File > New Window and Go > Back / Forward (menu and toolbar): macOS additions
+        case .newWindow: return ["en": "New Window", "de": "Neues Fenster"]
+        case .back: return ["en": "Back", "de": "Zurück"]
+        case .forward: return ["en": "Forward", "de": "Vorwärts"]
+        // Compress and email with no mail service (CompressCommands.compose)
+        case .noMailApp: return ["en": "No mail application is configured",
+                                 "de": "Es ist keine E-Mail-App eingerichtet"]
+        // the Finder extension's hand-over failures (CommandURL.ExtensionFailure, whose `message`
+        // is the English the appexes keep: they do not link SevenZipKit)
+        case .extNoItems:
+            return ["en": "\(SevenZipBundle.productName) did not receive the selected items from Finder. Select the files again and retry.",
+                    "de": "\(SevenZipBundle.productName) hat die ausgewählten Objekte nicht vom Finder erhalten. Wählen Sie die Dateien erneut aus und versuchen Sie es noch einmal."]
+        case .extUnknownCommand:
+            return ["en": "\(SevenZipBundle.productName) could not identify the menu command that was chosen. Open the menu again and retry.",
+                    "de": "\(SevenZipBundle.productName) konnte den gewählten Menübefehl nicht erkennen. Öffnen Sie das Menü erneut und versuchen Sie es noch einmal."]
+        case .extNotAvailable:
+            return ["en": "This \(SevenZipBundle.productName) command is not available for the selected items.",
+                    "de": "Dieser \(SevenZipBundle.productName)-Befehl ist für die ausgewählten Objekte nicht verfügbar."]
+        case .extNotReady:
+            return ["en": "\(SevenZipBundle.productName) has finished setting up its Finder integration. Choose the command again.",
+                    "de": "\(SevenZipBundle.productName) hat die Finder-Integration fertig eingerichtet. Wählen Sie den Befehl erneut."]
         // OperationRunner: an operation that ended without an outcome
         case .noResult: return ["en": "The operation did not produce a result",
                                 "de": "Der Vorgang hat kein Ergebnis geliefert"]
@@ -195,11 +218,21 @@ enum MacTerm: String, CaseIterable {
     var languages: Set<String> { Set(table.keys) }
 
     /// `title` with "%1", "%2" ... replaced by `arguments` (the lang files' own placeholders).
+    /// One pass, so an argument that itself contains "%2" is left as it is.
     func format(_ arguments: String...) -> String {
-        var text = title
-        for (index, argument) in arguments.enumerated() {
-            text = text.replacingOccurrences(of: "%\(index + 1)", with: argument)
+        var text = ""
+        var rest = Substring(title)
+        while let percent = rest.firstIndex(of: "%") {
+            text += rest[..<percent]
+            let next = rest.index(after: percent)
+            if next < rest.endIndex, let digit = rest[next].wholeNumberValue, digit >= 1, digit <= arguments.count {
+                text += arguments[digit - 1]
+                rest = rest[rest.index(after: next)...]
+            } else {
+                text += "%"
+                rest = rest[next...]
+            }
         }
-        return text
+        return text + rest
     }
 }

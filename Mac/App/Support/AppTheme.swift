@@ -34,9 +34,9 @@ enum AppTheme: String, CaseIterable {
 
     // MARK: - the drop-down's texts (macOS addition: lang IDs of its own, see `langID`)
 
-    /// Lang IDs outside every 7-Zip block (the official files stop at 7830s), so a translator can
-    /// add them to a Lang/*.txt (a line "9900" then the four texts) and the built-in English is the
-    /// fallback. "System" falls back to IDD_SYSTEM's caption (2200, "System"), which every official
+    /// Lang IDs outside every 7-Zip block (the official files stop at 7830s), translated in
+    /// Mac/Resources/LangMac/<code>.txt (a line "9900" then the four texts); the built-in English
+    /// is the fallback. "System" falls back to IDD_SYSTEM's caption (2200, "System"), which every official
     /// translation already carries.
     static let labelLangID: UInt32 = 9900
     var langID: UInt32 {

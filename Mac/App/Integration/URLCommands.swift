@@ -18,6 +18,17 @@ private let log = Logger(subsystem: "io.github.eggi36.zipwerk", category: "URL")
 
 enum URLCommands {
 
+    /// The error box text for an extension's hand-over failure, in the app's language
+    /// (`ExtensionFailure.message` is the English the sandboxed appexes compile).
+    static func text(of failure: CommandURL.ExtensionFailure) -> String {
+        switch failure {
+        case .noItems: return MacTerm.extNoItems.title
+        case .unknownCommand: return MacTerm.extUnknownCommand.title
+        case .notAvailable: return MacTerm.extNotAvailable.title
+        case .notReady: return MacTerm.extNotReady.title
+        }
+    }
+
     /// Handles one `zipwerk://` (or `x-zipwerk://`) URL. Returns the 7zG exit code, which the
     /// Services and the tests use; a URL sender gets no code back (`NSWorkspace.open` is fire and
     /// forget, exactly like `CreateProcess` without `waitFinish`).
@@ -78,7 +89,7 @@ enum URLCommands {
             return .success
         case .extensionFailure(let failure):
             log.error("extension reported \(failure.rawValue, privacy: .public)")
-            GMode.run { CommandExecutor.showError(failure.message, parent: parentWindow) }
+            GMode.run { CommandExecutor.showError(Self.text(of: failure), parent: parentWindow) }
             return .userError
         case .testReset(let request):
             // `CommandURL.parse` has already refused the `test` host unless SZ_TEST_SUPPORT=1, so
