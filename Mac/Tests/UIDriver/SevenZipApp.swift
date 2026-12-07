@@ -215,8 +215,11 @@ public final class SevenZipApp {
     /// `SevenZipCommandType.parse`: one letter of "audtexlbih", any case, or "rn".
     static func isCommandWord(_ token: String) -> Bool {
         let s = token.lowercased()
-        return s == "rn" || (s.count == 1 && "audtexlbih".contains(s))
+        if s == "rn" { return true }
+        guard s.count == 1, let c = s.unicodeScalars.first, c.isASCII else { return false }
+        return "audtexlbih".unicodeScalars.contains(c)
     }
+
     /// CApp::RefreshTitle: the focused panel's path, "7-Zip" when it is empty.
     public var windowTitle: String { window.title }
     private var splitGroup: XCUIElement { window.splitGroups.element(boundBy: 0) }
