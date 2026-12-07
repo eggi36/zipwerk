@@ -178,6 +178,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MacPathBar.isShown.toggle()
     }
 
+    /// native-look: View > Show / Hide Toolbar (Option+Cmd+T). Not NSWindow.toggleToolbarShown:
+    /// AppKit retitles that item in the system language, so a German app on an English Mac said
+    /// "Hide Toolbar".
+    @objc func toggleMacToolbar(_ sender: Any?) {
+        (NSApp.mainWindow ?? NSApp.keyWindow)?.toggleToolbarShown(sender)
+    }
+
     /// File > New Window (macOS addition, no Windows resource ID): what a second 7zFM.exe launch
     /// gives on Windows -- a window that starts from the saved settings.
     @objc func fileNewWindow(_ sender: Any?) {
@@ -296,6 +303,13 @@ extension AppDelegate: NSMenuItemValidation {
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         if menuItem.action == #selector(toggleMacPathBar(_:)) {
             menuItem.title = MacPathBar.isShown ? MacTerm.hidePathBar.title : MacTerm.showPathBar.title
+        }
+        if menuItem.action == #selector(toggleMacToolbar(_:)) {
+            guard let toolbar = (NSApp.mainWindow ?? NSApp.keyWindow)?.toolbar else {
+                menuItem.title = MacTerm.showToolbar.title
+                return false
+            }
+            menuItem.title = toolbar.isVisible ? MacTerm.hideToolbar.title : MacTerm.showToolbar.title
         }
         // File > Open Recent > Clear Menu: whenever something is stored, shown or not (archives
         // on an ejected disk stay stored, as do the system's recent documents). No file-system look.

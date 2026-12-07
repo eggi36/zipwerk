@@ -310,9 +310,10 @@ enum MainMenu {
         // (751) are what Customize Toolbar... does on the Mac, Large Buttons (752) has no Mac
         // counterpart (macOS sizes toolbar icons itself), and Show Buttons Text (753) is the
         // toolbar's own right-click menu (Icon and Text / Icon Only). In their place the window
-        // toolbar's own commands, as every Mac app's View menu has them (AppKit retitles Show /
-        // Hide Toolbar itself).
-        let show = NSMenuItem(title: MacTerm.showToolbar.title, action: #selector(NSWindow.toggleToolbarShown(_:)), keyEquivalent: "t")
+        // toolbar's own commands, as every Mac app's View menu has them. Show / Hide Toolbar is
+        // the app's own action, retitled by AppDelegate in the app's language (AppKit's
+        // toggleToolbarShown: item would be retitled in the system language).
+        let show = NSMenuItem(title: MacTerm.showToolbar.title, action: #selector(AppDelegate.toggleMacToolbar(_:)), keyEquivalent: "t")
         show.keyEquivalentModifierMask = [.command, .option]
         menu.addItem(show)
         menu.addItem(NSMenuItem(title: MacTerm.customizeToolbar.title,

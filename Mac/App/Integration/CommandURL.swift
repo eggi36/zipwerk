@@ -68,7 +68,8 @@ enum CommandURL {
     }
 
     /// Why an extension could not hand a command over. The app shows `URLCommands.text(of:)` in an
-    /// error box; `message` is its English, for code that does not link SevenZipKit.
+    /// error box; `message` is the English reference for it (MacTermsLanguageTests checks they
+    /// match), kept here because the appexes compile this file without SevenZipKit.
     enum ExtensionFailure: String, Equatable, CaseIterable {
         /// Finder handed over no file the extension could resolve to a path.
         case noItems = "noitems"

@@ -10,7 +10,7 @@ import SevenZipKit
 
 enum MacTerm: String, CaseIterable {
     case settings, newTab, newFolder, newFile, getInfo, moveToTrash, deleteImmediately, closeWindow
-    case go, enclosingFolder, sortBy, customizeToolbar, showToolbar, showPathBar, hidePathBar, help
+    case go, enclosingFolder, sortBy, customizeToolbar, showToolbar, hideToolbar, showPathBar, hidePathBar, help
     case excludeMacFilesCompressing, excludeMacFilesExtracting
     case archiveNames, automatic, utf8Only
     case openRecent, clearMenu
@@ -53,6 +53,7 @@ enum MacTerm: String, CaseIterable {
         case .sortBy: return ["en": "Sort By", "de": "Sortieren nach"]
         case .customizeToolbar: return ["en": "Customize Toolbar…", "de": "Symbolleiste anpassen …"]
         case .showToolbar: return ["en": "Show Toolbar", "de": "Symbolleiste einblenden"]
+        case .hideToolbar: return ["en": "Hide Toolbar", "de": "Symbolleiste ausblenden"]
         case .showPathBar: return ["en": "Show Path Bar", "de": "Pfadleiste einblenden"]
         case .hidePathBar: return ["en": "Hide Path Bar", "de": "Pfadleiste ausblenden"]
         case .openRecent: return ["en": "Open Recent", "de": "Zuletzt geöffnet"]

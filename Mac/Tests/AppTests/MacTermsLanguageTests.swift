@@ -62,8 +62,8 @@ final class MacTermsLanguageTests: AppHostTestCase {
         }
         compare(bar, englishBar)
         let alike: Set<String> = [name, "", "CRC", "CRC-32", "CRC-64", "XXH64", "MD5", "SHA-1", "SHA-256",
-                                  "SHA-384", "SHA-512", "SHA3-256", "BLAKE2sp", "*", "Details", "Diff",
-                                  "Benchmark", "Link...", "Kommentar...", "Name", "UTC", "-",
+                                  "SHA-384", "SHA-512", "SHA3-256", "BLAKE2sp", "*", "Details",
+                                  "Benchmark", "Name", "UTC", "-",
                                   "NSMenuItem", "MainMenu", NSUserName(),
                                   (NSHomeDirectory() as NSString).lastPathComponent]
         XCTAssertEqual(Set(same).subtracting(alike), [], "English left in the German menu bar")
@@ -117,8 +117,9 @@ final class MacTermsLanguageTests: AppHostTestCase {
     func testFormatFillsThePlaceholders() {
         XCTAssertEqual(MacTerm.finderExtOtherCopy.format("%2", "/p"), "Finder uses another copy's extension (%2): /p")
         XCTAssertEqual(MacTerm.newWindow.format("x"), "New Window")
-        XCTAssertEqual(URLCommands.text(of: .notAvailable), CommandURL.ExtensionFailure.notAvailable.message,
-                       "the English of the box is the appexes' text")
+        for failure in CommandURL.ExtensionFailure.allCases {
+            XCTAssertEqual(URLCommands.text(of: failure), failure.message, "the English of \(failure) drifted")
+        }
         defer { useLanguage("-") }
         useLanguage("de")
         XCTAssertEqual(MacTerm.finderExtOtherCopy.format(MacTerm.extensionOn.title, "/x"),
@@ -129,5 +130,27 @@ final class MacTermsLanguageTests: AppHostTestCase {
             XCTAssertNotEqual(URLCommands.text(of: failure), failure.message, "\(failure) stays English")
         }
         XCTAssertEqual(MainWindowController.macExtraSpec(.szBack)?.label, "Zurück")
+    }
+
+    /// View > Show / Hide Toolbar is titled in the app's language by the app (not by AppKit, which
+    /// uses the system language).
+    func testToolbarItemIsTitledByTheApp() throws {
+        defer { useLanguage("-") }
+        useLanguage("de")
+        let item = NSMenuItem(title: "", action: #selector(AppDelegate.toggleMacToolbar(_:)), keyEquivalent: "")
+        let delegate = try XCTUnwrap(NSApp.delegate as? AppDelegate)
+        _ = delegate.validateMenuItem(item)
+        XCTAssertTrue([MacTerm.showToolbar.title, MacTerm.hideToolbar.title].contains(item.title), item.title)
+        XCTAssertTrue(item.title.hasPrefix("Symbolleiste"), item.title)
+        let services = NSApp.servicesMenu, windows = NSApp.windowsMenu, help = NSApp.helpMenu
+        defer { NSApp.servicesMenu = services; NSApp.windowsMenu = windows; NSApp.helpMenu = help }
+        var stack = MainMenu.build().items
+        var actions: [Selector] = []
+        while let next = stack.popLast() {
+            if let action = next.action { actions.append(action) }
+            stack += next.submenu?.items ?? []
+        }
+        XCTAssertTrue(actions.contains(#selector(AppDelegate.toggleMacToolbar(_:))))
+        XCTAssertFalse(actions.contains(#selector(NSWindow.toggleToolbarShown(_:))), "an AppKit-titled toolbar item is back")
     }
 }
