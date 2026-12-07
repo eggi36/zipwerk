@@ -65,7 +65,9 @@ enum StatusTerm {
         return table
     }
 
-    /// The last language's texts (the sentence is rebuilt on every selection change).
+    /// The last language's texts (the sentence is rebuilt on every selection change). Keyed by the
+    /// language code, so it assumes one lang file per code; main thread only, as its one caller
+    /// (PanelViewController.refreshStatusBar).
     private static var cached: (code: String, table: [String: String]?)?
 
     static func text(_ t: [String: String], _ key: String, _ a: String = "", _ b: String = "") -> String {
@@ -115,7 +117,8 @@ struct PanelStatusFacts {
             return parts.joined(separator: " · ")
         }
         if selected > 0 {
-            parts.append(StatusTerm.text(t, selected == 1 ? "selectedOne" : "selected",
+            // a table without the singular (a lang file with only 10100) takes the plural form
+            parts.append(StatusTerm.text(t, selected == 1 && t["selectedOne"] != nil ? "selectedOne" : "selected",
                                          StatusTerm.number(selected), StatusTerm.number(total)))
             parts.append(StatusTerm.bytes(selectedSize))
         } else if isArchive {

@@ -68,6 +68,13 @@ final class StatusSentenceTests: AppHostTestCase {
                         .hasPrefix("1 sur 13 sélectionné ·"), "Finder's singular form")
         XCTAssertTrue(PanelStatusFacts(total: 13, selected: 2, selectedSize: 0, isArchive: false).sentence()
                         .hasPrefix("2 sur 13 sélectionnés"))
+        useLanguage("hu")
+        XCTAssertTrue(PanelStatusFacts(total: 13, selected: 1, selectedSize: 0, isArchive: false).sentence()
+                        .hasPrefix("13 közül 1 kijelölve"), "the count and total in the language's order")
+        var plural = StatusTerm.english
+        plural["selectedOne"] = nil
+        XCTAssertTrue(PanelStatusFacts(total: 13, selected: 1, selectedSize: 0, isArchive: false).sentence(plural)
+                        .hasPrefix("1 of 13 selected"), "no singular text: the plural one")
         useLanguage("lt")
         XCTAssertNil(StatusTerm.current, "no LangMac/lt.txt: the Windows text")
         useLanguage("de")
