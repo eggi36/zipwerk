@@ -11,35 +11,62 @@
 //   an archive      "24 files, 3 folders · 12.4 MB → 8.1 MB (65 %)"
 //                   "2 of 27 selected · 1.2 MB"
 //
-// in the languages `StatusTerm` has; any other language keeps its lang file's 3002 text
+// in the languages with a LangMac/<code>.txt (StatusTerm); any other language keeps its lang file's 3002 text
 // ("{0} object(s) selected" with "N / M") followed by the same sizes, so nothing turns English.
 
 import AppKit
 import SevenZipKit
 
 enum StatusTerm {
-    // "%1" / "%2" are replaced; the plural forms are chosen by the count.
-    private static let table: [String: [String: String]] = [
-        "en": ["item": "1 item", "items": "%1 items", "selected": "%1 of %2 selected",
-               "available": "%1 available", "file": "1 file", "files": "%1 files",
-               "folder": "1 folder", "folders": "%1 folders"],
-        "de": ["item": "1 Objekt", "items": "%1 Objekte", "selected": "%1 von %2 ausgewählt",
-               "available": "%1 verfügbar", "file": "1 Datei", "files": "%1 Dateien",
-               "folder": "1 Ordner", "folders": "%1 Ordner"],
+    /// The CLDR plural categories, in the order of their lang IDs.
+    static let categories = ["zero", "one", "two", "few", "many", "other"]
+    static let nouns = ["item", "file", "folder"]
+
+    /// "%1" / "%2" are replaced; the noun forms are "<noun>.<category>" (PluralRule).
+    static let english: [String: String] = [
+        "lang": "en", "selected": "%1 of %2 selected", "available": "%1 available",
+        "item.one": "%1 item", "item.other": "%1 items", "file.one": "%1 file", "file.other": "%1 files",
+        "folder.one": "%1 folder", "folder.other": "%1 folders",
     ]
 
-    /// The table for the current language, nil when it has none.
+    /// Where each text is in LangMac/<code>.txt: 10100 "selected", 10101 "available", then from
+    /// 10102 the six categories of "item", "file" and "folder" (a language repeats "other" in
+    /// the categories it does not have).
+    static func langID(_ key: String) -> UInt32? {
+        if key == "selected" { return 10_100 }
+        if key == "available" { return 10_101 }
+        let parts = key.split(separator: ".").map(String.init)
+        guard parts.count == 2, let noun = nouns.firstIndex(of: parts[0]),
+              let category = categories.firstIndex(of: parts[1]) else { return nil }
+        return UInt32(10_102 + noun * categories.count + category)
+    }
+
+    static var keys: [String] {
+        ["selected", "available"] + nouns.flatMap { noun in categories.map { "\(noun).\($0)" } }
+    }
+
+    /// The texts for the current language: English, LangMac/<code>.txt, or nil when that file has
+    /// none (the Windows text is shown then).
     static var current: [String: String]? {
         let code = MacTerm.languageCode
-        return table[code] ?? table[String(code.prefix(2))]
+        if code == "en" { return english }
+        guard SZLang.shared.translatedString(forID: 10_100) != nil else { return nil }
+        var table = ["lang": code]
+        for key in keys {
+            if let id = langID(key), let text = SZLang.shared.translatedString(forID: id) { table[key] = text }
+        }
+        return table
     }
 
     static func text(_ t: [String: String], _ key: String, _ a: String = "", _ b: String = "") -> String {
         (t[key] ?? key).replacingOccurrences(of: "%1", with: a).replacingOccurrences(of: "%2", with: b)
     }
 
-    static func count(_ t: [String: String], _ n: Int, one: String, many: String) -> String {
-        n == 1 ? text(t, one) : text(t, many, Self.number(n))
+    /// "%1 items" in the plural form the count takes in the table's language.
+    static func count(_ t: [String: String], _ n: Int, _ noun: String) -> String {
+        let category = PluralRule.category(of: n, language: t["lang"] ?? "en")
+        let form = t["\(noun).\(category)"] ?? t["\(noun).other"] ?? noun
+        return form.replacingOccurrences(of: "%1", with: number(n))
     }
 
     static func number(_ n: Int) -> String {
@@ -82,8 +109,8 @@ struct PanelStatusFacts {
             parts.append(StatusTerm.bytes(selectedSize))
         } else if isArchive {
             var counts: [String] = []
-            if files > 0 || folders == 0 { counts.append(StatusTerm.count(t, files, one: "file", many: "files")) }
-            if folders > 0 { counts.append(StatusTerm.count(t, folders, one: "folder", many: "folders")) }
+            if files > 0 || folders == 0 { counts.append(StatusTerm.count(t, files, "file")) }
+            if folders > 0 { counts.append(StatusTerm.count(t, folders, "folder")) }
             parts.append(counts.joined(separator: ", "))
             if size > 0 || (packSize ?? 0) > 0 {
                 if let packSize, size > 0 {
@@ -94,7 +121,7 @@ struct PanelStatusFacts {
                 }
             }
         } else {
-            parts.append(StatusTerm.count(t, total, one: "item", many: "items"))
+            parts.append(StatusTerm.count(t, total, "item"))
         }
         if let available, !isArchive {
             parts.append(StatusTerm.text(t, "available", StatusTerm.bytes(available)))
@@ -187,5 +214,56 @@ extension PanelViewController {
             facts.packSize = havePack ? pack : nil
         }
         return facts
+    }
+}
+
+/// The CLDR plural category of a whole number (unicode.org/cldr, "Language Plural Rules") for the
+/// languages with a LangMac file; any other language: "one" for 1, else "other".
+enum PluralRule {
+    static func category(of n: Int, language code: String) -> String {
+        let n = abs(n), mod10 = n % 10, mod100 = n % 100
+        let slavicFew = (2...4).contains(mod10) && !(12...14).contains(mod100)
+        switch code {
+        case "ja", "ko", "zh-cn", "zh-tw", "vi", "id", "ms", "th":
+            return "other"
+        case "fr", "pt-br", "hi":
+            return n <= 1 ? "one" : "other"
+        case "ru", "uk":
+            if mod10 == 1 && mod100 != 11 { return "one" }
+            return slavicFew ? "few" : "many"
+        case "pl":
+            if n == 1 { return "one" }
+            return slavicFew ? "few" : "many"
+        case "hr":
+            if mod10 == 1 && mod100 != 11 { return "one" }
+            return slavicFew ? "few" : "other"
+        case "cs", "sk":
+            if n == 1 { return "one" }
+            return (2...4).contains(n) ? "few" : "other"
+        case "sl":
+            switch mod100 {
+            case 1: return "one"
+            case 2: return "two"
+            case 3, 4: return "few"
+            default: return "other"
+            }
+        case "ro":
+            if n == 1 { return "one" }
+            return n == 0 || (1...19).contains(mod100) ? "few" : "other"
+        case "he":
+            if n == 1 { return "one" }
+            return n == 2 ? "two" : "other"
+        case "ar":
+            switch n {
+            case 0: return "zero"
+            case 1: return "one"
+            case 2: return "two"
+            default: break
+            }
+            if (3...10).contains(mod100) { return "few" }
+            return (11...99).contains(mod100) ? "many" : "other"
+        default:
+            return n == 1 ? "one" : "other"
+        }
     }
 }

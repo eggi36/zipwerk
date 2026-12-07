@@ -10,9 +10,7 @@ final class StatusSentenceTests: AppHostTestCase {
     private func b(_ n: UInt64) -> String { StatusTerm.bytes(n) }
 
     func testFolderSentences() {
-        let en = ["item": "1 item", "items": "%1 items", "selected": "%1 of %2 selected",
-                  "available": "%1 available", "file": "1 file", "files": "%1 files",
-                  "folder": "1 folder", "folders": "%1 folders"]
+        let en = StatusTerm.english
         var f = PanelStatusFacts(total: 13, selected: 0, selectedSize: 0, isArchive: false, available: 182_000_000_000)
         XCTAssertEqual(f.sentence(en), "13 items · \(b(182_000_000_000)) available")
         f.selected = 1; f.selectedSize = 296
@@ -22,9 +20,7 @@ final class StatusSentenceTests: AppHostTestCase {
     }
 
     func testArchiveSentences() {
-        let en = ["item": "1 item", "items": "%1 items", "selected": "%1 of %2 selected",
-                  "available": "%1 available", "file": "1 file", "files": "%1 files",
-                  "folder": "1 folder", "folders": "%1 folders"]
+        let en = StatusTerm.english
         var f = PanelStatusFacts(total: 27, selected: 0, selectedSize: 0, isArchive: true,
                                  files: 24, folders: 3, size: 1000, packSize: 650, available: 5)
         XCTAssertEqual(f.sentence(en), "24 files, 3 folders · \(b(1000)) → \(b(650)) (65 %)",
@@ -33,6 +29,33 @@ final class StatusSentenceTests: AppHostTestCase {
         XCTAssertEqual(f.sentence(en), "24 files, 3 folders · \(b(1000))")
         f = PanelStatusFacts(total: 1, selected: 0, selectedSize: 0, isArchive: true, files: 1, folders: 0)
         XCTAssertEqual(f.sentence(en), "1 file")
+    }
+
+    /// The noun takes the plural form of the count in each language (CLDR).
+    func testPluralForms() {
+        func cat(_ n: Int, _ code: String) -> String { PluralRule.category(of: n, language: code) }
+        XCTAssertEqual([1, 2, 5, 21, 22, 25, 11, 112].map { cat($0, "ru") }, ["one", "few", "many", "one", "few", "many", "many", "many"])
+        XCTAssertEqual([1, 2, 5, 21, 22].map { cat($0, "pl") }, ["one", "few", "many", "many", "few"])
+        XCTAssertEqual([1, 2, 5].map { cat($0, "cs") }, ["one", "few", "other"])
+        XCTAssertEqual([1, 2, 3, 5, 101].map { cat($0, "sl") }, ["one", "two", "few", "other", "one"])
+        XCTAssertEqual([0, 1, 2, 3, 11, 100].map { cat($0, "ar") }, ["zero", "one", "two", "few", "many", "other"])
+        XCTAssertEqual([0, 1, 2].map { cat($0, "fr") }, ["one", "one", "other"])
+        XCTAssertEqual([1, 2].map { cat($0, "ja") }, ["other", "other"])
+        XCTAssertEqual([1, 2, 20].map { cat($0, "ro") }, ["one", "few", "other"])
+        XCTAssertEqual([1, 2].map { cat($0, "de") }, ["one", "other"])
+
+        defer { useLanguage("-") }
+        useLanguage("ru")
+        let ru = StatusTerm.current
+        XCTAssertNotNil(ru)
+        let f = PanelStatusFacts(total: 3, selected: 0, selectedSize: 0, isArchive: false)
+        let g = PanelStatusFacts(total: 5, selected: 0, selectedSize: 0, isArchive: false)
+        XCTAssertNotEqual(f.sentence(ru).replacingOccurrences(of: "3", with: ""),
+                          g.sentence(ru).replacingOccurrences(of: "5", with: ""), "ru: 3 and 5 take different forms")
+        useLanguage("de")
+        XCTAssertEqual(PanelStatusFacts(total: 1, selected: 0, selectedSize: 0, isArchive: false).sentence(), "1 Objekt")
+        XCTAssertTrue(PanelStatusFacts(total: 2, selected: 1, selectedSize: 0, isArchive: false).sentence()
+                        .hasPrefix("1 von 2 ausgewählt"))
     }
 
     func testOtherLanguagesKeepTheirWindowsText() {

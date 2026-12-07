@@ -57,8 +57,9 @@ enum MacTerm: String, CaseIterable {
 
     private static let ids = Dictionary(uniqueKeysWithValues: idOrder.enumerated().map { ($1, UInt32(10_000 + $0)) })
 
-    /// The lang ID of the term in LangMac/<code>.txt.
-    var langID: UInt32 { Self.ids[self] ?? 0 }
+    /// The lang ID of the term in LangMac/<code>.txt; one no file has for a term missing from
+    /// `idOrder` (not 0, which is "7-Zip" in every lang file), so it falls back to English.
+    var langID: UInt32 { Self.ids[self] ?? .max }
 
     /// The English text: the language when none is loaded, and the reference for LangMac/<code>.txt.
     var english: String {

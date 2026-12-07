@@ -2,7 +2,8 @@
 ; Zipwerk: the texts of the macOS additions, which the official Lang/pt-br.txt does not have.
 ; Read together with Lang/pt-br.txt (SZLang); a text Lang/pt-br.txt has itself wins.
 ; English: AppTheme.swift, SettingsReset.swift, ArchivePreviewView.swift and (10000 and up) MacTerms.swift.
-; "7-Zip" in a text becomes the product name.
+; "7-Zip" in a text becomes the product name. 10100 and up: the status bar sentence
+; (PanelStatusSentence.swift, StatusTerm.langID; the noun forms by CLDR plural category).
 ;
 0
 7-Zip
@@ -228,3 +229,43 @@ O 7-Zip não conseguiu identificar o comando de menu escolhido. Abra o menu nova
 Este comando do 7-Zip não está disponível para os itens selecionados.
 10099
 O 7-Zip concluiu a configuração da integração com o Finder. Escolha o comando novamente.
+10100
+%1 de %2 selecionado(s)
+10101
+%1 disponível
+10102
+%1 itens
+10103
+%1 item
+10104
+%1 itens
+10105
+%1 itens
+10106
+%1 itens
+10107
+%1 itens
+10108
+%1 arquivos
+10109
+%1 arquivo
+10110
+%1 arquivos
+10111
+%1 arquivos
+10112
+%1 arquivos
+10113
+%1 arquivos
+10114
+%1 pastas
+10115
+%1 pasta
+10116
+%1 pastas
+10117
+%1 pastas
+10118
+%1 pastas
+10119
+%1 pastas

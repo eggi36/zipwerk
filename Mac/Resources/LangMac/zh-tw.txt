@@ -2,7 +2,8 @@
 ; Zipwerk: the texts of the macOS additions, which the official Lang/zh-tw.txt does not have.
 ; Read together with Lang/zh-tw.txt (SZLang); a text Lang/zh-tw.txt has itself wins.
 ; English: AppTheme.swift, SettingsReset.swift, ArchivePreviewView.swift and (10000 and up) MacTerms.swift.
-; "7-Zip" in a text becomes the product name.
+; "7-Zip" in a text becomes the product name. 10100 and up: the status bar sentence
+; (PanelStatusSentence.swift, StatusTerm.langID; the noun forms by CLDR plural category).
 ;
 0
 7-Zip
@@ -228,3 +229,43 @@ Finder正在使用另一個副本（%1）的延伸功能：%2
 此7-Zip指令無法用於所選項目。
 10099
 7-Zip已完成Finder整合的設定。請再選擇一次指令。
+10100
+已選取%1個項目（共%2個）
+10101
+%1可用
+10102
+%1 個項目
+10103
+%1 個項目
+10104
+%1 個項目
+10105
+%1 個項目
+10106
+%1 個項目
+10107
+%1 個項目
+10108
+%1 個檔案
+10109
+%1 個檔案
+10110
+%1 個檔案
+10111
+%1 個檔案
+10112
+%1 個檔案
+10113
+%1 個檔案
+10114
+%1 個檔案夾
+10115
+%1 個檔案夾
+10116
+%1 個檔案夾
+10117
+%1 個檔案夾
+10118
+%1 個檔案夾
+10119
+%1 個檔案夾

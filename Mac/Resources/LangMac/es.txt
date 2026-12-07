@@ -2,7 +2,8 @@
 ; Zipwerk: the texts of the macOS additions, which the official Lang/es.txt does not have.
 ; Read together with Lang/es.txt (SZLang); a text Lang/es.txt has itself wins.
 ; English: AppTheme.swift, SettingsReset.swift, ArchivePreviewView.swift and (10000 and up) MacTerms.swift.
-; "7-Zip" in a text becomes the product name.
+; "7-Zip" in a text becomes the product name. 10100 and up: the status bar sentence
+; (PanelStatusSentence.swift, StatusTerm.langID; the noun forms by CLDR plural category).
 ;
 0
 7-Zip
@@ -228,3 +229,43 @@ No hay ninguna app de correo configurada
 Este comando de 7-Zip no está disponible para los ítems seleccionados.
 10099
 7-Zip ha terminado de configurar su integración con el Finder. Vuelve a elegir el comando.
+10100
+%1 de %2 seleccionados
+10101
+%1 disponibles
+10102
+%1 ítems
+10103
+%1 ítem
+10104
+%1 ítems
+10105
+%1 ítems
+10106
+%1 ítems
+10107
+%1 ítems
+10108
+%1 archivos
+10109
+%1 archivo
+10110
+%1 archivos
+10111
+%1 archivos
+10112
+%1 archivos
+10113
+%1 archivos
+10114
+%1 carpetas
+10115
+%1 carpeta
+10116
+%1 carpetas
+10117
+%1 carpetas
+10118
+%1 carpetas
+10119
+%1 carpetas

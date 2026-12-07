@@ -2,7 +2,8 @@
 ; Zipwerk: the texts of the macOS additions, which the official Lang/th.txt does not have.
 ; Read together with Lang/th.txt (SZLang); a text Lang/th.txt has itself wins.
 ; English: AppTheme.swift, SettingsReset.swift, ArchivePreviewView.swift and (10000 and up) MacTerms.swift.
-; "7-Zip" in a text becomes the product name.
+; "7-Zip" in a text becomes the product name. 10100 and up: the status bar sentence
+; (PanelStatusSentence.swift, StatusTerm.langID; the noun forms by CLDR plural category).
 ;
 0
 7-Zip
@@ -228,3 +229,43 @@ Finder ใช้ส่วนขยายของสำเนาอื่น (%1
 คำสั่ง 7-Zip นี้ใช้กับรายการที่เลือกไม่ได้
 10099
 7-Zip ตั้งค่าการเชื่อมต่อกับ Finder เสร็จแล้ว เลือกคำสั่งอีกครั้ง
+10100
+เลือกอยู่ %1 รายการจาก %2 รายการ
+10101
+ว่าง %1
+10102
+%1 รายการ
+10103
+%1 รายการ
+10104
+%1 รายการ
+10105
+%1 รายการ
+10106
+%1 รายการ
+10107
+%1 รายการ
+10108
+%1 ไฟล์
+10109
+%1 ไฟล์
+10110
+%1 ไฟล์
+10111
+%1 ไฟล์
+10112
+%1 ไฟล์
+10113
+%1 ไฟล์
+10114
+%1 โฟลเดอร์
+10115
+%1 โฟลเดอร์
+10116
+%1 โฟลเดอร์
+10117
+%1 โฟลเดอร์
+10118
+%1 โฟลเดอร์
+10119
+%1 โฟลเดอร์

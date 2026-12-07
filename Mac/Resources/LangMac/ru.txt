@@ -2,7 +2,8 @@
 ; Zipwerk: the texts of the macOS additions, which the official Lang/ru.txt does not have.
 ; Read together with Lang/ru.txt (SZLang); a text Lang/ru.txt has itself wins.
 ; English: AppTheme.swift, SettingsReset.swift, ArchivePreviewView.swift and (10000 and up) MacTerms.swift.
-; "7-Zip" in a text becomes the product name.
+; "7-Zip" in a text becomes the product name. 10100 and up: the status bar sentence
+; (PanelStatusSentence.swift, StatusTerm.langID; the noun forms by CLDR plural category).
 ;
 0
 7-Zip
@@ -228,3 +229,43 @@ Finder использует расширение другой копии (%1): %
 Эта команда 7-Zip недоступна для выбранных объектов.
 10099
 7-Zip завершил настройку интеграции с Finder. Выберите команду еще раз.
+10100
+Выбрано %1 из %2
+10101
+Доступно: %1
+10102
+%1 объекта
+10103
+%1 объект
+10104
+%1 объекта
+10105
+%1 объекта
+10106
+%1 объектов
+10107
+%1 объекта
+10108
+%1 файла
+10109
+%1 файл
+10110
+%1 файла
+10111
+%1 файла
+10112
+%1 файлов
+10113
+%1 файла
+10114
+%1 папки
+10115
+%1 папка
+10116
+%1 папки
+10117
+%1 папки
+10118
+%1 папок
+10119
+%1 папки

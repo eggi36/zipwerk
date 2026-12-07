@@ -45,8 +45,8 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
   (Options ▸ 7-Zip) every command shows it, in place of the full-colour app icon.
 - The status bar under each list is one sentence in its middle, as in Finder: "13 items ·
   104 GB available", "1 of 13 selected · 296 bytes", and inside an archive the number of files
-  and folders with the unpacked and packed size. Languages other than English and German keep
-  their own "object(s) selected" text with the same sizes.
+  and folders with the unpacked and packed size. Languages without Mac texts keep their own
+  "object(s) selected" text with the same sizes.
 
 - The progress window is compact: what is being done, the file, the bar, "done / total · remaining
   time" and Pause / Cancel. Elapsed time, speed, files, sizes, ratio, errors and Background are
@@ -80,14 +80,18 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
 ### Fixed
 
-- The texts the 7-Zip language files do not have now follow the chosen language in the 35
-  languages macOS is translated into (German, French, Spanish, Japanese, Chinese …); before, they
-  were English. That covers:
+- The texts the 7-Zip language files do not have now follow the chosen language in 35 languages:
+  34 that macOS itself offers (German, French, Spanish, Japanese, Chinese …) and Kazakh.
+  Before, they were English. That covers:
   - the standard items of the app, File, Edit, Go and Window menus (Hide, Quit, Services, New
     Window, Back, Undo, Minimize …) and the Back and Forward buttons, in Apple's own wording;
   - Open With, Show in Finder and Quick Look in the context menu;
   - Theme, Reset All Settings and Quick Look in Options ▸ Settings, and the Quick Look preview's
     notes;
+  - the Mac labels of Extract and Add to Archive (Destination, Save As, Where, Level, Create …),
+    the Finder-style overwrite question (Replace, Skip, Keep Both) and the Mac settings in
+    Options ▸ Settings;
+  - the status bar sentence ("13 items · 182 GB available"), with each language's plural forms;
   - the messages of the Finder menu and of Compress and email.
 
   With macOS itself in one of these languages, so are the Services and Quick Action names in

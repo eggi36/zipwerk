@@ -2,7 +2,8 @@
 ; Zipwerk: the texts of the macOS additions, which the official Lang/hr.txt does not have.
 ; Read together with Lang/hr.txt (SZLang); a text Lang/hr.txt has itself wins.
 ; English: AppTheme.swift, SettingsReset.swift, ArchivePreviewView.swift and (10000 and up) MacTerms.swift.
-; "7-Zip" in a text becomes the product name.
+; "7-Zip" in a text becomes the product name. 10100 and up: the status bar sentence
+; (PanelStatusSentence.swift, StatusTerm.langID; the noun forms by CLDR plural category).
 ;
 0
 7-Zip
@@ -228,3 +229,43 @@ Aplikacija 7-Zip nije prepoznala odabranu naredbu izbornika. Ponovno otvorite iz
 Ova naredba aplikacije 7-Zip nije dostupna za odabrane stavke.
 10099
 Aplikacija 7-Zip dovršila je postavljanje integracije s Finderom. Ponovno odaberite naredbu.
+10100
+%1 od %2 odabrano
+10101
+%1 dostupno
+10102
+%1 stavki
+10103
+%1 stavka
+10104
+%1 stavki
+10105
+%1 stavke
+10106
+%1 stavki
+10107
+%1 stavki
+10108
+%1 datoteka
+10109
+%1 datoteka
+10110
+%1 datoteka
+10111
+%1 datoteke
+10112
+%1 datoteka
+10113
+%1 datoteka
+10114
+%1 mapa
+10115
+%1 mapa
+10116
+%1 mapa
+10117
+%1 mape
+10118
+%1 mapa
+10119
+%1 mapa

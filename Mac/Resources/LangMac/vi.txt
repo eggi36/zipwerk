@@ -2,7 +2,8 @@
 ; Zipwerk: the texts of the macOS additions, which the official Lang/vi.txt does not have.
 ; Read together with Lang/vi.txt (SZLang); a text Lang/vi.txt has itself wins.
 ; English: AppTheme.swift, SettingsReset.swift, ArchivePreviewView.swift and (10000 and up) MacTerms.swift.
-; "7-Zip" in a text becomes the product name.
+; "7-Zip" in a text becomes the product name. 10100 and up: the status bar sentence
+; (PanelStatusSentence.swift, StatusTerm.langID; the noun forms by CLDR plural category).
 ;
 0
 7-Zip
@@ -228,3 +229,43 @@ Chưa định cấu hình ứng dụng mail
 Lệnh 7-Zip này không khả dụng cho các mục đã chọn.
 10099
 7-Zip đã hoàn tất thiết lập tích hợp Finder. Hãy chọn lại lệnh.
+10100
+Đã chọn %1 / %2
+10101
+%1 khả dụng
+10102
+%1 mục
+10103
+%1 mục
+10104
+%1 mục
+10105
+%1 mục
+10106
+%1 mục
+10107
+%1 mục
+10108
+%1 tệp
+10109
+%1 tệp
+10110
+%1 tệp
+10111
+%1 tệp
+10112
+%1 tệp
+10113
+%1 tệp
+10114
+%1 thư mục
+10115
+%1 thư mục
+10116
+%1 thư mục
+10117
+%1 thư mục
+10118
+%1 thư mục
+10119
+%1 thư mục

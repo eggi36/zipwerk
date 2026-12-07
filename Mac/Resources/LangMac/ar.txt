@@ -2,7 +2,8 @@
 ; Zipwerk: the texts of the macOS additions, which the official Lang/ar.txt does not have.
 ; Read together with Lang/ar.txt (SZLang); a text Lang/ar.txt has itself wins.
 ; English: AppTheme.swift, SettingsReset.swift, ArchivePreviewView.swift and (10000 and up) MacTerms.swift.
-; "7-Zip" in a text becomes the product name.
+; "7-Zip" in a text becomes the product name. 10100 and up: the status bar sentence
+; (PanelStatusSentence.swift, StatusTerm.langID; the noun forms by CLDR plural category).
 ;
 0
 7-Zip
@@ -228,3 +229,43 @@ UTF-8 فقط
 أمر 7-Zip هذا غير متاح للعناصر المحددة.
 10099
 أنهى 7-Zip إعداد تكامله مع فايندر. اختر الأمر مرة أخرى.
+10100
+تم تحديد %1 من %2
+10101
+متوفر %1
+10102
+%1 عنصر
+10103
+%1 عنصر
+10104
+%1 عنصران
+10105
+%1 عناصر
+10106
+%1 عنصرًا
+10107
+%1 عنصر
+10108
+%1 ملف
+10109
+%1 ملف
+10110
+%1 ملفان
+10111
+%1 ملفات
+10112
+%1 ملفًا
+10113
+%1 ملف
+10114
+%1 مجلد
+10115
+%1 مجلد
+10116
+%1 مجلدان
+10117
+%1 مجلدات
+10118
+%1 مجلدًا
+10119
+%1 مجلد

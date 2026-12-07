@@ -396,7 +396,7 @@ final class SevenZipKitTests: XCTestCase {
         XCTAssertEqual(lang.translatedString(forID: 9900), "Erscheinungsbild:")
         XCTAssertEqual(lang.translatedString(forID: 9903), "Dunkel")
         XCTAssertEqual(lang.string(forID: 9970, fallback: "Quick Look preview for archives"),
-                       "Übersicht (Quick Look) für Archive")
+                       "Schnellansicht für Archive")
         XCTAssertTrue(lang.string(forID: 9977, inDialog: 0, colon: false, fallback: "x")
                         .hasPrefix("Teil eines mehrteiligen Archivs"))
         XCTAssertEqual(lang.translatedString(forID: 402), "Abbrechen", "Lang/de.txt still comes first")

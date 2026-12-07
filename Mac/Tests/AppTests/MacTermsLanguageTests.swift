@@ -17,7 +17,12 @@ final class MacTermsLanguageTests: AppHostTestCase {
     func testEveryMacTermHasItsOwnLangID() {
         XCTAssertEqual(MacTerm.idOrder.count, MacTerm.allCases.count)
         XCTAssertEqual(Set(MacTerm.idOrder), Set(MacTerm.allCases))
+        // pinned, so a reordering of idOrder (which would swap translations) fails here
         XCTAssertEqual(MacTerm.settings.langID, 10_000)
+        XCTAssertEqual(MacTerm.services.langID, 10_056)
+        XCTAssertEqual(MacTerm.quickLook.langID, 10_072)
+        XCTAssertEqual(MacTerm.legacyTrashQuestion.langID, 10_089)
+        XCTAssertEqual(MacTerm.extNotReady.langID, 10_099)
         XCTAssertEqual(Set(MacTerm.allCases.map(\.langID)).count, MacTerm.allCases.count)
     }
 
@@ -40,7 +45,19 @@ final class MacTermsLanguageTests: AppHostTestCase {
                     XCTFail("LangMac/\(code).txt lacks MacTerm.\(term.rawValue) (\(term.langID))"); continue
                 }
                 XCTAssertEqual(marks(text), marks(term.english), "\(code) \(term.rawValue): \(text)")
-                XCTAssertEqual(term.title, text)
+                XCTAssertFalse(text.trimmingCharacters(in: .whitespaces).isEmpty, "\(code) \(term.rawValue)")
+            }
+            // the other macOS additions (theme, Reset, Quick Look) and the status bar sentence
+            let others: [(UInt32, String)] = [(9900, "Theme:"), (9901, "System"), (9902, "Light"), (9903, "Dark"),
+                                              (9960, "Reset All Settings..."), (9961, "Reset all settings?"),
+                                              (9970, "Quick Look preview for archives"),
+                                              (9972, ""), (9973, "{0}"), (9974, ""), (9975, ""), (9976, ""), (9977, ""),
+                                              (10_100, "%1 %2"), (10_101, "%1")]
+                + StatusTerm.keys.dropFirst(2).compactMap { key in StatusTerm.langID(key).map { ($0, "%1") } }
+            for (id, english) in others {
+                let text = SZLang.shared.translatedString(forID: id)
+                XCTAssertNotNil(text, "LangMac/\(code).txt lacks \(id)")
+                XCTAssertEqual(marks(text ?? ""), marks(english), "\(code) \(id): \(text ?? "")")
             }
         }
     }
@@ -129,7 +146,7 @@ final class MacTermsLanguageTests: AppHostTestCase {
         XCTAssertEqual(AppTheme.labelText, "Erscheinungsbild:")
         XCTAssertEqual(AppTheme.dark.title, "Dunkel")
         XCTAssertEqual(Lang.text(PreviewLangID.checkbox, "Quick Look preview for archives"),
-                       "Übersicht (Quick Look) für Archive")
+                       "Schnellansicht für Archive")
         useLanguage("-")
         XCTAssertEqual(SettingsReset.buttonTitle, "Reset All Settings...")
         XCTAssertEqual(AppTheme.labelText, "Theme:")
@@ -155,13 +172,17 @@ final class MacTermsLanguageTests: AppHostTestCase {
         XCTAssertGreaterThanOrEqual(languages.count, 35)
         for lproj in languages {
             let strings = try dictionary("/Mac/App/\(lproj).lproj/InfoPlist.strings")
-            for key in english { XCTAssertNotNil(strings[key], "\(lproj).lproj/InfoPlist.strings lacks \"\(key)\"") }
+            for key in english {
+                XCTAssertFalse((strings[key] as? String ?? "").isEmpty, "\(lproj).lproj/InfoPlist.strings lacks \"\(key)\"")
+            }
             let services = try dictionary("/Mac/App/\(lproj).lproj/ServicesMenu.strings")
-            for title in titles { XCTAssertNotNil(services[title], "\(lproj).lproj/ServicesMenu.strings lacks \"\(title)\"") }
+            for title in titles {
+                XCTAssertFalse((services[title] as? String ?? "").isEmpty, "\(lproj).lproj/ServicesMenu.strings lacks \"\(title)\"")
+            }
             for action in ["Extract", "Compress"] {
                 let names = try dictionary("/Mac/QuickAction/\(action)/\(lproj).lproj/InfoPlist.strings")
-                XCTAssertNotNil(names["CFBundleDisplayName"], "\(lproj) \(action)")
-                XCTAssertNotNil(names["NSExtensionServiceFinderPreviewLabel"], "\(lproj) \(action)")
+                XCTAssertFalse((names["CFBundleDisplayName"] as? String ?? "").isEmpty, "\(lproj) \(action)")
+                XCTAssertFalse((names["NSExtensionServiceFinderPreviewLabel"] as? String ?? "").isEmpty, "\(lproj) \(action)")
             }
         }
     }

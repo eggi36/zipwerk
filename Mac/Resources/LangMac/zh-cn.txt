@@ -2,7 +2,8 @@
 ; Zipwerk: the texts of the macOS additions, which the official Lang/zh-cn.txt does not have.
 ; Read together with Lang/zh-cn.txt (SZLang); a text Lang/zh-cn.txt has itself wins.
 ; English: AppTheme.swift, SettingsReset.swift, ArchivePreviewView.swift and (10000 and up) MacTerms.swift.
-; "7-Zip" in a text becomes the product name.
+; "7-Zip" in a text becomes the product name. 10100 and up: the status bar sentence
+; (PanelStatusSentence.swift, StatusTerm.langID; the noun forms by CLDR plural category).
 ;
 0
 7-Zip
@@ -228,3 +229,43 @@ Chinese Simplified
 此7-Zip命令不适用于所选项目。
 10099
 7-Zip已完成访达集成的设置。请再次选择该命令。
+10100
+选择了%1项（共%2项）
+10101
+%1可用
+10102
+%1 项
+10103
+%1 项
+10104
+%1 项
+10105
+%1 项
+10106
+%1 项
+10107
+%1 项
+10108
+%1 个文件
+10109
+%1 个文件
+10110
+%1 个文件
+10111
+%1 个文件
+10112
+%1 个文件
+10113
+%1 个文件
+10114
+%1 个文件夹
+10115
+%1 个文件夹
+10116
+%1 个文件夹
+10117
+%1 个文件夹
+10118
+%1 个文件夹
+10119
+%1 个文件夹

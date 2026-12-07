@@ -2,7 +2,8 @@
 ; Zipwerk: the texts of the macOS additions, which the official Lang/ca.txt does not have.
 ; Read together with Lang/ca.txt (SZLang); a text Lang/ca.txt has itself wins.
 ; English: AppTheme.swift, SettingsReset.swift, ArchivePreviewView.swift and (10000 and up) MacTerms.swift.
-; "7-Zip" in a text becomes the product name.
+; "7-Zip" in a text becomes the product name. 10100 and up: the status bar sentence
+; (PanelStatusSentence.swift, StatusTerm.langID; the noun forms by CLDR plural category).
 ;
 0
 7-Zip
@@ -228,3 +229,43 @@ El 7-Zip no ha pogut identificar l’ordre de menú escollida. Torna a obrir el 
 Aquesta ordre del 7-Zip no està disponible per als ítems seleccionats.
 10099
 El 7-Zip ha acabat de configurar la integració amb el Finder. Torna a escollir l’ordre.
+10100
+%1 de %2 ítems seleccionats
+10101
+%1 disponibles
+10102
+%1 ítems
+10103
+%1 ítem
+10104
+%1 ítems
+10105
+%1 ítems
+10106
+%1 ítems
+10107
+%1 ítems
+10108
+%1 fitxers
+10109
+%1 fitxer
+10110
+%1 fitxers
+10111
+%1 fitxers
+10112
+%1 fitxers
+10113
+%1 fitxers
+10114
+%1 carpetes
+10115
+%1 carpeta
+10116
+%1 carpetes
+10117
+%1 carpetes
+10118
+%1 carpetes
+10119
+%1 carpetes

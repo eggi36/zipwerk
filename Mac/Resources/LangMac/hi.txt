@@ -2,7 +2,8 @@
 ; Zipwerk: the texts of the macOS additions, which the official Lang/hi.txt does not have.
 ; Read together with Lang/hi.txt (SZLang); a text Lang/hi.txt has itself wins.
 ; English: AppTheme.swift, SettingsReset.swift, ArchivePreviewView.swift and (10000 and up) MacTerms.swift.
-; "7-Zip" in a text becomes the product name.
+; "7-Zip" in a text becomes the product name. 10100 and up: the status bar sentence
+; (PanelStatusSentence.swift, StatusTerm.langID; the noun forms by CLDR plural category).
 ;
 0
 7-Zip
@@ -228,3 +229,43 @@ Finder एक्सटेंशन को बंद नहीं किया �
 यह 7-Zip कमांड चयनित आइटम के लिए उपलब्ध नहीं है।
 10099
 7-Zip ने अपना Finder इंटीग्रेशन सेट अप कर लिया है। कमांड फिर से चुनें।
+10100
+%1/%2 चयनित
+10101
+%1 उपलब्ध
+10102
+%1 आइटम
+10103
+%1 आइटम
+10104
+%1 आइटम
+10105
+%1 आइटम
+10106
+%1 आइटम
+10107
+%1 आइटम
+10108
+%1 फ़ाइलें
+10109
+%1 फ़ाइल
+10110
+%1 फ़ाइलें
+10111
+%1 फ़ाइलें
+10112
+%1 फ़ाइलें
+10113
+%1 फ़ाइलें
+10114
+%1 फ़ोल्डर
+10115
+%1 फ़ोल्डर
+10116
+%1 फ़ोल्डर
+10117
+%1 फ़ोल्डर
+10118
+%1 फ़ोल्डर
+10119
+%1 फ़ोल्डर
