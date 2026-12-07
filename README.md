@@ -13,7 +13,7 @@ integration, Quick Look and disc images.
 > [ip7z/7zip](https://github.com/ip7z/7zip), and was called *7-Zip for macOS* up to version 1.3.2.
 > Please report problems with Zipwerk here, not to 7-Zip.
 
-Current version: **Zipwerk 2.0.0**, based on 7-Zip 26.06.
+Current version: **Zipwerk 2.1.0**, based on 7-Zip 26.06.
 
 <p align="center">
   <img src="docs/images/window-main-light.avif" width="870" alt="The main window, light theme"><br>
@@ -35,25 +35,35 @@ Current version: **Zipwerk 2.0.0**, based on 7-Zip 26.06.
 - **Two panels**, four view modes, sortable columns with the sort direction shown, flat view,
   folder history, favorites and 7-Zip's keyboard map.
 - **A Mac look**: the toolbar in the title bar with SF Symbols, Back / Forward / Up next to the
-  folder's name, a Finder-style list, a path bar, tabs, sheets for dialogs, Undo for Move to
-  Trash. The toolbar is customizable (right-click ▸ *Customize Toolbar…*): more commands and a
-  Finder-style view switcher can be added.
+  folder's name, a Finder-style list with a one-line status bar ("13 items · 104 GB available"), a
+  path bar, tabs, sheets for dialogs, Undo for Move to Trash. Dialogs are laid out the Mac way and
+  keep every option: Add to Archive shows the basics and the rest under "More Options", and the
+  progress window is compact, with the details one click away. The toolbar is customizable
+  (right-click ▸ *Customize Toolbar…*): more commands and a Finder-style view switcher can be added.
 - **Quick Look in the file manager** — Space previews the selected files, also files inside an
   archive (extracted to a temporary folder for the preview), and the preview follows the
   selection.
 - **Extract** with every path and overwrite mode; **Add to archive** with the full set of
   compression options, AES-256 encryption (including file names), multi-volume and
   self-extracting archives.
-- **Exclude Mac resource forks** — a checkbox in Add to archive (off by default) that leaves
-  `._*` AppleDouble files, `.DS_Store` and `__MACOSX` folders out of the archive, so archives
-  shared with Windows and Linux users contain only your files.
+- **Leave out Mac files** — two settings for the files macOS writes next to your own (`._*`
+  AppleDouble files, `.DS_Store`, `__MACOSX` folders), and a checkbox in Add to archive. *When
+  compressing* (off by default) keeps them out of every archive you make, so archives shared with Windows and Linux users contain only
+  your files; *when extracting* (on by default) unpacks a zip made with Finder without its
+  `__MACOSX` folder.
+- **Names in old archives read as on Windows** — zips from DOS and Windows zippers without the
+  UTF-8 mark show "Bücher.txt", Chinese, Japanese or Cyrillic names correctly, with the code page
+  of your language or one you pick in Options ▸ Settings.
+- **Open Recent** — the last ten archives in File ▸ Open Recent and in the Dock menu.
 - **Test**, **checksums** (CRC32, CRC64, SHA-1, SHA-256, SHA-512, BLAKE2sp, XXH64 and more),
   **Benchmark**, **Split**, **Combine**, **Link**, Properties and comments.
 - **Finder integration** — a Zipwerk submenu on Finder's right-click menu, Quick Actions, Services,
   and document icons for 54 archive and disc-image types.
 - **Quick Look preview in Finder** — select an archive (or a one-file disc image) in Finder or
   press Space to see its summary and contents as 7-Zip lists them, without opening the app.
-- **93 languages** — the official 7-Zip translations, switchable while the app runs.
+- **93 languages** — the official 7-Zip translations, switchable while the app runs. In 35 of
+  them (the languages macOS offers, and Kazakh) the Mac additions are translated too: the standard
+  menus, the new dialog labels, the status bar and the Finder texts.
 - **Light and Dark** — the app follows the system by default (Options ▸ Settings ▸ Theme fixes it
   to Light or Dark), and its icon has a Dark-mode look too.
 - **Native and offline**: Swift and AppKit on top of the unchanged C/C++ engine. No emulation, no
@@ -62,17 +72,17 @@ Current version: **Zipwerk 2.0.0**, based on 7-Zip 26.06.
 
 **Add to archive**
 
-<p align="center"><img src="docs/images/window-add-to-archive.avif" width="724" alt="Add to archive"></p>
+<p align="center"><img src="docs/images/window-add-to-archive.avif" width="560" alt="Add to archive"></p>
 
 **Extract**
 
-<p align="center"><img src="docs/images/window-extract.avif" width="612" alt="Extract"></p>
+<p align="center"><img src="docs/images/window-extract.avif" width="608" alt="Extract"></p>
 
 **Properties of an item inside an archive**
 
-<p align="center"><img src="docs/images/window-properties.avif" width="863" alt="Properties of an item inside an archive"></p>
+<p align="center"><img src="docs/images/window-properties.avif" width="680" alt="Properties of an item inside an archive"></p>
 
-**Options ▸ Settings** (the settings, with the theme, Quick Look and Reset All Settings below them)
+**Options ▸ Settings** (the settings, with the theme, the code page for old archives, Quick Look, the Mac-file options and Reset All Settings below them)
 
 <p align="center"><img src="docs/images/window-options-settings.avif" width="590" alt="Options ▸ Settings"></p>
 
@@ -86,7 +96,7 @@ Requires **macOS 14 (Sonoma) or newer**, on Apple Silicon or Intel (the release 
 
 ### Disk image
 
-Download `Zipwerk-2.0.0.dmg` (the version in the name changes with each release) from
+Download `Zipwerk-2.1.0.dmg` (the version in the name changes with each release) from
 [Releases](https://github.com/eggi36/zipwerk/releases), open it and drag **Zipwerk** onto
 **Applications**. The app is universal: one download for Apple Silicon and Intel Macs.
 
