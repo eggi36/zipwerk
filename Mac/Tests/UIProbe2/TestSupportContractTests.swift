@@ -60,7 +60,7 @@ final class TestSupportContractTests: SevenZipUITestCase {
         let argv = ["a", "-iw-!" + TestPaths.fixture("test.7z"), "-ad", "-saa",
                     "--", TestPaths.fixture("test_2")]
         XCTAssertTrue(sevenZip.open(TestShard.commandURL(argv)))
-        XCTAssertNotNil(sevenZip.waitForDialog(title: "Archive format:", timeout: 30),
+        XCTAssertNotNil(sevenZip.waitForDialog(title: "Format:", timeout: 30),
                         "the Compress dialog did not open")
 
         var options = SevenZipApp.ResetOptions()

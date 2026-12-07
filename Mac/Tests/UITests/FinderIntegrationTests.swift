@@ -79,10 +79,10 @@ final class FinderIntegrationTests: SevenZipUITestCase {
 
         // The Compress window draws no visible title bar, so it is matched by one of its own
         // labels rather than by the window title (IDD_COMPRESS 4000 "Add to Archive").
-        guard let dialog = sevenZip.waitForDialog(title: "Archive format:", timeout: 25) else {
+        guard let dialog = sevenZip.waitForDialog(title: "Format:", timeout: 25) else {
             return XCTFail("the Add to Archive dialog did not appear")
         }
-        XCTAssertTrue(sevenZip.texts(of: dialog).contains { $0.hasPrefix("Compression level:") })
+        XCTAssertTrue(sevenZip.texts(of: dialog).contains { $0.hasPrefix("Level:") })
         screenshot("02-add-to-archive-dialog-from-finder-command")
         XCTAssertTrue(sevenZip.dismissDialog(dialog, button: "Cancel"))
         XCTAssertTrue(sevenZip.isRunning)

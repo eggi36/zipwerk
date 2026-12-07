@@ -85,6 +85,11 @@ public final class SevenZipApp {
         if let path { args.append(path) }                 // AppDelegate reads argv[0] as the path
         if let formatHint { args.append("-t" + formatHint) }
         args += arguments
+        // The app has a .lproj for every language it supports, so on a Mac set to another
+        // language AppKit's own texts (Undo, Writing Tools, the Quick Look window) and the number
+        // formats follow the Mac, not the test. The tests expect English: fix the app's system
+        // language and region. After the path and -t, which AppDelegate reads first.
+        args += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchArguments = args
         var env = environment
         env["SEVENZIP_UITEST"] = "1"
@@ -344,7 +349,8 @@ public final class SevenZipApp {
     /// Wait for a sheet/dialog/window whose window title or whose message text (the first
     /// StaticText of an NSAlert) is `title`; nil when none appeared before `timeout`.
     public func waitForDialog(title: String, timeout: TimeInterval = 15) -> XCUIElement? {
-        let titled = NSPredicate(format: "title == %@", title)
+        // 7zFM titles an operation's dialog "<title> : <path>" (Extract : /…/arc.zip).
+        let titled = NSPredicate(format: "title == %@ OR title BEGINSWITH %@", title, title + " : ")
         let texted = NSPredicate(format: "value BEGINSWITH %@ OR label BEGINSWITH %@", title, title)
         let deadline = Date().addingTimeInterval(timeout)
         repeat {
@@ -355,8 +361,12 @@ public final class SevenZipApp {
             for query in [app.dialogs, app.sheets, app.descendants(matching: .sheet), app.windows] {
                 let byTitle = query.matching(titled).firstMatch
                 if byTitle.exists { return byTitle }
-                let byText = query.containing(texted).firstMatch
-                if byText.exists { return byText }
+                // The main window is no dialog, though its toolbar buttons ("Extract", "Add") match
+                // `texted`: it is the one window whose split group holds the panel lists. A dialog
+                // found by its text (Compress: "Format:") may be the next match, not the first.
+                let byText = query.containing(texted).allElementsBoundByIndex
+                    .first { $0.exists && !$0.splitGroups.firstMatch.tables.firstMatch.exists }
+                if let byText { return byText }
             }
             usleep(200_000)
         } while Date() < deadline

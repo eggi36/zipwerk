@@ -227,11 +227,11 @@ final class FinderContextMenuTests: XCTestCase {
         add(attachment)
     }
 
-    /// The Add to Archive dialog (IDD_COMPRESS 4000), found by its "Archive format:" label as in
-    /// `FinderIntegrationTests`.
+    /// The Add to Archive dialog (IDD_COMPRESS 4000), found by its "Format:" label
+    /// (`MacTerm.formatLabel`) as in `FinderIntegrationTests`.
     private func compressDialogAppears() -> Bool {
         guard let app = runningSevenZip() else { return false }
-        return app.staticTexts["Archive format:"].waitForExistence(timeout: 30)
+        return app.staticTexts["Format:"].waitForExistence(timeout: 30)
     }
 
     // MARK: - Finder Sync menu (03 section 1.4)
