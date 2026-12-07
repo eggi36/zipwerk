@@ -2,9 +2,9 @@
 
 **Native Archive Manager for macOS, powered by 7-Zip.**
 
-Zipwerk is a native macOS version of the **7-Zip File Manager**: the real 7-Zip 26.06 engine with an AppKit
-interface that looks and behaves like a Mac app and keeps everything the Windows app has — the
-same two panels, menus, dialogs, keyboard map, settings and 93 languages — plus Finder
+Zipwerk is a native macOS version of the **7-Zip File Manager**: the real 7-Zip 26.06 engine with an
+AppKit interface that looks and behaves like a Mac app and keeps everything the Windows app has —
+the same two panels, menus, dialogs, keyboard map, settings and 93 languages — plus Finder
 integration, Quick Look and disc images.
 
 > **Unofficial.** Zipwerk is not affiliated with or endorsed by Igor Pavlov or the 7-Zip
@@ -71,9 +71,9 @@ Current version: **Zipwerk 2.1.0**, based on 7-Zip 26.06.
   third-party code, no network access — the app does not check for updates.
 - The About box shows the exact build (number, time and commit), so every build can be told apart.
 
-**Add to archive**
+**Add to Archive**
 
-<p align="center"><img src="docs/images/window-add-to-archive.avif" width="560" alt="Add to archive"></p>
+<p align="center"><img src="docs/images/window-add-to-archive.avif" width="560" alt="Add to Archive"></p>
 
 **Extract**
 
@@ -151,11 +151,11 @@ They can be switched with **Options ▸ Zipwerk ▸ Integrate Zipwerk to shell c
 - under **Finder**, **Extract with Zipwerk** and **Compress with Zipwerk** — the Quick
   Actions.
 
-The five **Zipwerk: …** Services need nothing; they are in every app's Services menu. Options ▸ Zipwerk
-chooses which of the eleven menu entries Finder shows, as on Windows. If the menu never appears,
-`pluginkit -m -p com.apple.FinderSync -v` shows whether the extension is enabled (`+`) and which
-copy of Zipwerk it belongs to — with several copies of the app on the Mac (a build folder, an old
-disk image), Finder may use the extension of another copy.
+The five **Zipwerk: …** Services need nothing; they are in every app's Services menu. Options ▸
+Zipwerk chooses which of the eleven menu entries Finder shows, as on Windows. If the menu never
+appears, `pluginkit -m -p com.apple.FinderSync -v` shows whether the extension is enabled (`+`) and
+which copy of Zipwerk it belongs to — with several copies of the app on the Mac (a build folder, an
+old disk image), Finder may use the extension of another copy.
 
 The **Quick Look preview** is on from the first launch: select an archive in Finder and look at the
 preview pane, or press Space. Options ▸ Settings ▸ **Quick Look preview for archives** switches it
@@ -170,11 +170,11 @@ sandboxed and only see the files you selected.
 
 macOS keeps Apple's own apps as the default for many archive types (Archive Utility for `.zip`,
 `.gz`, `.tar`, `.xz`, `.bz2`; DiskImageMounter for `.iso` and `.dmg`), so installing Zipwerk does not
-change what a double-click opens in Finder. To open archives with Zipwerk — and to see its
-archive icons in Finder — choose the types in **Zipwerk ▸ Settings ▸ System**: click a type in the
-column with your user name to associate it (or `+` to associate every type). macOS asks you to
-confirm each change of default application. A single type can also be switched in Finder with
-**Get Info ▸ Open with ▸ Zipwerk ▸ Change All…**.
+change what a double-click opens in Finder. To open archives with Zipwerk — and to see its archive
+icons in Finder — choose the types in **Zipwerk ▸ Settings ▸ System**: click a type in the column
+with your user name to associate it (or `+` to associate every type). macOS asks you to confirm each
+change of default application. A single type can also be switched in Finder with **Get Info ▸ Open
+with ▸ Zipwerk ▸ Change All…**.
 
 ## Updates
 
@@ -213,7 +213,8 @@ reports are kept in [`ai/`](ai/README.md); commits written by an agent carry `Co
 ## License
 
 7-Zip is Copyright (C) 1999-2026 Igor Pavlov; the macOS port is Copyright (C) 2026 Yurii Synyshyn
-(yrambler2001); Zipwerk's changes are Copyright (C) 2026 eggi36. All are under the **GNU LGPL 2.1 or later**, with parts under the BSD 3-clause and 2-clause
-licences and the RAR code under the unRAR license restriction — see [LICENSE](LICENSE),
-[DOC/License.txt](DOC/License.txt) and [NOTICE](NOTICE) (bundled assets, trademarks, upstream
-patches). Upstream's own readme is [DOC/readme.txt](DOC/readme.txt).
+(yrambler2001); Zipwerk's changes are Copyright (C) 2026 eggi36. All are under the
+**GNU LGPL 2.1 or later**, with parts under the BSD 3-clause and 2-clause licences and the RAR code
+under the unRAR license restriction — see [LICENSE](LICENSE), [DOC/License.txt](DOC/License.txt)
+and [NOTICE](NOTICE) (bundled assets, trademarks, upstream patches). Upstream's own readme is
+[DOC/readme.txt](DOC/readme.txt).
