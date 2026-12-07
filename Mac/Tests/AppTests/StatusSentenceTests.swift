@@ -17,6 +17,10 @@ final class StatusSentenceTests: AppHostTestCase {
         XCTAssertEqual(f.sentence(en), "1 of 13 selected · \(b(296)) · \(b(182_000_000_000)) available")
         f = PanelStatusFacts(total: 1, selected: 0, selectedSize: 0, isArchive: false)
         XCTAssertEqual(f.sentence(en), "1 item", "no free space known yet: left out")
+        var plural = en
+        plural["selectedOne"] = nil
+        XCTAssertTrue(PanelStatusFacts(total: 13, selected: 1, selectedSize: 0, isArchive: false).sentence(plural)
+                        .hasPrefix("1 of 13 selected"), "no singular text: the plural one")
     }
 
     func testArchiveSentences() {
@@ -71,10 +75,6 @@ final class StatusSentenceTests: AppHostTestCase {
         useLanguage("hu")
         XCTAssertTrue(PanelStatusFacts(total: 13, selected: 1, selectedSize: 0, isArchive: false).sentence()
                         .hasPrefix("13 közül 1 kijelölve"), "the count and total in the language's order")
-        var plural = StatusTerm.english
-        plural["selectedOne"] = nil
-        XCTAssertTrue(PanelStatusFacts(total: 13, selected: 1, selectedSize: 0, isArchive: false).sentence(plural)
-                        .hasPrefix("1 of 13 selected"), "no singular text: the plural one")
         useLanguage("lt")
         XCTAssertNil(StatusTerm.current, "no LangMac/lt.txt: the Windows text")
         useLanguage("de")

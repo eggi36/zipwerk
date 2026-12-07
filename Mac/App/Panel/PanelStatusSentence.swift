@@ -66,7 +66,7 @@ enum StatusTerm {
     }
 
     /// The last language's texts (the sentence is rebuilt on every selection change). Keyed by the
-    /// language code, so it assumes one lang file per code; main thread only, as its one caller
+    /// language code, so it assumes one lang file per code; main thread only, as its one app caller
     /// (PanelViewController.refreshStatusBar).
     private static var cached: (code: String, table: [String: String]?)?
 
