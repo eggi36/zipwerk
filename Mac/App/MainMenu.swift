@@ -108,17 +108,18 @@ enum MainMenu {
         let options = item(menu, 900, lang: 900, "&Options...", key: ",", mods: [.command], action: #selector(MenuActions.toolsOptions(_:)))   // IDM_OPTIONS (Preferences...)
         options.title = MacTerm.settings.title(windows: options.title)   // HIG: "Settings…"
         menu.addItem(.separator())
-        let services = NSMenuItem(title: "Services", action: nil, keyEquivalent: "")
-        services.submenu = NSMenu(title: "Services")
+        // native-look: the standard items of a Mac app menu, in the app's language (MacTerm)
+        let services = NSMenuItem(title: MacTerm.services.title, action: nil, keyEquivalent: "")
+        services.submenu = NSMenu(title: MacTerm.services.title)
         NSApp.servicesMenu = services.submenu
         menu.addItem(services)
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Hide \(SevenZipBundle.productName)", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        let hideOthers = menu.addItem(withTitle: "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
+        menu.addItem(withTitle: MacTerm.hideApp.title, action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        let hideOthers = menu.addItem(withTitle: MacTerm.hideOthers.title, action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
         hideOthers.keyEquivalentModifierMask = [.command, .option]
-        menu.addItem(withTitle: "Show All", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: MacTerm.showAll.title, action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit \(SevenZipBundle.productName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: MacTerm.quitApp.title, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         let top = NSMenuItem()
         top.submenu = menu
         return top
@@ -238,8 +239,8 @@ enum MainMenu {
         let a = MenuActions.self
         // native-look: Undo / Redo (Move to Trash, text fields), then Cut, Copy, Paste come
         // first in a Mac Edit menu.
-        menu.addItem(NSMenuItem(title: "Undo", action: Selector(("undo:")), keyEquivalent: "z"))
-        let redo = NSMenuItem(title: "Redo", action: Selector(("redo:")), keyEquivalent: "z")
+        menu.addItem(NSMenuItem(title: MacTerm.undo.title, action: Selector(("undo:")), keyEquivalent: "z"))
+        let redo = NSMenuItem(title: MacTerm.redo.title, action: Selector(("redo:")), keyEquivalent: "z")
         redo.keyEquivalentModifierMask = [.command, .shift]
         menu.addItem(redo)
         menu.addItem(.separator())
@@ -263,9 +264,9 @@ enum MainMenu {
     }
 
     private static func addClipboardItems(to menu: NSMenu) {
-        menu.addItem(NSMenuItem(title: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x"))
-        menu.addItem(NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
-        menu.addItem(NSMenuItem(title: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v"))
+        menu.addItem(NSMenuItem(title: MacTerm.cut.title, action: #selector(NSText.cut(_:)), keyEquivalent: "x"))
+        menu.addItem(NSMenuItem(title: MacTerm.copy.title, action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
+        menu.addItem(NSMenuItem(title: MacTerm.paste.title, action: #selector(NSText.paste(_:)), keyEquivalent: "v"))
     }
 
     // MARK: View (IDM_VIEW 502)
@@ -381,11 +382,11 @@ enum MainMenu {
     // MARK: Window (macOS standard, not in 7zFM)
 
     private static func windowMenu() -> NSMenuItem {
-        let menu = NSMenu(title: "Window")
-        menu.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
-        menu.addItem(withTitle: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        let menu = NSMenu(title: MacTerm.window.title)
+        menu.addItem(withTitle: MacTerm.minimize.title, action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        menu.addItem(withTitle: MacTerm.zoom.title, action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Bring All to Front", action: #selector(NSApplication.arrangeInFront(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: MacTerm.bringAllToFront.title, action: #selector(NSApplication.arrangeInFront(_:)), keyEquivalent: "")
         NSApp.windowsMenu = menu
         let top = NSMenuItem()
         top.submenu = menu

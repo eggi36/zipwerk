@@ -1,0 +1,6 @@
+/* The Services menu items of Info.plist NSServices, German (the texts of de.txt 2323-2326). */
+"Zipwerk: Extract files…" = "Zipwerk: Dateien entpacken …";
+"Zipwerk: Extract Here" = "Zipwerk: Hier entpacken";
+"Zipwerk: Test archive" = "Zipwerk: Archiv überprüfen";
+"Zipwerk: Add to archive…" = "Zipwerk: Zu einem Archiv hinzufügen …";
+"Zipwerk: Checksum…" = "Zipwerk: Prüfsumme …";

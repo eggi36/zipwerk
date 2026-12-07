@@ -277,7 +277,7 @@ extension PanelViewController {
         let system = NSMenuItem(title: Lang.text(7103, "System"), action: nil, keyEquivalent: "")
         let sub = NSMenu()
         // The three macOS verbs have no 7-Zip lang ID; "Get Info" opens the Properties dialog.
-        let openWith = NSMenuItem(title: "Open With", action: nil, keyEquivalent: "")
+        let openWith = NSMenuItem(title: MacTerm.openWith.title, action: nil, keyEquivalent: "")
         let appsMenu = NSMenu()
         if let first = paths.first {
             for app in NSWorkspace.shared.urlsForApplications(toOpen: URL(fileURLWithPath: first)).prefix(12) {
@@ -290,10 +290,10 @@ extension PanelViewController {
         }
         openWith.submenu = appsMenu
         sub.addItem(openWith)
-        let reveal = NSMenuItem(title: "Show in Finder", action: #selector(showInFinder(_:)), keyEquivalent: "")
+        let reveal = NSMenuItem(title: MacTerm.showInFinder.title, action: #selector(showInFinder(_:)), keyEquivalent: "")
         reveal.target = self
         sub.addItem(reveal)
-        let quickLook = NSMenuItem(title: "Quick Look", action: #selector(quickLook(_:)), keyEquivalent: "")
+        let quickLook = NSMenuItem(title: MacTerm.quickLook.title, action: #selector(quickLook(_:)), keyEquivalent: "")
         quickLook.target = self
         sub.addItem(quickLook)
         let info = NSMenuItem(title: Lang.text(6600, "Properties"), action: #selector(fileProperties(_:)), keyEquivalent: "")

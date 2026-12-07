@@ -100,7 +100,7 @@ final class CompressBrowseFilterChooser: NSObject {
         popup.selectItem(at: initial)
         popup.target = self
         popup.action = #selector(filterChanged(_:))
-        let label = NSTextField(labelWithString: "Save as type:")
+        let label = NSTextField(labelWithString: MacTerm.saveAsType.title)
         let row = NSStackView(views: [label, popup])
         row.orientation = .horizontal
         row.spacing = 8

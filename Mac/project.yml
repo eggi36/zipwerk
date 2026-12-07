@@ -548,6 +548,10 @@ targets:
       - path: Resources/Lang
         type: folder
         buildPhase: resources
+      # The macOS additions' texts per language (SZLang reads LangMac/<code>.txt with Lang/<code>.txt).
+      - path: Resources/LangMac
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: SevenZipCore
         link: true
@@ -759,6 +763,9 @@ targets:
         excludes:
           - "Extract/Info.plist"
           - "Compress/Info.plist"
+          # the other Quick Action's localized name (its own Extract/*.lproj stays in)
+          - "Compress/*.lproj"
+          - "Compress/*.lproj/**"
           - "*.entitlements"
       - path: App/Integration/ArchiveNaming.swift
       - path: App/Integration/ArgumentGrammar.swift
@@ -796,6 +803,9 @@ targets:
         excludes:
           - "Extract/Info.plist"
           - "Compress/Info.plist"
+          # the other Quick Action's localized name (its own Compress/*.lproj stays in)
+          - "Extract/*.lproj"
+          - "Extract/*.lproj/**"
           - "*.entitlements"
       - path: App/Integration/ArchiveNaming.swift
       - path: App/Integration/ArgumentGrammar.swift

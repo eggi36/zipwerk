@@ -247,10 +247,8 @@ final class OptionsMenuPage: OptionsPageBase, NSTableViewDataSource, NSTableView
                 self.show(state)
                 if failed {
                     // MenuPage.cpp:293: MessageBoxW(hwnd, m, "7-Zip", MB_ICONERROR).
-                    let text = (wanted
-                        ? "The Finder extension could not be turned on."
-                        : "The Finder extension could not be turned off.")
-                        + " Use System Settings > General > Login Items & Extensions > Finder.\n\n"
+                    let text = (wanted ? MacTerm.finderExtCannotTurnOn : .finderExtCannotTurnOff).title
+                        + " " + MacTerm.finderExtUseSettings.title + "\n\n"
                         + FinderExtensionControl.describe(state)
                     WinMessageBox.show(text, icon: .error, owner: self.view.window ?? NSApp.mainWindow) { _ in
                         FinderExtensionControl.showManagementInterface()

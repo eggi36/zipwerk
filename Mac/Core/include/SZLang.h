@@ -34,6 +34,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// nil (the default) returns the texts unchanged. Set once at launch, before any UI is built.
 @property (nonatomic, copy, nullable) NSString *productName;
 
+/// "The current language" below is Lang/<code>.txt, then LangMac/<code>.txt: the texts of the
+/// macOS additions (theme, Reset All Settings, Quick Look), which the official files do not have.
+///
 /// Lang string for an ID: current language file, else the English of 7zFM's own .rc resources
 /// (what Windows shows with no language file; Mac/scripts/make-rc-strings.py), else en.ttt, else "".
 - (NSString *)stringForID:(uint32_t)langID NS_SWIFT_NAME(string(forID:));

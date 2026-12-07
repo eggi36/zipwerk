@@ -1,0 +1,26 @@
+;!@Lang2@!UTF-8!
+; Zipwerk: the texts of the macOS additions, which the official Lang/de.txt does not have.
+; Read together with Lang/de.txt (SZLang); a text Lang/de.txt has itself wins.
+; English: AppTheme.swift, SettingsReset.swift, OptionsMacSettings.swift, ArchivePreviewView.swift.
+;
+0
+7-Zip
+German
+Deutsch
+9900
+Erscheinungsbild:
+System
+Hell
+Dunkel
+9960
+Alle Einstellungen zurücksetzen …
+Alle 7-Zip-Einstellungen auf die Standardwerte zurücksetzen? 7-Zip wird neu gestartet.
+9970
+Übersicht (Quick Look) für Archive
+9972
+Verschlüsseltes Archiv – zum Eingeben des Passworts in 7-Zip öffnen
+…und {0} weitere – in 7-Zip öffnen
+Auflistung angehalten – in 7-Zip öffnen, um alles zu sehen
+Zu viele Objekte für die Vorschau – in 7-Zip öffnen
+Teil eines mehrteiligen Archivs – zeigt, was diese Datei enthält
+Teil eines mehrteiligen Archivs – in 7-Zip mit allen Teilen öffnen

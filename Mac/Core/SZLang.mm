@@ -113,6 +113,10 @@ static const wchar_t *SZResourceOnlyString(UInt32 langID)
 {
   CLang _english;
   CLang _current;
+  // The texts of the macOS additions (IDs the official files do not have: the theme 9900s, Reset
+  // 9960s, the Quick Look preview 9970s) for the loaded language: LangMac/<code>.txt, read with
+  // Lang/<code>.txt. A text in Lang/<code>.txt itself wins, so a translator can still add them there.
+  CLang _currentMac;
   std::mutex _mutex;
   NSString *_currentCode;
   NSArray<NSString *> *_comments;
@@ -146,6 +150,25 @@ static const wchar_t *SZResourceOnlyString(UInt32 langID)
   return self;
 }
 
++ (NSString *)macLangDirectoryPath
+{
+  NSBundle *bundle = [NSBundle bundleForClass:[SZLang class]];
+  NSString *dir = [bundle pathForResource:@"LangMac" ofType:nil];
+  if (!dir)
+    dir = [[bundle resourcePath] stringByAppendingPathComponent:@"LangMac"];
+  return dir;
+}
+
+/// The loaded language's text for an ID (Lang/<code>.txt, then LangMac/<code>.txt); call with
+/// `_mutex` held.
+- (const wchar_t *)currentWideStringForID:(uint32_t)langID
+{
+  const wchar_t *s = _current.IsEmpty() ? NULL : _current.Get(langID);
+  if (!s && !_currentMac.IsEmpty())
+    s = _currentMac.Get(langID);
+  return s;
+}
+
 + (NSString *)langDirectoryPath
 {
   NSBundle *bundle = [NSBundle bundleForClass:[SZLang class]];
@@ -158,7 +181,7 @@ static const wchar_t *SZResourceOnlyString(UInt32 langID)
 - (const wchar_t *)wideStringForID:(uint32_t)langID
 {
   std::lock_guard<std::mutex> lock(_mutex);
-  const wchar_t *s = _current.IsEmpty() ? NULL : _current.Get(langID);
+  const wchar_t *s = [self currentWideStringForID:langID];
   if (!s)
     s = SZRcStringFor(langID);
   if (!s)
@@ -177,7 +200,7 @@ static const wchar_t *SZResourceOnlyString(UInt32 langID)
 {
   {
     std::lock_guard<std::mutex> lock(_mutex);
-    const wchar_t *t = _current.IsEmpty() ? NULL : _current.Get(langID);
+    const wchar_t *t = [self currentWideStringForID:langID];
     if (t)
     {
       NSString *text = SZStringFromWChars(t, (unsigned)wcslen(t));
@@ -206,9 +229,7 @@ static const wchar_t *SZResourceOnlyString(UInt32 langID)
 - (NSString *)translatedStringForID:(uint32_t)langID
 {
   std::lock_guard<std::mutex> lock(_mutex);
-  if (_current.IsEmpty())
-    return nil;
-  const wchar_t *s = _current.Get(langID);
+  const wchar_t *s = [self currentWideStringForID:langID];
   return SZLangBranded(s ? SZStringFromWChars(s, (unsigned)wcslen(s)) : nil, langID, self.productName);
 }
 
@@ -261,6 +282,11 @@ static const wchar_t *SZResourceOnlyString(UInt32 langID)
     _current.Open([path fileSystemRepresentation], "7-Zip");
     _comments = comments;
     _currentCode = [[path lastPathComponent] stringByDeletingPathExtension];
+    // No file for the language (or a bad one): the macOS additions stay in English.
+    NSString *mac = [[SZLang macLangDirectoryPath]
+        stringByAppendingPathComponent:[_currentCode stringByAppendingPathExtension:@"txt"]];
+    if (!_currentMac.Open([mac fileSystemRepresentation], "7-Zip"))
+      _currentMac.Clear();
   }
   return YES;
 }
@@ -269,6 +295,7 @@ static const wchar_t *SZResourceOnlyString(UInt32 langID)
 {
   std::lock_guard<std::mutex> lock(_mutex);
   _current.Clear();
+  _currentMac.Clear();
   _comments = @[];
   _currentCode = @"";
 }

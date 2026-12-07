@@ -1,0 +1,3 @@
+/* The Quick Action's name in Finder, German. */
+"CFBundleDisplayName" = "Mit Zipwerk komprimieren";
+"NSExtensionServiceFinderPreviewLabel" = "Mit Zipwerk komprimieren";

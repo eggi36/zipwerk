@@ -8,7 +8,7 @@
 import Foundation
 import SevenZipKit
 
-enum MacTerm: String {
+enum MacTerm: String, CaseIterable {
     case settings, newTab, newFolder, newFile, getInfo, moveToTrash, deleteImmediately, closeWindow
     case go, enclosingFolder, sortBy, customizeToolbar, showToolbar, showPathBar, hidePathBar, help
     case excludeMacFilesCompressing, excludeMacFilesExtracting
@@ -22,6 +22,15 @@ enum MacTerm: String {
     case replace, skip, keepBoth, applyToAll, alreadyExists, existingItem, newItem
     case benchmarkLog, addAction, keepBothAll
     case keptInTemporaryFolder, keptInTemporaryFolderMoveNow
+    case services, hideApp, hideOthers, showAll, quitApp
+    case undo, redo, cut, copy, paste
+    case window, minimize, zoom, bringAllToFront
+    case openWith, showInFinder, quickLook, saveAsType
+    case finderExtNotEmbedded, finderExtNotRegistered, finderExtEnabled, finderExtDisabled, finderExtOtherCopy
+    case finderExtCannotTurnOn, finderExtCannotTurnOff, finderExtUseSettings
+    case quickLookExtNotEmbedded, quickLookExtNotRegistered, quickLookExtEnabled, quickLookExtDisabled
+    case quickLookExtOtherCopy, extensionOn, extensionOff
+    case legacyTrashQuestion, legacyTrashFailed, noResult
 
     private var table: [String: String] {
         switch self {
@@ -98,6 +107,67 @@ enum MacTerm: String {
         case .keptInTemporaryFolder:
             return ["en": "This folder is temporary and macOS may delete it after a few days. Move the file somewhere safe.",
                     "de": "Dieser Ordner ist temporär und macOS kann ihn nach einigen Tagen löschen. Verschieben Sie die Datei an einen sicheren Ort."]
+        // The standard macOS menu items (app, Edit, Window menus; HIG "The menu bar"), which 7zFM
+        // does not have.
+        case .services: return ["en": "Services", "de": "Dienste"]
+        case .hideApp: return ["en": "Hide \(SevenZipBundle.productName)", "de": "\(SevenZipBundle.productName) ausblenden"]
+        case .hideOthers: return ["en": "Hide Others", "de": "Andere ausblenden"]
+        case .showAll: return ["en": "Show All", "de": "Alle einblenden"]
+        case .quitApp: return ["en": "Quit \(SevenZipBundle.productName)", "de": "\(SevenZipBundle.productName) beenden"]
+        case .undo: return ["en": "Undo", "de": "Widerrufen"]
+        case .redo: return ["en": "Redo", "de": "Wiederholen"]
+        case .cut: return ["en": "Cut", "de": "Ausschneiden"]
+        case .copy: return ["en": "Copy", "de": "Kopieren"]
+        case .paste: return ["en": "Paste", "de": "Einsetzen"]
+        case .window: return ["en": "Window", "de": "Fenster"]
+        case .minimize: return ["en": "Minimize", "de": "Im Dock ablegen"]
+        case .zoom: return ["en": "Zoom", "de": "Zoomen"]
+        case .bringAllToFront: return ["en": "Bring All to Front", "de": "Alle nach vorne bringen"]
+        // the panel context menu's System submenu (PanelContextMenu) and the Save panel's type pop-up
+        case .openWith: return ["en": "Open With", "de": "Öffnen mit"]
+        case .showInFinder: return ["en": "Show in Finder", "de": "Im Finder zeigen"]
+        case .quickLook: return ["en": "Quick Look", "de": "Übersicht"]
+        case .saveAsType: return ["en": "Save as type:", "de": "Dateityp:"]
+        // the tool tips of Options > 7-Zip "Integrate 7-Zip to shell context menu" and Options >
+        // Settings "Quick Look preview" (FinderExtensionControl / QuickLookExtensionControl)
+        case .finderExtNotEmbedded: return ["en": "This copy of \(SevenZipBundle.productName) has no Finder extension.",
+                                            "de": "Diese Kopie von \(SevenZipBundle.productName) hat keine Finder-Erweiterung."]
+        case .finderExtNotRegistered: return ["en": "The Finder extension is not registered.",
+                                              "de": "Die Finder-Erweiterung ist nicht registriert."]
+        case .finderExtEnabled: return ["en": "Finder uses this copy's extension: %1",
+                                        "de": "Der Finder verwendet die Erweiterung dieser Kopie: %1"]
+        case .finderExtDisabled: return ["en": "This copy's Finder extension is turned off.",
+                                         "de": "Die Finder-Erweiterung dieser Kopie ist ausgeschaltet."]
+        case .finderExtOtherCopy: return ["en": "Finder uses another copy's extension (%1): %2",
+                                          "de": "Der Finder verwendet die Erweiterung einer anderen Kopie (%1): %2"]
+        case .finderExtCannotTurnOn: return ["en": "The Finder extension could not be turned on.",
+                                             "de": "Die Finder-Erweiterung konnte nicht eingeschaltet werden."]
+        case .finderExtCannotTurnOff: return ["en": "The Finder extension could not be turned off.",
+                                              "de": "Die Finder-Erweiterung konnte nicht ausgeschaltet werden."]
+        case .finderExtUseSettings:
+            return ["en": "Use System Settings > General > Login Items & Extensions > Finder.",
+                    "de": "Verwenden Sie Systemeinstellungen > Allgemein > Anmeldeobjekte & Erweiterungen > Finder."]
+        case .quickLookExtNotEmbedded: return ["en": "This copy of \(SevenZipBundle.productName) has no Quick Look extension.",
+                                               "de": "Diese Kopie von \(SevenZipBundle.productName) hat keine Übersicht-Erweiterung (Quick Look)."]
+        case .quickLookExtNotRegistered: return ["en": "The Quick Look extension is not registered yet.",
+                                                 "de": "Die Übersicht-Erweiterung (Quick Look) ist noch nicht registriert."]
+        case .quickLookExtEnabled: return ["en": "Quick Look uses this copy's extension: %1",
+                                           "de": "Die Übersicht (Quick Look) verwendet die Erweiterung dieser Kopie: %1"]
+        case .quickLookExtDisabled: return ["en": "This copy's Quick Look extension is turned off.",
+                                            "de": "Die Übersicht-Erweiterung (Quick Look) dieser Kopie ist ausgeschaltet."]
+        case .quickLookExtOtherCopy: return ["en": "Quick Look uses another copy's extension (%1): %2",
+                                             "de": "Die Übersicht (Quick Look) verwendet die Erweiterung einer anderen Kopie (%1): %2"]
+        case .extensionOn: return ["en": "on", "de": "ein"]
+        case .extensionOff: return ["en": "off", "de": "aus"]
+        // the one question after the move from 7-Zip for macOS 1.x (LegacyMigration)
+        case .legacyTrashQuestion:
+            return ["en": "\(SevenZipBundle.productName) replaces 7-Zip for macOS and has taken over its settings.\n\nThe old app is still installed:\n%1\n\nMove it to the Trash? Its Finder menu has been switched off either way.",
+                    "de": "\(SevenZipBundle.productName) ersetzt 7-Zip for macOS und hat dessen Einstellungen übernommen.\n\nDie alte App ist noch installiert:\n%1\n\nIn den Papierkorb legen? Ihr Finder-Menü ist so oder so ausgeschaltet."]
+        case .legacyTrashFailed: return ["en": "The old app could not be moved to the Trash: %1",
+                                         "de": "Die alte App konnte nicht in den Papierkorb gelegt werden: %1"]
+        // OperationRunner: an operation that ended without an outcome
+        case .noResult: return ["en": "The operation did not produce a result",
+                                "de": "Der Vorgang hat kein Ergebnis geliefert"]
         case .keptInTemporaryFolderMoveNow:
             return ["en": "This folder is temporary and may be deleted the next time the app starts. Move the file somewhere safe now.",
                     "de": "Dieser Ordner ist temporär und kann beim nächsten Start der App gelöscht werden. Verschieben Sie die Datei jetzt an einen sicheren Ort."]
@@ -120,4 +190,16 @@ enum MacTerm: String {
 
     /// The Mac name, English when the language has none (for items with no Windows counterpart).
     var title: String { title(windows: table["en"] ?? rawValue) }
+
+    /// The languages this table has a text in (tests: every term has German).
+    var languages: Set<String> { Set(table.keys) }
+
+    /// `title` with "%1", "%2" ... replaced by `arguments` (the lang files' own placeholders).
+    func format(_ arguments: String...) -> String {
+        var text = title
+        for (index, argument) in arguments.enumerated() {
+            text = text.replacingOccurrences(of: "%\(index + 1)", with: argument)
+        }
+        return text
+    }
 }

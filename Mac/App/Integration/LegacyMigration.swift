@@ -157,9 +157,7 @@ enum LegacyMigration {
 
     /// The text of the one question (tested for its wording).
     static func trashQuestion(appPath: String) -> String {
-        "\(SevenZipBundle.productName) replaces 7-Zip for macOS and has taken over its settings.\n\n"
-            + "The old app is still installed:\n\(appPath)\n\n"
-            + "Move it to the Trash? Its Finder menu has been switched off either way."
+        MacTerm.legacyTrashQuestion.format(appPath)
     }
 
     private static func offerToTrashLegacyApp() {
@@ -170,7 +168,7 @@ enum LegacyMigration {
         NSWorkspace.shared.recycle([url]) { _, error in
             if let error {
                 DispatchQueue.main.async {
-                    ErrorAlert.present("The old app could not be moved to the Trash: \(error.localizedDescription)",
+                    ErrorAlert.present(MacTerm.legacyTrashFailed.format(error.localizedDescription),
                                        on: NSApp.mainWindow)
                 }
             }

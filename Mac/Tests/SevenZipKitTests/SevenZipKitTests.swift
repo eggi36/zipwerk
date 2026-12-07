@@ -385,6 +385,46 @@ final class SevenZipKitTests: XCTestCase {
         XCTAssertEqual(lang.string(forID: 999_999), "")
     }
 
+    /// The macOS additions' texts (IDs the official files do not have) come from LangMac/<code>.txt,
+    /// read with the language: German has them, built-in English and a language without such a
+    /// file fall back to the code's English.
+    func testLangMacAdditionsFollowTheLanguage() throws {
+        let lang = SZLang.shared
+        defer { try? lang.loadLanguage(code: "-") }
+        try lang.loadLanguage(code: "de")
+        XCTAssertEqual(lang.translatedString(forID: 9960), "Alle Einstellungen zurücksetzen …")
+        XCTAssertEqual(lang.translatedString(forID: 9900), "Erscheinungsbild:")
+        XCTAssertEqual(lang.translatedString(forID: 9903), "Dunkel")
+        XCTAssertEqual(lang.string(forID: 9970, fallback: "Quick Look preview for archives"),
+                       "Übersicht (Quick Look) für Archive")
+        XCTAssertTrue(lang.string(forID: 9977, inDialog: 0, colon: false, fallback: "x")
+                        .hasPrefix("Teil eines mehrteiligen Archivs"))
+        XCTAssertEqual(lang.translatedString(forID: 402), "Abbrechen", "Lang/de.txt still comes first")
+        try lang.loadLanguage(code: "fr")
+        XCTAssertNil(lang.translatedString(forID: 9960), "no LangMac/fr.txt: German must not stay")
+        XCTAssertEqual(lang.string(forID: 9960, fallback: "Reset All Settings..."), "Reset All Settings...")
+        try lang.loadLanguage(code: "-")
+        XCTAssertNil(lang.translatedString(forID: 9960))
+    }
+
+    /// Every LangMac file is a valid lang file whose texts are all macOS additions (9900 and up), so
+    /// it can never shadow an official translation; and each has an official Lang/<code>.txt.
+    func testLangMacFilesHoldOnlyMacAdditions() throws {
+        let framework = Bundle(for: SZLang.self)
+        let dir = try XCTUnwrap(framework.path(forResource: "LangMac", ofType: nil), "LangMac is not bundled")
+        let files = try FileManager.default.contentsOfDirectory(atPath: dir).filter { $0.hasSuffix(".txt") }
+        XCTAssertTrue(files.contains("de.txt"))
+        let langDir = try XCTUnwrap(framework.path(forResource: "Lang", ofType: nil))
+        for file in files {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: langDir + "/" + file), "\(file) has no Lang/\(file)")
+            let lines = try String(contentsOfFile: dir + "/" + file, encoding: .utf8).components(separatedBy: "\n")
+            XCTAssertTrue(lines.first?.hasPrefix(";!@Lang2@!UTF-8!") ?? false, file)
+            let ids = lines.compactMap { UInt32($0.trimmingCharacters(in: .whitespaces)) }
+            XCTAssertEqual(ids.first, 0, file)
+            for id in ids.dropFirst() { XCTAssertGreaterThanOrEqual(id, 9900, "\(file): \(id) is an official ID") }
+        }
+    }
+
     func testLangLoadGerman() throws {
         let lang = SZLang.shared
         defer { try? lang.loadLanguage(code: "-") }

@@ -155,6 +155,7 @@ for part in \
   "Contents/PlugIns/QuickLook.appex" \
   "Contents/Frameworks/SevenZipKit.framework/Resources/Lang/en.ttt" \
   "Contents/Frameworks/SevenZipKit.framework/Resources/Lang/de.txt" \
+  "Contents/Frameworks/SevenZipKit.framework/Resources/LangMac/de.txt" \
   "Contents/Resources/SFX/7z.sfx" \
   "Contents/Resources/SFX/7zCon.sfx" \
   "Contents/Resources/AppIcon.icns" \

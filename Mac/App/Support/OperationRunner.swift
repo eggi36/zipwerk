@@ -271,7 +271,7 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
         let messages = collectedMessages
         let result: Result<T, Error> = outcome ?? .failure(NSError(
             domain: SZErrorDomain, code: SZError.Code.unknown.rawValue,
-            userInfo: [NSLocalizedDescriptionKey: "The operation did not produce a result"]))
+            userInfo: [NSLocalizedDescriptionKey: MacTerm.noResult.title]))
 
         switch result {
         case .failure(let error as NSError) where error.code == SZError.Code.cancelled.rawValue:
