@@ -64,17 +64,51 @@ class AppHostTestCase: XCTestCase {
         return SZSettings.applicationID
     }()
 
-    /// AppKit's automatic window animations off for the whole host process, before the first
-    /// window of a test opens. Each order-in / close of an app window otherwise runs an
+    /// AppKit's automatic window animations off for the whole host process, from the first test's
+    /// setUp on (the host's own window, opened at launch, came before). Each order-in / close of a
+    /// window otherwise runs an
     /// `_NSWindowTransformAnimation` in `NSAnimationNonblockingThreaded` mode on a GCD worker, and
     /// in the hosted test process (an app that is not frontmost, windows opened and closed within
     /// milliseconds) many of them never end: each one pins a worker thread for good. After some
     /// two hundred tests the 64 threads of the GCD pool are all taken, and the next
     /// `DispatchQueue.global().async` never runs -- MacFilesPanelTests' `offMain` timed out in the
     /// full run only. The same registered defaults the app uses under `SZ_DISABLE_ANIMATIONS`.
+    /// The app's own windows are also covered by `InactiveWindowAnimations` (the host is never the
+    /// active app); this covers every other window a test makes.
     static let windowAnimationsOff: Void = {
         UserDefaults.standard.register(defaults: TestAnimations.defaults)
     }()
+
+    /// The number of threads of this process.
+    static func threadCount() -> Int {
+        var threads: thread_act_array_t?
+        var count: mach_msg_type_number_t = 0
+        guard task_threads(mach_task_self_, &threads, &count) == KERN_SUCCESS, let threads else { return -1 }
+        for i in 0..<Int(count) { mach_port_deallocate(mach_task_self_, threads[i]) }
+        vm_deallocate(mach_task_self_, vm_address_t(bitPattern: threads),
+                      vm_size_t(Int(count) * MemoryLayout<thread_t>.stride))
+        return Int(count)
+    }
+
+    /// `body` leaves no thread behind: the count falls back to within `tolerance` of where it was
+    /// (idle GCD workers are given up to 10 s to go), and a global-queue block still runs.
+    func assertNoThreadLeft(tolerance: Int = 4, file: StaticString = #filePath, line: UInt = #line,
+                            _ body: () -> Void) {
+        RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        let before = Self.threadCount()
+        body()
+        var after = Self.threadCount()
+        let deadline = Date().addingTimeInterval(10)
+        while after - before > tolerance, Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            after = Self.threadCount()
+        }
+        XCTAssertLessThanOrEqual(after - before, tolerance, "threads before \(before), after \(after)",
+                                 file: file, line: line)
+        let ran = expectation(description: "a global-queue block runs")
+        DispatchQueue.global(qos: .userInitiated).async { ran.fulfill() }
+        wait(for: [ran], timeout: 10)
+    }
 
     override func setUpWithError() throws {
         try super.setUpWithError()
