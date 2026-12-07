@@ -677,7 +677,7 @@ enum DialogKit {
         // SZ_DISABLE_ANIMATIONS: every dialog this app builds goes through here, so one call
         // covers all 21 of them appearing and disappearing (a no-op without the switch).
         TestAnimations.apply(to: window)
-        InactiveWindowAnimations.adopt(window)
+        MainActor.assumeIsolated { InactiveWindowAnimations.adopt(window) }   // made on the main thread
         return window
     }
 

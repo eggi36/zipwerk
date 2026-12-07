@@ -33,6 +33,21 @@ final class InactiveWindowAnimationsTests: AppHostTestCase {
         XCTAssertEqual(window.animationBehavior, .none)
     }
 
+    /// A behaviour set while the window was switched off is kept when the app becomes active.
+    func testABehaviourSetWhileOffIsKept() throws {
+        try XCTSkipIf(NSApp.isActive, "the host is the active app; the inactive case cannot be checked")
+        let window = DialogKit.window(title: "probe", resizable: false)
+        XCTAssertEqual(window.animationBehavior, .none)
+        window.animationBehavior = .utilityWindow
+        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApp)
+        XCTAssertEqual(window.animationBehavior, .utilityWindow)
+        NotificationCenter.default.post(name: NSApplication.willResignActiveNotification, object: NSApp)
+        XCTAssertEqual(window.animationBehavior, .none, "off from the will-resign on")
+        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApp)
+        XCTAssertEqual(window.animationBehavior, .utilityWindow)
+        NotificationCenter.default.post(name: NSApplication.didResignActiveNotification, object: NSApp)
+    }
+
     /// Showing and hiding the app's windows while it is not active leaves no GCD worker parked in
     /// a window animation (measured before the fix: 13 to 21 of 20 windows' workers stayed).
     func testShowingAndHidingWindowsWhileInactiveLeavesNoThreadBehind() throws {

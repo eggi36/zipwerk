@@ -16,41 +16,42 @@
 
 import AppKit
 
+@MainActor
 enum InactiveWindowAnimations {
 
     /// The behaviour each window had before it was switched off, weakly keyed by the window.
     private static let natural = NSMapTable<NSWindow, NSNumber>.weakToStrongObjects()
     private static var installed = false
 
-    /// Called once at launch, before the first window (`AppDelegate`).
+    /// Called once at launch, before the first window (`AppDelegate`). Off on *will* resign, so a
+    /// window ordered out during the deactivation itself does not animate either.
     static func install() {
         guard !installed else { return }
         installed = true
         let center = NotificationCenter.default
-        center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { suppressAll() }
+        for name in [NSApplication.willResignActiveNotification, NSApplication.didResignActiveNotification] {
+            center.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { suppressAll() }
+            }
         }
         center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { restoreAll() }
         }
     }
 
-    /// For a window the app has just made (on the main thread): off at once when the app is not
-    /// active.
+    /// For a window the app has just made: off at once when the app is not active.
     static func adopt(_ window: NSWindow) {
-        MainActor.assumeIsolated {
-            if !NSApp.isActive { suppress(window) }
-        }
+        if !NSApp.isActive { suppress(window) }
     }
 
-    @MainActor
     static func suppressAll() {
         for window in NSApp.windows { suppress(window) }
     }
 
-    @MainActor
+    /// Each window gets its own behaviour back -- unless something changed it while it was off
+    /// (it is no longer the `.none` set here): the newer value stays.
     static func restoreAll() {
-        for window in NSApp.windows {
+        for window in NSApp.windows where window.animationBehavior == .none {
             if let behavior = natural.object(forKey: window),
                let value = NSWindow.AnimationBehavior(rawValue: behavior.intValue) {
                 window.animationBehavior = value
@@ -59,7 +60,6 @@ enum InactiveWindowAnimations {
         natural.removeAllObjects()
     }
 
-    @MainActor
     private static func suppress(_ window: NSWindow) {
         guard window.animationBehavior != .none, natural.object(forKey: window) == nil else { return }
         natural.setObject(NSNumber(value: window.animationBehavior.rawValue), forKey: window)
