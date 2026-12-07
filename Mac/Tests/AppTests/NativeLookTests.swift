@@ -507,7 +507,8 @@ final class NativeLookTests: AppHostTestCase {
         let controller = try openWindow()
         let window = try XCTUnwrap(controller.window)
         XCTAssertEqual(window.tabbingIdentifier, MainWindowController.tabbingIdentifier)
-        window.tabbingMode = .preferred        // TestAnimations turns tabbing off for every test window
+        // .automatic (the app's) tabs only as the system's "Prefer tabs" setting says: force it.
+        window.tabbingMode = .preferred
         let menu = MainMenu.build()
         let newTab = try XCTUnwrap(allItems(menu).first { $0.action == #selector(NSResponder.newWindowForTab(_:)) })
         XCTAssertEqual(newTab.title, "New Tab")

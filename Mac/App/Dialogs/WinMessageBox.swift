@@ -182,6 +182,7 @@ final class WinMessageBoxWindow: NSWindow {
         standardWindowButton(.closeButton)?.isHidden = true
         isReleasedWhenClosed = false
         animationBehavior = .alertPanel
+        InactiveWindowAnimations.adopt(self)
         hidesOnDeactivate = false
         build()
         standardWindowButton(.closeButton)?.isEnabled = buttons.escapeResult != nil

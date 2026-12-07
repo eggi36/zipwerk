@@ -467,7 +467,8 @@ final class WindowModalProgressTests: AppHostTestCase {
         let b = makeWindow()
         let windowA = try XCTUnwrap(a.window)
         let windowB = try XCTUnwrap(b.window)
-        windowA.tabbingMode = .preferred       // TestAnimations turns tabbing off for every test window
+        // .automatic (the app's) tabs only as the system's "Prefer tabs" setting says: force it.
+        windowA.tabbingMode = .preferred
         windowB.tabbingMode = .preferred
         windowA.addTabbedWindow(windowB, ordered: .above)
         defer { windowB.moveTabToNewWindow(nil) }

@@ -83,4 +83,26 @@ final class HostTargetTests: AppHostTestCase {
         XCTAssertTrue(TestPaths.screenshots.hasSuffix("Mac/build/screenshots"),
                       "screenshots go to \(TestPaths.screenshots)")
     }
+
+    /// Opening and closing windows leaves no worker thread behind. With AppKit's automatic window
+    /// animations on, each order-in / close of a window ran an `_NSWindowTransformAnimation` in
+    /// threaded mode on a GCD worker, and in the host process many never ended: once the 64
+    /// workers of the pool were taken, a `DispatchQueue.global().async` block never ran
+    /// (MacFilesPanelTests' `offMain`, in the full run only). `AppHostTestCase.windowAnimationsOff`
+    /// turns them off. Plain windows, so the app's own `InactiveWindowAnimations` cannot hide a
+    /// regression here (and no main window saves its state into the settings).
+    func testClosingWindowsLeavesNoThreadBehind() {
+        XCTAssertEqual(UserDefaults.standard.object(forKey: "NSAutomaticWindowAnimationsEnabled") as? Bool, false)
+        assertNoThreadLeft {
+            for _ in 0..<20 {
+                let window = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 200, height: 120),
+                                      styleMask: [.titled, .closable], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.makeKeyAndOrderFront(nil)
+                RunLoop.current.run(until: Date().addingTimeInterval(0.02))
+                window.close()
+                RunLoop.current.run(until: Date().addingTimeInterval(0.02))
+            }
+        }
+    }
 }

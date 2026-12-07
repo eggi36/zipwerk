@@ -115,6 +115,9 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
   more, so a link set early cannot lead out of the destination through a link set later. Such a
   link is removed and reported.
 - Dialogs fit on the screen, and Tab moves through their controls in reading order.
+- Many quick operations while Zipwerk is in the background (Finder Services, Quick Actions,
+  progress windows while you work in another app) no longer make it stall. Its windows open and
+  close without animation while another app is active, and animate as before when it is in front.
 
 ## [2.0.1] — 2026-11-29
 

@@ -190,6 +190,8 @@ final class AddressPopup: NSObject {
         panel.hasShadow = true                      // ComboLBox has CS_DROPSHADOW
         panel.becomesKeyOnlyIfNeeded = true
         panel.isReleasedWhenClosed = false
+        let panel = self.panel
+        MainActor.assumeIsolated { InactiveWindowAnimations.adopt(panel) }   // made on the main thread
         panel.setAccessibilityIdentifier("address-dropdown-window")
         list.items = items
         list.font = font
