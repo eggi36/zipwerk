@@ -269,3 +269,5 @@ A 7-Zip befejezte a Finder-integráció beállítását. Válassza ki újra a pa
 %1 mappa
 10119
 %1 mappa
+10120
+%2 közül %1 kijelölve

@@ -269,3 +269,5 @@ Dieser 7-Zip-Befehl ist für die ausgewählten Objekte nicht verfügbar.
 %1 Ordner
 10119
 %1 Ordner
+10120
+%1 von %2 ausgewählt

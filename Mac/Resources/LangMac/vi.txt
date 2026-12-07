@@ -269,3 +269,5 @@ Lệnh 7-Zip này không khả dụng cho các mục đã chọn.
 %1 thư mục
 10119
 %1 thư mục
+10120
+Đã chọn %1 / %2

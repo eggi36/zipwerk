@@ -269,3 +269,5 @@ Aplikacija 7-Zip dovršila je postavljanje integracije s Finderom. Ponovno odabe
 %1 mapa
 10119
 %1 mapa
+10120
+%1 od %2 odabrano

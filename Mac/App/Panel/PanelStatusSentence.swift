@@ -24,17 +24,19 @@ enum StatusTerm {
 
     /// "%1" / "%2" are replaced; the noun forms are "<noun>.<category>" (PluralRule).
     static let english: [String: String] = [
-        "lang": "en", "selected": "%1 of %2 selected", "available": "%1 available",
+        "lang": "en", "selected": "%1 of %2 selected", "selectedOne": "%1 of %2 selected", "available": "%1 available",
         "item.one": "%1 item", "item.other": "%1 items", "file.one": "%1 file", "file.other": "%1 files",
         "folder.one": "%1 folder", "folder.other": "%1 folders",
     ]
 
     /// Where each text is in LangMac/<code>.txt: 10100 "selected", 10101 "available", then from
     /// 10102 the six categories of "item", "file" and "folder" (a language repeats "other" in
-    /// the categories it does not have).
+    /// the categories it does not have), and 10120 "selectedOne" (Finder's form for exactly one
+    /// selected item: "1 sur 13 sélectionné").
     static func langID(_ key: String) -> UInt32? {
         if key == "selected" { return 10_100 }
         if key == "available" { return 10_101 }
+        if key == "selectedOne" { return 10_120 }
         let parts = key.split(separator: ".").map(String.init)
         guard parts.count == 2, let noun = nouns.firstIndex(of: parts[0]),
               let category = categories.firstIndex(of: parts[1]) else { return nil }
@@ -42,7 +44,7 @@ enum StatusTerm {
     }
 
     static var keys: [String] {
-        ["selected", "available"] + nouns.flatMap { noun in categories.map { "\(noun).\($0)" } }
+        ["selected", "available", "selectedOne"] + nouns.flatMap { noun in categories.map { "\(noun).\($0)" } }
     }
 
     /// The texts for the current language: English, LangMac/<code>.txt, or nil when that file has
@@ -50,13 +52,21 @@ enum StatusTerm {
     static var current: [String: String]? {
         let code = MacTerm.languageCode
         if code == "en" { return english }
-        guard SZLang.shared.translatedString(forID: 10_100) != nil else { return nil }
-        var table = ["lang": code]
-        for key in keys {
-            if let id = langID(key), let text = SZLang.shared.translatedString(forID: id) { table[key] = text }
+        if let cached, cached.code == code { return cached.table }
+        var table: [String: String]? = nil
+        if SZLang.shared.translatedString(forID: 10_100) != nil {
+            var texts = ["lang": code]
+            for key in keys {
+                if let id = langID(key), let text = SZLang.shared.translatedString(forID: id) { texts[key] = text }
+            }
+            table = texts
         }
+        cached = (code, table)
         return table
     }
+
+    /// The last language's texts (the sentence is rebuilt on every selection change).
+    private static var cached: (code: String, table: [String: String]?)?
 
     static func text(_ t: [String: String], _ key: String, _ a: String = "", _ b: String = "") -> String {
         (t[key] ?? key).replacingOccurrences(of: "%1", with: a).replacingOccurrences(of: "%2", with: b)
@@ -105,7 +115,8 @@ struct PanelStatusFacts {
             return parts.joined(separator: " · ")
         }
         if selected > 0 {
-            parts.append(StatusTerm.text(t, "selected", StatusTerm.number(selected), StatusTerm.number(total)))
+            parts.append(StatusTerm.text(t, selected == 1 ? "selectedOne" : "selected",
+                                         StatusTerm.number(selected), StatusTerm.number(total)))
             parts.append(StatusTerm.bytes(selectedSize))
         } else if isArchive {
             var counts: [String] = []
@@ -218,7 +229,9 @@ extension PanelViewController {
 }
 
 /// The CLDR plural category of a whole number (unicode.org/cldr, "Language Plural Rules") for the
-/// languages with a LangMac file; any other language: "one" for 1, else "other".
+/// languages with a LangMac file, without the "many" of exact millions (fr, es, it, ca, pt), whose
+/// text is the same as "other" there. Any other language: "one" for 1, else "other" (a LangMac
+/// file for lt, lv, sr, be, ga … needs its rule added here).
 enum PluralRule {
     static func category(of n: Int, language code: String) -> String {
         let n = abs(n), mod10 = n % 10, mod100 = n % 100

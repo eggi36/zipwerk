@@ -269,3 +269,5 @@ Tämä 7-Zip-komento ei ole käytettävissä valituille kohteille.
 %1 kansiota
 10119
 %1 kansiota
+10120
+%1/%2 valittu

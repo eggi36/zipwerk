@@ -269,3 +269,5 @@ Perintah 7-Zip ini tidak tersedia untuk item yang dipilih.
 %1 folder
 10119
 %1 folder
+10120
+%1 dari %2 dipilih

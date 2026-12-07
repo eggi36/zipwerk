@@ -269,3 +269,5 @@ zbývá %1
 %1 složek
 10119
 %1 složek
+10120
+Vybrané položky: %1 z %2

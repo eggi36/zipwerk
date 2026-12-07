@@ -269,3 +269,5 @@ El 7-Zip ha acabat de configurar la integració amb el Finder. Torna a escollir 
 %1 carpetes
 10119
 %1 carpetes
+10120
+%1 de %2 seleccionat

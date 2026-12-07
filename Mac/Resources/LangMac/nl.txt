@@ -269,3 +269,5 @@ Dit 7-Zip-commando is niet beschikbaar voor de geselecteerde onderdelen.
 %1 mappen
 10119
 %1 mappen
+10120
+%1 van %2 geselecteerd

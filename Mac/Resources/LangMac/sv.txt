@@ -269,3 +269,5 @@ Det här 7-Zip-kommandot är inte tillgängligt för de markerade objekten.
 %1 mappar
 10119
 %1 mappar
+10120
+%1 av %2 markerat

@@ -269,3 +269,5 @@ Bu 7-Zip komutu seçili öğeler için kullanılamıyor.
 %1 klasör
 10119
 %1 klasör
+10120
+%1 / %2 seçili

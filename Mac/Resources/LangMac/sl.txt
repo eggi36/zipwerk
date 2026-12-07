@@ -269,3 +269,5 @@ Izbrano: %1 od %2
 %1 map
 10119
 %1 map
+10120
+Izbrano: %1 od %2

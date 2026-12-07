@@ -269,3 +269,5 @@ Questo comando di 7-Zip non è disponibile per gli elementi selezionati.
 %1 cartelle
 10119
 %1 cartelle
+10120
+%1 di %2 selezionati

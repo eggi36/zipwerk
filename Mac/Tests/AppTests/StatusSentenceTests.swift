@@ -31,6 +31,17 @@ final class StatusSentenceTests: AppHostTestCase {
         XCTAssertEqual(f.sentence(en), "1 file")
     }
 
+    /// The status texts' lang IDs are fixed (the LangMac files hold them in this layout).
+    func testStatusLangIDs() {
+        XCTAssertEqual(StatusTerm.langID("selected"), 10_100)
+        XCTAssertEqual(StatusTerm.langID("available"), 10_101)
+        XCTAssertEqual(StatusTerm.langID("item.zero"), 10_102)
+        XCTAssertEqual(StatusTerm.langID("file.one"), 10_109)
+        XCTAssertEqual(StatusTerm.langID("folder.other"), 10_119)
+        XCTAssertEqual(StatusTerm.langID("selectedOne"), 10_120)
+        XCTAssertNil(StatusTerm.langID("item.several"))
+    }
+
     /// The noun takes the plural form of the count in each language (CLDR).
     func testPluralForms() {
         func cat(_ n: Int, _ code: String) -> String { PluralRule.category(of: n, language: code) }
@@ -52,6 +63,13 @@ final class StatusSentenceTests: AppHostTestCase {
         let g = PanelStatusFacts(total: 5, selected: 0, selectedSize: 0, isArchive: false)
         XCTAssertNotEqual(f.sentence(ru).replacingOccurrences(of: "3", with: ""),
                           g.sentence(ru).replacingOccurrences(of: "5", with: ""), "ru: 3 and 5 take different forms")
+        useLanguage("fr")
+        XCTAssertTrue(PanelStatusFacts(total: 13, selected: 1, selectedSize: 0, isArchive: false).sentence()
+                        .hasPrefix("1 sur 13 sélectionné ·"), "Finder's singular form")
+        XCTAssertTrue(PanelStatusFacts(total: 13, selected: 2, selectedSize: 0, isArchive: false).sentence()
+                        .hasPrefix("2 sur 13 sélectionnés"))
+        useLanguage("lt")
+        XCTAssertNil(StatusTerm.current, "no LangMac/lt.txt: the Windows text")
         useLanguage("de")
         XCTAssertEqual(PanelStatusFacts(total: 1, selected: 0, selectedSize: 0, isArchive: false).sentence(), "1 Objekt")
         XCTAssertTrue(PanelStatusFacts(total: 2, selected: 1, selectedSize: 0, isArchive: false).sentence()

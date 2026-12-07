@@ -269,3 +269,5 @@ O 7-Zip concluiu a configuração da integração com o Finder. Escolha o comand
 %1 pastas
 10119
 %1 pastas
+10120
+%1 de %2 selecionado(s)

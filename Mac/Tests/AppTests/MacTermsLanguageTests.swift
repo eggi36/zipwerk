@@ -52,8 +52,8 @@ final class MacTermsLanguageTests: AppHostTestCase {
                                               (9960, "Reset All Settings..."), (9961, "Reset all settings?"),
                                               (9970, "Quick Look preview for archives"),
                                               (9972, ""), (9973, "{0}"), (9974, ""), (9975, ""), (9976, ""), (9977, ""),
-                                              (10_100, "%1 %2"), (10_101, "%1")]
-                + StatusTerm.keys.dropFirst(2).compactMap { key in StatusTerm.langID(key).map { ($0, "%1") } }
+                                              (10_100, "%1 %2"), (10_101, "%1"), (10_120, "%1 %2")]
+                + StatusTerm.keys.dropFirst(3).compactMap { key in StatusTerm.langID(key).map { ($0, "%1") } }
             for (id, english) in others {
                 let text = SZLang.shared.translatedString(forID: id)
                 XCTAssertNotNil(text, "LangMac/\(code).txt lacks \(id)")

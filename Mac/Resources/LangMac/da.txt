@@ -269,3 +269,5 @@ Denne 7-Zip-kommando er ikke tilgængelig for de valgte emner.
 %1 mapper
 10119
 %1 mapper
+10120
+%1 af %2 valgt

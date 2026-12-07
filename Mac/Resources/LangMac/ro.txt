@@ -269,3 +269,5 @@ Această comandă 7-Zip nu este disponibilă pentru articolele selectate.
 %1 de dosare
 10119
 %1 de dosare
+10120
+%1 din %2 selectat

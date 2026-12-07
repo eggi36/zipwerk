@@ -269,3 +269,5 @@ Vybrané: %1 z %2
 %1 priečinkov
 10119
 %1 priečinkov
+10120
+Vybrané: %1 z %2

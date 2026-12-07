@@ -269,3 +269,5 @@ zaznaczono %1 z %2
 %1 folderów
 10119
 %1 folderów
+10120
+zaznaczono %1 z %2

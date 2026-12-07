@@ -269,3 +269,5 @@ Cette commande de 7-Zip n’est pas disponible pour les éléments sélectionné
 %1 dossiers
 10119
 %1 dossiers
+10120
+%1 sur %2 sélectionné

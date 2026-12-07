@@ -269,3 +269,5 @@ Este comando de 7-Zip no está disponible para los ítems seleccionados.
 %1 carpetas
 10119
 %1 carpetas
+10120
+%1 de %2 seleccionado
