@@ -182,8 +182,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// AppKit retitles that item in the system language, so a German app on an English Mac said
     /// "Hide Toolbar".
     @objc func toggleMacToolbar(_ sender: Any?) {
-        (NSApp.mainWindow ?? NSApp.keyWindow)?.toggleToolbarShown(sender)
+        toolbarWindow?.toggleToolbarShown(sender)
     }
+
+    /// The window Show / Hide Toolbar acts on: the key window first, as the nil-targeted
+    /// toggleToolbarShown: did, so a sheet or the Quick Look panel in front disables the item
+    /// instead of toggling the window behind it.
+    private var toolbarWindow: NSWindow? { NSApp.keyWindow ?? NSApp.mainWindow }
 
     /// File > New Window (macOS addition, no Windows resource ID): what a second 7zFM.exe launch
     /// gives on Windows -- a window that starts from the saved settings.
@@ -305,7 +310,7 @@ extension AppDelegate: NSMenuItemValidation {
             menuItem.title = MacPathBar.isShown ? MacTerm.hidePathBar.title : MacTerm.showPathBar.title
         }
         if menuItem.action == #selector(toggleMacToolbar(_:)) {
-            guard let toolbar = (NSApp.mainWindow ?? NSApp.keyWindow)?.toolbar else {
+            guard let toolbar = toolbarWindow?.toolbar else {
                 menuItem.title = MacTerm.showToolbar.title
                 return false
             }
