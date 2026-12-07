@@ -39,18 +39,19 @@ Current version: **Zipwerk 2.1.0**, based on 7-Zip 26.06.
   path bar, tabs, sheets for dialogs, Undo for Move to Trash. Dialogs are laid out the Mac way and
   keep every option: Add to Archive shows the basics and the rest under "More Options", and the
   progress window is compact, with the details one click away. The toolbar is customizable
-  (right-click ▸ *Customize Toolbar…*): more commands and a Finder-style view switcher can be added.
+  (right-click ▸ *Customize Toolbar…*): more commands and a Finder-style view switcher can be
+  added.
 - **Quick Look in the file manager** — Space previews the selected files, also files inside an
   archive (extracted to a temporary folder for the preview), and the preview follows the
   selection.
-- **Extract** with every path and overwrite mode; **Add to archive** with the full set of
+- **Extract** with every path and overwrite mode; **Add to Archive** with the full set of
   compression options, AES-256 encryption (including file names), multi-volume and
   self-extracting archives.
 - **Leave out Mac files** — two settings for the files macOS writes next to your own (`._*`
-  AppleDouble files, `.DS_Store`, `__MACOSX` folders), and a checkbox in Add to archive. *When
-  compressing* (off by default) keeps them out of every archive you make, so archives shared with Windows and Linux users contain only
-  your files; *when extracting* (on by default) unpacks a zip made with Finder without its
-  `__MACOSX` folder.
+  AppleDouble files, `.DS_Store`, `__MACOSX` folders), and a checkbox in Add to Archive. *When
+  compressing* (off by default) keeps them out of every archive you make, so archives shared with
+  Windows and Linux users contain only your files; *when extracting* (on by default) leaves them
+  out too, so a zip made with Finder unpacks without its `__MACOSX` folder.
 - **Names in old archives read as on Windows** — zips from DOS and Windows zippers without the
   UTF-8 mark show "Bücher.txt", Chinese, Japanese or Cyrillic names correctly, with the code page
   of your language or one you pick in Options ▸ Settings.
@@ -82,7 +83,8 @@ Current version: **Zipwerk 2.1.0**, based on 7-Zip 26.06.
 
 <p align="center"><img src="docs/images/window-properties.avif" width="680" alt="Properties of an item inside an archive"></p>
 
-**Options ▸ Settings** (the settings, with the theme, the code page for old archives, Quick Look, the Mac-file options and Reset All Settings below them)
+**Options ▸ Settings** (with the theme, the code page for old archives, Quick Look, the Mac-file
+options and Reset All Settings below them)
 
 <p align="center"><img src="docs/images/window-options-settings.avif" width="590" alt="Options ▸ Settings"></p>
 
@@ -181,11 +183,11 @@ The app does not check for updates and makes no network request. New versions ar
 
 ## Differences from 7-Zip on Windows
 
-Zipwerk aims at parity with the Windows File Manager; the differences — its own name, — Finder instead of
-Explorer, the Trash, Command shortcuts, the quarantine attribute instead of Zone.Identifier, the
-macOS additions — are summarised in [docs/parity.md](docs/parity.md). Known limitations:
-right-to-left languages are not mirrored, and about a quarter of the upstream translations are
-incomplete.
+Zipwerk aims at parity with the Windows File Manager; the differences — its own name, Finder
+instead of Explorer, the Trash, Command shortcuts, the quarantine attribute instead of
+Zone.Identifier, the macOS additions — are summarised in [docs/parity.md](docs/parity.md). Known
+limitations: right-to-left languages are not mirrored, about a quarter of the upstream translations
+are incomplete, and in the languages without Mac texts the Mac additions stay English.
 
 ## Contributing
 
