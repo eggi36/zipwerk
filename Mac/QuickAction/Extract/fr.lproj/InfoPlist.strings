@@ -1,0 +1,3 @@
+/* The Quick Action's name in Finder, French. */
+"CFBundleDisplayName" = "Extraire avec Zipwerk";
+"NSExtensionServiceFinderPreviewLabel" = "Extraire avec Zipwerk";

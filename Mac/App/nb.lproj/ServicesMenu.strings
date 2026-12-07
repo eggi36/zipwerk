@@ -1,0 +1,6 @@
+/* The Services menu items of Info.plist NSServices, Norwegian Bokmål (the texts of nb.txt 2323-2326). */
+"Zipwerk: Extract files…" = "Zipwerk: Pakk ut…";
+"Zipwerk: Extract Here" = "Zipwerk: Pakk ut internt";
+"Zipwerk: Test archive" = "Zipwerk: Test arkiv";
+"Zipwerk: Add to archive…" = "Zipwerk: Legg til arkiv…";
+"Zipwerk: Checksum…" = "Zipwerk: Sjekksum…";

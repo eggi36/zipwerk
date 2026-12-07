@@ -1,0 +1,230 @@
+;!@Lang2@!UTF-8!
+; Zipwerk: the texts of the macOS additions, which the official Lang/tr.txt does not have.
+; Read together with Lang/tr.txt (SZLang); a text Lang/tr.txt has itself wins.
+; English: AppTheme.swift, SettingsReset.swift, ArchivePreviewView.swift and (10000 and up) MacTerms.swift.
+; "7-Zip" in a text becomes the product name.
+;
+0
+7-Zip
+Turkish
+Türkçe
+9900
+Görünüm:
+Sistem
+Açık
+Koyu
+9960
+Tüm Ayarları Sıfırla…
+Tüm 7-Zip ayarları varsayılan değerlerine sıfırlansın mı? 7-Zip yeniden başlatılacak.
+9970
+Arşivler için Göz At önizlemesi
+9972
+Şifrelenmiş arşiv — parolayı girmek için 7-Zip’te açın
+…ve {0} öğe daha — 7-Zip’te açın
+Listeleme durduruldu — tümünü görmek için 7-Zip’te açın
+Önizleme için çok fazla öğe var — 7-Zip’te açın
+Çok parçalı bir arşivin parçası — yalnızca bu dosyanın içeriği gösteriliyor
+Çok parçalı bir arşivin parçası — tüm parçalarıyla birlikte 7-Zip’te açın
+
+; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
+; a comment or blank line between two texts would count as an ID.
+10000
+Ayarlar…
+10001
+Yeni Sekme
+10002
+Yeni Klasör
+10003
+Yeni Dosya
+10004
+Bilgi Ver
+10005
+Çöp Sepeti’ne Taşı
+10006
+Hemen Sil…
+10007
+Pencereyi Kapat
+10008
+Git
+10009
+Kapsayan Klasör
+10010
+Şuna Göre Sırala
+10011
+Araç Çubuğunu Özelleştir…
+10012
+Araç Çubuğunu Göster
+10013
+Araç Çubuğunu Gizle
+10014
+Yol Çubuğunu Göster
+10015
+Yol Çubuğunu Gizle
+10016
+7-Zip Yardım
+10017
+Sıkıştırırken Mac dosyalarını dışarıda bırak (.DS_Store, ._*, __MACOSX)
+10018
+Çıkarırken Mac dosyalarını dışarıda bırak (__MACOSX, ._*, .DS_Store)
+10019
+Eski arşivlerdeki dosya adları:
+10020
+Otomatik
+10021
+Yalnızca UTF-8
+10022
+Son Kullanılanı Aç
+10023
+Menüyü Boşalt
+10024
+Ayrıntılar
+10025
+Hedef:
+10026
+Seç…
+10027
+Yeni klasöre
+10028
+Yollar:
+10029
+Var olan dosyalar:
+10030
+Çıkar
+10031
+Göster
+10032
+Farklı Kaydet:
+10033
+Yer:
+10034
+Biçim:
+10035
+Düzey:
+10036
+Parola:
+10037
+Doğrula:
+10038
+Daha Fazla Seçenek
+10039
+Oluştur
+10040
+Birleştir
+10041
+Böl
+10042
+Bağlantılar:
+10043
+Varsayılan (%1)
+10044
+Değiştir
+10045
+Atla
+10046
+Her İkisini de Tut
+10047
+Tümüne uygula
+10048
+Bu konumda “%1” adlı bir öğe zaten var.
+10049
+Var olan öğe
+10050
+Yeni öğe
+10051
+Günlük
+10052
+Ekle
+10053
+Bu ve sonraki tüm çakışmalar için her iki dosyayı da tutar
+10054
+Bu klasör geçicidir ve macOS onu birkaç gün sonra silebilir. Dosyayı güvenli bir yere taşıyın.
+10055
+Bu klasör geçicidir ve uygulama bir sonraki açılışında silinebilir. Dosyayı şimdi güvenli bir yere taşıyın.
+10056
+Servisler
+10057
+7-Zip’i Gizle
+10058
+Diğerlerini Gizle
+10059
+Tümünü Göster
+10060
+7-Zip’ten Çık
+10061
+Geri Al
+10062
+Yinele
+10063
+Kes
+10064
+Kopyala
+10065
+Yapıştır
+10066
+Pencere
+10067
+Simge Durumuna Küçült
+10068
+Büyüt/Küçült
+10069
+Tümünü Öne Getir
+10070
+Şununla Aç
+10071
+Finder’da Göster
+10072
+Göz At
+10073
+Dosya türü:
+10074
+7-Zip’in bu kopyasında Finder genişletmesi yok.
+10075
+Finder genişletmesi kayıtlı değil.
+10076
+Finder bu kopyanın genişletmesini kullanıyor: %1
+10077
+Bu kopyanın Finder genişletmesi kapalı.
+10078
+Finder başka bir kopyanın genişletmesini kullanıyor (%1): %2
+10079
+Finder genişletmesi açılamadı.
+10080
+Finder genişletmesi kapatılamadı.
+10081
+Sistem Ayarları > Genel > Giriş Öğeleri ve Genişletmeler > Finder bölümünü kullanın.
+10082
+7-Zip’in bu kopyasında Göz At genişletmesi yok.
+10083
+Göz At genişletmesi henüz kayıtlı değil.
+10084
+Göz At bu kopyanın genişletmesini kullanıyor: %1
+10085
+Bu kopyanın Göz At genişletmesi kapalı.
+10086
+Göz At başka bir kopyanın genişletmesini kullanıyor (%1): %2
+10087
+açık
+10088
+kapalı
+10089
+7-Zip, %2 uygulamasının yerini alıyor ve ayarlarını devraldı.\n\nEski uygulama hâlâ yüklü:\n%1\n\nÇöp Sepeti’ne taşınsın mı? Finder menüsü her durumda kapatıldı.
+10090
+Eski uygulama Çöp Sepeti’ne taşınamadı: %1
+10091
+İşlem bir sonuç vermedi
+10092
+Yeni Pencere
+10093
+Geri
+10094
+İleri
+10095
+Yapılandırılmış bir e-posta uygulaması yok
+10096
+7-Zip, seçili öğeleri Finder’dan alamadı. Dosyaları yeniden seçip tekrar deneyin.
+10097
+7-Zip, seçilen menü komutunu tanımlayamadı. Menüyü yeniden açıp tekrar deneyin.
+10098
+Bu 7-Zip komutu seçili öğeler için kullanılamıyor.
+10099
+7-Zip, Finder entegrasyonunu kurmayı bitirdi. Komutu yeniden seçin.

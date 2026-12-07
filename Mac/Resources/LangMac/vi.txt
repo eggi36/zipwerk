@@ -1,0 +1,230 @@
+;!@Lang2@!UTF-8!
+; Zipwerk: the texts of the macOS additions, which the official Lang/vi.txt does not have.
+; Read together with Lang/vi.txt (SZLang); a text Lang/vi.txt has itself wins.
+; English: AppTheme.swift, SettingsReset.swift, ArchivePreviewView.swift and (10000 and up) MacTerms.swift.
+; "7-Zip" in a text becomes the product name.
+;
+0
+7-Zip
+Vietnamese
+Tiếng Việt
+9900
+Giao diện:
+Hệ thống
+Sáng
+Tối
+9960
+Đặt lại tất cả cài đặt…
+Đặt lại tất cả cài đặt của 7-Zip về mặc định? 7-Zip sẽ khởi động lại.
+9970
+Xem nhanh tệp nén
+9972
+Tệp nén được mã hóa — mở trong 7-Zip để nhập mật khẩu
+…và {0} mục khác — mở trong 7-Zip
+Đã dừng liệt kê — mở trong 7-Zip để xem tất cả
+Quá nhiều mục để xem trước — mở trong 7-Zip
+Một phần của tệp nén nhiều phần — đang hiển thị nội dung của tệp này
+Một phần của tệp nén nhiều phần — mở trong 7-Zip cùng với tất cả các phần
+
+; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
+; a comment or blank line between two texts would count as an ID.
+10000
+Cài đặt…
+10001
+Tab mới
+10002
+Thư mục mới
+10003
+Tệp mới
+10004
+Lấy thông tin
+10005
+Chuyển vào Thùng rác
+10006
+Xóa ngay lập tức…
+10007
+Đóng cửa sổ
+10008
+Đi
+10009
+Thư mục chứa
+10010
+Sắp xếp theo
+10011
+Tùy chỉnh thanh công cụ…
+10012
+Hiển thị thanh công cụ
+10013
+Ẩn thanh công cụ
+10014
+Hiển thị thanh đường dẫn
+10015
+Ẩn thanh đường dẫn
+10016
+Trợ giúp 7-Zip
+10017
+Bỏ qua các tệp của Mac khi nén (.DS_Store, ._*, __MACOSX)
+10018
+Bỏ qua các tệp của Mac khi giải nén (__MACOSX, ._*, .DS_Store)
+10019
+Tên tệp trong tệp nén cũ:
+10020
+Tự động
+10021
+Chỉ UTF-8
+10022
+Mở mục gần đây
+10023
+Xóa menu
+10024
+Chi tiết
+10025
+Đích:
+10026
+Chọn…
+10027
+Vào thư mục mới
+10028
+Đường dẫn:
+10029
+Tệp hiện có:
+10030
+Giải nén
+10031
+Hiển thị
+10032
+Lưu thành:
+10033
+Vị trí:
+10034
+Định dạng:
+10035
+Mức độ nén:
+10036
+Mật khẩu:
+10037
+Xác minh:
+10038
+Tùy chọn khác
+10039
+Tạo
+10040
+Nối
+10041
+Chia nhỏ
+10042
+Liên kết:
+10043
+Mặc định (%1)
+10044
+Thay thế
+10045
+Bỏ qua
+10046
+Giữ cả hai
+10047
+Áp dụng cho tất cả
+10048
+Mục có tên “%1” đã tồn tại ở vị trí này.
+10049
+Mục hiện có
+10050
+Mục mới
+10051
+Nhật ký
+10052
+Thêm
+10053
+Giữ cả hai tệp, cho xung đột này và mọi xung đột sau đó
+10054
+Thư mục này là thư mục tạm thời và macOS có thể xóa thư mục sau vài ngày. Hãy di chuyển tệp đến nơi an toàn.
+10055
+Thư mục này là thư mục tạm thời và có thể bị xóa vào lần tiếp theo ứng dụng khởi động. Hãy di chuyển tệp đến nơi an toàn ngay bây giờ.
+10056
+Dịch vụ
+10057
+Ẩn 7-Zip
+10058
+Ẩn các mục khác
+10059
+Hiển thị tất cả
+10060
+Thoát 7-Zip
+10061
+Hoàn tác
+10062
+Làm lại
+10063
+Cắt
+10064
+Sao chép
+10065
+Dán
+10066
+Cửa sổ
+10067
+Thu nhỏ
+10068
+Thu phóng
+10069
+Đưa tất cả lên phía trước
+10070
+Mở bằng
+10071
+Hiển thị trong Finder
+10072
+Xem nhanh
+10073
+Loại tệp:
+10074
+Bản sao 7-Zip này không có phần mở rộng Finder.
+10075
+Phần mở rộng Finder chưa được đăng ký.
+10076
+Finder đang dùng phần mở rộng của bản sao này: %1
+10077
+Phần mở rộng Finder của bản sao này đang tắt.
+10078
+Finder đang dùng phần mở rộng của một bản sao khác (%1): %2
+10079
+Không thể bật phần mở rộng Finder.
+10080
+Không thể tắt phần mở rộng Finder.
+10081
+Hãy dùng Cài đặt hệ thống > Cài đặt chung > Mục đăng nhập & Phần mở rộng > Finder.
+10082
+Bản sao 7-Zip này không có phần mở rộng Xem nhanh.
+10083
+Phần mở rộng Xem nhanh chưa được đăng ký.
+10084
+Xem nhanh đang dùng phần mở rộng của bản sao này: %1
+10085
+Phần mở rộng Xem nhanh của bản sao này đang tắt.
+10086
+Xem nhanh đang dùng phần mở rộng của một bản sao khác (%1): %2
+10087
+bật
+10088
+tắt
+10089
+7-Zip thay thế %2 và đã tiếp nhận các cài đặt của ứng dụng đó.\n\nỨng dụng cũ vẫn được cài đặt:\n%1\n\nChuyển ứng dụng cũ vào Thùng rác? Dù bạn chọn thế nào, menu Finder của ứng dụng cũ cũng đã được tắt.
+10090
+Không thể chuyển ứng dụng cũ vào Thùng rác: %1
+10091
+Thao tác không tạo ra kết quả
+10092
+Cửa sổ mới
+10093
+Trở lại
+10094
+Tiến
+10095
+Chưa định cấu hình ứng dụng mail
+10096
+7-Zip không nhận được các mục đã chọn từ Finder. Hãy chọn lại các tệp và thử lại.
+10097
+7-Zip không thể xác định lệnh menu đã chọn. Hãy mở lại menu và thử lại.
+10098
+Lệnh 7-Zip này không khả dụng cho các mục đã chọn.
+10099
+7-Zip đã hoàn tất thiết lập tích hợp Finder. Hãy chọn lại lệnh.

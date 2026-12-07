@@ -1,0 +1,230 @@
+;!@Lang2@!UTF-8!
+; Zipwerk: the texts of the macOS additions, which the official Lang/id.txt does not have.
+; Read together with Lang/id.txt (SZLang); a text Lang/id.txt has itself wins.
+; English: AppTheme.swift, SettingsReset.swift, ArchivePreviewView.swift and (10000 and up) MacTerms.swift.
+; "7-Zip" in a text becomes the product name.
+;
+0
+7-Zip
+Indonesian
+Bahasa Indonesia
+9900
+Tampilan:
+Sistem
+Terang
+Gelap
+9960
+Atur Ulang Semua Pengaturan…
+Atur ulang semua pengaturan 7-Zip ke default? 7-Zip akan dimulai ulang.
+9970
+Lihat Cepat untuk arsip
+9972
+Arsip terenkripsi — buka di 7-Zip untuk memasukkan kata sandi
+…dan {0} lainnya — buka di 7-Zip
+Daftar dihentikan — buka di 7-Zip untuk melihat semuanya
+Terlalu banyak item untuk dipratinjau — buka di 7-Zip
+Bagian dari arsip multivolume — menampilkan isi berkas ini
+Bagian dari arsip multivolume — buka di 7-Zip bersama semua volumenya
+
+; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
+; a comment or blank line between two texts would count as an ID.
+10000
+Pengaturan…
+10001
+Tab Baru
+10002
+Folder Baru
+10003
+Berkas Baru
+10004
+Dapatkan Info
+10005
+Pindahkan ke Tong Sampah
+10006
+Segera Hapus…
+10007
+Tutup Jendela
+10008
+Buka
+10009
+Folder Lampiran
+10010
+Urutkan Menurut
+10011
+Sesuaikan Bar Alat…
+10012
+Tampilkan Bar Alat
+10013
+Sembunyikan Bar Alat
+10014
+Tampilkan Bar Jalur
+10015
+Sembunyikan Bar Jalur
+10016
+Bantuan 7-Zip
+10017
+Abaikan berkas Mac saat memampatkan (.DS_Store, ._*, __MACOSX)
+10018
+Abaikan berkas Mac saat mengekstrak (__MACOSX, ._*, .DS_Store)
+10019
+Nama berkas dalam arsip lama:
+10020
+Otomatis
+10021
+Hanya UTF-8
+10022
+Buka Terbaru
+10023
+Bersihkan Menu
+10024
+Detail
+10025
+Tujuan:
+10026
+Pilih…
+10027
+Ke folder baru
+10028
+Lintasan:
+10029
+Berkas yang ada:
+10030
+Ekstrak
+10031
+Tampilkan
+10032
+Simpan Sebagai:
+10033
+Lokasi:
+10034
+Format:
+10035
+Tingkat mampat:
+10036
+Kata sandi:
+10037
+Verifikasi:
+10038
+Pilihan Lainnya
+10039
+Buat
+10040
+Gabung
+10041
+Belah
+10042
+Tautan:
+10043
+Default (%1)
+10044
+Ganti
+10045
+Lewati
+10046
+Simpan Keduanya
+10047
+Terapkan ke Semua
+10048
+Item dengan nama “%1” sudah ada di lokasi ini.
+10049
+Item yang ada
+10050
+Item baru
+10051
+Log
+10052
+Tambah
+10053
+Menyimpan kedua berkas, untuk konflik ini dan setiap konflik berikutnya
+10054
+Folder ini bersifat sementara dan macOS dapat menghapusnya setelah beberapa hari. Pindahkan berkas ke tempat yang aman.
+10055
+Folder ini bersifat sementara dan dapat dihapus saat app dibuka berikutnya. Pindahkan berkas ke tempat yang aman sekarang.
+10056
+Layanan
+10057
+Sembunyikan 7-Zip
+10058
+Sembunyikan Lainnya
+10059
+Tampilkan Semua
+10060
+Tutup 7-Zip
+10061
+Urung
+10062
+Ulang
+10063
+Potong
+10064
+Salin
+10065
+Tempel
+10066
+Jendela
+10067
+Minikan
+10068
+Zoom
+10069
+Pindahkan Semua ke Depan
+10070
+Buka Dengan
+10071
+Tampilkan pada Finder
+10072
+Lihat Cepat
+10073
+Tipe berkas:
+10074
+Salinan 7-Zip ini tidak memiliki ekstensi Finder.
+10075
+Ekstensi Finder tidak terdaftar.
+10076
+Finder menggunakan ekstensi salinan ini: %1
+10077
+Ekstensi Finder salinan ini dimatikan.
+10078
+Finder menggunakan ekstensi salinan lain (%1): %2
+10079
+Ekstensi Finder tidak dapat dinyalakan.
+10080
+Ekstensi Finder tidak dapat dimatikan.
+10081
+Gunakan Pengaturan Sistem > Umum > Item Masuk & Ekstensi > Finder.
+10082
+Salinan 7-Zip ini tidak memiliki ekstensi Lihat Cepat.
+10083
+Ekstensi Lihat Cepat belum terdaftar.
+10084
+Lihat Cepat menggunakan ekstensi salinan ini: %1
+10085
+Ekstensi Lihat Cepat salinan ini dimatikan.
+10086
+Lihat Cepat menggunakan ekstensi salinan lain (%1): %2
+10087
+nyala
+10088
+mati
+10089
+7-Zip menggantikan %2 dan telah mengambil alih pengaturannya.\n\nApp lama masih terinstal:\n%1\n\nPindahkan ke Tong Sampah? Menu Finder app lama tetap dimatikan apa pun pilihan Anda.
+10090
+App lama tidak dapat dipindahkan ke Tong Sampah: %1
+10091
+Operasi tidak memberikan hasil
+10092
+Jendela Baru
+10093
+Mundur
+10094
+Maju
+10095
+Tidak ada app email yang dikonfigurasi
+10096
+7-Zip tidak menerima item yang dipilih dari Finder. Pilih berkas lagi, lalu coba lagi.
+10097
+7-Zip tidak dapat mengenali perintah menu yang dipilih. Buka menu lagi, lalu coba lagi.
+10098
+Perintah 7-Zip ini tidak tersedia untuk item yang dipilih.
+10099
+7-Zip telah selesai menyiapkan integrasi Finder. Pilih perintah lagi.

@@ -1,0 +1,3 @@
+/* The Quick Action's name in Finder, Slovenian. */
+"CFBundleDisplayName" = "Stisni z aplikacijo Zipwerk";
+"NSExtensionServiceFinderPreviewLabel" = "Stisni z aplikacijo Zipwerk";

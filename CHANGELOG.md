@@ -80,17 +80,20 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
 ### Fixed
 
-- With German chosen, the texts the 7-Zip language files do not have are German too. That covers:
+- The texts the 7-Zip language files do not have now follow the chosen language in the 35
+  languages macOS is translated into (German, French, Spanish, Japanese, Chinese …); before, they
+  were English. That covers:
   - the standard items of the app, File, Edit, Go and Window menus (Hide, Quit, Services, New
-    Window, Back, Undo, Minimize …) and the Back and Forward buttons;
+    Window, Back, Undo, Minimize …) and the Back and Forward buttons, in Apple's own wording;
   - Open With, Show in Finder and Quick Look in the context menu;
   - Theme, Reset All Settings and Quick Look in Options ▸ Settings, and the Quick Look preview's
     notes;
   - the messages of the Finder menu and of Compress and email.
 
-  With macOS itself in German, so are the Services and Quick Action names in Finder, the archive
-  kinds Finder shows, the permission prompts and macOS's own texts (Open and Save panels). Those
-  follow the system language, not Options ▸ Language. Texts for other languages can be added as
+  With macOS itself in one of these languages, so are the Services and Quick Action names in
+  Finder, the archive kinds Finder shows, the permission prompts and macOS's own texts (Open and
+  Save panels). Those follow the system language, not Options ▸ Language. The other 7-Zip
+  languages keep their translation of the Windows names; a language is added as
   `LangMac/<code>.txt` next to the official files.
 - Add to Archive ▸ Options no longer has an empty upper third for 7z. The rows move up and the
   sheet is shorter.

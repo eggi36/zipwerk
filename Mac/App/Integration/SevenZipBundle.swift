@@ -19,6 +19,8 @@ enum SevenZipBundle {
     /// (`LegacyMigration`). Read once to carry the user's settings over and to switch off that
     /// copy's extensions; never written.
     enum Legacy {
+        /// Its name (a lang text's "7-Zip" would become the product name, so it is passed as an argument).
+        static let name = "7-Zip for macOS"
         static let app = "com.yrambler2001.7zip"
         static let extensions = ["com.yrambler2001.7zip.FinderSync",
                                  "com.yrambler2001.7zip.QuickActionExtract",

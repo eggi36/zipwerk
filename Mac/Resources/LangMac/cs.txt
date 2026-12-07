@@ -1,0 +1,230 @@
+;!@Lang2@!UTF-8!
+; Zipwerk: the texts of the macOS additions, which the official Lang/cs.txt does not have.
+; Read together with Lang/cs.txt (SZLang); a text Lang/cs.txt has itself wins.
+; English: AppTheme.swift, SettingsReset.swift, ArchivePreviewView.swift and (10000 and up) MacTerms.swift.
+; "7-Zip" in a text becomes the product name.
+;
+0
+7-Zip
+Czech
+Čeština
+9900
+Vzhled:
+Systémový
+Světlý
+Tmavý
+9960
+Obnovit všechna nastavení…
+Obnovit výchozí hodnoty všech nastavení aplikace 7-Zip? Aplikace 7-Zip se restartuje.
+9970
+Rychlý náhled archivů
+9972
+Šifrovaný archiv – heslo zadáte po otevření v aplikaci 7-Zip
+…a další ({0}) – otevřít v aplikaci 7-Zip
+Výpis byl zastaven – vše uvidíte po otevření v aplikaci 7-Zip
+Příliš mnoho položek pro náhled – otevřít v aplikaci 7-Zip
+Díl vícedílného archivu – zobrazuje se obsah tohoto souboru
+Díl vícedílného archivu – otevřete ho v aplikaci 7-Zip se všemi díly
+
+; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
+; a comment or blank line between two texts would count as an ID.
+10000
+Nastavení…
+10001
+Nový panel
+10002
+Nová složka
+10003
+Nový soubor
+10004
+Informace
+10005
+Přesunout do koše
+10006
+Ihned smazat…
+10007
+Zavřít okno
+10008
+Otevřít
+10009
+Nadřazená složka
+10010
+Seřadit podle
+10011
+Upravit panel nástrojů…
+10012
+Zobrazit panel nástrojů
+10013
+Skrýt panel nástrojů
+10014
+Zobrazit řádek s cestou
+10015
+Skrýt řádek s cestou
+10016
+Nápověda pro 7-Zip
+10017
+Při komprimaci vynechat soubory Macu (.DS_Store, ._*, __MACOSX)
+10018
+Při rozbalování vynechat soubory Macu (__MACOSX, ._*, .DS_Store)
+10019
+Názvy souborů ve starých archivech:
+10020
+Automaticky
+10021
+Pouze UTF-8
+10022
+Poslední položky
+10023
+Vyprázdnit nabídku
+10024
+Podrobnosti
+10025
+Cíl:
+10026
+Vybrat…
+10027
+Do nové složky
+10028
+Cesty:
+10029
+Existující soubory:
+10030
+Rozbalit
+10031
+Zobrazit
+10032
+Uložit jako:
+10033
+Umístění:
+10034
+Formát:
+10035
+Úroveň:
+10036
+Heslo:
+10037
+Ověřit:
+10038
+Další volby
+10039
+Vytvořit
+10040
+Sloučit
+10041
+Rozdělit
+10042
+Odkazy:
+10043
+Výchozí (%1)
+10044
+Nahradit
+10045
+Přeskočit
+10046
+Ponechat obě
+10047
+Použít pro vše
+10048
+Položka s názvem „%1“ v tomto umístění už existuje.
+10049
+Stávající položka
+10050
+Nová položka
+10051
+Protokol
+10052
+Přidat
+10053
+Ponechá oba soubory, u tohoto i každého dalšího konfliktu
+10054
+Tato složka je dočasná a macOS ji může po několika dnech smazat. Přesuňte soubor na bezpečné místo.
+10055
+Tato složka je dočasná a při příštím spuštění aplikace může být smazána. Přesuňte soubor hned teď na bezpečné místo.
+10056
+Služby
+10057
+Skrýt 7-Zip
+10058
+Skrýt ostatní
+10059
+Zobrazit vše
+10060
+Ukončit 7-Zip
+10061
+Odvolat akci
+10062
+Opakovat akci
+10063
+Vyjmout
+10064
+Zkopírovat
+10065
+Vložit
+10066
+Okno
+10067
+Minimalizovat
+10068
+Přepnout velikost
+10069
+Převést vše do popředí
+10070
+Otevřít v aplikaci
+10071
+Zobrazit ve Finderu
+10072
+Rychlý náhled
+10073
+Typ souboru:
+10074
+Tato kopie aplikace 7-Zip nemá rozšíření Finderu.
+10075
+Rozšíření Finderu není zaregistrováno.
+10076
+Finder používá rozšíření této kopie: %1
+10077
+Rozšíření Finderu této kopie je vypnuté.
+10078
+Finder používá rozšíření jiné kopie (%1): %2
+10079
+Rozšíření Finderu se nepodařilo zapnout.
+10080
+Rozšíření Finderu se nepodařilo vypnout.
+10081
+Použijte Nastavení systému > Obecné > Aktivace položek a rozšíření při přihlášení > Finder.
+10082
+Tato kopie aplikace 7-Zip nemá rozšíření Rychlého náhledu.
+10083
+Rozšíření Rychlého náhledu zatím není zaregistrováno.
+10084
+Rychlý náhled používá rozšíření této kopie: %1
+10085
+Rozšíření Rychlého náhledu této kopie je vypnuté.
+10086
+Rychlý náhled používá rozšíření jiné kopie (%1): %2
+10087
+zapnuto
+10088
+vypnuto
+10089
+Aplikace 7-Zip nahrazuje aplikaci %2 a převzala její nastavení.\n\nStará aplikace je stále nainstalovaná:\n%1\n\nPřesunout ji do koše? Její nabídka ve Finderu je v každém případě vypnutá.
+10090
+Starou aplikaci se nepodařilo přesunout do koše: %1
+10091
+Operace nevrátila žádný výsledek
+10092
+Nové okno
+10093
+Zpět
+10094
+Vpřed
+10095
+Není nastavena žádná poštovní aplikace
+10096
+Aplikace 7-Zip nedostala vybrané položky od Finderu. Vyberte soubory znovu a zkuste to ještě jednou.
+10097
+Aplikace 7-Zip nerozpoznala zvolený příkaz nabídky. Otevřete nabídku znovu a zkuste to ještě jednou.
+10098
+Tento příkaz aplikace 7-Zip není pro vybrané položky k dispozici.
+10099
+Aplikace 7-Zip dokončila nastavení integrace s Finderem. Zvolte příkaz znovu.

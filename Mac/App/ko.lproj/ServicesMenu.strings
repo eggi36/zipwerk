@@ -1,0 +1,6 @@
+/* The Services menu items of Info.plist NSServices, Korean (the texts of ko.txt 2323-2326 and 1046). */
+"Zipwerk: Extract files…" = "Zipwerk: 압축 풀기…";
+"Zipwerk: Extract Here" = "Zipwerk: 여기에 압축 풀기";
+"Zipwerk: Test archive" = "Zipwerk: 압축파일 테스트";
+"Zipwerk: Add to archive…" = "Zipwerk: 압축파일에 추가…";
+"Zipwerk: Checksum…" = "Zipwerk: 체크섬…";

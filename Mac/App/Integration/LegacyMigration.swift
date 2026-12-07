@@ -157,7 +157,7 @@ enum LegacyMigration {
 
     /// The text of the one question (tested for its wording).
     static func trashQuestion(appPath: String) -> String {
-        MacTerm.legacyTrashQuestion.format(appPath)
+        MacTerm.legacyTrashQuestion.format(appPath, SevenZipBundle.Legacy.name)
     }
 
     private static func offerToTrashLegacyApp() {

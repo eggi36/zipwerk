@@ -1,0 +1,3 @@
+/* The Quick Action's name in Finder, Korean. */
+"CFBundleDisplayName" = "Zipwerk로 압축 풀기";
+"NSExtensionServiceFinderPreviewLabel" = "Zipwerk로 압축 풀기";

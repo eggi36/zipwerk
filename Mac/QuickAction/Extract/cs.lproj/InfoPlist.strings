@@ -1,0 +1,3 @@
+/* The Quick Action's name in Finder, Czech. */
+"CFBundleDisplayName" = "Rozbalit pomocí Zipwerku";
+"NSExtensionServiceFinderPreviewLabel" = "Rozbalit pomocí Zipwerku";

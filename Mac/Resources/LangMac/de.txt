@@ -1,7 +1,8 @@
 ;!@Lang2@!UTF-8!
 ; Zipwerk: the texts of the macOS additions, which the official Lang/de.txt does not have.
 ; Read together with Lang/de.txt (SZLang); a text Lang/de.txt has itself wins.
-; English: AppTheme.swift, SettingsReset.swift, OptionsMacSettings.swift, ArchivePreviewView.swift.
+; English: AppTheme.swift, SettingsReset.swift, ArchivePreviewView.swift and (10000 and up) MacTerms.swift.
+; "7-Zip" in a text becomes the product name.
 ;
 0
 7-Zip
@@ -24,3 +25,206 @@ Auflistung angehalten – in 7-Zip öffnen, um alles zu sehen
 Zu viele Objekte für die Vorschau – in 7-Zip öffnen
 Teil eines mehrteiligen Archivs – zeigt, was diese Datei enthält
 Teil eines mehrteiligen Archivs – in 7-Zip mit allen Teilen öffnen
+
+; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
+; a comment or blank line between two texts would count as an ID.
+10000
+Einstellungen …
+10001
+Neuer Tab
+10002
+Neuer Ordner
+10003
+Neue Datei
+10004
+Informationen
+10005
+In den Papierkorb legen
+10006
+Sofort löschen …
+10007
+Fenster schließen
+10008
+Gehe zu
+10009
+Übergeordneter Ordner
+10010
+Sortieren nach
+10011
+Symbolleiste anpassen …
+10012
+Symbolleiste einblenden
+10013
+Symbolleiste ausblenden
+10014
+Pfadleiste einblenden
+10015
+Pfadleiste ausblenden
+10016
+7-Zip-Hilfe
+10017
+Beim Komprimieren Mac-Dateien weglassen (.DS_Store, ._*, __MACOSX)
+10018
+Beim Entpacken Mac-Dateien weglassen (__MACOSX, ._*, .DS_Store)
+10019
+Dateinamen in alten Archiven:
+10020
+Automatisch
+10021
+Nur UTF-8
+10022
+Zuletzt geöffnet
+10023
+Einträge löschen
+10024
+Details
+10025
+Ziel:
+10026
+Wählen …
+10027
+In neuen Ordner
+10028
+Pfade:
+10029
+Vorhandene Dateien:
+10030
+Entpacken
+10031
+Zeigen
+10032
+Sichern unter:
+10033
+Ort:
+10034
+Format:
+10035
+Stärke:
+10036
+Passwort:
+10037
+Bestätigen:
+10038
+Weitere Optionen
+10039
+Erstellen
+10040
+Zusammenfügen
+10041
+Aufteilen
+10042
+Verknüpfungen:
+10043
+Standard (%1)
+10044
+Ersetzen
+10045
+Überspringen
+10046
+Beide behalten
+10047
+Für alle übernehmen
+10048
+Ein Objekt mit dem Namen „%1“ ist an diesem Ort bereits vorhanden.
+10049
+Vorhandenes Objekt
+10050
+Neues Objekt
+10051
+Protokoll
+10052
+Hinzufügen
+10053
+Behält beide Dateien, für diesen und jeden weiteren Konflikt
+10054
+Dieser Ordner ist temporär und macOS kann ihn nach einigen Tagen löschen. Verschieben Sie die Datei an einen sicheren Ort.
+10055
+Dieser Ordner ist temporär und kann beim nächsten Start der App gelöscht werden. Verschieben Sie die Datei jetzt an einen sicheren Ort.
+10056
+Dienste
+10057
+7-Zip ausblenden
+10058
+Andere ausblenden
+10059
+Alle einblenden
+10060
+7-Zip beenden
+10061
+Widerrufen
+10062
+Wiederholen
+10063
+Ausschneiden
+10064
+Kopieren
+10065
+Einsetzen
+10066
+Fenster
+10067
+Im Dock ablegen
+10068
+Zoomen
+10069
+Alle nach vorne bringen
+10070
+Öffnen mit
+10071
+Im Finder zeigen
+10072
+Übersicht
+10073
+Dateityp:
+10074
+Diese Kopie von 7-Zip hat keine Finder-Erweiterung.
+10075
+Die Finder-Erweiterung ist nicht registriert.
+10076
+Der Finder verwendet die Erweiterung dieser Kopie: %1
+10077
+Die Finder-Erweiterung dieser Kopie ist ausgeschaltet.
+10078
+Der Finder verwendet die Erweiterung einer anderen Kopie (%1): %2
+10079
+Die Finder-Erweiterung konnte nicht eingeschaltet werden.
+10080
+Die Finder-Erweiterung konnte nicht ausgeschaltet werden.
+10081
+Verwenden Sie Systemeinstellungen > Allgemein > Anmeldeobjekte & Erweiterungen > Finder.
+10082
+Diese Kopie von 7-Zip hat keine Übersicht-Erweiterung (Quick Look).
+10083
+Die Übersicht-Erweiterung (Quick Look) ist noch nicht registriert.
+10084
+Die Übersicht (Quick Look) verwendet die Erweiterung dieser Kopie: %1
+10085
+Die Übersicht-Erweiterung (Quick Look) dieser Kopie ist ausgeschaltet.
+10086
+Die Übersicht (Quick Look) verwendet die Erweiterung einer anderen Kopie (%1): %2
+10087
+ein
+10088
+aus
+10089
+7-Zip ersetzt %2 und hat dessen Einstellungen übernommen.\n\nDie alte App ist noch installiert:\n%1\n\nIn den Papierkorb legen? Ihr Finder-Menü ist so oder so ausgeschaltet.
+10090
+Die alte App konnte nicht in den Papierkorb gelegt werden: %1
+10091
+Der Vorgang hat kein Ergebnis geliefert
+10092
+Neues Fenster
+10093
+Zurück
+10094
+Vorwärts
+10095
+Es ist keine E-Mail-App eingerichtet
+10096
+7-Zip hat die ausgewählten Objekte nicht vom Finder erhalten. Wählen Sie die Dateien erneut aus und versuchen Sie es noch einmal.
+10097
+7-Zip konnte den gewählten Menübefehl nicht erkennen. Öffnen Sie das Menü erneut und versuchen Sie es noch einmal.
+10098
+Dieser 7-Zip-Befehl ist für die ausgewählten Objekte nicht verfügbar.
+10099
+7-Zip hat die Finder-Integration fertig eingerichtet. Wählen Sie den Befehl erneut.

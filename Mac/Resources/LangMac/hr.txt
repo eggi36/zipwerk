@@ -1,0 +1,230 @@
+;!@Lang2@!UTF-8!
+; Zipwerk: the texts of the macOS additions, which the official Lang/hr.txt does not have.
+; Read together with Lang/hr.txt (SZLang); a text Lang/hr.txt has itself wins.
+; English: AppTheme.swift, SettingsReset.swift, ArchivePreviewView.swift and (10000 and up) MacTerms.swift.
+; "7-Zip" in a text becomes the product name.
+;
+0
+7-Zip
+Croatian
+Hrvatski
+9900
+Izgled:
+Prema sustavu
+Svijetlo
+Tamno
+9960
+Resetiraj sve postavke…
+Vratiti sve postavke aplikacije 7-Zip na zadane vrijednosti? Aplikacija 7-Zip ponovno će se pokrenuti.
+9970
+Brzi pregled arhiva
+9972
+Šifrirana arhiva – otvorite je u aplikaciji 7-Zip za unos lozinke
+…i još {0} – otvorite u aplikaciji 7-Zip
+Popis je zaustavljen – otvorite u aplikaciji 7-Zip za prikaz svega
+Previše stavki za pregled – otvorite u aplikaciji 7-Zip
+Dio višedijelne arhive – prikazuje se sadržaj ove datoteke
+Dio višedijelne arhive – otvorite je u aplikaciji 7-Zip sa svim dijelovima
+
+; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
+; a comment or blank line between two texts would count as an ID.
+10000
+Postavke…
+10001
+Nova kartica
+10002
+Nova mapa
+10003
+Nova datoteka
+10004
+Učitaj informacije
+10005
+Premjesti u Smeće
+10006
+Odmah obriši…
+10007
+Zatvori prozor
+10008
+Prijelaz
+10009
+Mapa više razine
+10010
+Kriterij razvrstavanja
+10011
+Podesi alatnu traku…
+10012
+Prikaži alatnu traku
+10013
+Sakrij alatnu traku
+10014
+Prikaži traku putanje
+10015
+Sakrij traku putanje
+10016
+Pomoć za 7-Zip
+10017
+Izostavi Mac datoteke pri sažimanju (.DS_Store, ._*, __MACOSX)
+10018
+Izostavi Mac datoteke pri raspakiranju (__MACOSX, ._*, .DS_Store)
+10019
+Nazivi datoteka u starim arhivama:
+10020
+Automatski
+10021
+Samo UTF-8
+10022
+Otvori nedavne stavke
+10023
+Očisti izbornik
+10024
+Detalji
+10025
+Odredište:
+10026
+Odaberi…
+10027
+U novu mapu
+10028
+Putanje:
+10029
+Postojeće datoteke:
+10030
+Raspakiraj
+10031
+Prikaži
+10032
+Spremi kao:
+10033
+Lokacija:
+10034
+Format:
+10035
+Stupanj:
+10036
+Lozinka:
+10037
+Potvrdi:
+10038
+Više opcija
+10039
+Stvori
+10040
+Spoji
+10041
+Podijeli
+10042
+Poveznice:
+10043
+Zadano (%1)
+10044
+Zamijeni
+10045
+Preskoči
+10046
+Zadrži obje
+10047
+Primijeni na sve
+10048
+Stavka naziva “%1” već postoji na ovoj lokaciji.
+10049
+Postojeća stavka
+10050
+Nova stavka
+10051
+Zapisnik
+10052
+Dodaj
+10053
+Zadržava obje datoteke, za ovaj i svaki sljedeći sukob
+10054
+Ova mapa je privremena i macOS je može obrisati nakon nekoliko dana. Premjestite datoteku na sigurno mjesto.
+10055
+Ova mapa je privremena i može se obrisati pri sljedećem pokretanju aplikacije. Odmah premjestite datoteku na sigurno mjesto.
+10056
+Usluge
+10057
+Sakrij 7-Zip
+10058
+Sakrij ostalo
+10059
+Prikaži sve
+10060
+Zatvori 7-Zip
+10061
+Poništi
+10062
+Ponovi
+10063
+Izreži
+10064
+Kopiraj
+10065
+Zalijepi
+10066
+Prozor
+10067
+Smanji
+10068
+Zumiraj
+10069
+Postavi sve naprijed
+10070
+Otvori koristeći
+10071
+Prikaži u Finderu
+10072
+Brzi pregled
+10073
+Vrsta datoteke:
+10074
+Ova kopija aplikacije 7-Zip nema ekstenziju za Finder.
+10075
+Ekstenzija za Finder nije registrirana.
+10076
+Finder upotrebljava ekstenziju ove kopije: %1
+10077
+Ekstenzija za Finder ove kopije je isključena.
+10078
+Finder upotrebljava ekstenziju druge kopije (%1): %2
+10079
+Ekstenziju za Finder nije moguće uključiti.
+10080
+Ekstenziju za Finder nije moguće isključiti.
+10081
+Upotrijebite Postavke sustava > Općenito > Stavke za prijavu i ekstenzije > Finder.
+10082
+Ova kopija aplikacije 7-Zip nema ekstenziju za Brzi pregled.
+10083
+Ekstenzija za Brzi pregled još nije registrirana.
+10084
+Brzi pregled upotrebljava ekstenziju ove kopije: %1
+10085
+Ekstenzija za Brzi pregled ove kopije je isključena.
+10086
+Brzi pregled upotrebljava ekstenziju druge kopije (%1): %2
+10087
+uključeno
+10088
+isključeno
+10089
+Aplikacija 7-Zip zamjenjuje aplikaciju %2 i preuzela je njezine postavke.\n\nStara aplikacija još je instalirana:\n%1\n\nPremjestiti je u Smeće? Njezin izbornik u Finderu u svakom je slučaju isključen.
+10090
+Staru aplikaciju nije moguće premjestiti u Smeće: %1
+10091
+Operacija nije dala nikakav rezultat
+10092
+Novi prozor
+10093
+Natrag
+10094
+Naprijed
+10095
+Nije konfigurirana nijedna aplikacija za e-poštu
+10096
+Aplikacija 7-Zip nije primila odabrane stavke od Findera. Ponovno odaberite datoteke i pokušajte opet.
+10097
+Aplikacija 7-Zip nije prepoznala odabranu naredbu izbornika. Ponovno otvorite izbornik i pokušajte opet.
+10098
+Ova naredba aplikacije 7-Zip nije dostupna za odabrane stavke.
+10099
+Aplikacija 7-Zip dovršila je postavljanje integracije s Finderom. Ponovno odaberite naredbu.

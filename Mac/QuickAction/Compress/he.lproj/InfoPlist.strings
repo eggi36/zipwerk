@@ -1,0 +1,3 @@
+/* The Quick Action's name in Finder, Hebrew. */
+"CFBundleDisplayName" = "דחיסה באמצעות Zipwerk";
+"NSExtensionServiceFinderPreviewLabel" = "דחיסה באמצעות Zipwerk";

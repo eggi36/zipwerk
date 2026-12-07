@@ -1,0 +1,6 @@
+/* The Services menu items of Info.plist NSServices, Romanian (the texts of ro.txt 2323-2326). */
+"Zipwerk: Extract files…" = "Zipwerk: Dezarhivează fișierele…";
+"Zipwerk: Extract Here" = "Zipwerk: Dezarhivează aici";
+"Zipwerk: Test archive" = "Zipwerk: Testează arhiva";
+"Zipwerk: Add to archive…" = "Zipwerk: Adaugă într-o arhivă…";
+"Zipwerk: Checksum…" = "Zipwerk: Sumă de control…";

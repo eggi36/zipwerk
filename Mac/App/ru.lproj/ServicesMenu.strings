@@ -1,0 +1,6 @@
+/* The Services menu items of Info.plist NSServices, Russian (the texts of ru.txt 2323-2326 and 1046). */
+"Zipwerk: Extract files…" = "Zipwerk: Распаковать…";
+"Zipwerk: Extract Here" = "Zipwerk: Распаковать здесь";
+"Zipwerk: Test archive" = "Zipwerk: Тестировать";
+"Zipwerk: Add to archive…" = "Zipwerk: Добавить к архиву…";
+"Zipwerk: Checksum…" = "Zipwerk: Контрольная сумма…";

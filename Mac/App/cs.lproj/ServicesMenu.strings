@@ -1,0 +1,6 @@
+/* The Services menu items of Info.plist NSServices, Czech (the texts of cs.txt 2323-2326). */
+"Zipwerk: Extract files…" = "Zipwerk: Rozbalit soubory…";
+"Zipwerk: Extract Here" = "Zipwerk: Rozbalit zde";
+"Zipwerk: Test archive" = "Zipwerk: Zkontrolovat archiv";
+"Zipwerk: Add to archive…" = "Zipwerk: Přidat do archivu…";
+"Zipwerk: Checksum…" = "Zipwerk: Kontrolní součet…";

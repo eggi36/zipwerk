@@ -1,0 +1,6 @@
+/* The Services menu items of Info.plist NSServices, Malay (the texts of ms.txt 2323-2326; ms.txt has no 1046, so "Checksum" is translated here). */
+"Zipwerk: Extract files…" = "Zipwerk: Ekstrak fail…";
+"Zipwerk: Extract Here" = "Zipwerk: Ekstrak di sini";
+"Zipwerk: Test archive" = "Zipwerk: Uji arkib";
+"Zipwerk: Add to archive…" = "Zipwerk: Tambahkan ke arkib…";
+"Zipwerk: Checksum…" = "Zipwerk: Jumlah semak…";

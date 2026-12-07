@@ -1,0 +1,6 @@
+/* The Services menu items of Info.plist NSServices, Swedish (the texts of sv.txt 2323-2326). */
+"Zipwerk: Extract files…" = "Zipwerk: Packa upp filer…";
+"Zipwerk: Extract Here" = "Zipwerk: Packa upp här";
+"Zipwerk: Test archive" = "Zipwerk: Kontrollera arkivet";
+"Zipwerk: Add to archive…" = "Zipwerk: Lägg till i arkiv…";
+"Zipwerk: Checksum…" = "Zipwerk: Kontrollsumma…";

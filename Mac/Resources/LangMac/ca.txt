@@ -1,0 +1,230 @@
+;!@Lang2@!UTF-8!
+; Zipwerk: the texts of the macOS additions, which the official Lang/ca.txt does not have.
+; Read together with Lang/ca.txt (SZLang); a text Lang/ca.txt has itself wins.
+; English: AppTheme.swift, SettingsReset.swift, ArchivePreviewView.swift and (10000 and up) MacTerms.swift.
+; "7-Zip" in a text becomes the product name.
+;
+0
+7-Zip
+Catalan
+Català
+9900
+Aparença:
+Sistema
+Clar
+Fosc
+9960
+Restableix tota la configuració…
+Vols restablir els valors per defecte de tota la configuració del 7-Zip? El 7-Zip es reiniciarà.
+9970
+Vista ràpida per als arxius comprimits
+9972
+Arxiu comprimit xifrat – obre’l al 7-Zip per introduir la contrasenya
+…i {0} més – obre’l al 7-Zip
+Llistat aturat – obre’l al 7-Zip per veure-ho tot
+Massa ítems per a la previsualització – obre’l al 7-Zip
+Part d’un arxiu comprimit de volum múltiple – mostra el que conté aquest fitxer
+Part d’un arxiu comprimit de volum múltiple – obre’l al 7-Zip amb tots els volums
+
+; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
+; a comment or blank line between two texts would count as an ID.
+10000
+Configuració…
+10001
+Nova pestanya
+10002
+Nova carpeta
+10003
+Nou fitxer
+10004
+Obtén informació
+10005
+Trasllada a la paperera
+10006
+Elimina immediatament…
+10007
+Tanca la finestra
+10008
+Ves‑hi
+10009
+Carpeta contenidora
+10010
+Ordena per
+10011
+Personalitza la barra d’eines…
+10012
+Mostra la barra d’eines
+10013
+Oculta la barra d’eines
+10014
+Mostra la barra de ruta
+10015
+Oculta la barra de ruta
+10016
+Ajuda de l’app 7-Zip
+10017
+Omet els fitxers del Mac en comprimir (.DS_Store, ._*, __MACOSX)
+10018
+Omet els fitxers del Mac en extreure (__MACOSX, ._*, .DS_Store)
+10019
+Noms de fitxer dels arxius comprimits antics:
+10020
+Automàtic
+10021
+Només UTF-8
+10022
+Obre els recents
+10023
+Buida el menú
+10024
+Detalls
+10025
+Destinació:
+10026
+Selecciona…
+10027
+En una carpeta nova
+10028
+Rutes:
+10029
+Fitxers existents:
+10030
+Extreu
+10031
+Mostra
+10032
+Desa com a:
+10033
+Ubicació:
+10034
+Format:
+10035
+Nivell:
+10036
+Contrasenya:
+10037
+Verifica:
+10038
+Més opcions
+10039
+Crea
+10040
+Combina
+10041
+Divideix
+10042
+Enllaços:
+10043
+Per defecte (%1)
+10044
+Substitueix
+10045
+Omet
+10046
+Conserva ambdós
+10047
+Aplica a tot
+10048
+Ja hi ha un ítem amb el nom “%1” en aquesta ubicació.
+10049
+Ítem existent
+10050
+Ítem nou
+10051
+Registre
+10052
+Afegeix
+10053
+Conserva els dos fitxers, en aquest conflicte i en tots els següents
+10054
+Aquesta carpeta és temporal i el macOS la pot eliminar al cap d’uns dies. Trasllada el fitxer a un lloc segur.
+10055
+Aquesta carpeta és temporal i es pot eliminar el pròxim cop que s’obri l’app. Trasllada ara el fitxer a un lloc segur.
+10056
+Serveis
+10057
+Oculta l’app 7-Zip
+10058
+Oculta la resta
+10059
+Mostra‑ho tot
+10060
+Surt de l’app 7-Zip
+10061
+Desfés
+10062
+Refés
+10063
+Retalla
+10064
+Copia
+10065
+Enganxa
+10066
+Finestra
+10067
+Minimitza
+10068
+Zoom
+10069
+Porta‑ho tot a primer pla
+10070
+Obre amb
+10071
+Mostra al Finder
+10072
+Vista ràpida
+10073
+Tipus de fitxer:
+10074
+Aquesta còpia del 7-Zip no inclou l’extensió del Finder.
+10075
+L’extensió del Finder no està registrada.
+10076
+El Finder fa servir l’extensió d’aquesta còpia: %1
+10077
+L’extensió del Finder d’aquesta còpia està desactivada.
+10078
+El Finder fa servir l’extensió d’una altra còpia (%1): %2
+10079
+No s’ha pogut activar l’extensió del Finder.
+10080
+No s’ha pogut desactivar l’extensió del Finder.
+10081
+Ves a Configuració del Sistema > General > Ítems d’inici i extensions > Finder.
+10082
+Aquesta còpia del 7-Zip no inclou l’extensió de Vista ràpida.
+10083
+L’extensió de Vista ràpida encara no està registrada.
+10084
+La Vista ràpida fa servir l’extensió d’aquesta còpia: %1
+10085
+L’extensió de Vista ràpida d’aquesta còpia està desactivada.
+10086
+La Vista ràpida fa servir l’extensió d’una altra còpia (%1): %2
+10087
+activada
+10088
+desactivada
+10089
+El 7-Zip substitueix %2 i n’ha adoptat la configuració.\n\nL’app antiga encara està instal·lada:\n%1\n\nVols traslladar-la a la paperera? El seu menú del Finder s’ha desactivat igualment.
+10090
+No s’ha pogut traslladar l’app antiga a la paperera: %1
+10091
+L’operació no ha produït cap resultat
+10092
+Nova finestra
+10093
+Enrere
+10094
+Endavant
+10095
+No hi ha cap app de correu configurada
+10096
+El 7-Zip no ha rebut del Finder els ítems seleccionats. Torna a seleccionar els fitxers i torna-ho a provar.
+10097
+El 7-Zip no ha pogut identificar l’ordre de menú escollida. Torna a obrir el menú i torna-ho a provar.
+10098
+Aquesta ordre del 7-Zip no està disponible per als ítems seleccionats.
+10099
+El 7-Zip ha acabat de configurar la integració amb el Finder. Torna a escollir l’ordre.

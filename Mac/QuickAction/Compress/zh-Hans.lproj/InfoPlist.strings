@@ -1,0 +1,3 @@
+/* The Quick Action's name in Finder, Chinese (Simplified). */
+"CFBundleDisplayName" = "使用Zipwerk压缩";
+"NSExtensionServiceFinderPreviewLabel" = "使用Zipwerk压缩";

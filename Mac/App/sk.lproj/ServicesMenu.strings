@@ -1,0 +1,6 @@
+/* The Services menu items of Info.plist NSServices, Slovak (the texts of sk.txt 2323-2326). */
+"Zipwerk: Extract files…" = "Zipwerk: Rozbaliť súbory…";
+"Zipwerk: Extract Here" = "Zipwerk: Rozbaliť tu";
+"Zipwerk: Test archive" = "Zipwerk: Otestovať archív";
+"Zipwerk: Add to archive…" = "Zipwerk: Pridať do archívu…";
+"Zipwerk: Checksum…" = "Zipwerk: Kontrolný súčet…";

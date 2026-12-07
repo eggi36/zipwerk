@@ -1,0 +1,230 @@
+;!@Lang2@!UTF-8!
+; Zipwerk: the texts of the macOS additions, which the official Lang/fr.txt does not have.
+; Read together with Lang/fr.txt (SZLang); a text Lang/fr.txt has itself wins.
+; English: AppTheme.swift, SettingsReset.swift, ArchivePreviewView.swift and (10000 and up) MacTerms.swift.
+; "7-Zip" in a text becomes the product name.
+;
+0
+7-Zip
+French
+Français
+9900
+Apparence :
+Système
+Clair
+Sombre
+9960
+Réinitialiser tous les réglages…
+Rétablir les valeurs par défaut de tous les réglages de 7-Zip ? 7-Zip va redémarrer.
+9970
+Coup d’œil pour les archives
+9972
+Archive chiffrée – ouvrir dans 7-Zip pour saisir le mot de passe
+…et {0} de plus – ouvrir dans 7-Zip
+Liste interrompue – ouvrir dans 7-Zip pour tout voir
+Trop d’éléments pour l’aperçu – ouvrir dans 7-Zip
+Partie d’une archive multivolume – affiche le contenu de ce fichier
+Partie d’une archive multivolume – l’ouvrir dans 7-Zip avec tous ses volumes
+
+; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
+; a comment or blank line between two texts would count as an ID.
+10000
+Réglages…
+10001
+Nouvel onglet
+10002
+Nouveau dossier
+10003
+Nouveau fichier
+10004
+Lire les informations
+10005
+Placer dans la corbeille
+10006
+Supprimer immédiatement…
+10007
+Fermer la fenêtre
+10008
+Aller
+10009
+Dossier parent
+10010
+Trier par
+10011
+Personnaliser la barre d’outils…
+10012
+Afficher la barre d’outils
+10013
+Masquer la barre d’outils
+10014
+Afficher la barre du chemin d’accès
+10015
+Masquer la barre du chemin d’accès
+10016
+Aide 7-Zip
+10017
+Exclure les fichiers Mac lors de la compression (.DS_Store, ._*, __MACOSX)
+10018
+Exclure les fichiers Mac lors de l’extraction (__MACOSX, ._*, .DS_Store)
+10019
+Noms de fichiers des anciennes archives :
+10020
+Automatique
+10021
+UTF-8 uniquement
+10022
+Ouvrir l’élément récent
+10023
+Effacer le menu
+10024
+Détails
+10025
+Destination :
+10026
+Choisir…
+10027
+Dans un nouveau dossier
+10028
+Chemins :
+10029
+Fichiers existants :
+10030
+Extraire
+10031
+Afficher
+10032
+Enregistrer sous :
+10033
+Emplacement :
+10034
+Format :
+10035
+Niveau :
+10036
+Mot de passe :
+10037
+Vérifier :
+10038
+Plus d’options
+10039
+Créer
+10040
+Fusionner
+10041
+Diviser
+10042
+Liens :
+10043
+Par défaut (%1)
+10044
+Remplacer
+10045
+Ignorer
+10046
+Garder les deux
+10047
+Appliquer à tous
+10048
+Un élément nommé « %1 » existe déjà à cet emplacement.
+10049
+Élément existant
+10050
+Nouvel élément
+10051
+Journal
+10052
+Ajouter
+10053
+Garde les deux fichiers, pour ce conflit et tous les suivants
+10054
+Ce dossier est temporaire et macOS peut le supprimer au bout de quelques jours. Déplacez le fichier en lieu sûr.
+10055
+Ce dossier est temporaire et peut être supprimé au prochain démarrage de l’app. Déplacez dès maintenant le fichier en lieu sûr.
+10056
+Services
+10057
+Masquer 7-Zip
+10058
+Masquer les autres
+10059
+Tout afficher
+10060
+Quitter 7-Zip
+10061
+Annuler
+10062
+Rétablir
+10063
+Couper
+10064
+Copier
+10065
+Coller
+10066
+Fenêtre
+10067
+Minimiser
+10068
+Réduire/agrandir
+10069
+Tout ramener au premier plan
+10070
+Ouvrir avec
+10071
+Afficher dans le Finder
+10072
+Coup d’œil
+10073
+Type de fichier :
+10074
+Cette copie de 7-Zip ne contient pas d’extension Finder.
+10075
+L’extension Finder n’est pas enregistrée.
+10076
+Le Finder utilise l’extension de cette copie : %1
+10077
+L’extension Finder de cette copie est désactivée.
+10078
+Le Finder utilise l’extension d’une autre copie (%1) : %2
+10079
+Impossible d’activer l’extension Finder.
+10080
+Impossible de désactiver l’extension Finder.
+10081
+Utilisez Réglages Système > Général > Ouverture et extensions > Finder.
+10082
+Cette copie de 7-Zip ne contient pas d’extension Coup d’œil.
+10083
+L’extension Coup d’œil n’est pas encore enregistrée.
+10084
+Coup d’œil utilise l’extension de cette copie : %1
+10085
+L’extension Coup d’œil de cette copie est désactivée.
+10086
+Coup d’œil utilise l’extension d’une autre copie (%1) : %2
+10087
+activée
+10088
+désactivée
+10089
+7-Zip remplace %2 et en a repris les réglages.\n\nL’ancienne app est toujours installée :\n%1\n\nLa placer dans la corbeille ? Son menu Finder a été désactivé dans tous les cas.
+10090
+Impossible de placer l’ancienne app dans la corbeille : %1
+10091
+L’opération n’a produit aucun résultat
+10092
+Nouvelle fenêtre
+10093
+Précédent
+10094
+Suivant
+10095
+Aucune app de messagerie n’est configurée
+10096
+7-Zip n’a pas reçu les éléments sélectionnés depuis le Finder. Sélectionnez à nouveau les fichiers et réessayez.
+10097
+7-Zip n’a pas pu identifier la commande de menu choisie. Ouvrez à nouveau le menu et réessayez.
+10098
+Cette commande de 7-Zip n’est pas disponible pour les éléments sélectionnés.
+10099
+7-Zip a terminé de configurer son intégration au Finder. Choisissez à nouveau la commande.

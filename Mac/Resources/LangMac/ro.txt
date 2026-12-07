@@ -1,0 +1,230 @@
+;!@Lang2@!UTF-8!
+; Zipwerk: the texts of the macOS additions, which the official Lang/ro.txt does not have.
+; Read together with Lang/ro.txt (SZLang); a text Lang/ro.txt has itself wins.
+; English: AppTheme.swift, SettingsReset.swift, ArchivePreviewView.swift and (10000 and up) MacTerms.swift.
+; "7-Zip" in a text becomes the product name.
+;
+0
+7-Zip
+Romanian
+Română
+9900
+Aspect:
+Sistem
+Luminos
+Întunecat
+9960
+Resetați toate configurările…
+Resetați toate configurările 7-Zip la valorile implicite? 7-Zip va reporni.
+9970
+Privire rapidă pentru arhive
+9972
+Arhivă criptată – deschideți-o în 7-Zip pentru a introduce parola
+…și încă {0} – deschideți în 7-Zip
+Listarea a fost oprită – deschideți în 7-Zip pentru a vedea tot
+Prea multe articole pentru previzualizare – deschideți în 7-Zip
+Parte dintr-o arhivă cu mai multe volume – se afișează conținutul acestui fișier
+Parte dintr-o arhivă cu mai multe volume – deschideți-o în 7-Zip cu toate volumele
+
+; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
+; a comment or blank line between two texts would count as an ID.
+10000
+Configurări…
+10001
+Filă nouă
+10002
+Dosar nou
+10003
+Fișier nou
+10004
+Obțineți informații
+10005
+Mutați în Coș
+10006
+Ștergeți imediat…
+10007
+Închideți fereastra
+10008
+Accesați
+10009
+Dosar părinte
+10010
+Sortați după
+10011
+Personalizare bară de instrumente…
+10012
+Afișați bara de instrumente
+10013
+Ascundeți bara de instrumente
+10014
+Afișați bara de cale
+10015
+Ascundeți bara de cale
+10016
+Ajutor 7-Zip
+10017
+Omiteți fișierele Mac la comprimare (.DS_Store, ._*, __MACOSX)
+10018
+Omiteți fișierele Mac la dezarhivare (__MACOSX, ._*, .DS_Store)
+10019
+Nume de fișiere în arhivele vechi:
+10020
+Automat
+10021
+Doar UTF-8
+10022
+Deschideți recente
+10023
+Degajați meniul
+10024
+Detalii
+10025
+Destinație:
+10026
+Selectare…
+10027
+Într-un dosar nou
+10028
+Căi:
+10029
+Fișiere existente:
+10030
+Dezarhivați
+10031
+Afișați
+10032
+Salvați ca:
+10033
+Locație:
+10034
+Format:
+10035
+Nivel:
+10036
+Parolă:
+10037
+Verificare:
+10038
+Mai multe opțiuni
+10039
+Creați
+10040
+Combinați
+10041
+Segmentați
+10042
+Legături:
+10043
+Implicit (%1)
+10044
+Înlocuiți
+10045
+Omiteți
+10046
+Păstrați ambele
+10047
+Aplicați tuturor
+10048
+În acest loc există deja un articol cu numele „%1”.
+10049
+Articol existent
+10050
+Articol nou
+10051
+Jurnal
+10052
+Adăugați
+10053
+Păstrează ambele fișiere, pentru acest conflict și pentru toate cele următoare
+10054
+Acest dosar este temporar și macOS îl poate șterge după câteva zile. Mutați fișierul într-un loc sigur.
+10055
+Acest dosar este temporar și poate fi șters la următoarea pornire a aplicației. Mutați acum fișierul într-un loc sigur.
+10056
+Servicii
+10057
+Ascundeți 7-Zip
+10058
+Ascundeți restul
+10059
+Afișați tot
+10060
+Închideți aplicația 7-Zip
+10061
+Infirmați
+10062
+Refaceți
+10063
+Tăiați
+10064
+Copiați
+10065
+Lipiți
+10066
+Fereastră
+10067
+Minimizați
+10068
+Zoom
+10069
+Adu toate în față
+10070
+Deschideți cu
+10071
+Afișați în Finder
+10072
+Privire rapidă
+10073
+Tip fișier:
+10074
+Această copie a aplicației 7-Zip nu are extensie Finder.
+10075
+Extensia Finder nu este înregistrată.
+10076
+Finder folosește extensia acestei copii: %1
+10077
+Extensia Finder a acestei copii este dezactivată.
+10078
+Finder folosește extensia altei copii (%1): %2
+10079
+Extensia Finder nu a putut fi activată.
+10080
+Extensia Finder nu a putut fi dezactivată.
+10081
+Accesați Configurări sistem > General > Lansare la login și extensii > Finder.
+10082
+Această copie a aplicației 7-Zip nu are extensie Privire rapidă.
+10083
+Extensia Privire rapidă nu este încă înregistrată.
+10084
+Privire rapidă folosește extensia acestei copii: %1
+10085
+Extensia Privire rapidă a acestei copii este dezactivată.
+10086
+Privire rapidă folosește extensia altei copii (%1): %2
+10087
+activată
+10088
+dezactivată
+10089
+Aplicația 7-Zip înlocuiește aplicația %2 și i-a preluat configurările.\n\nAplicația veche este încă instalată:\n%1\n\nO mutați în Coș? Meniul său din Finder a fost dezactivat oricum.
+10090
+Aplicația veche nu a putut fi mutată în Coș: %1
+10091
+Operația nu a produs niciun rezultat
+10092
+Fereastră nouă
+10093
+Înapoi
+10094
+Înainte
+10095
+Nu este configurată nicio aplicație de e-mail
+10096
+7-Zip nu a primit articolele selectate de la Finder. Selectați din nou fișierele și reîncercați.
+10097
+7-Zip nu a putut identifica comanda de meniu aleasă. Deschideți din nou meniul și reîncercați.
+10098
+Această comandă 7-Zip nu este disponibilă pentru articolele selectate.
+10099
+7-Zip a terminat configurarea integrării cu Finder. Alegeți din nou comanda.

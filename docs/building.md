@@ -123,8 +123,8 @@ git push origin macos v1.3.0               # the release workflow builds, tests 
 self-extracting stubs) and `Mac/Resources/Help/` (the help pages from `7-zip.chm`) come unmodified
 from the official 7-Zip 26.06 Windows release. `Mac/scripts/fetch-assets.sh` downloads that release
 and re-extracts them against pinned SHA-256 hashes. `Mac/Resources/LangMac/` is the port's own: the
-texts of the macOS additions per language (`<code>.txt`, same format), which `SZLang` reads with
-the official file. Test fixtures are made by
+texts of the macOS additions per language (`<code>.txt`, same format; the English is in the code,
+`MacTerms.swift` for IDs 10000 and up), which `SZLang` reads with the official file. Test fixtures are made by
 `Mac/scripts/make-fixtures.sh`, which needs the console `7zz`:
 
 ```sh

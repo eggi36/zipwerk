@@ -1,0 +1,6 @@
+/* The Services menu items of Info.plist NSServices, Kazakh (the texts of kk.txt 2323-2326 and 1046). */
+"Zipwerk: Extract files…" = "Zipwerk: Бумадан шешу…";
+"Zipwerk: Extract Here" = "Zipwerk: Мұнда шешу";
+"Zipwerk: Test archive" = "Zipwerk: Тестілеу";
+"Zipwerk: Add to archive…" = "Zipwerk: Мұрағатқа үстеу…";
+"Zipwerk: Checksum…" = "Zipwerk: Бақылау сомасы…";

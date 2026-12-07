@@ -1,0 +1,230 @@
+;!@Lang2@!UTF-8!
+; Zipwerk: the texts of the macOS additions, which the official Lang/pt-br.txt does not have.
+; Read together with Lang/pt-br.txt (SZLang); a text Lang/pt-br.txt has itself wins.
+; English: AppTheme.swift, SettingsReset.swift, ArchivePreviewView.swift and (10000 and up) MacTerms.swift.
+; "7-Zip" in a text becomes the product name.
+;
+0
+7-Zip
+Portuguese Brazilian
+Português Brasileiro
+9900
+Aparência:
+Sistema
+Claro
+Escuro
+9960
+Redefinir Todos os Ajustes…
+Redefinir todos os ajustes do 7-Zip para os valores padrão? O 7-Zip será reiniciado.
+9970
+Visualização Rápida de arquivos compactados
+9972
+Arquivo compactado criptografado – abrir no 7-Zip para digitar a senha
+…e mais {0} – abrir no 7-Zip
+Listagem interrompida – abrir no 7-Zip para ver tudo
+Itens demais para visualizar – abrir no 7-Zip
+Parte de um arquivo compactado multivolume – mostrando o conteúdo deste arquivo
+Parte de um arquivo compactado multivolume – abrir no 7-Zip com todos os volumes
+
+; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
+; a comment or blank line between two texts would count as an ID.
+10000
+Ajustes…
+10001
+Nova Aba
+10002
+Nova Pasta
+10003
+Novo Arquivo
+10004
+Obter Informações
+10005
+Mover para o Lixo
+10006
+Apagar Imediatamente…
+10007
+Fechar Janela
+10008
+Ir
+10009
+Pasta Superior
+10010
+Ordenar por
+10011
+Personalizar Barra de Ferramentas…
+10012
+Mostrar Barra de Ferramentas
+10013
+Ocultar Barra de Ferramentas
+10014
+Mostrar Barra de Caminho
+10015
+Ocultar Barra de Caminho
+10016
+Ajuda do 7-Zip
+10017
+Omitir arquivos do Mac ao comprimir (.DS_Store, ._*, __MACOSX)
+10018
+Omitir arquivos do Mac ao extrair (__MACOSX, ._*, .DS_Store)
+10019
+Nomes de arquivo em arquivos compactados antigos:
+10020
+Automático
+10021
+Somente UTF-8
+10022
+Abrir Recente
+10023
+Limpar Menu
+10024
+Detalhes
+10025
+Destino:
+10026
+Escolher…
+10027
+Em uma nova pasta
+10028
+Caminhos:
+10029
+Arquivos existentes:
+10030
+Extrair
+10031
+Mostrar
+10032
+Salvar Como:
+10033
+Local:
+10034
+Formato:
+10035
+Nível:
+10036
+Senha:
+10037
+Verificar:
+10038
+Mais Opções
+10039
+Criar
+10040
+Combinar
+10041
+Dividir
+10042
+Links:
+10043
+Padrão (%1)
+10044
+Substituir
+10045
+Ignorar
+10046
+Manter Ambos
+10047
+Aplicar a Tudo
+10048
+Um item com o nome “%1” já existe neste local.
+10049
+Item existente
+10050
+Novo item
+10051
+Registro
+10052
+Adicionar
+10053
+Mantém ambos os arquivos, neste conflito e em todos os seguintes
+10054
+Esta pasta é temporária e o macOS pode apagá-la após alguns dias. Mova o arquivo para um local seguro.
+10055
+Esta pasta é temporária e pode ser apagada na próxima vez que o app for aberto. Mova o arquivo para um local seguro agora.
+10056
+Serviços
+10057
+Ocultar 7-Zip
+10058
+Ocultar Outros
+10059
+Mostrar Tudo
+10060
+Encerrar 7-Zip
+10061
+Desfazer
+10062
+Refazer
+10063
+Cortar
+10064
+Copiar
+10065
+Colar
+10066
+Janela
+10067
+Minimizar
+10068
+Zoom
+10069
+Trazer Todas para a Frente
+10070
+Abrir com
+10071
+Mostrar no Finder
+10072
+Visualização Rápida
+10073
+Tipo de arquivo:
+10074
+Esta cópia do 7-Zip não inclui a extensão do Finder.
+10075
+A extensão do Finder não está registrada.
+10076
+O Finder usa a extensão desta cópia: %1
+10077
+A extensão do Finder desta cópia está desativada.
+10078
+O Finder usa a extensão de outra cópia (%1): %2
+10079
+Não foi possível ativar a extensão do Finder.
+10080
+Não foi possível desativar a extensão do Finder.
+10081
+Use Ajustes do Sistema > Geral > Itens de Início e Extensões > Finder.
+10082
+Esta cópia do 7-Zip não inclui a extensão da Visualização Rápida.
+10083
+A extensão da Visualização Rápida ainda não está registrada.
+10084
+A Visualização Rápida usa a extensão desta cópia: %1
+10085
+A extensão da Visualização Rápida desta cópia está desativada.
+10086
+A Visualização Rápida usa a extensão de outra cópia (%1): %2
+10087
+ativada
+10088
+desativada
+10089
+O 7-Zip substitui %2 e assumiu os ajustes dele.\n\nO app antigo ainda está instalado:\n%1\n\nMovê-lo para o Lixo? O menu do Finder dele foi desativado de qualquer forma.
+10090
+Não foi possível mover o app antigo para o Lixo: %1
+10091
+A operação não produziu nenhum resultado
+10092
+Nova Janela
+10093
+Voltar
+10094
+Avançar
+10095
+Nenhum app de e-mail está configurado
+10096
+O 7-Zip não recebeu os itens selecionados do Finder. Selecione os arquivos novamente e tente outra vez.
+10097
+O 7-Zip não conseguiu identificar o comando de menu escolhido. Abra o menu novamente e tente outra vez.
+10098
+Este comando do 7-Zip não está disponível para os itens selecionados.
+10099
+O 7-Zip concluiu a configuração da integração com o Finder. Escolha o comando novamente.

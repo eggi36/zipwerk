@@ -1,0 +1,230 @@
+;!@Lang2@!UTF-8!
+; Zipwerk: the texts of the macOS additions, which the official Lang/hu.txt does not have.
+; Read together with Lang/hu.txt (SZLang); a text Lang/hu.txt has itself wins.
+; English: AppTheme.swift, SettingsReset.swift, ArchivePreviewView.swift and (10000 and up) MacTerms.swift.
+; "7-Zip" in a text becomes the product name.
+;
+0
+7-Zip
+Hungarian
+Magyar
+9900
+Megjelenés:
+Rendszer
+Világos
+Sötét
+9960
+Összes beállítás visszaállítása…
+Visszaállítja a 7-Zip összes beállítását az alapértékekre? A 7-Zip újraindul.
+9970
+Gyorsnézet az archívumokhoz
+9972
+Titkosított archívum – a jelszó megadásához nyissa meg a 7-Zipben
+…és még {0} – nyissa meg a 7-Zipben
+A listázás leállt – a teljes tartalomhoz nyissa meg a 7-Zipben
+Túl sok elem az előnézethez – nyissa meg a 7-Zipben
+Többkötetes archívum része – csak ennek a fájlnak a tartalma látható
+Többkötetes archívum része – nyissa meg a 7-Zipben az összes kötetével együtt
+
+; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
+; a comment or blank line between two texts would count as an ID.
+10000
+Beállítások…
+10001
+Új lap
+10002
+Új mappa
+10003
+Új fájl
+10004
+Infó megjelenítése
+10005
+Áthelyezés a kukába
+10006
+Azonnali törlés…
+10007
+Ablak bezárása
+10008
+Ugrás
+10009
+Befoglaló mappa
+10010
+Rendezés módja
+10011
+Eszközsor testreszabása…
+10012
+Eszközsor megjelenítése
+10013
+Eszközsor elrejtése
+10014
+Útvonalsor megjelenítése
+10015
+Útvonalsor elrejtése
+10016
+A 7-Zip súgója
+10017
+Mac-fájlok kihagyása tömörítéskor (.DS_Store, ._*, __MACOSX)
+10018
+Mac-fájlok kihagyása kibontáskor (__MACOSX, ._*, .DS_Store)
+10019
+Fájlnevek régi archívumokban:
+10020
+Automatikus
+10021
+Csak UTF-8
+10022
+Legutóbbi megnyitása
+10023
+Menü törlése
+10024
+Részletek
+10025
+Cél:
+10026
+Kiválasztás…
+10027
+Új mappába
+10028
+Útvonalak:
+10029
+Létező fájlok:
+10030
+Kibontás
+10031
+Megjelenítés
+10032
+Mentés mint:
+10033
+Hely:
+10034
+Formátum:
+10035
+Szint:
+10036
+Jelszó:
+10037
+Ellenőrzés:
+10038
+További beállítások
+10039
+Létrehozás
+10040
+Egyesítés
+10041
+Darabolás
+10042
+Linkek:
+10043
+Alapértelmezett (%1)
+10044
+Csere
+10045
+Átugrás
+10046
+Mindkettő megtartása
+10047
+Alkalmazás mindre
+10048
+Már létezik egy „%1” nevű elem ezen a helyen.
+10049
+Meglévő elem
+10050
+Új elem
+10051
+Napló
+10052
+Hozzáadás
+10053
+Mindkét fájlt megtartja ennél és minden további ütközésnél
+10054
+Ez a mappa ideiglenes, és a macOS néhány nap múlva törölheti. Helyezze át a fájlt biztonságos helyre.
+10055
+Ez a mappa ideiglenes, és az app következő indításakor törlődhet. Most helyezze át a fájlt biztonságos helyre.
+10056
+Szolgáltatások
+10057
+7-Zip elrejtése
+10058
+A többi elrejtése
+10059
+Összes megjelenítése
+10060
+Kilépés a 7-Zipből
+10061
+Visszavonás
+10062
+Ismétlés
+10063
+Kivágás
+10064
+Másolás
+10065
+Beillesztés
+10066
+Ablak
+10067
+Minimalizálás
+10068
+Nagyítás
+10069
+Összes előtérbe hozása
+10070
+Megnyitás ezzel
+10071
+Megjelenítés a Finderben
+10072
+Gyorsnézet
+10073
+Fájltípus:
+10074
+A 7-Zip ezen példányában nincs Finder-bővítmény.
+10075
+A Finder-bővítmény nincs regisztrálva.
+10076
+A Finder ennek a példánynak a bővítményét használja: %1
+10077
+Ennek a példánynak a Finder-bővítménye ki van kapcsolva.
+10078
+A Finder egy másik példány bővítményét használja (%1): %2
+10079
+A Finder-bővítményt nem sikerült bekapcsolni.
+10080
+A Finder-bővítményt nem sikerült kikapcsolni.
+10081
+Nyissa meg: Rendszerbeállítások > Általános > Indítóelemek és bővítmények > Finder.
+10082
+A 7-Zip ezen példányában nincs Gyorsnézet-bővítmény.
+10083
+A Gyorsnézet-bővítmény még nincs regisztrálva.
+10084
+A Gyorsnézet ennek a példánynak a bővítményét használja: %1
+10085
+Ennek a példánynak a Gyorsnézet-bővítménye ki van kapcsolva.
+10086
+A Gyorsnézet egy másik példány bővítményét használja (%1): %2
+10087
+bekapcsolva
+10088
+kikapcsolva
+10089
+A 7-Zip a következőt váltja fel: %2, és átvette annak beállításait.\n\nA régi app még telepítve van:\n%1\n\nÁthelyezi a kukába? A Finder-menüje így is, úgy is ki lett kapcsolva.
+10090
+A régi appot nem sikerült a kukába helyezni: %1
+10091
+A művelet nem hozott eredményt
+10092
+Új ablak
+10093
+Vissza
+10094
+Előre
+10095
+Nincs beállítva levelezőalkalmazás
+10096
+A 7-Zip nem kapta meg a kijelölt elemeket a Findertől. Jelölje ki újra a fájlokat, és próbálja újra.
+10097
+A 7-Zip nem tudta azonosítani a kiválasztott menüparancsot. Nyissa meg újra a menüt, és próbálja újra.
+10098
+Ez a 7-Zip-parancs nem érhető el a kijelölt elemekhez.
+10099
+A 7-Zip befejezte a Finder-integráció beállítását. Válassza ki újra a parancsot.

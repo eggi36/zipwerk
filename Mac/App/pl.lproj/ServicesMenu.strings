@@ -1,0 +1,6 @@
+/* The Services menu items of Info.plist NSServices, Polish (the texts of pl.txt 2323-2326). */
+"Zipwerk: Extract files…" = "Zipwerk: Wypakuj pliki…";
+"Zipwerk: Extract Here" = "Zipwerk: Wypakuj tutaj";
+"Zipwerk: Test archive" = "Zipwerk: Testuj archiwum";
+"Zipwerk: Add to archive…" = "Zipwerk: Dodaj do archiwum…";
+"Zipwerk: Checksum…" = "Zipwerk: Suma kontrolna…";

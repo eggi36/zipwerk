@@ -1,0 +1,230 @@
+;!@Lang2@!UTF-8!
+; Zipwerk: the texts of the macOS additions, which the official Lang/fi.txt does not have.
+; Read together with Lang/fi.txt (SZLang); a text Lang/fi.txt has itself wins.
+; English: AppTheme.swift, SettingsReset.swift, ArchivePreviewView.swift and (10000 and up) MacTerms.swift.
+; "7-Zip" in a text becomes the product name.
+;
+0
+7-Zip
+Finnish
+Suomi
+9900
+Ulkoasu:
+Järjestelmä
+Vaalea
+Tumma
+9960
+Palauta kaikki asetukset…
+Palautetaanko kaikki 7-Zipin asetukset oletusarvoihin? 7-Zip käynnistyy uudelleen.
+9970
+Pakettien pikakatselu (Quick Look)
+9972
+Salattu paketti – avaa 7-Zipissä, niin voit syöttää salasanan
+…ja {0} muuta – avaa 7-Zipissä
+Luettelointi pysäytettiin – avaa 7-Zipissä, niin näet kaiken
+Liian monta kohdetta esikatseltavaksi – avaa 7-Zipissä
+Osa moniosaisesta paketista – näyttää, mitä tämä tiedosto sisältää
+Osa moniosaisesta paketista – avaa se 7-Zipissä kaikkien osien kanssa
+
+; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
+; a comment or blank line between two texts would count as an ID.
+10000
+Asetukset…
+10001
+Uusi välilehti
+10002
+Uusi kansio
+10003
+Uusi tiedosto
+10004
+Näytä tiedot
+10005
+Siirrä roskakoriin
+10006
+Poista välittömästi…
+10007
+Sulje ikkuna
+10008
+Siirry
+10009
+Ylempi kansio
+10010
+Järjestämisperuste
+10011
+Muokkaa työkalupalkkia…
+10012
+Näytä työkalupalkki
+10013
+Kätke työkalupalkki
+10014
+Näytä polkupalkki
+10015
+Kätke polkupalkki
+10016
+7-Zip-ohje
+10017
+Jätä Mac-tiedostot pois pakattaessa (.DS_Store, ._*, __MACOSX)
+10018
+Jätä Mac-tiedostot pois purettaessa (__MACOSX, ._*, .DS_Store)
+10019
+Tiedostonimet vanhoissa paketeissa:
+10020
+Automaattinen
+10021
+Vain UTF-8
+10022
+Avaa äskeinen
+10023
+Tyhjennä valikko
+10024
+Lisätiedot
+10025
+Kohde:
+10026
+Valitse…
+10027
+Uuteen kansioon
+10028
+Polut:
+10029
+Olemassa olevat tiedostot:
+10030
+Pura
+10031
+Näytä
+10032
+Tallenna nimellä:
+10033
+Sijainti:
+10034
+Muoto:
+10035
+Taso:
+10036
+Salasana:
+10037
+Vahvista:
+10038
+Lisävalinnat
+10039
+Luo
+10040
+Yhdistä
+10041
+Jaa
+10042
+Linkit:
+10043
+Oletus (%1)
+10044
+Korvaa
+10045
+Ohita
+10046
+Pidä molemmat
+10047
+Käytä kaikkiin
+10048
+Kohde nimeltä ”%1” on jo tässä sijainnissa.
+10049
+Olemassa oleva kohde
+10050
+Uusi kohde
+10051
+Loki
+10052
+Lisää
+10053
+Pitää molemmat tiedostot tässä ja kaikissa myöhemmissä ristiriidoissa
+10054
+Tämä kansio on väliaikainen, ja macOS voi poistaa sen muutaman päivän kuluttua. Siirrä tiedosto turvalliseen paikkaan.
+10055
+Tämä kansio on väliaikainen, ja se voidaan poistaa, kun appi käynnistetään seuraavan kerran. Siirrä tiedosto nyt turvalliseen paikkaan.
+10056
+Palvelut
+10057
+Kätke 7-Zip
+10058
+Kätke muut
+10059
+Näytä kaikki
+10060
+Lopeta 7-Zip
+10061
+Peru
+10062
+Tee sittenkin
+10063
+Leikkaa
+10064
+Kopioi
+10065
+Sijoita
+10066
+Ikkuna
+10067
+Pienennä
+10068
+Zoomaa
+10069
+Tuo kaikki eteen
+10070
+Avaa apissa
+10071
+Näytä Finderissa
+10072
+Pikakatsele
+10073
+Tiedostotyyppi:
+10074
+Tässä 7-Zipin kopiossa ei ole Finder-laajennusta.
+10075
+Finder-laajennusta ei ole rekisteröity.
+10076
+Finder käyttää tämän kopion laajennusta: %1
+10077
+Tämän kopion Finder-laajennus on pois päältä.
+10078
+Finder käyttää toisen kopion laajennusta (%1): %2
+10079
+Finder-laajennusta ei voitu laittaa päälle.
+10080
+Finder-laajennusta ei voitu laittaa pois päältä.
+10081
+Valitse Järjestelmäasetukset > Yleiset > Kirjautumiskohteet ja laajennukset > Finder.
+10082
+Tässä 7-Zipin kopiossa ei ole Pikakatselu-laajennusta (Quick Look).
+10083
+Pikakatselu-laajennusta (Quick Look) ei ole vielä rekisteröity.
+10084
+Pikakatselu (Quick Look) käyttää tämän kopion laajennusta: %1
+10085
+Tämän kopion Pikakatselu-laajennus (Quick Look) on pois päältä.
+10086
+Pikakatselu (Quick Look) käyttää toisen kopion laajennusta (%1): %2
+10087
+päällä
+10088
+pois päältä
+10089
+7-Zip korvaa apin %2 ja on ottanut sen asetukset käyttöön.\n\nVanha appi on yhä asennettuna:\n%1\n\nSiirretäänkö se roskakoriin? Sen Finder-valikko on joka tapauksessa laitettu pois päältä.
+10090
+Vanhaa appia ei voitu siirtää roskakoriin: %1
+10091
+Toiminto ei tuottanut tulosta
+10092
+Uusi ikkuna
+10093
+Edellinen
+10094
+Seuraava
+10095
+Sähköpostiappia ei ole määritetty
+10096
+7-Zip ei saanut valittuja kohteita Finderilta. Valitse tiedostot uudelleen ja yritä uudelleen.
+10097
+7-Zip ei tunnistanut valittua valikkokomentoa. Avaa valikko uudelleen ja yritä uudelleen.
+10098
+Tämä 7-Zip-komento ei ole käytettävissä valituille kohteille.
+10099
+7-Zip on viimeistellyt Finder-integraationsa käyttöönoton. Valitse komento uudelleen.

@@ -1,0 +1,230 @@
+;!@Lang2@!UTF-8!
+; Zipwerk: the texts of the macOS additions, which the official Lang/pl.txt does not have.
+; Read together with Lang/pl.txt (SZLang); a text Lang/pl.txt has itself wins.
+; English: AppTheme.swift, SettingsReset.swift, ArchivePreviewView.swift and (10000 and up) MacTerms.swift.
+; "7-Zip" in a text becomes the product name.
+;
+0
+7-Zip
+Polish
+Polski
+9900
+Wygląd:
+Systemowy
+Jasny
+Ciemny
+9960
+Zresetuj wszystkie ustawienia…
+Przywrócić domyślne wartości wszystkich ustawień aplikacji 7-Zip? Aplikacja 7-Zip zostanie uruchomiona ponownie.
+9970
+Szybki przegląd archiwów
+9972
+Zaszyfrowane archiwum – otwórz je w aplikacji 7-Zip, aby podać hasło
+…i {0} więcej – otwórz w aplikacji 7-Zip
+Wyświetlanie listy przerwane – otwórz w aplikacji 7-Zip, aby zobaczyć wszystko
+Zbyt wiele rzeczy do podglądu – otwórz w aplikacji 7-Zip
+Część archiwum wielowoluminowego – widać zawartość tylko tego pliku
+Część archiwum wielowoluminowego – otwórz je w aplikacji 7-Zip ze wszystkimi woluminami
+
+; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
+; a comment or blank line between two texts would count as an ID.
+10000
+Ustawienia…
+10001
+Nowa karta
+10002
+Nowy folder
+10003
+Nowy plik
+10004
+Informacje
+10005
+Przenieś do Kosza
+10006
+Usuń natychmiast…
+10007
+Zamknij okno
+10008
+Idź
+10009
+Folder obejmujący
+10010
+Sortuj wg
+10011
+Dostosuj pasek narzędzi…
+10012
+Pokaż pasek narzędzi
+10013
+Ukryj pasek narzędzi
+10014
+Pokaż pasek ścieżki dostępu
+10015
+Ukryj pasek ścieżki dostępu
+10016
+Pomoc 7-Zip
+10017
+Pomijaj pliki Maca podczas kompresji (.DS_Store, ._*, __MACOSX)
+10018
+Pomijaj pliki Maca podczas wypakowywania (__MACOSX, ._*, .DS_Store)
+10019
+Nazwy plików w starych archiwach:
+10020
+Automatycznie
+10021
+Tylko UTF-8
+10022
+Otwórz ostatnie
+10023
+Wyczyść menu
+10024
+Szczegóły
+10025
+Miejsce docelowe:
+10026
+Wybierz…
+10027
+Do nowego folderu
+10028
+Ścieżki:
+10029
+Istniejące pliki:
+10030
+Wypakuj
+10031
+Pokaż
+10032
+Zachowaj jako:
+10033
+Miejsce:
+10034
+Format:
+10035
+Stopień:
+10036
+Hasło:
+10037
+Potwierdź:
+10038
+Więcej opcji
+10039
+Utwórz
+10040
+Złącz
+10041
+Podziel
+10042
+Dowiązania:
+10043
+Domyślnie (%1)
+10044
+Zastąp
+10045
+Pomiń
+10046
+Pozostaw obie
+10047
+Zastosuj do wszystkich
+10048
+Rzecz o nazwie „%1” już istnieje w tym miejscu.
+10049
+Istniejąca rzecz
+10050
+Nowa rzecz
+10051
+Dziennik
+10052
+Dodaj
+10053
+Zachowuje oba pliki – w tym i w każdym kolejnym konflikcie
+10054
+Ten folder jest tymczasowy i macOS może go usunąć po kilku dniach. Przenieś plik w bezpieczne miejsce.
+10055
+Ten folder jest tymczasowy i może zostać usunięty przy następnym uruchomieniu aplikacji. Przenieś teraz plik w bezpieczne miejsce.
+10056
+Usługi
+10057
+Ukryj 7-Zip
+10058
+Ukryj pozostałe
+10059
+Pokaż wszystkie
+10060
+Zakończ 7-Zip
+10061
+Cofnij
+10062
+Przywróć
+10063
+Wytnij
+10064
+Kopiuj
+10065
+Wklej
+10066
+Okno
+10067
+Minimalizuj okno
+10068
+Zoom
+10069
+Umieść wszystko na wierzchu
+10070
+Otwórz w aplikacji
+10071
+Pokaż w Finderze
+10072
+Szybki przegląd
+10073
+Typ pliku:
+10074
+Ta kopia aplikacji 7-Zip nie ma rozszerzenia Findera.
+10075
+Rozszerzenie Findera nie jest zarejestrowane.
+10076
+Finder używa rozszerzenia tej kopii: %1
+10077
+Rozszerzenie Findera tej kopii jest wyłączone.
+10078
+Finder używa rozszerzenia innej kopii (%1): %2
+10079
+Nie można włączyć rozszerzenia Findera.
+10080
+Nie można wyłączyć rozszerzenia Findera.
+10081
+Przejdź do: Ustawienia systemowe > Ogólne > Rzeczy i rozszerzenia otwierane podczas logowania > Finder.
+10082
+Ta kopia aplikacji 7-Zip nie ma rozszerzenia Szybkiego przeglądu.
+10083
+Rozszerzenie Szybkiego przeglądu nie jest jeszcze zarejestrowane.
+10084
+Szybki przegląd używa rozszerzenia tej kopii: %1
+10085
+Rozszerzenie Szybkiego przeglądu tej kopii jest wyłączone.
+10086
+Szybki przegląd używa rozszerzenia innej kopii (%1): %2
+10087
+włączone
+10088
+wyłączone
+10089
+Aplikacja 7-Zip zastępuje aplikację %2 i przejęła jej ustawienia.\n\nStara aplikacja jest nadal zainstalowana:\n%1\n\nPrzenieść ją do Kosza? Jej menu w Finderze i tak zostało wyłączone.
+10090
+Nie można przenieść starej aplikacji do Kosza: %1
+10091
+Operacja nie dała żadnego wyniku
+10092
+Nowe okno
+10093
+Wstecz
+10094
+Dalej
+10095
+Nie skonfigurowano aplikacji pocztowej
+10096
+Aplikacja 7-Zip nie otrzymała zaznaczonych rzeczy od Findera. Zaznacz pliki ponownie i spróbuj jeszcze raz.
+10097
+Aplikacja 7-Zip nie rozpoznała wybranego polecenia menu. Otwórz menu ponownie i spróbuj jeszcze raz.
+10098
+To polecenie aplikacji 7-Zip nie jest dostępne dla zaznaczonych rzeczy.
+10099
+Aplikacja 7-Zip zakończyła konfigurowanie integracji z Finderem. Wybierz polecenie ponownie.

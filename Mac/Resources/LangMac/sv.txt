@@ -1,0 +1,230 @@
+;!@Lang2@!UTF-8!
+; Zipwerk: the texts of the macOS additions, which the official Lang/sv.txt does not have.
+; Read together with Lang/sv.txt (SZLang); a text Lang/sv.txt has itself wins.
+; English: AppTheme.swift, SettingsReset.swift, ArchivePreviewView.swift and (10000 and up) MacTerms.swift.
+; "7-Zip" in a text becomes the product name.
+;
+0
+7-Zip
+Swedish
+Svenska
+9900
+Utseende:
+System
+Ljust
+Mörkt
+9960
+Återställ alla inställningar…
+Vill du återställa alla inställningar för 7-Zip till standardvärdena? 7-Zip startas om.
+9970
+Överblick (Quick Look) för arkiv
+9972
+Krypterat arkiv – öppna i 7-Zip för att ange lösenordet
+…och {0} till – öppna i 7-Zip
+Listningen stoppades – öppna i 7-Zip för att se allt
+För många objekt att förhandsvisa – öppna i 7-Zip
+Del av ett arkiv med flera volymer – visar vad den här filen innehåller
+Del av ett arkiv med flera volymer – öppna det i 7-Zip med alla volymer
+
+; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
+; a comment or blank line between two texts would count as an ID.
+10000
+Inställningar…
+10001
+Ny flik
+10002
+Ny mapp
+10003
+Ny fil
+10004
+Visa info
+10005
+Flytta till papperskorgen
+10006
+Radera direkt…
+10007
+Stäng fönster
+10008
+Gå
+10009
+Överordnad mapp
+10010
+Sortera efter
+10011
+Anpassa verktygsfältet…
+10012
+Visa verktygsfältet
+10013
+Göm verktygsfältet
+10014
+Visa sökvägsfältet
+10015
+Göm sökvägsfältet
+10016
+7-Zip Hjälp
+10017
+Utelämna Mac-filer vid komprimering (.DS_Store, ._*, __MACOSX)
+10018
+Utelämna Mac-filer vid uppackning (__MACOSX, ._*, .DS_Store)
+10019
+Filnamn i gamla arkiv:
+10020
+Automatiskt
+10021
+Endast UTF-8
+10022
+Öppna senaste
+10023
+Rensa menyn
+10024
+Detaljer
+10025
+Mål:
+10026
+Välj…
+10027
+I ny mapp
+10028
+Sökvägar:
+10029
+Befintliga filer:
+10030
+Packa upp
+10031
+Visa
+10032
+Spara som:
+10033
+Var:
+10034
+Format:
+10035
+Nivå:
+10036
+Lösenord:
+10037
+Bekräfta:
+10038
+Fler alternativ
+10039
+Skapa
+10040
+Sammanfoga
+10041
+Dela upp
+10042
+Länkar:
+10043
+Standard (%1)
+10044
+Ersätt
+10045
+Hoppa över
+10046
+Behåll båda
+10047
+Använd för alla
+10048
+Ett objekt med namnet ”%1” finns redan på den här platsen.
+10049
+Befintligt objekt
+10050
+Nytt objekt
+10051
+Logg
+10052
+Lägg till
+10053
+Behåller båda filerna, för den här och alla senare konflikter
+10054
+Den här mappen är tillfällig och macOS kan radera den efter några dagar. Flytta filen till en säker plats.
+10055
+Den här mappen är tillfällig och kan raderas nästa gång appen startas. Flytta filen till en säker plats nu.
+10056
+Tjänster
+10057
+Göm 7-Zip
+10058
+Göm övriga
+10059
+Visa alla
+10060
+Avsluta 7-Zip
+10061
+Ångra
+10062
+Gör om
+10063
+Klipp ut
+10064
+Kopiera
+10065
+Klistra in
+10066
+Fönster
+10067
+Minimera
+10068
+Zooma
+10069
+Lägg alla överst
+10070
+Öppna med
+10071
+Visa i Finder
+10072
+Överblick
+10073
+Filtyp:
+10074
+Den här kopian av 7-Zip har inget Finder-tillägg.
+10075
+Finder-tillägget är inte registrerat.
+10076
+Finder använder den här kopians tillägg: %1
+10077
+Den här kopians Finder-tillägg är avstängt.
+10078
+Finder använder en annan kopias tillägg (%1): %2
+10079
+Finder-tillägget kunde inte slås på.
+10080
+Finder-tillägget kunde inte stängas av.
+10081
+Använd Systeminställningar > Allmänt > Startobjekt och tillägg > Finder.
+10082
+Den här kopian av 7-Zip har inget Överblick-tillägg (Quick Look).
+10083
+Överblick-tillägget (Quick Look) är inte registrerat ännu.
+10084
+Överblick (Quick Look) använder den här kopians tillägg: %1
+10085
+Den här kopians Överblick-tillägg (Quick Look) är avstängt.
+10086
+Överblick (Quick Look) använder en annan kopias tillägg (%1): %2
+10087
+på
+10088
+av
+10089
+7-Zip ersätter %2 och har tagit över dess inställningar.\n\nDen gamla appen är fortfarande installerad:\n%1\n\nVill du flytta den till papperskorgen? Dess Finder-meny har stängts av i vilket fall som helst.
+10090
+Den gamla appen kunde inte flyttas till papperskorgen: %1
+10091
+Åtgärden gav inget resultat
+10092
+Nytt fönster
+10093
+Bakåt
+10094
+Framåt
+10095
+Ingen e-postapp är konfigurerad
+10096
+7-Zip fick inte de markerade objekten från Finder. Markera filerna igen och försök på nytt.
+10097
+7-Zip kunde inte identifiera det valda menykommandot. Öppna menyn igen och försök på nytt.
+10098
+Det här 7-Zip-kommandot är inte tillgängligt för de markerade objekten.
+10099
+7-Zip har ställt in sin Finder-integrering. Välj kommandot igen.

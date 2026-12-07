@@ -1,0 +1,6 @@
+/* The Services menu items of Info.plist NSServices, Catalan (the texts of ca.txt 2323-2326). */
+"Zipwerk: Extract files…" = "Zipwerk: Extreu fitxers…";
+"Zipwerk: Extract Here" = "Zipwerk: Extreu en aquesta carpeta";
+"Zipwerk: Test archive" = "Zipwerk: Comprova l’arxiu comprimit";
+"Zipwerk: Add to archive…" = "Zipwerk: Afegeix a l’arxiu comprimit…";
+"Zipwerk: Checksum…" = "Zipwerk: Suma de verificació…";

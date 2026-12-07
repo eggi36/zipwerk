@@ -1,0 +1,3 @@
+/* The Quick Action's name in Finder, Russian. */
+"CFBundleDisplayName" = "Сжать с помощью Zipwerk";
+"NSExtensionServiceFinderPreviewLabel" = "Сжать с помощью Zipwerk";

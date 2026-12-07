@@ -1,0 +1,3 @@
+/* The Quick Action's name in Finder, Norwegian Bokmål. */
+"CFBundleDisplayName" = "Pakk ut med Zipwerk";
+"NSExtensionServiceFinderPreviewLabel" = "Pakk ut med Zipwerk";

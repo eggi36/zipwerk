@@ -1,0 +1,230 @@
+;!@Lang2@!UTF-8!
+; Zipwerk: the texts of the macOS additions, which the official Lang/nl.txt does not have.
+; Read together with Lang/nl.txt (SZLang); a text Lang/nl.txt has itself wins.
+; English: AppTheme.swift, SettingsReset.swift, ArchivePreviewView.swift and (10000 and up) MacTerms.swift.
+; "7-Zip" in a text becomes the product name.
+;
+0
+7-Zip
+Dutch
+Nederlands
+9900
+Weergave:
+Systeem
+Licht
+Donker
+9960
+Stel alle instellingen opnieuw in…
+Alle instellingen van 7-Zip terugzetten naar de standaardwaarden? 7-Zip wordt opnieuw opgestart.
+9970
+'Geef snel weer' (Quick Look) voor archieven
+9972
+Versleuteld archief – open het in 7-Zip om het wachtwoord in te voeren
+…en nog {0} – open in 7-Zip
+Weergave gestopt – open in 7-Zip om alles te zien
+Te veel onderdelen voor een voorvertoning – open in 7-Zip
+Deel van een archief met meerdere volumes – toont wat dit bestand bevat
+Deel van een archief met meerdere volumes – open het in 7-Zip met alle volumes
+
+; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
+; a comment or blank line between two texts would count as an ID.
+10000
+Instellingen…
+10001
+Nieuw tabblad
+10002
+Nieuwe map
+10003
+Nieuw bestand
+10004
+Toon info
+10005
+Verplaats naar prullenmand
+10006
+Verwijder onmiddellijk…
+10007
+Sluit venster
+10008
+Ga
+10009
+Bovenliggende map
+10010
+Sorteer op
+10011
+Pas knoppenbalk aan…
+10012
+Toon knoppenbalk
+10013
+Verberg knoppenbalk
+10014
+Toon padbalk
+10015
+Verberg padbalk
+10016
+7-Zip Help
+10017
+Mac-bestanden weglaten bij inpakken (.DS_Store, ._*, __MACOSX)
+10018
+Mac-bestanden weglaten bij uitpakken (__MACOSX, ._*, .DS_Store)
+10019
+Bestandsnamen in oude archieven:
+10020
+Automatisch
+10021
+Alleen UTF-8
+10022
+Open recente bestanden
+10023
+Wis menu
+10024
+Details
+10025
+Bestemming:
+10026
+Kies…
+10027
+In nieuwe map
+10028
+Paden:
+10029
+Bestaande bestanden:
+10030
+Pak uit
+10031
+Toon
+10032
+Bewaar als:
+10033
+Waar:
+10034
+Formaat:
+10035
+Niveau:
+10036
+Wachtwoord:
+10037
+Verifieer:
+10038
+Meer opties
+10039
+Maak aan
+10040
+Voeg samen
+10041
+Splits
+10042
+Koppelingen:
+10043
+Standaard (%1)
+10044
+Vervang
+10045
+Sla over
+10046
+Bewaar beide
+10047
+Pas toe op alles
+10048
+Er bestaat al een onderdeel met de naam '%1' op deze locatie.
+10049
+Bestaand onderdeel
+10050
+Nieuw onderdeel
+10051
+Logboek
+10052
+Voeg toe
+10053
+Bewaart beide bestanden, voor dit en elk volgend conflict
+10054
+Deze map is tijdelijk en macOS kan hem na een paar dagen verwijderen. Verplaats het bestand naar een veilige plek.
+10055
+Deze map is tijdelijk en kan worden verwijderd wanneer de app de volgende keer wordt gestart. Verplaats het bestand nu naar een veilige plek.
+10056
+Voorzieningen
+10057
+Verberg 7-Zip
+10058
+Verberg andere
+10059
+Toon alles
+10060
+Stop 7-Zip
+10061
+Herstel
+10062
+Opnieuw
+10063
+Knip
+10064
+Kopieer
+10065
+Plak
+10066
+Venster
+10067
+Minimaliseer
+10068
+Vergroot/verklein
+10069
+Alles op voorgrond
+10070
+Open met
+10071
+Toon in Finder
+10072
+Geef snel weer
+10073
+Bestandstype:
+10074
+Deze kopie van 7-Zip heeft geen Finder-extensie.
+10075
+De Finder-extensie is niet geregistreerd.
+10076
+Finder gebruikt de extensie van deze kopie: %1
+10077
+De Finder-extensie van deze kopie is uitgeschakeld.
+10078
+Finder gebruikt de extensie van een andere kopie (%1): %2
+10079
+De Finder-extensie kan niet worden ingeschakeld.
+10080
+De Finder-extensie kan niet worden uitgeschakeld.
+10081
+Gebruik Systeeminstellingen > Algemeen > Inlogonderdelen en extensies > Finder.
+10082
+Deze kopie van 7-Zip heeft geen extensie voor 'Geef snel weer' (Quick Look).
+10083
+De extensie voor 'Geef snel weer' (Quick Look) is nog niet geregistreerd.
+10084
+'Geef snel weer' (Quick Look) gebruikt de extensie van deze kopie: %1
+10085
+De extensie voor 'Geef snel weer' (Quick Look) van deze kopie is uitgeschakeld.
+10086
+'Geef snel weer' (Quick Look) gebruikt de extensie van een andere kopie (%1): %2
+10087
+aan
+10088
+uit
+10089
+7-Zip vervangt %2 en heeft de instellingen ervan overgenomen.\n\nDe oude app is nog geïnstalleerd:\n%1\n\nNaar de prullenmand verplaatsen? Het Finder-menu ervan is hoe dan ook uitgeschakeld.
+10090
+De oude app kan niet naar de prullenmand worden verplaatst: %1
+10091
+De bewerking heeft geen resultaat opgeleverd
+10092
+Nieuw venster
+10093
+Vorige
+10094
+Volgende
+10095
+Er is geen e-mailapp ingesteld
+10096
+7-Zip heeft de geselecteerde onderdelen niet van Finder ontvangen. Selecteer de bestanden opnieuw en probeer het nogmaals.
+10097
+7-Zip kan het gekozen menucommando niet herkennen. Open het menu opnieuw en probeer het nogmaals.
+10098
+Dit 7-Zip-commando is niet beschikbaar voor de geselecteerde onderdelen.
+10099
+7-Zip heeft de Finder-integratie ingesteld. Kies het commando opnieuw.

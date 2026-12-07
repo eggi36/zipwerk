@@ -1,0 +1,3 @@
+/* The Quick Action's name in Finder, Vietnamese. */
+"CFBundleDisplayName" = "Giải nén bằng Zipwerk";
+"NSExtensionServiceFinderPreviewLabel" = "Giải nén bằng Zipwerk";

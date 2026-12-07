@@ -1,0 +1,3 @@
+/* The Quick Action's name in Finder, Finnish. */
+"CFBundleDisplayName" = "Pakkaa Zipwerkillä";
+"NSExtensionServiceFinderPreviewLabel" = "Pakkaa Zipwerkillä";

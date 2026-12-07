@@ -1,9 +1,9 @@
 // MacTerms.swift -- native-look: the macOS names of menu commands (HIG "The menu bar": Settings…,
 // New Folder, Get Info, Move to Trash, Close Window, Go, Sort By ...).
 //
-// The 7-Zip lang files only have the Windows names, so the Mac names come from this table, in
-// the languages it has; any other language keeps its own translation of the Windows name rather
-// than fall back to English in the middle of a translated menu bar.
+// The 7-Zip lang files only have the Windows names, so the Mac names come from LangMac/<code>.txt
+// (the English is here); a language without that file keeps its own translation of the Windows
+// name rather than fall back to English in the middle of a translated menu bar.
 
 import Foundation
 import SevenZipKit
@@ -34,167 +34,167 @@ enum MacTerm: String, CaseIterable {
     case newWindow, back, forward, noMailApp
     case extNoItems, extUnknownCommand, extNotAvailable, extNotReady
 
-    private var table: [String: String] {
+    /// Where each term's text is in LangMac/<code>.txt: lang ID 10000 + its place here. The order
+    /// is fixed, since the translations name these IDs; a new term goes at the end.
+    static let idOrder: [MacTerm] = [
+        .settings, .newTab, .newFolder, .newFile, .getInfo, .moveToTrash, .deleteImmediately, .closeWindow,
+        .go, .enclosingFolder, .sortBy, .customizeToolbar, .showToolbar, .hideToolbar, .showPathBar,
+        .hidePathBar, .help, .excludeMacFilesCompressing, .excludeMacFilesExtracting, .archiveNames,
+        .automatic, .utf8Only, .openRecent, .clearMenu, .details, .destination, .choose, .intoNewFolder,
+        .pathsLabel, .existingFiles, .extractAction, .showShort, .saveAs, .whereLabel, .formatLabel,
+        .levelLabel, .passwordLabel, .verifyLabel, .moreOptions, .create, .combine, .split, .links,
+        .defaultValue, .replace, .skip, .keepBoth, .applyToAll, .alreadyExists, .existingItem, .newItem,
+        .benchmarkLog, .addAction, .keepBothAll, .keptInTemporaryFolder, .keptInTemporaryFolderMoveNow,
+        .services, .hideApp, .hideOthers, .showAll, .quitApp, .undo, .redo, .cut, .copy, .paste, .window,
+        .minimize, .zoom, .bringAllToFront, .openWith, .showInFinder, .quickLook, .saveAsType,
+        .finderExtNotEmbedded, .finderExtNotRegistered, .finderExtEnabled, .finderExtDisabled,
+        .finderExtOtherCopy, .finderExtCannotTurnOn, .finderExtCannotTurnOff, .finderExtUseSettings,
+        .quickLookExtNotEmbedded, .quickLookExtNotRegistered, .quickLookExtEnabled, .quickLookExtDisabled,
+        .quickLookExtOtherCopy, .extensionOn, .extensionOff, .legacyTrashQuestion, .legacyTrashFailed,
+        .noResult, .newWindow, .back, .forward, .noMailApp, .extNoItems, .extUnknownCommand, .extNotAvailable,
+        .extNotReady
+    ]
+
+    private static let ids = Dictionary(uniqueKeysWithValues: idOrder.enumerated().map { ($1, UInt32(10_000 + $0)) })
+
+    /// The lang ID of the term in LangMac/<code>.txt.
+    var langID: UInt32 { Self.ids[self] ?? 0 }
+
+    /// The English text: the language when none is loaded, and the reference for LangMac/<code>.txt.
+    var english: String {
         switch self {
-        case .settings: return ["en": "Settings…", "de": "Einstellungen …"]
-        case .benchmarkLog: return ["en": "Log", "de": "Protokoll"]
-        case .addAction: return ["en": "Add", "de": "Hinzufügen"]
-        case .keepBothAll: return ["en": "Keeps both files, for this and every later conflict",
-                                   "de": "Behält beide Dateien, für diesen und jeden weiteren Konflikt"]
-        case .newTab: return ["en": "New Tab", "de": "Neuer Tab"]
-        case .newFolder: return ["en": "New Folder", "de": "Neuer Ordner"]
-        case .newFile: return ["en": "New File", "de": "Neue Datei"]
-        case .getInfo: return ["en": "Get Info", "de": "Informationen"]
-        case .moveToTrash: return ["en": "Move to Trash", "de": "In den Papierkorb legen"]
-        case .deleteImmediately: return ["en": "Delete Immediately…", "de": "Sofort löschen …"]
-        case .closeWindow: return ["en": "Close Window", "de": "Fenster schließen"]
-        case .go: return ["en": "Go", "de": "Gehe zu"]
-        case .enclosingFolder: return ["en": "Enclosing Folder", "de": "Übergeordneter Ordner"]
-        case .sortBy: return ["en": "Sort By", "de": "Sortieren nach"]
-        case .customizeToolbar: return ["en": "Customize Toolbar…", "de": "Symbolleiste anpassen …"]
-        case .showToolbar: return ["en": "Show Toolbar", "de": "Symbolleiste einblenden"]
-        case .hideToolbar: return ["en": "Hide Toolbar", "de": "Symbolleiste ausblenden"]
-        case .showPathBar: return ["en": "Show Path Bar", "de": "Pfadleiste einblenden"]
-        case .hidePathBar: return ["en": "Hide Path Bar", "de": "Pfadleiste ausblenden"]
-        case .openRecent: return ["en": "Open Recent", "de": "Zuletzt geöffnet"]
-        case .clearMenu: return ["en": "Clear Menu", "de": "Einträge löschen"]
-        case .help: return ["en": "\(SevenZipBundle.productName) Help", "de": "\(SevenZipBundle.productName)-Hilfe"]
+        case .settings: return "Settings…"
+        case .benchmarkLog: return "Log"
+        case .addAction: return "Add"
+        case .keepBothAll: return "Keeps both files, for this and every later conflict"
+        case .newTab: return "New Tab"
+        case .newFolder: return "New Folder"
+        case .newFile: return "New File"
+        case .getInfo: return "Get Info"
+        case .moveToTrash: return "Move to Trash"
+        case .deleteImmediately: return "Delete Immediately…"
+        case .closeWindow: return "Close Window"
+        case .go: return "Go"
+        case .enclosingFolder: return "Enclosing Folder"
+        case .sortBy: return "Sort By"
+        case .customizeToolbar: return "Customize Toolbar…"
+        case .showToolbar: return "Show Toolbar"
+        case .hideToolbar: return "Hide Toolbar"
+        case .showPathBar: return "Show Path Bar"
+        case .hidePathBar: return "Hide Path Bar"
+        case .openRecent: return "Open Recent"
+        case .clearMenu: return "Clear Menu"
+        case .help: return "\(SevenZipBundle.productName) Help"
         // Options > Settings (OptionsMacSettings.swift): no Windows counterpart.
         case .excludeMacFilesCompressing:
-            return ["en": "Leave out Mac files when compressing (.DS_Store, ._*, __MACOSX)",
-                    "de": "Beim Komprimieren Mac-Dateien weglassen (.DS_Store, ._*, __MACOSX)"]
+            return "Leave out Mac files when compressing (.DS_Store, ._*, __MACOSX)"
         case .excludeMacFilesExtracting:
-            return ["en": "Leave out Mac files when extracting (__MACOSX, ._*, .DS_Store)",
-                    "de": "Beim Entpacken Mac-Dateien weglassen (__MACOSX, ._*, .DS_Store)"]
+            return "Leave out Mac files when extracting (__MACOSX, ._*, .DS_Store)"
         // Options > Settings, the name encoding of legacy archives (ArchiveNameEncoding.swift).
-        case .archiveNames: return ["en": "File names in old archives:", "de": "Dateinamen in alten Archiven:"]
-        case .automatic: return ["en": "Automatic", "de": "Automatisch"]
-        case .utf8Only: return ["en": "UTF-8 only", "de": "Nur UTF-8"]
+        case .archiveNames: return "File names in old archives:"
+        case .automatic: return "Automatic"
+        case .utf8Only: return "UTF-8 only"
         // The progress window's disclosure for the Windows values (01b §4.17)
-        case .details: return ["en": "Details", "de": "Details"]
+        case .details: return "Details"
         // the Extract dialog's Mac labels (01b §4.25; the Windows texts are 3401, 3410, 3420, OK)
-        case .destination: return ["en": "Destination:", "de": "Ziel:"]
-        case .choose: return ["en": "Choose…", "de": "Wählen …"]
-        case .intoNewFolder: return ["en": "Into new folder", "de": "In neuen Ordner"]
-        case .pathsLabel: return ["en": "Paths:", "de": "Pfade:"]
-        case .existingFiles: return ["en": "Existing files:", "de": "Vorhandene Dateien:"]
-        case .extractAction: return ["en": "Extract", "de": "Entpacken"]
-        case .showShort: return ["en": "Show", "de": "Zeigen"]
+        case .destination: return "Destination:"
+        case .choose: return "Choose…"
+        case .intoNewFolder: return "Into new folder"
+        case .pathsLabel: return "Paths:"
+        case .existingFiles: return "Existing files:"
+        case .extractAction: return "Extract"
+        case .showShort: return "Show"
         // the Add to Archive dialog's Mac labels (01b §4.19; the Windows texts are 4001, 4003, 4004,
         // 3801, 3802 and OK)
-        case .saveAs: return ["en": "Save As:", "de": "Sichern unter:"]
-        case .whereLabel: return ["en": "Where:", "de": "Ort:"]
-        case .formatLabel: return ["en": "Format:", "de": "Format:"]
-        case .levelLabel: return ["en": "Level:", "de": "Stärke:"]
-        case .passwordLabel: return ["en": "Password:", "de": "Passwort:"]
-        case .verifyLabel: return ["en": "Verify:", "de": "Bestätigen:"]
-        case .moreOptions: return ["en": "More Options", "de": "Weitere Optionen"]
-        case .create: return ["en": "Create", "de": "Erstellen"]
+        case .saveAs: return "Save As:"
+        case .whereLabel: return "Where:"
+        case .formatLabel: return "Format:"
+        case .levelLabel: return "Level:"
+        case .passwordLabel: return "Password:"
+        case .verifyLabel: return "Verify:"
+        case .moreOptions: return "More Options"
+        case .create: return "Create"
         // the confirming buttons of Combine and Split (MacForm)
-        case .combine: return ["en": "Combine", "de": "Zusammenfügen"]
-        case .split: return ["en": "Split", "de": "Aufteilen"]
+        case .combine: return "Combine"
+        case .split: return "Split"
         // Compress Options: IDG_COMPRESS_NTFS 115 and the tri-state pop-ups' "not set" entry
-        case .links: return ["en": "Links:", "de": "Verknüpfungen:"]
-        case .defaultValue: return ["en": "Default (%1)", "de": "Standard (%1)"]
+        case .links: return "Links:"
+        case .defaultValue: return "Default (%1)"
         // the Overwrite dialog as Finder asks (01b §4.15)
-        case .replace: return ["en": "Replace", "de": "Ersetzen"]
-        case .skip: return ["en": "Skip", "de": "Überspringen"]
-        case .keepBoth: return ["en": "Keep Both", "de": "Beide behalten"]
-        case .applyToAll: return ["en": "Apply to all", "de": "Für alle übernehmen"]
-        case .alreadyExists: return ["en": "An item named “%1” already exists in this location.",
-                                     "de": "Ein Objekt mit dem Namen „%1“ ist an diesem Ort bereits vorhanden."]
-        case .existingItem: return ["en": "Existing item", "de": "Vorhandenes Objekt"]
-        case .newItem: return ["en": "New item", "de": "Neues Objekt"]
+        case .replace: return "Replace"
+        case .skip: return "Skip"
+        case .keepBoth: return "Keep Both"
+        case .applyToAll: return "Apply to all"
+        case .alreadyExists: return "An item named “%1” already exists in this location."
+        case .existingItem: return "Existing item"
+        case .newItem: return "New item"
         // 3010 for an edit that could not be moved out of its temp folder (EditRecovery); 7zFM
         // always leaves it there, so there is no Windows text.
         case .keptInTemporaryFolder:
-            return ["en": "This folder is temporary and macOS may delete it after a few days. Move the file somewhere safe.",
-                    "de": "Dieser Ordner ist temporär und macOS kann ihn nach einigen Tagen löschen. Verschieben Sie die Datei an einen sicheren Ort."]
+            return "This folder is temporary and macOS may delete it after a few days. Move the file somewhere safe."
         // The standard macOS menu items (app, Edit, Window menus; HIG "The menu bar"), which 7zFM
         // does not have.
-        case .services: return ["en": "Services", "de": "Dienste"]
-        case .hideApp: return ["en": "Hide \(SevenZipBundle.productName)", "de": "\(SevenZipBundle.productName) ausblenden"]
-        case .hideOthers: return ["en": "Hide Others", "de": "Andere ausblenden"]
-        case .showAll: return ["en": "Show All", "de": "Alle einblenden"]
-        case .quitApp: return ["en": "Quit \(SevenZipBundle.productName)", "de": "\(SevenZipBundle.productName) beenden"]
-        case .undo: return ["en": "Undo", "de": "Widerrufen"]
-        case .redo: return ["en": "Redo", "de": "Wiederholen"]
-        case .cut: return ["en": "Cut", "de": "Ausschneiden"]
-        case .copy: return ["en": "Copy", "de": "Kopieren"]
-        case .paste: return ["en": "Paste", "de": "Einsetzen"]
-        case .window: return ["en": "Window", "de": "Fenster"]
-        case .minimize: return ["en": "Minimize", "de": "Im Dock ablegen"]
-        case .zoom: return ["en": "Zoom", "de": "Zoomen"]
-        case .bringAllToFront: return ["en": "Bring All to Front", "de": "Alle nach vorne bringen"]
+        case .services: return "Services"
+        case .hideApp: return "Hide \(SevenZipBundle.productName)"
+        case .hideOthers: return "Hide Others"
+        case .showAll: return "Show All"
+        case .quitApp: return "Quit \(SevenZipBundle.productName)"
+        case .undo: return "Undo"
+        case .redo: return "Redo"
+        case .cut: return "Cut"
+        case .copy: return "Copy"
+        case .paste: return "Paste"
+        case .window: return "Window"
+        case .minimize: return "Minimize"
+        case .zoom: return "Zoom"
+        case .bringAllToFront: return "Bring All to Front"
         // the panel context menu's System submenu (PanelContextMenu) and the Save panel's type pop-up
-        case .openWith: return ["en": "Open With", "de": "Öffnen mit"]
-        case .showInFinder: return ["en": "Show in Finder", "de": "Im Finder zeigen"]
-        case .quickLook: return ["en": "Quick Look", "de": "Übersicht"]
-        case .saveAsType: return ["en": "Save as type:", "de": "Dateityp:"]
+        case .openWith: return "Open With"
+        case .showInFinder: return "Show in Finder"
+        case .quickLook: return "Quick Look"
+        case .saveAsType: return "Save as type:"
         // the tool tips of Options > 7-Zip "Integrate 7-Zip to shell context menu" and Options >
         // Settings "Quick Look preview" (FinderExtensionControl / QuickLookExtensionControl)
-        case .finderExtNotEmbedded: return ["en": "This copy of \(SevenZipBundle.productName) has no Finder extension.",
-                                            "de": "Diese Kopie von \(SevenZipBundle.productName) hat keine Finder-Erweiterung."]
-        case .finderExtNotRegistered: return ["en": "The Finder extension is not registered.",
-                                              "de": "Die Finder-Erweiterung ist nicht registriert."]
-        case .finderExtEnabled: return ["en": "Finder uses this copy's extension: %1",
-                                        "de": "Der Finder verwendet die Erweiterung dieser Kopie: %1"]
-        case .finderExtDisabled: return ["en": "This copy's Finder extension is turned off.",
-                                         "de": "Die Finder-Erweiterung dieser Kopie ist ausgeschaltet."]
-        case .finderExtOtherCopy: return ["en": "Finder uses another copy's extension (%1): %2",
-                                          "de": "Der Finder verwendet die Erweiterung einer anderen Kopie (%1): %2"]
-        case .finderExtCannotTurnOn: return ["en": "The Finder extension could not be turned on.",
-                                             "de": "Die Finder-Erweiterung konnte nicht eingeschaltet werden."]
-        case .finderExtCannotTurnOff: return ["en": "The Finder extension could not be turned off.",
-                                              "de": "Die Finder-Erweiterung konnte nicht ausgeschaltet werden."]
+        case .finderExtNotEmbedded: return "This copy of \(SevenZipBundle.productName) has no Finder extension."
+        case .finderExtNotRegistered: return "The Finder extension is not registered."
+        case .finderExtEnabled: return "Finder uses this copy's extension: %1"
+        case .finderExtDisabled: return "This copy's Finder extension is turned off."
+        case .finderExtOtherCopy: return "Finder uses another copy's extension (%1): %2"
+        case .finderExtCannotTurnOn: return "The Finder extension could not be turned on."
+        case .finderExtCannotTurnOff: return "The Finder extension could not be turned off."
         case .finderExtUseSettings:
-            return ["en": "Use System Settings > General > Login Items & Extensions > Finder.",
-                    "de": "Verwenden Sie Systemeinstellungen > Allgemein > Anmeldeobjekte & Erweiterungen > Finder."]
-        case .quickLookExtNotEmbedded: return ["en": "This copy of \(SevenZipBundle.productName) has no Quick Look extension.",
-                                               "de": "Diese Kopie von \(SevenZipBundle.productName) hat keine Übersicht-Erweiterung (Quick Look)."]
-        case .quickLookExtNotRegistered: return ["en": "The Quick Look extension is not registered yet.",
-                                                 "de": "Die Übersicht-Erweiterung (Quick Look) ist noch nicht registriert."]
-        case .quickLookExtEnabled: return ["en": "Quick Look uses this copy's extension: %1",
-                                           "de": "Die Übersicht (Quick Look) verwendet die Erweiterung dieser Kopie: %1"]
-        case .quickLookExtDisabled: return ["en": "This copy's Quick Look extension is turned off.",
-                                            "de": "Die Übersicht-Erweiterung (Quick Look) dieser Kopie ist ausgeschaltet."]
-        case .quickLookExtOtherCopy: return ["en": "Quick Look uses another copy's extension (%1): %2",
-                                             "de": "Die Übersicht (Quick Look) verwendet die Erweiterung einer anderen Kopie (%1): %2"]
-        case .extensionOn: return ["en": "on", "de": "ein"]
-        case .extensionOff: return ["en": "off", "de": "aus"]
+            return "Use System Settings > General > Login Items & Extensions > Finder."
+        case .quickLookExtNotEmbedded: return "This copy of \(SevenZipBundle.productName) has no Quick Look extension."
+        case .quickLookExtNotRegistered: return "The Quick Look extension is not registered yet."
+        case .quickLookExtEnabled: return "Quick Look uses this copy's extension: %1"
+        case .quickLookExtDisabled: return "This copy's Quick Look extension is turned off."
+        case .quickLookExtOtherCopy: return "Quick Look uses another copy's extension (%1): %2"
+        case .extensionOn: return "on"
+        case .extensionOff: return "off"
         // the one question after the move from 7-Zip for macOS 1.x (LegacyMigration)
         case .legacyTrashQuestion:
-            return ["en": "\(SevenZipBundle.productName) replaces 7-Zip for macOS and has taken over its settings.\n\nThe old app is still installed:\n%1\n\nMove it to the Trash? Its Finder menu has been switched off either way.",
-                    "de": "\(SevenZipBundle.productName) ersetzt 7-Zip for macOS und hat dessen Einstellungen übernommen.\n\nDie alte App ist noch installiert:\n%1\n\nIn den Papierkorb legen? Ihr Finder-Menü ist so oder so ausgeschaltet."]
-        case .legacyTrashFailed: return ["en": "The old app could not be moved to the Trash: %1",
-                                         "de": "Die alte App konnte nicht in den Papierkorb gelegt werden: %1"]
+            return "\(SevenZipBundle.productName) replaces %2 and has taken over its settings.\n\nThe old app is still installed:\n%1\n\nMove it to the Trash? Its Finder menu has been switched off either way."
+        case .legacyTrashFailed: return "The old app could not be moved to the Trash: %1"
         // File > New Window and Go > Back / Forward (menu and toolbar): macOS additions
-        case .newWindow: return ["en": "New Window", "de": "Neues Fenster"]
-        case .back: return ["en": "Back", "de": "Zurück"]
-        case .forward: return ["en": "Forward", "de": "Vorwärts"]
+        case .newWindow: return "New Window"
+        case .back: return "Back"
+        case .forward: return "Forward"
         // Compress and email with no mail service (CompressCommands.compose)
-        case .noMailApp: return ["en": "No mail application is configured",
-                                 "de": "Es ist keine E-Mail-App eingerichtet"]
+        case .noMailApp: return "No mail application is configured"
         // the Finder extension's hand-over failures (CommandURL.ExtensionFailure, whose `message`
         // is the English the appexes keep: they do not link SevenZipKit)
         case .extNoItems:
-            return ["en": "\(SevenZipBundle.productName) did not receive the selected items from Finder. Select the files again and retry.",
-                    "de": "\(SevenZipBundle.productName) hat die ausgewählten Objekte nicht vom Finder erhalten. Wählen Sie die Dateien erneut aus und versuchen Sie es noch einmal."]
+            return "\(SevenZipBundle.productName) did not receive the selected items from Finder. Select the files again and retry."
         case .extUnknownCommand:
-            return ["en": "\(SevenZipBundle.productName) could not identify the menu command that was chosen. Open the menu again and retry.",
-                    "de": "\(SevenZipBundle.productName) konnte den gewählten Menübefehl nicht erkennen. Öffnen Sie das Menü erneut und versuchen Sie es noch einmal."]
+            return "\(SevenZipBundle.productName) could not identify the menu command that was chosen. Open the menu again and retry."
         case .extNotAvailable:
-            return ["en": "This \(SevenZipBundle.productName) command is not available for the selected items.",
-                    "de": "Dieser \(SevenZipBundle.productName)-Befehl ist für die ausgewählten Objekte nicht verfügbar."]
+            return "This \(SevenZipBundle.productName) command is not available for the selected items."
         case .extNotReady:
-            return ["en": "\(SevenZipBundle.productName) has finished setting up its Finder integration. Choose the command again.",
-                    "de": "\(SevenZipBundle.productName) hat die Finder-Integration fertig eingerichtet. Wählen Sie den Befehl erneut."]
+            return "\(SevenZipBundle.productName) has finished setting up its Finder integration. Choose the command again."
         // OperationRunner: an operation that ended without an outcome
-        case .noResult: return ["en": "The operation did not produce a result",
-                                "de": "Der Vorgang hat kein Ergebnis geliefert"]
+        case .noResult: return "The operation did not produce a result"
         case .keptInTemporaryFolderMoveNow:
-            return ["en": "This folder is temporary and may be deleted the next time the app starts. Move the file somewhere safe now.",
-                    "de": "Dieser Ordner ist temporär und kann beim nächsten Start der App gelöscht werden. Verschieben Sie die Datei jetzt an einen sicheren Ort."]
+            return "This folder is temporary and may be deleted the next time the app starts. Move the file somewhere safe now."
         }
     }
 
@@ -204,19 +204,16 @@ enum MacTerm: String, CaseIterable {
         return code.isEmpty || code == "-" ? "en" : code
     }
 
-    /// The Mac name in the current language; `windows` (the lang text of the Windows command)
-    /// when this table has no entry for the language.
+    /// The Mac name in the current language, from LangMac/<code>.txt (SZLang reads it with the
+    /// lang file, and puts the product name for "7-Zip"); `windows` (the lang text of the Windows
+    /// command) when that file has no text for it.
     func title(windows: @autoclosure () -> String) -> String {
-        let code = Self.languageCode
-        if let text = table[code] ?? table[String(code.prefix(2))] { return text }
-        return windows()
+        if Self.languageCode == "en" { return english }
+        return SZLang.shared.translatedString(forID: langID) ?? windows()
     }
 
     /// The Mac name, English when the language has none (for items with no Windows counterpart).
-    var title: String { title(windows: table["en"] ?? rawValue) }
-
-    /// The languages this table has a text in (tests: every term has German).
-    var languages: Set<String> { Set(table.keys) }
+    var title: String { title(windows: english) }
 
     /// `title` with "%1", "%2" ... replaced by `arguments` (the lang files' own placeholders).
     /// One pass, so an argument that itself contains "%2" is left as it is.

@@ -2,9 +2,9 @@
 // (the user's report, 2026-12-07: with German chosen, the app menu said "Hide Zipwerk", "Quit
 // Zipwerk", "Services" and Options > Settings said "Reset All Settings...").
 //
-// The Mac names come from MacTerm (MacTerms.swift); the macOS additions with a lang ID (the theme
-// 9900s, Reset 9960s, Quick Look 9970s) from LangMac/<code>.txt, which SZLang reads with the
-// language.
+// The Mac names (MacTerm, MacTerms.swift: English there, lang IDs 10000 and up) and the other macOS
+// additions with a lang ID (the theme 9900s, Reset 9960s, Quick Look 9970s) come from
+// LangMac/<code>.txt, which SZLang reads with the language.
 
 import AppKit
 import SevenZipKit
@@ -13,11 +13,61 @@ import XCTest
 
 final class MacTermsLanguageTests: AppHostTestCase {
 
-    /// Every Mac name has a German text, so a new one cannot be added in English only.
-    func testEveryMacTermHasGerman() {
-        for term in MacTerm.allCases {
-            XCTAssertTrue(term.languages.isSuperset(of: ["en", "de"]), "MacTerm.\(term.rawValue) lacks en or de")
+    /// The lang ID of every Mac name is fixed and unique (translations name them).
+    func testEveryMacTermHasItsOwnLangID() {
+        XCTAssertEqual(MacTerm.idOrder.count, MacTerm.allCases.count)
+        XCTAssertEqual(Set(MacTerm.idOrder), Set(MacTerm.allCases))
+        XCTAssertEqual(MacTerm.settings.langID, 10_000)
+        XCTAssertEqual(Set(MacTerm.allCases.map(\.langID)).count, MacTerm.allCases.count)
+    }
+
+    /// Every LangMac/<code>.txt has every Mac name, with the English text's placeholders, so a new
+    /// term cannot be added in English only and a translation cannot drop a "%1".
+    func testEveryLangMacFileHasEveryMacTerm() throws {
+        defer { useLanguage("-") }
+        let codes = try Self.langMacCodes()
+        XCTAssertGreaterThanOrEqual(codes.count, 35, codes.description)
+        func marks(_ text: String) -> [String] {
+            let regex = try? NSRegularExpression(pattern: #"%\d|\{\d\}|\n"#)
+            let range = NSRange(text.startIndex..., in: text)
+            return (regex?.matches(in: text, range: range) ?? []).compactMap { Range($0.range, in: text).map { String(text[$0]) } }.sorted()
         }
+        for code in codes {
+            useLanguage(code)
+            XCTAssertEqual(SZLang.shared.currentLanguageCode, code)
+            for term in MacTerm.allCases {
+                guard let text = SZLang.shared.translatedString(forID: term.langID) else {
+                    XCTFail("LangMac/\(code).txt lacks MacTerm.\(term.rawValue) (\(term.langID))"); continue
+                }
+                XCTAssertEqual(marks(text), marks(term.english), "\(code) \(term.rawValue): \(text)")
+                XCTAssertEqual(term.title, text)
+            }
+        }
+    }
+
+    /// Every language the app names in CFBundleLocalizations (Finder's languages) has a LangMac file.
+    func testEveryBundleLocalizationHasALangMacFile() throws {
+        let codes = try Self.langMacCodes()
+        XCTAssertGreaterThanOrEqual(Self.bundleLocalizations().count, 36)
+        for lproj in Self.bundleLocalizations() where lproj != "en" {
+            XCTAssertTrue(codes.contains(Self.langCode(lproj: lproj)), "no LangMac file for \(lproj)")
+        }
+    }
+
+    /// The 7-Zip lang codes of the bundled LangMac files.
+    static func langMacCodes() throws -> [String] {
+        let dir = try XCTUnwrap(Bundle(for: SZLang.self).path(forResource: "LangMac", ofType: nil), "LangMac is not bundled")
+        return try FileManager.default.contentsOfDirectory(atPath: dir).filter { $0.hasSuffix(".txt") }
+            .map { String($0.dropLast(4)) }.sorted()
+    }
+
+    static func bundleLocalizations() -> [String] {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleLocalizations") as? [String] ?? []
+    }
+
+    /// The 7-Zip lang code of an .lproj name (pt-BR, zh-Hans ...).
+    static func langCode(lproj: String) -> String {
+        ["pt-BR": "pt-br", "pt-PT": "pt", "zh-Hans": "zh-cn", "zh-Hant": "zh-tw"][lproj] ?? lproj
     }
 
     /// The standard items of the app, Edit and Window menus follow the language (HIG "The menu bar").
@@ -86,30 +136,33 @@ final class MacTermsLanguageTests: AppHostTestCase {
     }
 
     /// The Info.plist texts Finder and macOS show (permission prompts, archive kinds, Services and
-    /// Quick Action names) each have a German text in the matching de.lproj.
-    func testInfoPlistTextsHaveGerman() throws {
+    /// Quick Action names) have a text in the .lproj of every language CFBundleLocalizations names.
+    func testInfoPlistTextsAreTranslated() throws {
         let root = try XCTUnwrap(TestPaths.repoRoot, "the worktree root was not found")
         func dictionary(_ path: String) throws -> [String: Any] {
             let data = try Data(contentsOf: URL(fileURLWithPath: root + path))
             return try XCTUnwrap(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any], path)
         }
         let info = try dictionary("/Mac/App/Info.plist")
-        let strings = try dictionary("/Mac/App/de.lproj/InfoPlist.strings")
         var english = info.keys.filter { $0.hasSuffix("UsageDescription") }
         english += (info["CFBundleDocumentTypes"] as? [[String: Any]] ?? []).compactMap { $0["CFBundleTypeName"] as? String }
         english += (info["UTImportedTypeDeclarations"] as? [[String: Any]] ?? []).compactMap { $0["UTTypeDescription"] as? String }
         XCTAssertGreaterThan(english.count, 50)
-        for key in english { XCTAssertNotNil(strings[key], "de.lproj/InfoPlist.strings lacks \"\(key)\"") }
-
-        let services = try dictionary("/Mac/App/de.lproj/ServicesMenu.strings")
-        for service in info["NSServices"] as? [[String: Any]] ?? [] {
-            let title = try XCTUnwrap((service["NSMenuItem"] as? [String: String])?["default"])
-            XCTAssertNotNil(services[title], "de.lproj/ServicesMenu.strings lacks \"\(title)\"")
+        let titles = try (info["NSServices"] as? [[String: Any]] ?? []).map {
+            try XCTUnwrap(($0["NSMenuItem"] as? [String: String])?["default"])
         }
-        for action in ["Extract", "Compress"] {
-            let names = try dictionary("/Mac/QuickAction/\(action)/de.lproj/InfoPlist.strings")
-            XCTAssertNotNil(names["CFBundleDisplayName"], action)
-            XCTAssertNotNil(names["NSExtensionServiceFinderPreviewLabel"], action)
+        let languages = (info["CFBundleLocalizations"] as? [String] ?? []).filter { $0 != "en" }
+        XCTAssertGreaterThanOrEqual(languages.count, 35)
+        for lproj in languages {
+            let strings = try dictionary("/Mac/App/\(lproj).lproj/InfoPlist.strings")
+            for key in english { XCTAssertNotNil(strings[key], "\(lproj).lproj/InfoPlist.strings lacks \"\(key)\"") }
+            let services = try dictionary("/Mac/App/\(lproj).lproj/ServicesMenu.strings")
+            for title in titles { XCTAssertNotNil(services[title], "\(lproj).lproj/ServicesMenu.strings lacks \"\(title)\"") }
+            for action in ["Extract", "Compress"] {
+                let names = try dictionary("/Mac/QuickAction/\(action)/\(lproj).lproj/InfoPlist.strings")
+                XCTAssertNotNil(names["CFBundleDisplayName"], "\(lproj) \(action)")
+                XCTAssertNotNil(names["NSExtensionServiceFinderPreviewLabel"], "\(lproj) \(action)")
+            }
         }
     }
 
@@ -141,6 +194,8 @@ final class MacTermsLanguageTests: AppHostTestCase {
                        "Der Finder verwendet die Erweiterung einer anderen Kopie (ein): /x")
         XCTAssertTrue(LegacyMigration.trashQuestion(appPath: "/Applications/7-Zip.app").contains("/Applications/7-Zip.app"))
         XCTAssertTrue(LegacyMigration.trashQuestion(appPath: "/a").contains("Papierkorb"))
+        XCTAssertTrue(LegacyMigration.trashQuestion(appPath: "/a").contains("ersetzt 7-Zip for macOS"), "the old name is not branded")
+        XCTAssertTrue(LegacyMigration.trashQuestion(appPath: "/a").hasPrefix(SevenZipBundle.productName))
         for failure in CommandURL.ExtensionFailure.allCases {
             XCTAssertNotEqual(URLCommands.text(of: failure), failure.message, "\(failure) stays English")
         }
