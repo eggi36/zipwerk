@@ -1211,9 +1211,10 @@
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIconName</key>
 	<string>AppIcon</string>
-	<!-- Finder's sidebar shows every volume the Finder Sync extension registers (all of them,
-	     FinderSyncDirectories.swift) with this symbol instead of the volume's own, and with the
-	     app icon when there is none. `externaldrive` is the symbol of an external disk. -->
+	<!-- Finder's sidebar shows every volume the Finder Sync extension registers (every visible one
+	     and hidden network mounts, FinderSyncDirectories.swift) with this symbol instead of the
+	     volume's own, and with the app icon when there is none. `externaldrive` is the symbol of
+	     an external disk; disk images and network shares get it too. -->
 	<key>CFBundleIcons</key>
 	<dict>
 		<key>CFBundlePrimaryIcon</key>

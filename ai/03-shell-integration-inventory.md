@@ -631,8 +631,9 @@ Related temp-dir users: F5/F6 copy between two non-FS panels goes through a `7zE
    File Provider domains (iCloud Drive, Dropbox/OneDrive on 12.1+) and some network volumes
    are not under `/` from Finder's point of view, so the menu does not appear there — add
    `/Volumes` and `~/Library/CloudStorage` to `directoryURLs`, and (correction, `requests.md`)
-   the mount point of every mounted volume (local external disks included), kept current as volumes are mounted and unmounted:
-   Finder ignores a network volume whose own mount point is not registered; when several extensions monitor
+   the mount point of every mounted volume (local external disks included), kept current as
+   volumes are mounted and unmounted: Finder ignores a volume whose own mount point is not
+   registered; when several extensions monitor
    overlapping folders Finder appends all of their menu items but shows at most one badge per
    item, so never badge; other Finder Sync products (Dropbox, Keka, Nextcloud) keep working,
    but document the overlap in the settings UI.
