@@ -42,8 +42,8 @@ final class FinderSync: FIFinderSync {
     override init() {
         super.init()
         // 7-Zip's Explorer extension is available everywhere: `/` plus the folders and mount
-        // points Finder needs to see registered on their own (local volumes under `/Volumes`,
-        // File Provider domains, every network volume), kept current as volumes come and go
+        // points Finder needs to see registered on their own (`/Volumes` for local volumes, File
+        // Provider domains, every network volume), kept current as volumes come and go
         // (03 section 6.3; `FinderSyncDirectories`, `VolumeWatcher`).
         VolumeWatcher.shared.start()
         // sec113: whether the app's URL secret is readable from here, and from where. Only the

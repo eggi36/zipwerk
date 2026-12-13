@@ -5,6 +5,14 @@ All notable changes to Zipwerk (called 7-Zip for macOS up to 1.3.2) are recorded
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for its own version; the engine version
 is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
+## [Unreleased]
+
+### Fixed
+
+- An external disk keeps its own icon in Finder's sidebar. Since 1.3.2 it was shown with the
+  Zipwerk icon there, because the Finder extension registered every volume; it now registers only
+  network volumes, which need it for the Finder menu.
+
 ## [2.1.0] — 2026-12-07
 
 Zipwerk 2.1.0, based on 7-Zip 26.06.

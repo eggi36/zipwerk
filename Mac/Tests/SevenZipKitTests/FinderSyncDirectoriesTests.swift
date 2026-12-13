@@ -3,7 +3,8 @@
 //
 // The case that matters: Finder shows the 7-Zip menu on a network volume only when that volume's
 // mount point is registered itself, so every network mount -- visible or hidden -- must be in the
-// set, while hidden local volumes and Time Machine's private mounts stay out.
+// set. Local volumes stay out, or Finder's sidebar shows an external disk with the app's icon; so
+// do Time Machine's private mounts.
 
 import XCTest
 
@@ -40,11 +41,13 @@ final class FinderSyncDirectoriesTests: XCTestCase {
         XCTAssertTrue(urls.contains(dir("/net/srv01/Files")))
     }
 
-    func testVisibleLocalVolumeIsRegistered() {
+    func testVisibleLocalVolumeIsLeftOut() {
+        // `/Volumes` covers it; registered itself, it gets the app's icon in Finder's sidebar.
         let urls = FinderSyncDirectories.urls(homeDirectory: home, volumes: [
             volume("/Volumes/USB Stick", local: true, browsable: true),
         ])
-        XCTAssertTrue(urls.contains(dir("/Volumes/USB Stick")))
+        XCTAssertFalse(urls.contains(dir("/Volumes/USB Stick")))
+        XCTAssertEqual(urls.count, 3)
     }
 
     func testHiddenLocalVolumeIsLeftOut() {
@@ -68,8 +71,10 @@ final class FinderSyncDirectoriesTests: XCTestCase {
         // Better one folder too many than a missing menu.
         let urls = FinderSyncDirectories.urls(homeDirectory: home, volumes: [
             volume("/Volumes/Mystery", local: nil, browsable: nil),
+            volume("/Volumes/Hidden Mystery", local: nil, browsable: false),
         ])
         XCTAssertTrue(urls.contains(dir("/Volumes/Mystery")))
+        XCTAssertFalse(urls.contains(dir("/Volumes/Hidden Mystery")))
     }
 
     func testSpellingsOfOneMountPointCollapse() {
