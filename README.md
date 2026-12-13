@@ -13,7 +13,7 @@ integration, Quick Look and disc images.
 > [ip7z/7zip](https://github.com/ip7z/7zip), and was called *7-Zip for macOS* up to version 1.3.2.
 > Please report problems with Zipwerk here, not to 7-Zip.
 
-Current version: **Zipwerk 2.1.0**, based on 7-Zip 26.06.
+Current version: **Zipwerk 2.1.1**, based on 7-Zip 26.06.
 
 <p align="center">
   <img src="docs/images/window-main-light.avif" width="870" alt="The main window, light theme"><br>
@@ -98,7 +98,7 @@ Requires **macOS 14 (Sonoma) or newer**, on Apple Silicon or Intel (the release 
 
 ### Disk image
 
-Download `Zipwerk-2.1.0.dmg` (the version in the name changes with each release) from
+Download `Zipwerk-2.1.1.dmg` (the version in the name changes with each release) from
 [Releases](https://github.com/eggi36/zipwerk/releases), open it and drag **Zipwerk** onto
 **Applications**. The app is universal: one download for Apple Silicon and Intel Macs.
 

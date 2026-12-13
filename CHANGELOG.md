@@ -5,13 +5,16 @@ All notable changes to Zipwerk (called 7-Zip for macOS up to 1.3.2) are recorded
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for its own version; the engine version
 is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
-## [Unreleased]
+## [2.1.1] — 2026-12-13
+
+Zipwerk 2.1.1, based on 7-Zip 26.06.
 
 ### Fixed
 
 - Finder's sidebar shows an external disk with the usual disk symbol again. Since 1.3.2 it had the
   Zipwerk icon there, because Finder marks every volume the Finder extension registers for its menu
-  with the app's icon.
+  with the app's icon. Network shares and disk images in the sidebar get the disk symbol too. The
+  Zipwerk menu still works on all of them.
 
 ## [2.1.0] — 2026-12-07
 
@@ -580,6 +583,7 @@ First public release: a native macOS port of the 7-Zip File Manager on the 7-Zip
   behaves correctly on macOS; Windows behaviour is unchanged. See
   [Mac/docs/upstream-patches.md](Mac/docs/upstream-patches.md).
 
+[2.1.1]: https://github.com/eggi36/zipwerk/releases/tag/v2.1.1
 [2.1.0]: https://github.com/eggi36/zipwerk/releases/tag/v2.1.0
 [2.0.1]: https://github.com/eggi36/zipwerk/releases/tag/v2.0.1
 [2.0.0]: https://github.com/eggi36/zipwerk/releases/tag/v2.0.0
