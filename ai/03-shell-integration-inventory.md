@@ -633,10 +633,9 @@ Related temp-dir users: F5/F6 copy between two non-FS panels goes through a `7zE
    `/Volumes` and `~/Library/CloudStorage` to `directoryURLs`, and (correction, `requests.md`)
    the mount point of every mounted volume (local external disks included), kept current as
    volumes are mounted and unmounted: Finder ignores a volume whose own mount point is not
-   registered; when several extensions monitor
-   overlapping folders Finder appends all of their menu items but shows at most one badge per
-   item, so never badge; other Finder Sync products (Dropbox, Keka, Nextcloud) keep working,
-   but document the overlap in the settings UI.
+   registered; when several extensions monitor overlapping folders Finder appends all of their
+   menu items but shows at most one badge per item, so never badge; other Finder Sync products
+   (Dropbox, Keka, Nextcloud) keep working, but document the overlap in the settings UI.
 2. **Quick Actions (`com.apple.ui-services`) + `NSServices`** as the fallback that needs no
    Finder Sync enabling: two appexes ("Extract with 7-Zip" for archive UTIs, "Compress with
    7-Zip" for `public.item`) and matching `NSServices` entries ("7-Zip: Extract Here",

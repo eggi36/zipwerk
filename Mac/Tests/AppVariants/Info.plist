@@ -12,7 +12,7 @@
 
   Why, measured: macOS registers an app bundle with Launch Services the moment it is launched, and
   `NSWorkspace.open(URL)` hands a zipwerk:// URL to whichever registered bundle owns the scheme.
-  With the probes registered, that turned out to be a probe -- and eleven UI tests of another scope
+  With the probes registered, that turned out to be a probe, and eleven UI tests of another scope
   that used an unaimed `NSWorkspace.open` were answered by a probe, which then took the frontmost
   menu bar (ai/api/resetcmd.md section 5, ai/reports/fastui.md section 6.7). A copy that
   claims nothing cannot be chosen, whether it is registered or not.
