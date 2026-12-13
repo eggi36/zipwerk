@@ -3,8 +3,8 @@
 //
 // The case that matters: Finder shows the 7-Zip menu on a network volume only when that volume's
 // mount point is registered itself, so every network mount -- visible or hidden -- must be in the
-// set. Local volumes stay out, or Finder's sidebar shows an external disk with the app's icon; so
-// do Time Machine's private mounts.
+// set, and so must every visible local volume (an external disk). Hidden local volumes and Time
+// Machine's private mounts stay out.
 
 import XCTest
 
@@ -43,14 +43,14 @@ final class FinderSyncDirectoriesTests: XCTestCase {
         XCTAssertTrue(urls.contains(dir("/net/srv01/Files")))
     }
 
-    func testVisibleLocalVolumeIsLeftOut() {
-        // `/Volumes` covers it; registered itself, it gets the app's icon in Finder's sidebar.
+    func testVisibleLocalVolumeIsRegistered() {
+        // `/Volumes` does not cover it: without its own entry the Finder menu is missing there.
         let urls = FinderSyncDirectories.urls(homeDirectory: home, volumes: [
             volume("/Volumes/USB Stick", local: true, browsable: true),
             volume("/Volumes/Disk", local: true, browsable: nil),
         ])
-        XCTAssertFalse(urls.contains(dir("/Volumes/USB Stick")))
-        XCTAssertEqual(urls.count, 3)
+        XCTAssertTrue(urls.contains(dir("/Volumes/USB Stick")))
+        XCTAssertTrue(urls.contains(dir("/Volumes/Disk")))
     }
 
     func testHiddenLocalVolumeIsLeftOut() {

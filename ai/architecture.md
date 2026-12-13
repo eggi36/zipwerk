@@ -55,7 +55,7 @@ Menu items whose action selector has no implementation yet are auto-disabled by 
 
 ## Finder integration (`Mac/FinderSync/`, app-side `Integration/`)
 
-- Finder Sync extension monitors `/`, `/Volumes`, `~/Library/CloudStorage` and every mounted network volume; builds the exact 7-Zip menu (`03-shell-integration-inventory.md` §1, §6) for the selection; toolbar item with the same menu; sends `sevenzip://` URLs with the command and file list (a temp list file for long selections) to the app.
+- Finder Sync extension monitors `/`, `/Volumes`, `~/Library/CloudStorage` and every mounted volume; builds the exact 7-Zip menu (`03-shell-integration-inventory.md` §1, §6) for the selection; toolbar item with the same menu; sends `sevenzip://` URLs with the command and file list (a temp list file for long selections) to the app.
 - App handles URL commands and argv identically through `CommandLine`, showing only the dialogs 7zG would (Compress/Extract dialog when `-ad`, progress otherwise, hash results, test statistics).
 - `NSServices` in the app Info.plist provide the same commands without the extension enabled.
 - `CFBundleDocumentTypes` + UTI declarations for all 40 associated extensions; Options > System sets defaults via `NSWorkspace.setDefaultApplication(at:toOpen:)`.

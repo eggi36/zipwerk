@@ -5,13 +5,15 @@
 // enough on its own:
 //  * items on File Provider domains are not under `/` from Finder's point of view, hence
 //    `~/Library/CloudStorage`;
-//  * Finder does not ask the extension about items on a network volume (SMB, AFP, NFS, WebDAV)
-//    unless that volume's mount point is itself registered -- `/` and `/Volumes` do not cover it.
-//    So every network volume is registered, including hidden ones (an automounted share under
-//    `/net` or `/Network/Servers` is mounted `nobrowse`), and the extension recomputes the set
-//    whenever a volume is mounted, unmounted or renamed (`VolumeWatcher.swift`).
-// Local volumes are not registered: `/` and `/Volumes` cover them, and Finder's sidebar shows a
-// registered folder with the app's icon, so an external disk would lose its own.
+//  * Finder does not ask the extension about items on another volume, an external disk as little
+//    as a network share, unless that volume's mount point is itself registered -- `/` and
+//    `/Volumes` do not cover it (both checked in Finder). So every mounted volume is registered,
+//    including hidden network mounts (an automounted share under `/net` or `/Network/Servers` is
+//    mounted `nobrowse`), and the extension recomputes the set whenever a volume is mounted,
+//    unmounted or renamed (`VolumeWatcher.swift`).
+// Finder's sidebar shows a registered folder with the containing app's symbol, or its icon when it
+// names none. The app's Info.plist names `externaldrive` (`CFBundleSymbolName`), the symbol an
+// external disk has anyway.
 //
 // Pure Foundation and shared with the unit tests; only `currentVolumes()` touches the system, and
 // it reads mount points only, never a volume's contents (sandbox, 03 section 6.4).
@@ -36,14 +38,14 @@ enum FinderSyncDirectories {
         ]
     }
 
-    /// Whether a mounted volume's mount point is registered: every network volume, even when it is
-    /// hidden, and a visible volume that does not say whether it is local. Local volumes and
-    /// anything below a dot folder (`/Volumes/.timemachine/...`) are left out.
+    /// Whether a mounted volume's mount point is registered: every volume Finder shows, and every
+    /// network volume even when it is hidden. Local hidden volumes (the system's own, Time Machine
+    /// snapshots) and anything below a dot folder (`/Volumes/.timemachine/...`) are left out.
     static func includes(_ volume: Volume) -> Bool {
         let path = volume.url.standardizedFileURL.path
         if path.split(separator: "/").contains(where: { $0.hasPrefix(".") }) { return false }
-        guard let isLocal = volume.isLocal else { return volume.isBrowsable != false }
-        return !isLocal
+        if volume.isBrowsable != false { return true }
+        return volume.isLocal == false
     }
 
     /// The whole set: the fixed roots plus the mount point of every included volume.

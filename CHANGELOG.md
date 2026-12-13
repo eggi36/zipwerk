@@ -9,9 +9,9 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
 ### Fixed
 
-- An external disk keeps its own icon in Finder's sidebar. Since 1.3.2 it was shown with the
-  Zipwerk icon there, because the Finder extension registered every volume; it now registers only
-  network volumes, which need it for the Finder menu.
+- Finder's sidebar shows an external disk with the usual disk symbol again. Since 1.3.2 it had the
+  Zipwerk icon there, because Finder marks every volume the Finder extension registers for its menu
+  with the app's icon.
 
 ## [2.1.0] — 2026-12-07
 
