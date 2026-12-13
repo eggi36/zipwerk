@@ -27,8 +27,10 @@ final class FinderSyncDirectoriesTests: XCTestCase {
     func testVisibleNetworkVolumeIsRegistered() {
         let urls = FinderSyncDirectories.urls(homeDirectory: home, volumes: [
             volume("/Volumes/Files", local: false, browsable: true),
+            volume("/Volumes/Share", local: false, browsable: nil),
         ])
         XCTAssertTrue(urls.contains(dir("/Volumes/Files")))
+        XCTAssertTrue(urls.contains(dir("/Volumes/Share")))
     }
 
     func testHiddenNetworkVolumeIsRegistered() {
@@ -45,6 +47,7 @@ final class FinderSyncDirectoriesTests: XCTestCase {
         // `/Volumes` covers it; registered itself, it gets the app's icon in Finder's sidebar.
         let urls = FinderSyncDirectories.urls(homeDirectory: home, volumes: [
             volume("/Volumes/USB Stick", local: true, browsable: true),
+            volume("/Volumes/Disk", local: true, browsable: nil),
         ])
         XCTAssertFalse(urls.contains(dir("/Volumes/USB Stick")))
         XCTAssertEqual(urls.count, 3)
@@ -67,13 +70,15 @@ final class FinderSyncDirectoriesTests: XCTestCase {
         XCTAssertEqual(urls.count, 3)
     }
 
-    func testUnknownValuesAreRegistered() {
+    func testUnknownLocalityIsRegisteredUnlessHidden() {
         // Better one folder too many than a missing menu.
         let urls = FinderSyncDirectories.urls(homeDirectory: home, volumes: [
             volume("/Volumes/Mystery", local: nil, browsable: nil),
+            volume("/Volumes/Visible Mystery", local: nil, browsable: true),
             volume("/Volumes/Hidden Mystery", local: nil, browsable: false),
         ])
         XCTAssertTrue(urls.contains(dir("/Volumes/Mystery")))
+        XCTAssertTrue(urls.contains(dir("/Volumes/Visible Mystery")))
         XCTAssertFalse(urls.contains(dir("/Volumes/Hidden Mystery")))
     }
 
