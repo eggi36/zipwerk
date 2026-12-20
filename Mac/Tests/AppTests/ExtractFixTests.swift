@@ -192,6 +192,10 @@ final class ExtractFixTests: AppHostTestCase {
         XCTAssertEqual(MainWindowController.realFileSystemFolder(dir), dir + "/")
         XCTAssertEqual(MainWindowController.realFileSystemFolder(dir + "/"), dir + "/")
         XCTAssertEqual(MainWindowController.realFileSystemFolder("/no/such/path/at/all/"), "/")
+        XCTAssertTrue(MainWindowController.runsThroughFile(zip + "/"))
+        XCTAssertTrue(MainWindowController.runsThroughFile(zip + "/sub/deeper"))
+        XCTAssertFalse(MainWindowController.runsThroughFile(dir + "/new/folder/"))
+        XCTAssertFalse(MainWindowController.runsThroughFile(dir))
     }
 
     // MARK: the plain dialog stays plain
@@ -236,5 +240,22 @@ final class ExtractFixTests: AppHostTestCase {
             FileManager.default.fileExists(atPath: dir + "/out/dvr1/a.txt")
         })
         XCTAssertEqual(Settings.copyHistory.first, dir + "/out/", "the resolved folder, as every other entry")
+    }
+
+    func testAFolderThroughTheArchiveFileIsRefusedWithTheSubfolderToo() throws {
+        let dir = makeScratch("errno20sub")
+        let (controller, _) = try openArchive(in: dir)
+        let zipData = try Data(contentsOf: URL(fileURLWithPath: dir + "/dvr1.zip"))
+        recordedBoxes = []
+        let shown = ModalProbe.present({ controller.performCopyOrMove(move: false, copyToSame: false) }) { window in
+            guard let parts = try? self.parts(of: window) else { return XCTFail("Copy dialog controls") }
+            parts.combo.stringValue = dir + "/dvr1.zip/"      // the box stays checked
+            parts.ok.performClick(nil)
+        }
+        XCTAssertTrue(shown)
+        XCTAssertTrue(wait(for: "the error box") { !self.recordedBoxes.isEmpty })
+        XCTAssertTrue(recordedBoxes.contains { $0.text.contains("Cannot create folder") },
+                      "boxes: \(recordedBoxes.map(\.text))")
+        XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: dir + "/dvr1.zip")), zipData, "the archive is untouched")
     }
 }

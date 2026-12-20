@@ -103,12 +103,18 @@ extension MainWindowController {
         // The sub-folder goes under the resolved folder; the history keeps that folder, absolute
         // and with its trailing "/" as every other entry, not the sub-folder (as Extract's does).
         var historyPath: String?
+        let manager = FileManager.default
         if let folderName {
             let folder = destination.hasSuffix("/") ? destination : destination + "/"
+            // The folder the sub-folder goes into must not run through a file ("/a/b/x.zip/"):
+            // the same refusal as for a typed folder path through a file, below.
+            if Self.runsThroughFile(folder) {
+                source.showError(message: Lang.format(Lang.text(3003, "Cannot create folder '{0}'"), folder))
+                return
+            }
             historyPath = folder
             destination = folder + folderName
         }
-        let manager = FileManager.default
         var isDirectory: ObjCBool = false
         let exists = manager.fileExists(atPath: destination, isDirectory: &isDirectory)
         var finalPath = destination
@@ -177,6 +183,20 @@ extension MainWindowController {
             // copyItemsOut killed the selection, so the rows captured before the copy are used.
             source.deleteItems(rowIndices: rowIndices, toTrash: false, confirm: false)
         }
+    }
+
+    /// True when the nearest part of `path` that exists on disk is a file, not a folder, so no
+    /// folder can be created at `path` ("/a/b/x.zip/sub/").
+    static func runsThroughFile(_ path: String) -> Bool {
+        var current = path
+        while current.count > 1, current.hasSuffix("/") { current.removeLast() }
+        let manager = FileManager.default
+        while !current.isEmpty, current != "/" {
+            var isDirectory: ObjCBool = false
+            if manager.fileExists(atPath: current, isDirectory: &isDirectory) { return !isDirectory.boolValue }
+            current = (current as NSString).deletingLastPathComponent
+        }
+        return false
     }
 
     /// Reduce_Path_To_RealFileSystemPath (App.cpp:420-442): cut `path` back to the nearest folder
