@@ -94,8 +94,8 @@ final class MenuAndToolbarTests: AppHostTestCase {
                                            "Move To...", "Move to Trash", "Split file...", "Combine files...",
                                            "Get Info", "Comment...", "CRC", "Diff", "New Folder",
                                            "New File", "Link...", "Close Window"])
-        // Undo and Redo by their actions: once a text field has been edited, AppKit's undo manager
-        // retitles them in the Mac's own language ("Widerrufen"), whatever the app's texts are.
+        // Undo and Redo by their actions: once AppKit validates them (after any undoable edit in the
+        // run), it retitles them in the Mac's own language ("Widerrufen"), whatever the app's texts are.
         let edit = submenu(bar, "Edit")?.items ?? []
         for action in ["undo:", "redo:"] where !edit.contains(where: { $0.action == Selector((action)) }) {
             XCTFail("menu Edit has no item for \(action)")

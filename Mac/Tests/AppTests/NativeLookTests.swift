@@ -421,14 +421,17 @@ final class NativeLookTests: AppHostTestCase {
 
         // Cmd+Z is Undo on the Mac: nothing else takes it, and no two items share a shortcut.
         var seen: [String: String] = [:]
+        var cmdZ: Selector?
         for item in allItems(mac) where !item.keyEquivalent.isEmpty && !item.isAlternate {
             let key = "\(item.keyEquivalentModifierMask.rawValue)-\(item.keyEquivalent.lowercased())"
             if let other = seen[key] {
                 XCTFail("'\(item.title)' and '\(other)' share a shortcut")
             }
             seen[key] = item.title
+            if key == "\(NSEvent.ModifierFlags.command.rawValue)-z" { cmdZ = item.action }
         }
-        XCTAssertEqual(seen["\(NSEvent.ModifierFlags.command.rawValue)-z"], "Undo", "Cmd+Z is Undo")
+        // By action: AppKit retitles Undo in the Mac's own language (MenuAndToolbarTests).
+        XCTAssertEqual(cmdZ, Selector(("undo:")), "Cmd+Z is Undo")
     }
 
     // MARK: native-look: form labels
