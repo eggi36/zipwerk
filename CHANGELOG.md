@@ -23,6 +23,10 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
   file : errno=20 : Not a directory". It is now refused with "Cannot create folder", and a
   destination naming the open archive itself (`…/archive.zip`) with "Cannot copy files onto
   itself" instead of overwriting the archive.
+- The progress window's details no longer leave an empty strip on the right: the values of the
+  right column end where the bar and Cancel end, at any window width, and Background is as wide as
+  the bar. After collapsing the details the window can be made narrow again, and a long file path
+  no longer widens it when the details are opened.
 
 ## [2.1.1] — 2026-12-13
 
