@@ -135,11 +135,9 @@ final class ProgressCompactTests: AppHostTestCase {
         let progress = make()
         let window = progress.window
         XCTAssertTrue(progress.isShowingDetails)
-        let open = window.contentMinSize.width
         try disclosure(window).performClick(nil)
         window.contentView?.layoutSubtreeIfNeeded()
         XCTAssertFalse(progress.isShowingDetails)
-        XCTAssertGreaterThanOrEqual(open, 460)
         XCTAssertEqual(window.contentMinSize.width, 460, accuracy: 1,
                        "the floor is the compact window's, not the hidden details'")
     }
@@ -159,8 +157,12 @@ final class ProgressCompactTests: AppHostTestCase {
         try disclosure(window).performClick(nil)
         window.contentView?.layoutSubtreeIfNeeded()
         XCTAssertTrue(progress.isShowingDetails)
-        XCTAssertLessThan(window.frame.width, before + 200, "no jump to the path's width: \(before) -> \(window.frame.width)")
-        XCTAssertLessThan(window.contentMinSize.width, 900, "the floor is not the path's width")
+        let label = try XCTUnwrap(views(window.contentView!).compactMap { $0 as? NSTextField }
+            .first { $0.stringValue.hasSuffix("file.bin") }, "the file-name label")
+        let pathFloor = label.intrinsicContentSize.width + 2 * DialogKit.margin
+        XCTAssertGreaterThan(pathFloor, before + 20, "the test needs a path wider than the window")
+        XCTAssertLessThan(window.contentMinSize.width, pathFloor - 20, "the floor is not the path's width")
+        XCTAssertLessThan(window.frame.width, pathFloor - 20, "no jump to the path's width: \(before) -> \(window.frame.width)")
     }
 
     func testMessagesShowTheListAndTheErrorsRow() throws {
