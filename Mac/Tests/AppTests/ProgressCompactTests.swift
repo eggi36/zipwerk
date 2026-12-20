@@ -139,12 +139,28 @@ final class ProgressCompactTests: AppHostTestCase {
         try disclosure(window).performClick(nil)
         window.contentView?.layoutSubtreeIfNeeded()
         XCTAssertFalse(progress.isShowingDetails)
-        XCTAssertLessThanOrEqual(window.contentMinSize.width, open)
-        let content = try XCTUnwrap(window.contentView)
-        let stack = try XCTUnwrap(content.subviews.first)
-        XCTAssertEqual(window.contentMinSize.width,
-                       max(460, stack.fittingSize.width + 2 * DialogKit.margin), accuracy: 1,
-                       "the floor is the compact content's, not the hidden details'")
+        XCTAssertGreaterThanOrEqual(open, 460)
+        XCTAssertEqual(window.contentMinSize.width, 460, accuracy: 1,
+                       "the floor is the compact window's, not the hidden details'")
+    }
+
+    /// A long path shortens in the label; showing the details does not widen the window to it.
+    func testALongPathDoesNotWidenTheWindowWhenDetailsOpen() throws {
+        let progress = make()
+        let window = progress.window
+        var s = ProgressSnapshot()
+        s.totalBytes = 48 << 20
+        s.completedBytes = 20 << 20
+        s.status = .extracting
+        s.filePath = Array(repeating: "a very long folder name", count: 30).joined(separator: "/") + "/file.bin"
+        progress.update(s)
+        window.contentView?.layoutSubtreeIfNeeded()
+        let before = window.frame.width
+        try disclosure(window).performClick(nil)
+        window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertTrue(progress.isShowingDetails)
+        XCTAssertLessThan(window.frame.width, before + 200, "no jump to the path's width: \(before) -> \(window.frame.width)")
+        XCTAssertLessThan(window.contentMinSize.width, 900, "the floor is not the path's width")
     }
 
     func testMessagesShowTheListAndTheErrorsRow() throws {

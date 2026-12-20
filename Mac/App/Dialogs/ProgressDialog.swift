@@ -73,6 +73,10 @@ final class ProgressDialog: NSObject, NSWindowDelegate {
     /// details.width == stack.width, active only while the details are shown: a hidden view keeps
     /// its own constraints, and hidden details must not hold the compact window wide.
     private var detailsWidth: NSLayoutConstraint?
+    /// The two halves of the details, measured for the width floor (fitHeight).
+    private var detailsHalves: [NSGridView] = []
+    /// The least gap between the halves: the details stack's spacing on either side of its spacer.
+    private static let halvesGap: CGFloat = 24
     /// DialogKit.install's minimumWidth for this window.
     private static let minimumWidth: CGFloat = 460
     /// "12.3 MB / 45 MB · Remaining time: 00:00:23" under the bar (macOS addition; the values are
@@ -184,10 +188,11 @@ final class ProgressDialog: NSObject, NSWindowDelegate {
         }
         let gridSpacer = NSView()
         gridSpacer.setContentHuggingPriority(.init(1), for: .horizontal)
+        detailsHalves = grids
         let detailsGrids = NSStackView(views: [grids[0], gridSpacer, grids[1]])
         detailsGrids.orientation = .horizontal
         detailsGrids.alignment = .top
-        detailsGrids.spacing = 12                 // either side of the spacer: 24 pt at least between the halves
+        detailsGrids.spacing = Self.halvesGap / 2    // either side of the spacer
         backgroundButton.controlSize = .small
         backgroundButton.font = small
         let details = NSStackView(views: [detailsGrids, backgroundButton])
@@ -284,11 +289,18 @@ final class ProgressDialog: NSObject, NSWindowDelegate {
     private func fitHeight() {
         guard let stack = stackView, let host = window.contentView else { return }
         host.layoutSubtreeIfNeeded()
-        let fitting = stack.fittingSize
-        let height = fitting.height + 2 * DialogKit.margin
+        let height = stack.fittingSize.height + 2 * DialogKit.margin
         // The floor follows what is shown: collapsing the details lets the window narrow again
-        // (install took the floor from the content as it was opened, details included).
-        let minimumWidth = max(Self.minimumWidth, fitting.width + 2 * DialogKit.margin)
+        // (install took the floor from the content as it was opened, details included). It is
+        // measured from the details' halves only: the stack's own fitting width counts the full
+        // text of the status, file-name and summary labels, which shorten on screen and must
+        // never widen the window.
+        var floor = Self.minimumWidth
+        if isShowingDetails, detailsHalves.count == 2 {
+            let halves = detailsHalves[0].fittingSize.width + Self.halvesGap + detailsHalves[1].fittingSize.width
+            floor = max(floor, halves + 2 * DialogKit.margin)
+        }
+        let minimumWidth = floor
         let width = max(minimumWidth, host.bounds.width)
         window.contentMinSize = NSSize(width: minimumWidth, height: height)
         var frame = window.frame
