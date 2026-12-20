@@ -119,12 +119,32 @@ final class ProgressCompactTests: AppHostTestCase {
         let rightEdge = rightValues.map { box($0).maxX }.max() ?? 0
         XCTAssertEqual(rightEdge, box(bar).maxX, accuracy: 4, "right values end with the bar: \(rightEdge) vs \(box(bar))")
         XCTAssertEqual(box(elapsed).minX, box(bar).minX, accuracy: 4, "the left half starts with the bar")
-        let gap = box(speed).minX - (texts.filter { box($0).maxX < box(speed).minX && box($0).minY == box(elapsed).minY }
-            .map { box($0).maxX }.max() ?? 0)
+        let leftRowEnd = try XCTUnwrap(texts.filter {
+            box($0).maxX < box(speed).minX && abs(box($0).midY - box(elapsed).midY) < 3
+        }.map { box($0).maxX }.max(), "the Elapsed row's left half")
+        let gap = box(speed).minX - leftRowEnd
         XCTAssertGreaterThanOrEqual(gap, 23, "at least 24 pt between the halves")
         let background = try XCTUnwrap(button("Background", window))
         XCTAssertEqual(box(background).width, box(bar).width, accuracy: 4, "Background is as wide as the bar")
         try shot(window, "progress-details-wide")
+    }
+
+    /// Collapsing the details lets the window narrow to the compact floor again.
+    func testCollapsedDetailsDoNotHoldTheWindowWide() throws {
+        Settings.setBool(true, ProgressDialog.detailsKey)
+        let progress = make()
+        let window = progress.window
+        XCTAssertTrue(progress.isShowingDetails)
+        let open = window.contentMinSize.width
+        try disclosure(window).performClick(nil)
+        window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertFalse(progress.isShowingDetails)
+        XCTAssertLessThanOrEqual(window.contentMinSize.width, open)
+        let content = try XCTUnwrap(window.contentView)
+        let stack = try XCTUnwrap(content.subviews.first)
+        XCTAssertEqual(window.contentMinSize.width,
+                       max(460, stack.fittingSize.width + 2 * DialogKit.margin), accuracy: 1,
+                       "the floor is the compact content's, not the hidden details'")
     }
 
     func testMessagesShowTheListAndTheErrorsRow() throws {

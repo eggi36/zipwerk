@@ -70,6 +70,11 @@ final class ProgressDialog: NSObject, NSWindowDelegate {
     private var errorsGridRows: [NSGridRow] = []
     private var detailsView: NSView?
     private var stackView: NSStackView?
+    /// details.width == stack.width, active only while the details are shown: a hidden view keeps
+    /// its own constraints, and hidden details must not hold the compact window wide.
+    private var detailsWidth: NSLayoutConstraint?
+    /// DialogKit.install's minimumWidth for this window.
+    private static let minimumWidth: CGFloat = 460
     /// "12.3 MB / 45 MB · Remaining time: 00:00:23" under the bar (macOS addition; the values are
     /// IDT_PROGRESS_PROCESSED_VAL 124, IDT_PROGRESS_TOTAL_VAL 122 and IDT_PROGRESS_REMAINING_VAL 121).
     private let summaryLabel = NSTextField(labelWithString: "")
@@ -243,20 +248,17 @@ final class ProgressDialog: NSObject, NSWindowDelegate {
         for view in [statusLabel, fileNameLabel, progressBar, summaryLabel, messageList, buttonRow] {
             view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
-        // Below required: the constraint stays while the details are hidden, and hidden details
-        // must not hold the compact window wide (a long translation, a long value).
-        let detailsWidth = details.widthAnchor.constraint(equalTo: stack.widthAnchor)
-        detailsWidth.priority = .init(999)
-        detailsWidth.isActive = true
+        detailsWidth = details.widthAnchor.constraint(equalTo: stack.widthAnchor)
         stack.setHuggingPriority(.defaultHigh, for: .vertical)
         stackView = stack
         details.isHidden = !Settings.bool(ProgressDialog.detailsKey)
         disclosure.state = details.isHidden ? .off : .on
+        detailsWidth?.isActive = !details.isHidden
 
         window.delegate = self
         // Centred on the window the operation was started from (the key / main window), as
         // CProgressDialog is created with the main window as its owner -- not on the screen.
-        DialogKit.install(stack, in: window, parent: nil, minimumWidth: 460)
+        DialogKit.install(stack, in: window, parent: nil, minimumWidth: Self.minimumWidth)
         updateTitle(percent: nil, fileName: "")
     }
 
@@ -272,6 +274,7 @@ final class ProgressDialog: NSObject, NSWindowDelegate {
 
     @objc private func toggleDetails(_ sender: Any?) {
         detailsView?.isHidden = disclosure.state != .on
+        detailsWidth?.isActive = disclosure.state == .on
         Settings.setBool(disclosure.state == .on, ProgressDialog.detailsKey)
         fitHeight()
     }
@@ -281,9 +284,13 @@ final class ProgressDialog: NSObject, NSWindowDelegate {
     private func fitHeight() {
         guard let stack = stackView, let host = window.contentView else { return }
         host.layoutSubtreeIfNeeded()
-        let height = stack.fittingSize.height + 2 * DialogKit.margin
-        let width = max(window.contentMinSize.width, host.bounds.width)
-        window.contentMinSize = NSSize(width: window.contentMinSize.width, height: height)
+        let fitting = stack.fittingSize
+        let height = fitting.height + 2 * DialogKit.margin
+        // The floor follows what is shown: collapsing the details lets the window narrow again
+        // (install took the floor from the content as it was opened, details included).
+        let minimumWidth = max(Self.minimumWidth, fitting.width + 2 * DialogKit.margin)
+        let width = max(minimumWidth, host.bounds.width)
+        window.contentMinSize = NSSize(width: minimumWidth, height: height)
         var frame = window.frame
         let newFrame = window.frameRect(forContentRect: NSRect(x: 0, y: 0, width: width, height: height))
         frame.origin.y += frame.height - newFrame.height
