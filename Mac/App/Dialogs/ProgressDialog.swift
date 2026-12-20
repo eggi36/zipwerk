@@ -66,8 +66,8 @@ final class ProgressDialog: NSObject, NSWindowDelegate {
     private let cancelButton: NSButton                  // IDCANCEL -> IDS_CLOSE 408
 
     private var errorsRow: [NSView] = []
-    private var errorsGridRow: NSGridRow?
-    private var detailsGrid = NSGridView()
+    /// The Errors row in both halves of the details (EnableErrorsControls :332).
+    private var errorsGridRows: [NSGridRow] = []
     private var detailsView: NSView?
     private var stackView: NSStackView?
     /// "12.3 MB / 45 MB · Remaining time: 00:00:23" under the bar (macOS addition; the values are
@@ -147,42 +147,51 @@ final class ProgressDialog: NSObject, NSWindowDelegate {
         filesValue.alignment = .right
         let small = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
         let digits = NSFont.monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
-        var cells: [[NSView]] = []
-        for i in stride(from: 0, to: pairs.count, by: 2) {
-            var row: [NSView] = []
-            for (label, value) in [pairs[i], pairs[i + 1]] {
-                let labelView = label ?? NSTextField(labelWithString: "")
-                labelView.font = small
-                labelView.textColor = .secondaryLabelColor
-                value.font = digits
-                row.append(labelView)
-                row.append(value === filesValue ? filesCell : value)
-            }
-            cells.append(row)
+        // Two halves, the left pairs and the right pairs of the .rc, each a label / value grid. The
+        // left half sits at the leading edge and the right half at the trailing edge, so its values
+        // end where the bar and Cancel end, at any window width (no empty strip on the right).
+        var halves: [[[NSView]]] = [[], []]
+        for (i, (label, value)) in pairs.enumerated() {
+            let labelView = label ?? NSTextField(labelWithString: "")
+            labelView.font = small
+            labelView.textColor = .secondaryLabelColor
+            value.font = digits
+            halves[i % 2].append([labelView, value === filesValue ? filesCell : value])
         }
         filesTotalValue.font = digits
-        detailsGrid = NSGridView(views: cells)
-        detailsGrid.rowSpacing = 4
-        detailsGrid.columnSpacing = 8
-        detailsGrid.column(at: 1).xPlacement = .trailing
-        detailsGrid.column(at: 3).xPlacement = .trailing
-        detailsGrid.column(at: 2).leadingPadding = 16
+        let grids = halves.map { cells -> NSGridView in
+            let grid = NSGridView(views: cells)
+            grid.rowSpacing = 4
+            grid.columnSpacing = 8
+            grid.column(at: 1).xPlacement = .trailing
+            grid.setContentHuggingPriority(.required, for: .horizontal)
+            return grid
+        }
         // the Errors row (index 4) appears only once a message arrives (EnableErrorsControls :332)
-        errorsGridRow = detailsGrid.row(at: 4)
-        errorsGridRow?.isHidden = true
+        errorsGridRows = grids.map { $0.row(at: 4) }
+        for row in errorsGridRows { row.isHidden = true }
         if !showCompressionInfo {
             packedLabel.isHidden = true
             packedValue.isHidden = true
             ratioLabel.isHidden = true
             ratioValue.isHidden = true
-            detailsGrid.row(at: 3).isHidden = true
+            for grid in grids { grid.row(at: 3).isHidden = true }
         }
+        let gridSpacer = NSView()
+        gridSpacer.setContentHuggingPriority(.init(1), for: .horizontal)
+        let detailsGrids = NSStackView(views: [grids[0], gridSpacer, grids[1]])
+        detailsGrids.orientation = .horizontal
+        detailsGrids.alignment = .top
+        detailsGrids.spacing = 24                 // the least gap between the halves
         backgroundButton.controlSize = .small
         backgroundButton.font = small
-        let details = NSStackView(views: [detailsGrid, backgroundButton])
+        let details = NSStackView(views: [detailsGrids, backgroundButton])
         details.orientation = .vertical
         details.alignment = .leading
         details.spacing = 10
+        for view in [detailsGrids, backgroundButton] {
+            view.widthAnchor.constraint(equalTo: details.widthAnchor).isActive = true
+        }
         detailsView = details
 
         statusLabel.font = NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
@@ -231,12 +240,10 @@ final class ProgressDialog: NSObject, NSWindowDelegate {
         stack.setCustomSpacing(14, after: summaryLabel)
         stack.setCustomSpacing(14, after: messageList)
         stack.setCustomSpacing(14, after: details)
-        for view in [statusLabel, fileNameLabel, progressBar, summaryLabel, messageList, buttonRow] {
+        for view in [statusLabel, fileNameLabel, progressBar, summaryLabel, messageList, details, buttonRow] {
             view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
         stack.setHuggingPriority(.defaultHigh, for: .vertical)
-        detailsGrid.setContentHuggingPriority(.required, for: .horizontal)
-        details.setHuggingPriority(.required, for: .horizontal)
         stackView = stack
         details.isHidden = !Settings.bool(ProgressDialog.detailsKey)
         disclosure.state = details.isHidden ? .off : .on
@@ -281,7 +288,7 @@ final class ProgressDialog: NSObject, NSWindowDelegate {
 
     private func setErrorsControlsVisible(_ visible: Bool) {
         for view in errorsRow { view.isHidden = !visible }
-        errorsGridRow?.isHidden = !visible
+        for row in errorsGridRows { row.isHidden = !visible }
     }
 
     // MARK: updates (main thread, every kTimerElapse = 200 ms)

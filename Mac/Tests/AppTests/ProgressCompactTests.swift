@@ -95,6 +95,35 @@ final class ProgressCompactTests: AppHostTestCase {
         XCTAssertTrue(next.isShowingDetails, "remembered for the next operation")
     }
 
+    /// The details reach the right edge as the bar does, also in a widened window: the right half's
+    /// values end where the bar ends, and Background is as wide as the bar.
+    func testDetailsFillTheWidthOfAWideWindow() throws {
+        let progress = make()
+        let window = progress.window
+        try disclosure(window).performClick(nil)
+        var frame = window.frame
+        frame.size.width += 240
+        window.setFrame(frame, display: true)
+        window.contentView?.layoutSubtreeIfNeeded()
+        let content = try XCTUnwrap(window.contentView)
+        func box(_ view: NSView) -> NSRect { view.convert(view.bounds, to: content) }
+        let bar = try XCTUnwrap(views(content).first { $0 is WinProgressBar })
+        let texts = views(content).compactMap { $0 as? NSTextField }
+        let speed = try XCTUnwrap(texts.first { $0.stringValue == "Speed:" })
+        let elapsed = try XCTUnwrap(texts.first { $0.stringValue == "Elapsed time:" })
+        // the right half's values: the widest of them ends at the bar's right edge
+        let rightValues = texts.filter {
+            !$0.stringValue.isEmpty && !$0.stringValue.hasSuffix(":") && box($0).minX > box(speed).maxX
+        }
+        XCTAssertFalse(rightValues.isEmpty)
+        let rightEdge = rightValues.map { box($0).maxX }.max() ?? 0
+        XCTAssertEqual(rightEdge, box(bar).maxX, accuracy: 4, "right values end with the bar: \(rightEdge) vs \(box(bar))")
+        XCTAssertEqual(box(elapsed).minX, box(bar).minX, accuracy: 4, "the left half starts with the bar")
+        let background = try XCTUnwrap(button("Background", window))
+        XCTAssertEqual(box(background).width, box(bar).width, accuracy: 4, "Background is as wide as the bar")
+        try shot(window, "progress-details-wide")
+    }
+
     func testMessagesShowTheListAndTheErrorsRow() throws {
         let progress = make()
         let window = progress.window
