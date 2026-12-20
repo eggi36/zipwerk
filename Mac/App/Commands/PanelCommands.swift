@@ -106,25 +106,24 @@ extension MainWindowController {
         let manager = FileManager.default
         if let folderName {
             let folder = destination.hasSuffix("/") ? destination : destination + "/"
-            // The folder the sub-folder goes into must not run through a file ("/a/b/x.zip/"):
-            // the same refusal as for a typed folder path through a file, below.
-            if Self.runsThroughFile(folder) {
-                source.showError(message: Lang.format(Lang.text(3003, "Cannot create folder '{0}'"), folder))
-                return
-            }
             historyPath = folder
             destination = folder + folderName
+        }
+        // A path that runs through a file ("/a/b/x.zip/", "x.zip/sub", or the sub-folder under
+        // either), unless it names an existing file to copy onto: Windows fails to create the
+        // folder here; never treat the file as the target, and never let it reach
+        // createDirectory's "Not a directory".
+        if Self.runsThroughFile(destination),
+           wantsFolder || !manager.fileExists(atPath: destination) {
+            let shown = historyPath ?? (destination.hasSuffix("/") ? destination : destination + "/")
+            source.showError(message: Lang.format(Lang.text(3003, "Cannot create folder '{0}'"), shown))
+            return
         }
         var isDirectory: ObjCBool = false
         let exists = manager.fileExists(atPath: destination, isDirectory: &isDirectory)
         var finalPath = destination
         if exists && isDirectory.boolValue {
             finalPath = destination.hasSuffix("/") ? destination : destination + "/"
-        } else if exists && wantsFolder {
-            // "/a/b/x.zip/": a file where a folder is asked for (the archive itself, typically).
-            // Windows fails to create the folder here; never treat the file as the target.
-            source.showError(message: Lang.format(Lang.text(3003, "Cannot create folder '{0}'"), destination + "/"))
-            return
         } else if exists, sourceSnapshot.isArchive,
                   Self.samePath(destination, ExtractCommands.realFileSystemPath(sourceSnapshot.fullPath)) {
             // The archive being browsed: Windows keeps it open and locked so the copy fails; on
