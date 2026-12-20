@@ -32,9 +32,10 @@ hand (long paths made the password dialog far too wide).
 
 ## Tests that take over the screen: ask first
 
-`test.sh -H`, `-u`, `-a`/`--all`, `-s` and `Mac/scripts/showcase.sh` open windows on the
-maintainer's Mac (the `-u` suites also send real clicks and keys). Ask before starting one, and
-say how long it takes. Plain `test.sh` (unit tests, no app) needs no asking.
+`test.sh -H`, `-u`, `-a`/`--all`, `-s`, `-o`/`-t` aimed at an app-hosted or UI class, and
+`Mac/scripts/showcase.sh` open windows on the maintainer's Mac (the `-u` suites also send real
+clicks and keys). Ask before starting one, and say how long it takes. Plain `test.sh` (unit tests,
+no app) needs no asking.
 
 Why: on 2026-12-13 an app-hosted run started without notice disturbed the maintainer at work
 ("Er stört mich gerade beim arbeiten").

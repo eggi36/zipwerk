@@ -31,7 +31,7 @@ Menus and messages that exist only on the Mac (standard menus, Finder, Services,
 permission prompts) take Apple's own terms in each language, from AppKit, Finder and the system
 apps, so they read like the rest of macOS (current Finder German: "Schnellansicht", "Benutzte
 Dokumente"). They live in `Mac/Resources/LangMac/<code>.txt` and the `.lproj` folders; the 7-Zip
-`Lang/*.txt` files stay as upstream ships them (2026-12-07; the maintainer chose
+`Mac/Resources/Lang/*.txt` files stay as upstream ships them (2026-12-07; the maintainer chose
 "Apple + Übersetzung" for the texts Apple has no table for).
 
 ## Tests do not depend on the Mac they run on

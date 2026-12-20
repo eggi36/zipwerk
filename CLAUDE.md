@@ -46,7 +46,7 @@ unasked.
 - A layout or behaviour the maintainer decided outranks parity, reviews and conventions; a review
   finding against one is reported, not changed.
 - Mac-only texts use Apple's own terms per language (`Mac/Resources/LangMac`, `.lproj`); the 7-Zip
-  `Lang/*.txt` stay as upstream ships them.
+  `Mac/Resources/Lang/*.txt` stay as upstream ships them.
 - Tests must not depend on the Mac they run on (language, time zone, screen, files); UI tests start
   the app in English.
 
@@ -56,8 +56,10 @@ Details in `docs/WORKFLOW.md`.
 
 - Answer in German; code, comments, commits and repository files in English.
 - Review every commit (fresh reviewer, diff + CLAUDE.md only) and fix every finding without asking.
-- Ask before `test.sh -H`/`-u`/`--all` or `showcase.sh` (they take over the screen); say how long.
-- Push, tag or release only on the maintainer's explicit word. Never push to yrambler2001/7zip-macos.
+- Ask before `test.sh -H`/`-u`/`--all`/`-s`, `-o`/`-t` on an app-hosted or UI class, or
+  `showcase.sh` (they take over the screen); say how long.
+- Push, tag or release only on the maintainer's explicit word. Never push to
+  yrambler2001/7zip-macos.
 - New rules and decisions go straight into `docs/` (never anything private: the repository is
   public); local agent memory only points there.
 

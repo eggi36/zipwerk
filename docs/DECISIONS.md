@@ -4,7 +4,9 @@ What the maintainer decided, when, and why, grouped by topic. Do not reopen a de
 without being asked; propose a change only with a new reason. Code rules are in
 [PRINCIPLES.md](PRINCIPLES.md), the way we work in [WORKFLOW.md](WORKFLOW.md). Older decisions
 made while the port was built are in
-[`ai/00-orchestration.md`](../ai/00-orchestration.md#locked-decisions) and the spec corrections in [`ai/requests.md`](../ai/requests.md).
+[`ai/00-orchestration.md`](../ai/00-orchestration.md#locked-decisions) (its "Verification" row is
+superseded by the hard rules in [CLAUDE.md](../CLAUDE.md#hard-rules): no `osascript` driving other
+apps, no `screencapture`) and the spec corrections in [`ai/requests.md`](../ai/requests.md).
 
 ## Main window
 
@@ -12,7 +14,8 @@ made while the port was built are in
   list both show the current folder. That is fine: the address field can be hidden. Do not propose
   removing either.
 - **Title without a path subtitle, icon-only toolbar, Quick Look follows the selection**
-  (2026-11-13, from the review of 1.3.0; `FeedbackTests`). Done.
+  (2026-11-13, from the review of 1.3.0; checked in `NativeLookTests` and
+  `UIProbe2/LaunchStateTests`). Done.
 
 ## Dialogs and settings
 
