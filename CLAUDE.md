@@ -8,7 +8,9 @@ changed here.
 Where to read:
 
 - `docs/` — contributor docs: `building.md`, `architecture.md`, `testing.md`, `upstream.md`,
-  `parity.md`. Start there.
+  `parity.md`. Start there. The maintainer's rules and decisions: `PRINCIPLES.md` (code),
+  `DECISIONS.md` (what was decided and why, open questions), `WORKFLOW.md` (reviews, tests,
+  pushes, language).
 - `ai/` — how the port was built with Claude Code: the orchestration contract
   (`ai/00-orchestration.md`), cross-scope requests and spec corrections (`ai/requests.md`), the
   parity specification (`ai/01-fm-feature-inventory.md`, `ai/01b-fm-dialogs-settings.md`,
@@ -35,6 +37,29 @@ Where to read:
   `docs/images/` as AVIF: real window screenshots (main window 870x500 pt) that
   `Mac/scripts/showcase.sh` takes with XCUITest in the neutral demo folder (`ShowcaseUITests`), or
   taken by hand. Check every image for a user name or machine detail before committing it.
+
+## Principles and decisions
+
+Details and reasons in `docs/PRINCIPLES.md`; decisions in `docs/DECISIONS.md`, not to be reopened
+unasked.
+
+- A layout or behaviour the maintainer decided outranks parity, reviews and conventions; a review
+  finding against one is reported, not changed.
+- Mac-only texts use Apple's own terms per language (`Mac/Resources/LangMac`, `.lproj`); the 7-Zip
+  `Lang/*.txt` stay as upstream ships them.
+- Tests must not depend on the Mac they run on (language, time zone, screen, files); UI tests start
+  the app in English.
+
+## Working with the maintainer
+
+Details in `docs/WORKFLOW.md`.
+
+- Answer in German; code, comments, commits and repository files in English.
+- Review every commit (fresh reviewer, diff + CLAUDE.md only) and fix every finding without asking.
+- Ask before `test.sh -H`/`-u`/`--all` or `showcase.sh` (they take over the screen); say how long.
+- Push, tag or release only on the maintainer's explicit word. Never push to yrambler2001/7zip-macos.
+- New rules and decisions go straight into `docs/` (never anything private: the repository is
+  public); local agent memory only points there.
 
 ## Build, run, test
 
