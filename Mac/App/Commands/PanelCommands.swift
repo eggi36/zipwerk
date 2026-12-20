@@ -115,8 +115,9 @@ extension MainWindowController {
         // createDirectory's "Not a directory".
         if Self.runsThroughFile(destination),
            wantsFolder || !manager.fileExists(atPath: destination) {
-            let shown = historyPath ?? (destination.hasSuffix("/") ? destination : destination + "/")
-            source.showError(message: Lang.format(Lang.text(3003, "Cannot create folder '{0}'"), shown))
+            // the folder that cannot be created, as CreateComplexDir fails on it
+            let folder = destination.hasSuffix("/") ? destination : destination + "/"
+            source.showError(message: Lang.format(Lang.text(3003, "Cannot create folder '{0}'"), folder))
             return
         }
         var isDirectory: ObjCBool = false
