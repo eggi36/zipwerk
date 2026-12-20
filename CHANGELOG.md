@@ -5,6 +5,25 @@ All notable changes to Zipwerk (called 7-Zip for macOS up to 1.3.2) are recorded
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for its own version; the engine version
 is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
+## [Unreleased]
+
+### Added
+
+- **Extract from an open archive into a sub-folder.** When the toolbar Extract or Copy (F5) takes
+  items out of an open archive into a folder, the Copy dialog has the Extract dialog's *Into new
+  folder* row: checked by default and named after the archive, so the items land in
+  `<folder>/<archive name>/`. Uncheck it to extract into the folder as typed. The path history
+  keeps the folder. Taken over from the original port, yrambler2001/7zip-macos 1.3.0.
+
+### Fixed
+
+- Extracting from an open archive with one panel proposed the archive's own path
+  (`…/archive.zip/`) as the destination. It now proposes the archive's folder, as Windows does.
+- A destination running through a file, such as `…/archive.zip/`, failed with "Cannot open output
+  file : errno=20 : Not a directory". It is now refused with "Cannot create folder", and a
+  destination naming the open archive itself (`…/archive.zip`) with "Cannot copy files onto
+  itself" instead of overwriting the archive.
+
 ## [2.1.1] — 2026-12-13
 
 Zipwerk 2.1.1, based on 7-Zip 26.06.

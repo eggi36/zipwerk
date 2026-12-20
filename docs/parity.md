@@ -44,6 +44,13 @@ pages.
   font, folders first; a tree instead of folder navigation. Read-only, no password prompt, capped
   at about 2 s / 10 000 entries. Options ▸ Settings ▸ *Quick Look preview for archives* (on by default).
 
+- **Extract from an open archive into a sub-folder**: when the toolbar Extract or Copy (F5) takes
+  items out of an archive into a folder, the Copy dialog has the Extract dialog's *Into new folder*
+  row under the path: a checkbox, on by default, and the folder name made from the archive's name
+  as *Extract to "name/"* would make it. Unchecked, the items go into the path as typed, as on
+  Windows. Move, Combine and copies between folders keep the plain dialog
+  ([DECISIONS.md](DECISIONS.md#extracting)).
+
 ## Known limitations
 
 - Right-to-left languages are translated but not mirrored.

@@ -41,6 +41,23 @@ apps, no `screencapture`) and the spec corrections in [`ai/requests.md`](../ai/r
   Details: [`ai/03-shell-integration-inventory.md`](../ai/03-shell-integration-inventory.md) §6.3,
   [`ai/requests.md`](../ai/requests.md).
 
+## Extracting
+
+- **Copy / toolbar Extract out of an open archive gets the Extract dialog's sub-folder row**
+  (2026-12-20, from yrambler2001/7zip-macos 1.3.0; beyond parity): a checkbox, on by default, and
+  the folder name made from the archive's name, so the items land in `<folder>/<archive name>/`.
+  Unchecked, the items go into the path as typed, as on Windows. The maintainer chose it after
+  comparing that release with Zipwerk ("Korrekturen + Unterordner"); the two fixes that came with
+  it (the archive's folder as the proposal, a path through a file refused) are parity fixes.
+
+## Original port
+
+- **yrambler2001/7zip-macos is compared feature by feature, not merged** (2026-12-20). Its history
+  shares only the upstream 7-Zip commits with Zipwerk, and its version numbers are not comparable
+  (Zipwerk renamed itself after its own 1.3.2). Compared up to its 1.3.0 (2026-12-19): the 26.06
+  engine and assets, the Split/Combine changes and the benchmark race fix were already in Zipwerk;
+  the extract-from-an-open-archive changes above were taken over.
+
 ## Localization
 
 - **All 35 languages macOS offers get the Mac-only texts** (2026-12-07): Apple's terms where Apple
@@ -56,10 +73,3 @@ Parked by the maintainer "für später"; nothing decided yet.
   resources, `-t#` splits stub and data), because 7-Zip has no Inno Setup handler. So it is parity.
   Options: accept it and point to Open Inside # or innoextract; a clearer message for PE files with
   appended data; or an Inno Setup reader (beyond parity, a large piece of work).
-- **The original port, [yrambler2001/7zip-macos](https://github.com/yrambler2001/7zip-macos),
-  released 1.3.0 on 2026-12-19** (noted 2026-12-20). Its history shares only the upstream 7-Zip
-  commits with Zipwerk, so it cannot be merged; compare feature by feature and port what Zipwerk
-  lacks. New there: 7-Zip 26.06 with Split/Combine changes, extracting out of an open archive
-  (archive's folder proposed, paths through a file refused, a sub-folder row in the Copy dialog),
-  a benchmark `isRunning` race fix; earlier, a Quick Look extension (1.2.x) and command-URL secrets
-  (1.1.3). Version numbers are not comparable: Zipwerk renamed itself after its own 1.3.2.

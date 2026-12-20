@@ -5,6 +5,11 @@
 // the CopyHistory and starts with Value, "..." IDB_COPY_SET_PATH 102 browses for a folder, and
 // IDT_COPY_INFO 103 (SS_NOPREFIX | SS_LEFTNOWORDWRAP) shows at most kCopyDialog_NumInfoLines
 // = 11 lines of Info (CopyDialog.h:11). OnOK (:99-103) reads the edit text back untrimmed.
+//
+// macOS addition (docs/parity.md, "Extract from an open archive"; taken over from
+// yrambler2001/7zip-macos 1.3.0): when items are extracted out of an archive, the Extract dialog's
+// sub-folder row -- IDX_EXTRACT_NAME_ENABLE 131 with IDE_EXTRACT_NAME 130 (ExtractDialog.rc) -- sits
+// under the path, checked by default and filled with the archive's GetSubFolderNameForExtract name.
 
 import AppKit
 
@@ -29,7 +34,19 @@ enum CopyMoveDialog {
     static func run(title: String, label: String, value: String, history: [String], info: String,
                     parent: NSWindow?, confirm: String? = nil) -> String? {
         let dialog = CopyMoveDialogController(title: title, label: label, value: value, history: history,
-                                              info: info, parent: parent, confirm: confirm)
+                                              info: info, folderName: nil, parent: parent, confirm: confirm)
+        return dialog.run()?.path
+    }
+
+    /// The Copy dialog for items extracted out of an archive, with the sub-folder row (see the
+    /// file comment). `path` is the combo's text as typed; `folderName` is the trimmed name when
+    /// the box is checked and the name is not empty, else nil.
+    static func runExtract(value: String, history: [String], info: String, folderName: String,
+                           parent: NSWindow?) -> (path: String, folderName: String?)? {
+        let dialog = CopyMoveDialogController(title: Lang.text(6000, "Copy"), label: Lang.text(6002, "Copy to:"),
+                                              value: value, history: history, info: info,
+                                              folderName: folderName, parent: parent,
+                                              confirm: Lang.text(6000, "Copy"))
         return dialog.run()
     }
 }
@@ -41,10 +58,14 @@ private final class CopyMoveDialogController: NSObject {
 
     private let window: NSWindow
     private let combo = WinComboBox()                  // IDC_COPY 101 (MY_COMBO_WITH_EDIT)
-    private var result: String?
+    private let nameEnableBox = DialogKit.checkbox("", target: nil, action: nil)   // IDX_EXTRACT_NAME_ENABLE 131
+    private let nameField = NSTextField()               // IDE_EXTRACT_NAME 130
+    private let hasNameRow: Bool
+    private var result: (path: String, folderName: String?)?
 
-    init(title: String, label: String, value: String, history: [String], info: String, parent: NSWindow?,
-         confirm: String?) {
+    init(title: String, label: String, value: String, history: [String], info: String, folderName: String?,
+         parent: NSWindow?, confirm: String?) {
+        hasNameRow = folderName != nil
         window = DialogKit.window(title: title, resizable: true)
         super.init()
 
@@ -61,8 +82,20 @@ private final class CopyMoveDialogController: NSObject {
         // named after the operation.
         MacForm.width(combo, 380, minimum: true)
         let choose = MacForm.chooseButton(target: self, action: #selector(browseClicked))   // IDB_COPY_SET_PATH 102
-        let grid = MacForm.grid([[MacForm.label(label),                                       // IDT_COPY 100
-                                  MacForm.row([combo, choose], alignment: .centerY)]])       // IDC_COPY 101
+        var rows: [[NSView]] = [[MacForm.label(label),                                        // IDT_COPY 100
+                                 MacForm.row([combo, choose], alignment: .centerY)]]        // IDC_COPY 101
+        if let folderName {
+            // The sub-folder row, as in the Extract dialog: "Into new folder" and the name.
+            nameEnableBox.title = MacTerm.intoNewFolder.title(windows: "")
+            nameEnableBox.state = .on
+            nameEnableBox.target = self
+            nameEnableBox.action = #selector(toggleName)
+            nameField.stringValue = folderName
+            nameField.translatesAutoresizingMaskIntoConstraints = false
+            nameField.widthAnchor.constraint(greaterThanOrEqualToConstant: 180).isActive = true
+            rows.append([NSGridCell.emptyContentView, MacForm.row([nameEnableBox, nameField])])
+        }
+        let grid = MacForm.grid(rows)
         MacForm.centre(grid.row(at: 0))
         // IDT_COPY_INFO 103 (SS_NOPREFIX | SS_LEFTNOWORDWRAP): at most kCopyDialog_NumInfoLines
         // lines, never wrapped.
@@ -91,7 +124,7 @@ private final class CopyMoveDialogController: NSObject {
     }
 
     /// Runs modally on the main thread; the whole value is selected first so typing replaces it.
-    func run() -> String? {
+    func run() -> (path: String, folderName: String?)? {
         // native-look: a sheet of the main window (DialogKit.sheetParent), else a window.
         if DialogKit.sheetParent(for: window) == nil { window.makeKeyAndOrderFront(nil) }
         combo.selectText(nil)
@@ -113,8 +146,19 @@ private final class CopyMoveDialogController: NSObject {
         combo.stringValue = path
     }
 
+    /// OnButtonClicked IDX_EXTRACT_NAME_ENABLE (ExtractDialog.cpp:263-264): show / hide the edit.
+    @objc private func toggleName() {
+        nameField.isHidden = nameEnableBox.state != .on
+    }
+
     @objc private func okClicked() {
-        result = combo.stringValue                       // OnOK: _path.GetText(Value), untrimmed
+        // OnOK: _path.GetText(Value), untrimmed; the name as ExtractDialog's OnOK reads it (Trim).
+        var name: String?
+        if hasNameRow, nameEnableBox.state == .on {
+            let trimmed = nameField.stringValue.trimmingCharacters(in: .whitespaces)
+            if !trimmed.isEmpty { name = trimmed }
+        }
+        result = (combo.stringValue, name)
         NSApp.stopModal()
     }
 
