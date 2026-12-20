@@ -119,6 +119,9 @@ final class ProgressCompactTests: AppHostTestCase {
         let rightEdge = rightValues.map { box($0).maxX }.max() ?? 0
         XCTAssertEqual(rightEdge, box(bar).maxX, accuracy: 4, "right values end with the bar: \(rightEdge) vs \(box(bar))")
         XCTAssertEqual(box(elapsed).minX, box(bar).minX, accuracy: 4, "the left half starts with the bar")
+        let gap = box(speed).minX - (texts.filter { box($0).maxX < box(speed).minX && box($0).minY == box(elapsed).minY }
+            .map { box($0).maxX }.max() ?? 0)
+        XCTAssertGreaterThanOrEqual(gap, 23, "at least 24 pt between the halves")
         let background = try XCTUnwrap(button("Background", window))
         XCTAssertEqual(box(background).width, box(bar).width, accuracy: 4, "Background is as wide as the bar")
         try shot(window, "progress-details-wide")

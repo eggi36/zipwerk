@@ -182,7 +182,7 @@ final class ProgressDialog: NSObject, NSWindowDelegate {
         let detailsGrids = NSStackView(views: [grids[0], gridSpacer, grids[1]])
         detailsGrids.orientation = .horizontal
         detailsGrids.alignment = .top
-        detailsGrids.spacing = 24                 // the least gap between the halves
+        detailsGrids.spacing = 12                 // either side of the spacer: 24 pt at least between the halves
         backgroundButton.controlSize = .small
         backgroundButton.font = small
         let details = NSStackView(views: [detailsGrids, backgroundButton])
@@ -240,9 +240,14 @@ final class ProgressDialog: NSObject, NSWindowDelegate {
         stack.setCustomSpacing(14, after: summaryLabel)
         stack.setCustomSpacing(14, after: messageList)
         stack.setCustomSpacing(14, after: details)
-        for view in [statusLabel, fileNameLabel, progressBar, summaryLabel, messageList, details, buttonRow] {
+        for view in [statusLabel, fileNameLabel, progressBar, summaryLabel, messageList, buttonRow] {
             view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
+        // Below required: the constraint stays while the details are hidden, and hidden details
+        // must not hold the compact window wide (a long translation, a long value).
+        let detailsWidth = details.widthAnchor.constraint(equalTo: stack.widthAnchor)
+        detailsWidth.priority = .init(999)
+        detailsWidth.isActive = true
         stack.setHuggingPriority(.defaultHigh, for: .vertical)
         stackView = stack
         details.isHidden = !Settings.bool(ProgressDialog.detailsKey)
