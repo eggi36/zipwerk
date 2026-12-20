@@ -222,4 +222,19 @@ final class ExtractFixTests: AppHostTestCase {
         XCTAssertFalse(hasBox, "no sub-folder row for a copy between folders")
         XCTAssertEqual(proposal, dir + "/", "a file-system folder proposes itself")
     }
+
+    func testARelativePathWithTheSubfolderIsResolvedAndRemembered() throws {
+        let dir = makeScratch("relative")
+        let (controller, _) = try openArchive(in: dir)
+        let shown = ModalProbe.present({ controller.performCopyOrMove(move: false, copyToSame: false) }) { window in
+            guard let parts = try? self.parts(of: window) else { return XCTFail("Copy dialog controls") }
+            parts.combo.stringValue = "out"                   // relative, no trailing separator
+            parts.ok.performClick(nil)
+        }
+        XCTAssertTrue(shown)
+        XCTAssertTrue(wait(for: "a.txt extracted into out/dvr1/") {
+            FileManager.default.fileExists(atPath: dir + "/out/dvr1/a.txt")
+        })
+        XCTAssertEqual(Settings.copyHistory.first, dir + "/out/", "the resolved folder, as every other entry")
+    }
 }

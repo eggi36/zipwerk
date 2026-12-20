@@ -73,12 +73,6 @@ extension MainWindowController {
         }
         var destination = typed.trimmingCharacters(in: .whitespaces)
         guard !destination.isEmpty else { return }
-        // The history keeps the folder the user picked, not the sub-folder (as Extract's does).
-        var historyPath: String?
-        if let folderName {
-            historyPath = destination
-            destination = (destination.hasSuffix("/") ? destination : destination + "/") + folderName + "/"
-        }
 
         // FS -> archive: the destination is the other panel's archive folder, so the *target*
         // panel re-packs (IFolderOperations::CopyFrom).
@@ -99,12 +93,20 @@ extension MainWindowController {
 
         // A trailing separator means "a folder" (App.cpp only splits off a new name when there is
         // none); NSString's path methods drop it, so it is remembered here.
-        let wantsFolder = destination.hasSuffix("/")
+        let wantsFolder = destination.hasSuffix("/") || folderName != nil
         destination = (destination as NSString).expandingTildeInPath
         if !(destination as NSString).isAbsolutePath {
             // relative paths are resolved against the source file-system folder
             let base = sourceSnapshot.isFileSystem ? sourceSnapshot.fullPath : sourceSnapshot.fileSystemPath
             destination = (base as NSString).appendingPathComponent(destination)
+        }
+        // The sub-folder goes under the resolved folder; the history keeps that folder, absolute
+        // and with its trailing "/" as every other entry, not the sub-folder (as Extract's does).
+        var historyPath: String?
+        if let folderName {
+            let folder = destination.hasSuffix("/") ? destination : destination + "/"
+            historyPath = folder
+            destination = folder + folderName
         }
         let manager = FileManager.default
         var isDirectory: ObjCBool = false
