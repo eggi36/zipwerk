@@ -65,8 +65,9 @@ HRESULT Bunzip2(const Byte *in, size_t inSize, Byte *out, size_t outSize, size_t
   return res;
 }
 
-// An LZ4 block (no frame): literals and matches until the output is full or the input ends.
-bool Lz4Block(const Byte *in, size_t inSize, Byte *out, size_t outSize, size_t &produced)
+// An LZ4 block (no frame): literals and matches until `want` bytes are out or the input ends.
+// `want` is less than `outSize` for an image's last block; alignment padding may follow it.
+bool Lz4Block(const Byte *in, size_t inSize, Byte *out, size_t outSize, size_t want, size_t &produced)
 {
   size_t ip = 0, op = 0;
   produced = 0;
@@ -90,7 +91,7 @@ bool Lz4Block(const Byte *in, size_t inSize, Byte *out, size_t outSize, size_t &
     memcpy(out + op, in + ip, lit);
     ip += lit;
     op += lit;
-    if (ip >= inSize || op >= outSize)
+    if (ip >= inSize || op >= want)
       break;                                  // the last sequence has literals only
     if (ip + 2 > inSize)
       return false;
@@ -115,6 +116,8 @@ bool Lz4Block(const Byte *in, size_t inSize, Byte *out, size_t outSize, size_t &
       len = outSize - op;
     for (size_t i = 0; i < len; i++, op++)    // byte by byte: a match may overlap its source
       out[op] = out[op - offset];
+    if (op >= want)
+      break;
   }
   produced = op;
   return true;
@@ -327,10 +330,20 @@ HRESULT CHandler::Open2(IInStream *stream, IArchiveOpenCallback * /* openCallbac
   _isArc = true;
   _method = "CISO (Wii)";
   _imgExt = "iso";
-  // A Wii disc is 4 699 979 776 or 8 511 160 320 bytes; unused tail blocks read as zeros.
+  // A Wii disc is 4 699 979 776 or 8 511 160 320 bytes, a GameCube disc (its magic is at 0x1C)
+  // 1 459 978 240; unused tail blocks read as zeros.
+  UInt64 discSize = 4699979776ull;
+  if (map[0])
+  {
+    Byte magic[4];
+    RINOK(ReadAt(0x8000 + 0x1C, magic, 4))
+    if (GetBe32(magic) == 0xC2339F3D)
+      discSize = 1459978240;
+  }
   _size = (UInt64)last * _blockSize;
-  if (_size < 4699979776ull && (UInt64)sizeof(map) * _blockSize >= 4699979776ull)
-    _size = 4699979776ull;
+  // The disc can end inside its last block.
+  if (_size < discSize + _blockSize && (UInt64)sizeof(map) * _blockSize >= discSize)
+    _size = discSize;
   return S_OK;
 }
 
@@ -373,7 +386,7 @@ HRESULT CHandler::DecodeBlock(UInt64 block, Byte *out)
   size_t produced = 0;
   if (_version >= 2 && (a & 0x80000000) != 0)
   {
-    if (!Lz4Block(_packed, n, out, _blockSize, produced))
+    if (!Lz4Block(_packed, n, out, _blockSize, (size_t)want, produced))
       return S_FALSE;
   }
   else
@@ -474,7 +487,7 @@ HRESULT CHandler::DecodeBlock(UInt64 block, Byte *out)
   size_t n = packed;
   RINOK(ReadStream(Stream, _packed, &n))
   size_t produced = 0;
-  if (!Lz4Block(_packed, n, out, _blockSize, produced))
+  if (!Lz4Block(_packed, n, out, _blockSize, (size_t)want, produced))
     return S_FALSE;
   if (produced < want)
     return S_FALSE;

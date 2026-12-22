@@ -47,9 +47,8 @@ static void InitTables()
   done = true;
 }
 
-static UInt32 Edc(const Byte *p, size_t size)
+static UInt32 Edc(const Byte *p, size_t size, UInt32 edc = 0)
 {
-  UInt32 edc = 0;
   for (size_t i = 0; i < size; i++)
     edc = (edc >> 8) ^ g_EdcTable[(edc ^ p[i]) & 0xFF];
   return edc;
@@ -145,6 +144,10 @@ Z7_class_CHandler_final: public CHandlerImg
   Byte _sector[2352];
   UInt64 _sectorPos;      // output position of the sector in _sector, or ~0
   unsigned _sectorType;
+  UInt32 _edcStored;      // the EDC of the whole image, behind the records
+  bool _edcKnown;
+  UInt32 _edc;            // of the bytes before _edcPos, while they are read in order
+  UInt64 _edcPos;
 
   HRESULT Open2(IInStream *stream, IArchiveOpenCallback *openCallback) Z7_override;
   HRESULT LoadSector(const CRecord &r, UInt64 index);
@@ -153,7 +156,8 @@ public:
   Z7_IFACE_COM7_IMP(IInArchive_Img)
   Z7_IFACE_COM7_IMP(IInArchiveGetStream)
   Z7_IFACE_COM7_IMP(ISequentialInStream)
-  CHandler(): _phySize(0), _isArc(false), _unexpectedEnd(false), _sectorPos((UInt64)(Int64)-1), _sectorType(0) {}
+  CHandler(): _phySize(0), _isArc(false), _unexpectedEnd(false), _sectorPos((UInt64)(Int64)-1), _sectorType(0),
+      _edcStored(0), _edcKnown(false), _edc(0), _edcPos(0) {}
 };
 
 HRESULT CHandler::Open2(IInStream *stream, IArchiveOpenCallback *openCallback)
@@ -220,6 +224,13 @@ HRESULT CHandler::Open2(IInStream *stream, IArchiveOpenCallback *openCallback)
   }
   _size = outPos;
   _phySize = inPos + 4 <= fileSize ? inPos + 4 : fileSize;
+  if (!_unexpectedEnd && inPos + 4 <= fileSize)
+  {
+    RINOK(InStream_SeekSet(stream, inPos))
+    RINOK(ReadStream_FALSE(stream, buf, 4))
+    _edcStored = GetUi32(buf);
+    _edcKnown = true;
+  }
   Stream = stream;
   return S_OK;
 }
@@ -293,6 +304,13 @@ Z7_COM7F_IMF(CHandler::Read(void *data, UInt32 size, UInt32 *processedSize))
       size = rem;
     memcpy(data, src + within, size);
   }
+  if (_edcKnown && _virtPos == _edcPos)
+  {
+    _edc = Edc((const Byte *)data, size, _edc);
+    _edcPos += size;
+    if (_edcPos == _size && _edc != _edcStored)
+      _stream_dataError = true;           // Extract / Test report it
+  }
   _virtPos += size;
   if (processedSize)
     *processedSize = size;
@@ -348,6 +366,7 @@ Z7_COM7F_IMF(CHandler::Close())
   _phySize = 0;
   _isArc = false;
   _unexpectedEnd = false;
+  _edcKnown = false;
   _sectorPos = (UInt64)(Int64)-1;
   Clear_HandlerImg_Vars();
   Stream.Release();
@@ -360,6 +379,8 @@ Z7_COM7F_IMF(CHandler::GetStream(UInt32 /* index */, ISequentialInStream **strea
   *stream = NULL;
   CMyComPtr<ISequentialInStream> streamTemp = this;
   _virtPos = 0;
+  _edc = 0;
+  _edcPos = 0;
   *stream = streamTemp.Detach();
   return S_OK;
   COM_TRY_END

@@ -712,7 +712,11 @@ final class DiscImageTests: XCTestCase {
         ecm += ecmHeader(type: 0, count: UInt32(audio.count))
         ecm += audio
         ecm += Data([0xFC, 0xFF, 0xFF, 0xFF, 0x3F]) + le32(0)      // end of records, image EDC
+        // The end mark's EDC (0 so far) is that of the whole image, whose sectors are checked below.
         try write(ecm, "game.bin.ecm")
+        let (unchecked, dir) = try tryExtract(path("game.bin.ecm"))
+        XCTAssertEqual(unchecked.firstFailure, .dataError)
+        try write(ecm.dropLast(4) + le32(Int(edc(data(dir, "game.bin")))), "game.bin.ecm")
 
         let folder = try SZFolder.folder(forPath: path("game.bin.ecm"), formatHint: "ECM", passwordDelegate: nil)
         try folder.loadItems()
@@ -756,7 +760,7 @@ final class DiscImageTests: XCTestCase {
             }
             let stored = i == 1
             let packed = stored ? hunk : deflate(hunk)
-            map += be64(dataStart + body.count) + be32(0) + be16(packed.count & 0xFFFF) + Data([UInt8(packed.count >> 16), stored ? 2 : 1])
+            map += be64(dataStart + body.count) + be32(0) + be16(packed.count & 0xFFFF) + Data([UInt8(packed.count >> 16), stored ? 0x12 : 0x11])  // 0x10: no CRC
             body += packed
         }
         var meta = Data()
@@ -1178,6 +1182,10 @@ final class DiscImageTests: XCTestCase {
             XCTAssertEqual(try tryExtract(path(name)).result.firstFailure, cut ? .unexpectedEnd : .OK, name, line: line)
         }
         try check("cdda.chd", attr: 0x4555, [("AUDIO", 150, sound)], cut: false)
+        // CD audio is the audio track; as a plain file it would be zeros
+        let cdda = try tryExtract(path("cdda.chd")).dir
+        XCTAssertFalse(FileManager.default.fileExists(atPath: cdda + "/cdda/T2.DA"))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: cdda + "/cdda/A.STR"))
         try check("counted.chd", attr: 0x0555, [("AUDIO", 150, sound)], cut: false)
         // a data track that tells its address, and the only track
         try check("whole.chd", attr: 0x0555, [("MODE2_RAW", 150, movie(180, 10, 1))], cut: false)

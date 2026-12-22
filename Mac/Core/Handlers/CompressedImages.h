@@ -12,7 +12,7 @@ namespace NBlockImage {
 
 HRESULT Inflate(const Byte *in, size_t inSize, Byte *out, size_t outSize, bool zlib, size_t &produced);
 HRESULT Bunzip2(const Byte *in, size_t inSize, Byte *out, size_t outSize, size_t &produced);
-bool Lz4Block(const Byte *in, size_t inSize, Byte *out, size_t outSize, size_t &produced);
+bool Lz4Block(const Byte *in, size_t inSize, Byte *out, size_t outSize, size_t want, size_t &produced);
 
 class CBlockHandler: public CHandlerImg
 {

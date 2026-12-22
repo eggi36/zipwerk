@@ -126,6 +126,7 @@ class CHandler: public CDiscHandler
     bool HasIndex0;
     UInt32 Pregap;       // PREGAP / POSTGAP: sectors on the disc that no file holds
     UInt32 Postgap;
+    bool Skipped;        // an unsupported track type: only bounds its neighbours
   };
 
   HRESULT ParseImage(IInStream *stream, IArchiveOpenCallback *callback) Z7_override;
@@ -150,6 +151,16 @@ static bool TrackType(const AString &type, CTrack &t)
   if (t.Stride == 0)
     t.Stride = t.SectorSize;
   return true;
+}
+
+// The sector size an unsupported type names ("MODE2/2324"), or a whole CD frame.
+static UInt32 UnsupportedStride(const AString &type)
+{
+  const int slash = type.Find('/');
+  UInt32 size = 0;
+  if (slash >= 0 && ParseUInt(AString(type.Ptr((unsigned)slash + 1)), size) && size != 0 && size <= kRawSize + kSubSize)
+    return size;
+  return kRawSize;
 }
 
 HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
@@ -218,10 +229,11 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
         return S_FALSE;
       e.Track.Number = number;
       e.Track.Session = session;
-      if (!TrackType(w[2], e.Track))
+      e.Skipped = !TrackType(w[2], e.Track);
+      if (e.Skipped)
       {
         Unsupported = true;
-        continue;
+        e.Track.Stride = UnsupportedStride(w[2]);
       }
       e.Track.SourceIndex = file < 0 ? (unsigned)0xFFFF : (unsigned)file;
       e.StartFrame = 0;
@@ -289,6 +301,7 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
   // Offsets and lengths, per data file: a track runs to the next track's INDEX 01 in the same
   // file, the last one to the end of the file. (At a new session to its INDEX 00: the gap between
   // the sessions counts that pregap.)
+  UInt64 skipped = 0;          // the sectors of skipped tracks since the last listed one
   for (unsigned i = 0; i < entries.Size(); i++)
   {
     CEntry &e = entries[i];
@@ -332,6 +345,13 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
       e.Track.Pregap += e.StartFrame;
     else if (e.Track.Session != entries[i - 1].Track.Session && e.HasIndex0 && e.Index0 <= e.StartFrame)
       e.Track.Pregap += e.StartFrame - e.Index0;
+    e.Track.Pregap += skipped;
+    if (e.Skipped)
+    {
+      skipped = e.Track.Pregap + e.Track.NumSectors;
+      continue;
+    }
+    skipped = 0;
     Tracks.Add(e.Track);
   }
   return S_OK;
