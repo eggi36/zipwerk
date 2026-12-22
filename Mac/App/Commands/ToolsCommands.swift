@@ -154,7 +154,7 @@ extension MainWindowController {
             var askedPassword: String?
             defer { if let askedPassword { panel.rememberedPassword = askedPassword } }
             result = OperationRunner.run(options) { runner in
-                defer { if runner.passwordWasAsked { askedPassword = runner.password } }
+                defer { if runner.passwordWasAsked, !runner.encryptedItemFailed { askedPassword = runner.password } }
                 let folder = try SZFolder.folder(forPath: folderPath, passwordDelegate: nil)
                 try folder.loadItems()
                 var indexes: [NSNumber] = []

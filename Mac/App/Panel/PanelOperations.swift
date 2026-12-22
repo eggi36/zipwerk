@@ -387,8 +387,11 @@ extension PanelViewController {
 
     /// fl.UsePassword / fl.Password = what the operation used (PanelItemOpen.cpp:1653-1658).
     /// Called on the operation's worker while the panel queue is parked.
+    ///
+    /// Not a password an item could not be read with: what is added to the archive later is
+    /// encrypted with the remembered one, and nobody could open that with a mistyped password.
     static func rememberPassword(of runner: OperationRunner, in folder: SZFolder) {
-        guard runner.passwordWasAsked, let password = runner.password,
+        guard runner.passwordWasAsked, !runner.encryptedItemFailed, let password = runner.password,
               let level = folder.archive else { return }
         level.password = password
     }

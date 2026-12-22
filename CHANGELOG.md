@@ -5,6 +5,16 @@ All notable changes to Zipwerk (called 7-Zip for macOS up to 1.3.2) are recorded
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for its own version; the engine version
 is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
+## [Unreleased]
+
+### Fixed
+
+- A file edited in, or added to, an open archive whose password is known was stored unencrypted
+  (zip, and 7z without encrypted file names). It is now encrypted with that password. A password an
+  item could not be read with is no longer remembered.
+- Add to Archive: changing the format after typing a password cleared it; with *Show Password* on
+  the archive was then created without encryption.
+
 ## [2.1.2] — 2026-12-20
 
 Zipwerk 2.1.2, based on 7-Zip 26.06.

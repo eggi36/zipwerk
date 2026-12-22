@@ -24,6 +24,8 @@
 #import "SZProgressDelegate.h"
 #include "SZEngine.h"
 
+@class SZFolder;
+
 // ---------------------------------------------------------------------------
 /// Delegate holder + the pieces every adapter shares.
 class CSZCallbackBase
@@ -195,6 +197,10 @@ public:
 
   IProgress *AsProgress() { return static_cast<IFolderArchiveUpdateCallback *>(this); }
 };
+
+/// Hands the archive's known password (`SZArchive.password`) to an update of `folder`, so that what
+/// is written into an encrypted archive is encrypted too. Nothing happens without one.
+void SZSeedUpdatePassword(CSZUpdateCallbackAdapter *cb, SZFolder *folder);
 
 // ---------------------------------------------------------------------------
 /// The bare `IProgress` for operations that report nothing else

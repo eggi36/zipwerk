@@ -271,6 +271,8 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
         // The secure field and the plain one share IDE_COMPRESS_PASSWORD1's rect; "Show Password"
         // swaps them (UpdatePasswordControl clears the password char on Windows).
         password1Plain.isHidden = true
+        password1Field.setAccessibilityIdentifier("compressPassword")
+        password1Plain.setAccessibilityIdentifier("compressPassword")
 
         // IDD_COMPRESS 4000 laid out the Mac way (the user's choice after the MacPacker
         // comparison): name, place, format, level, password and the Mac-files box in view; the
@@ -699,13 +701,11 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
 
     /// `UpdatePasswordControl` (:570-584): "Show Password" swaps the secure field for a plain
     /// one and hides the re-enter row.
+    ///
+    /// It only shows and hides: a format change comes through here too, and the hidden field is
+    /// stale then. The text moves over in `showPasswordToggled`.
     private func updatePasswordControl() {
         let show = showPasswordBox.state == .on
-        if show {
-            password1Plain.stringValue = password1Field.stringValue
-        } else {
-            password1Field.stringValue = password1Plain.stringValue
-        }
         password1Field.isHidden = show
         password1Plain.isHidden = !show
         password2Label.isHidden = show                    // ShowItem_Bool(IDT_PASSWORD_REENTER)
@@ -1006,6 +1006,11 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
     }
 
     @objc private func showPasswordToggled(_ sender: NSButton) {
+        if sender.state == .on {
+            password1Plain.stringValue = password1Field.stringValue
+        } else {
+            password1Field.stringValue = password1Plain.stringValue
+        }
         updatePasswordControl()
     }
 

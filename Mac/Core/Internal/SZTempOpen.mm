@@ -614,6 +614,7 @@ HRESULT CSZVirtFileSystem::FlushToDisk()
     cb.Create_if_Empty();
     cb->Delegate = progress;
     cb->ArchivePath = folder.fullPath;
+    SZSeedUpdatePassword(cb.ClsPtr(), folder);
     return operations->CopyFromFile((UInt32)index, SZUStringFromNSString(filePath).Ptr(), cb.Interface());
   });
   if (hr == S_OK)

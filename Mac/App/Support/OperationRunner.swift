@@ -82,6 +82,9 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     private(set) var password: String?
     /// YES when the engine asked for a password during the run (PasswordWasAsked).
     private(set) var passwordWasAsked = false
+    /// An encrypted item could not be read: the password typed for it may be wrong. Written by the
+    /// worker, read by it (`PanelViewController.rememberPassword`).
+    private(set) var encryptedItemFailed = false
     /// "Encrypt file names" as answered in the compress-side password dialog.
     private(set) var encryptFileNames = false
     /// Every message the operation collected, in order (CProgressSync::Messages).
@@ -544,7 +547,8 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
 
     func progressSetOperationResult(_ result: SZOperationResult, path: String, isEncrypted: Bool) {
         // The message text was already produced by the callback adapter
-        // (SetExtractErrorMessage); nothing else to do here.
+        // (SetExtractErrorMessage).
+        if result != .OK, isEncrypted || result == .wrongPassword { encryptedItemFailed = true }
     }
 
     func progressScanFolders(_ numFolders: UInt64, files: UInt64, totalSize: UInt64,

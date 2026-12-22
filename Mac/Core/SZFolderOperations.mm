@@ -106,6 +106,19 @@ static BOOL SZFinishOperation(HRESULT hr, NSString *message, NSString *operation
     return NO;
 }
 
+/// CUpdateCallbackGUI2's UsePassword / Password, filled from CFolderLink (PanelOperations.cpp:86-87,
+/// PanelCopy.cpp:405-411, PanelItemOpen.cpp:1055-1056): what is added to an archive whose password
+/// is known is encrypted with it. The callback is never told to ask, which would prompt for plain
+/// archives too.
+void SZSeedUpdatePassword(CSZUpdateCallbackAdapter *cb, SZFolder *folder)
+{
+    NSString *password = folder.archive.password;
+    if (password.length == 0)
+        return;
+    cb->Password = SZUStringFromNSString(password);
+    cb->PasswordIsDefined = true;
+}
+
 @implementation SZFolder (SZFolderOperations)
 
 #pragma mark Capabilities
@@ -272,6 +285,7 @@ static BOOL SZFinishOperation(HRESULT hr, NSString *message, NSString *operation
         cb.Create_if_Empty();
         cb->Delegate = progress;
         cb->ArchivePath = self.fullPath;
+        SZSeedUpdatePassword(cb.ClsPtr(), self);
         // The engine wants an array of wchar_t* that outlives the call.
         UStringVector names;
         for (NSString *name in itemNames)
@@ -312,6 +326,7 @@ static BOOL SZFinishOperation(HRESULT hr, NSString *message, NSString *operation
         cb.Create_if_Empty();
         cb->Delegate = progress;
         cb->ArchivePath = self.fullPath;
+        SZSeedUpdatePassword(cb.ClsPtr(), self);
         if (status != SZProgressStatusNone && [progress respondsToSelector:@selector(progressSetStatus:)])
             [progress progressSetStatus:status];
         return block(ops, cb.Interface());
