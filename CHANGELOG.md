@@ -19,6 +19,14 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
   file is kept and the message says where.
 - Editing an item and then moving to another folder of the same archive could crash the app when the
   edit was written back.
+- Moving items from one open archive to another deleted the originals even when some of them could
+  not be extracted (a wrong password, damaged data, two items of one name in the flat view). The
+  move now stops and deletes nothing.
+- Delete, Move, Rename and Comment could work on a neighbouring item when the list was being loaded
+  again at that moment, for example after pressing Delete twice in a large folder. They now find
+  the items shown by name.
+- A list that reloads while a name is being edited no longer applies the new name to another file.
+- In the flat view, sorting or refreshing selected every item with the same name as a selected one.
 - Files in sub-folders can be opened from the flat view of an archive; it said "was not extracted".
 
 ## [2.1.2] — 2026-12-20

@@ -54,12 +54,15 @@ enum PanelDragDrop {
     /// The drag in flight, so a drop into another panel knows who the source is.
     final class Session {
         weak var panel: PanelViewController?
-        let rowIndices: [Int]
+        /// The rows dragged, as they were when the drag began: the list may be loaded again before the drop.
+        let items: [PanelRow]
+        let firstRow: Int
         let isArchiveSource: Bool
         let tempDirectory: String?
-        init(panel: PanelViewController, rowIndices: [Int], isArchiveSource: Bool, tempDirectory: String?) {
+        init(panel: PanelViewController, items: [PanelRow], firstRow: Int, isArchiveSource: Bool, tempDirectory: String?) {
             self.panel = panel
-            self.rowIndices = rowIndices
+            self.items = items
+            self.firstRow = firstRow
             self.isArchiveSource = isArchiveSource
             self.tempDirectory = tempDirectory
         }
@@ -147,7 +150,7 @@ extension PanelViewController {
 
     func dragSessionWillBegin(_ session: NSDraggingSession, rowIndexes: IndexSet) {
         let indices = rowIndexes.filter { $0 < rows.count && !rows[$0].isParentRow }
-        PanelDragDrop.current = PanelDragDrop.Session(panel: self, rowIndices: indices,
+        PanelDragDrop.current = PanelDragDrop.Session(panel: self, items: indices.map { rows[$0] }, firstRow: indices.min() ?? 0,
                                                      isArchiveSource: snapshot?.isArchive ?? false,
                                                      tempDirectory: nil)
         session.draggingFormation = .list
@@ -274,30 +277,17 @@ extension PanelViewController {
             if snap.isArchive {
                 // into an archive: confirm, then CopyFrom on this panel
                 guard confirmCopyToArchive(move: move) else { return false }
-                let paths = session.rowIndices.compactMap { index -> String? in
-                    let row = source.rows[index]
-                    return row.fullPath.isEmpty ? nil : row.fullPath
-                }
+                let paths = session.items.compactMap { $0.fullPath.isEmpty ? nil : $0.fullPath }
                 if paths.isEmpty {
                     // archive -> archive (PROGRESS §4.7): the source extracts into a 7zE temp
                     // folder and this panel adds what landed there, as F5 does
                     // (CApp::OnCopy's two-archive case, 01 §3.10).
-                    guard let temp = PanelDragDrop.makeTempDirectory() else { return false }
-                    defer { try? FileManager.default.removeItem(atPath: temp) }
-                    let rowIndices = session.rowIndices
-                    guard source.copyItemsOut(rowIndices: rowIndices, to: temp + "/", move: false) else { return false }
-                    let names = (try? FileManager.default.contentsOfDirectory(atPath: temp)) ?? []
-                    let extracted = names.map { (temp as NSString).appendingPathComponent($0) }
-                    // A transfer between archives, not compressing: every item goes across.
-                    guard !extracted.isEmpty,
-                          copyItemsIn(paths: extracted, move: false, leavingOutMacFiles: false) else { return false }
-                    if move { source.deleteItems(rowIndices: rowIndices, toTrash: false, confirm: false) }
-                    return true
+                    return source.transferItems(session.items, firstRow: session.firstRow, to: self, move: move)
                 }
                 return copyItemsIn(paths: paths, move: move)
             }
-            let ok = source.copyItemsOut(rowIndices: session.rowIndices, to: targetPath, move: move,
-                                         leavingOutMacFiles: true)
+            let ok = source.copyItemsOut(session.items, to: targetPath, move: move,
+                                         leavingOutMacFiles: true) != .failed
             if ok { refreshAfterOperation() }
             return ok
         }

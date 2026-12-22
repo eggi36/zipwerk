@@ -51,6 +51,10 @@ struct PanelRow {
 
     var isParentRow: Bool { engineIndex < 0 }
 
+    /// GetItemRelPath (PanelItems.cpp:1199): the item's path below the folder the panel shows. The
+    /// name alone is not unique in the flat view.
+    var relativePath: String { prefix + name }
+
     /// Extension used by "Select by type" and the kpidExtension sort (no leading dot).
     var pathExtension: String { (name as NSString).pathExtension }
 }

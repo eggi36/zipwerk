@@ -308,7 +308,7 @@ final class ArchGapsTests: AppHostTestCase {
         navigate(target, to: scratch + "/nested.zip")
         navigate(source, to: scratch + "/test.xar")
         let index = try XCTUnwrap(source.rows.firstIndex { $0.name == "readme.txt" })
-        PanelDragDrop.current = PanelDragDrop.Session(panel: source, rowIndices: [index],
+        PanelDragDrop.current = PanelDragDrop.Session(panel: source, items: [source.rows[index]], firstRow: index,
                                                      isArchiveSource: true, tempDirectory: nil)
         defer { PanelDragDrop.current = nil }
         XCTAssertTrue(target.acceptListDrop(info: EmptyDraggingInfo(), proposedRow: -1))

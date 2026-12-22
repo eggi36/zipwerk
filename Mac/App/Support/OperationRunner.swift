@@ -85,6 +85,8 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     /// An encrypted item could not be read: the password typed for it may be wrong. Written by the
     /// worker, read by it (`PanelViewController.rememberPassword`).
     private(set) var encryptedItemFailed = false
+    /// The engine asked whether to replace an existing file (written by the worker).
+    private(set) var overwriteWasAsked = false
     /// "Encrypt file names" as answered in the compress-side password dialog.
     private(set) var encryptFileNames = false
     /// Every message the operation collected, in order (CProgressSync::Messages).
@@ -565,6 +567,7 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     func progressAskOverwriteExisting(_ existName: String, existTime: Date?, existSize: NSNumber?,
                                       newName: String, newTime: Date?, newSize: NSNumber?,
                                       suggestedName: AutoreleasingUnsafeMutablePointer<NSString?>?) -> SZOverwriteAnswer {
+        overwriteWasAsked = true
         let answer = onMain { () -> OverwriteDialog.Result in
             OverwriteDialog.run(
                 oldFile: .init(path: existName, size: existSize?.uint64Value, time: existTime,

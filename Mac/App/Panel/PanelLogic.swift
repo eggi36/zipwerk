@@ -9,6 +9,40 @@
 import Foundation
 import SevenZipKit
 
+// MARK: - From list rows to engine items
+
+/// An operation gets the rows as they were on screen, but runs behind whatever reload the panel
+/// queue still holds; by then the indexes of the same folder object can name other items. (7zFM has
+/// one thread, so its list and its folder always agree.)
+enum PanelItemLookup {
+
+    /// The engine indexes of `rows` in `folder` as it is now; a row whose item is gone is left out.
+    /// Call where the folder is used: on its queue, or with the queue parked.
+    static func engineIndices(of rows: [PanelRow], in folder: SZFolder) -> [Int] {
+        let count = folder.itemCount
+        let isFlat = folder.flatMode
+        let files = folder as? SZFileSystemFolder
+        func names(_ index: Int, _ row: PanelRow) -> Bool {
+            guard folder.nameOfItem(at: index) == row.name,
+                  (isFlat ? folder.prefixOfItem(at: index) : "") == row.prefix else { return false }
+            guard let files, !row.fullPath.isEmpty else { return true }
+            return files.fullPathOfItem(at: index) == row.fullPath      // the same folder, too
+        }
+        var moved: [String: [Int]]?
+        return rows.compactMap { row in
+            if row.engineIndex >= 0, row.engineIndex < count, names(row.engineIndex, row) { return row.engineIndex }
+            if moved == nil {
+                moved = Dictionary(grouping: 0..<count) {
+                    (isFlat ? folder.prefixOfItem(at: $0) : "") + folder.nameOfItem(at: $0)
+                }
+            }
+            // Two items of one path (an archive can hold them): which one was meant is unknown.
+            guard let found = moved?[row.relativePath], found.count == 1, names(found[0], row) else { return nil }
+            return found[0]
+        }
+    }
+}
+
 // MARK: - Sorting (PanelSort.cpp)
 
 enum PanelSorting {

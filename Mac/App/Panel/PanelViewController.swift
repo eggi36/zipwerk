@@ -517,6 +517,29 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         return result
     }
 
+    /// The same for an operation on `items`, rows as the list showed them: `work` gets their
+    /// engine indexes in the folder as it is by then (`PanelItemLookup`). When the panel moved on to
+    /// another folder nothing is done, silently, as for a cancelled operation. A missing item fails
+    /// the operation, or is skipped with `skippingMissing`; with none left `work` does not run.
+    @discardableResult
+    func runFolderOperation(_ options: OperationRunner.Options, items: [PanelRow], skippingMissing: Bool = false,
+                            work: @escaping (SZFolder, [NSNumber], OperationRunner) throws -> Void) -> Result<Bool, Error>? {
+        let folderPath = snapshot?.fullPath
+        return runFolderOperation(options) { folder, runner -> Bool in
+            guard folder.fullPath == folderPath else {
+                throw NSError(domain: SZErrorDomain, code: SZError.Code.cancelled.rawValue)
+            }
+            let indices = PanelItemLookup.engineIndices(of: items, in: folder).map { NSNumber(value: $0) }
+            guard skippingMissing || indices.count == items.count else {
+                throw NSError(domain: SZErrorDomain, code: SZError.Code.fileNotFound.rawValue,
+                              userInfo: [NSLocalizedDescriptionKey: String(cString: strerror(ENOENT))])
+            }
+            guard !indices.isEmpty else { return true }
+            try work(folder, indices, runner)
+            return true
+        }
+    }
+
     // MARK: - Parking for the command scopes
 
     static let parkTimeout: TimeInterval = 2
@@ -753,6 +776,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     }
 
     func apply(_ snap: PanelSnapshot, selectNames: [String], focusName: String? = nil, keepScroll: Bool = false) {
+        cancelRenameEditing()                               // its row number is about to name another item
         let previousPath = snapshot?.fullPath
         // File > Open Recent: the outermost archive file, when the panel has just entered it.
         if snap.isArchive, !snap.archivePath.isEmpty, snap.archivePath != snapshot?.archivePath {
@@ -803,7 +827,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
             pendingSelectionMask = nil
             let caseSensitive = snap.isCaseSensitive
             names = rows.filter { !$0.isParentRow && PanelMask.matches(mask: mask, name: $0.name, caseSensitive: caseSensitive) }
-                .map { $0.name }
+                .map { $0.relativePath }
         }
         if let pending = pendingFocusName {
             pendingFocusName = nil
@@ -905,8 +929,9 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     /// SortItemsWithPropID (PanelSort.cpp:256-279). A folder that implements IFolderCompare is
     /// asked on the panel queue; everything else is ordered from the snapshot's values.
     func sort(by propID: SZPropID, toggle: Bool = true) {
+        cancelRenameEditing()
         let names = selectedNames()
-        let focus = focusedRow()?.name
+        let focus = focusedRow()?.relativePath
         if toggle { columnsModel.sort(by: propID) }
         let params = currentSortParams()
         sortState.set(params)
@@ -932,6 +957,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
                                                  folderCompare: compare)
                 DispatchQueue.main.async {
                     guard generation == self.loadGeneration else { return }   // the folder moved on
+                    self.cancelRenameEditing()
                     self.rows = sorted
                     self.reloadList()
                     self.restoreSelection(names: names, focusName: focus)
@@ -961,8 +987,9 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
 
     func setListViewMode(_ mode: Int) {
         guard (0...3).contains(mode) else { return }
+        cancelRenameEditing()
         let names = selectedNames()
-        let focus = focusedRow()?.name
+        let focus = focusedRow()?.relativePath
         listViewMode = mode
         Settings.setListMode(mode, panelIndex)
         applyListViewMode()
@@ -1085,7 +1112,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     func reload(keepScroll: Bool = false) {
         guard isPanelVisible else { needsReloadWhenShown = true; return }
         let names = selectedNames()
-        let focus = focusedRow()?.name
+        let focus = focusedRow()?.relativePath
         runOnQueue { [self] in
             guard let folder = self.folder else { return }
             do {
@@ -1111,7 +1138,8 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     /// rule holds for any caller: a closed panel is not polled, exactly as 7zFM's per-panel timer is
     /// not.
     func refreshIfChanged() {
-        guard isPanelVisible, !isOperating else { return }
+        // Nor while a name is being edited: the edit would be cancelled. Its end reloads the list.
+        guard isPanelVisible, !isOperating, renamingRow == nil else { return }
         runOnQueue { [self] in
             guard let folder = self.folder else { return }
             if let fs = folder as? SZFileSystemFolder, fs.directoryWasRemoved {
@@ -1119,7 +1147,10 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
                 return
             }
             guard folder.supportsChangeNotification, folder.wasChanged else { return }
-            DispatchQueue.main.async { self.reload(keepScroll: true) }
+            DispatchQueue.main.async {
+                guard self.renamingRow == nil else { return }
+                self.reload(keepScroll: true)
+            }
         }
     }
 
@@ -1148,7 +1179,8 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     }
 
     func selectedRows() -> [PanelRow] { selectedIndexes.compactMap { $0 < rows.count ? rows[$0] : nil } }
-    func selectedNames() -> [String] { selectedRows().map { $0.name } }
+    /// `PanelRow.relativePath` of each, as CPanel::SaveSelectedState keeps them (PanelItems.cpp:391).
+    func selectedNames() -> [String] { selectedRows().map { $0.relativePath } }
 
     func focusedRow() -> PanelRow? {
         if focusedIndex >= 0 && focusedIndex < rows.count { return rows[focusedIndex] }
@@ -1195,12 +1227,13 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         }
     }
 
+    /// `names` and `focusName` are paths below the folder shown (`PanelRow.relativePath`).
     func restoreSelection(names: [String], focusName: String?) {
         let wanted = Set(names)
         var indexes = IndexSet()
-        for (i, row) in rows.enumerated() where wanted.contains(row.name) && !row.isParentRow { indexes.insert(i) }
+        for (i, row) in rows.enumerated() where wanted.contains(row.relativePath) && !row.isParentRow { indexes.insert(i) }
         var focus = -1
-        if let focusName, let index = rows.firstIndex(where: { $0.name == focusName }) {
+        if let focusName, let index = rows.firstIndex(where: { $0.relativePath == focusName }) {
             focus = index
         } else if let first = indexes.first {
             focus = first

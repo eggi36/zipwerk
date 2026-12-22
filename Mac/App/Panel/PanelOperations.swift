@@ -28,30 +28,37 @@ extension PanelViewController {
         guard checkBeforeUpdate() else { return }
         let indices = rowIndices.filter { $0 >= 0 && $0 < rows.count && !rows[$0].isParentRow }
         guard !indices.isEmpty else { return }
-        let targets = indices.map { rows[$0] }
+        deleteItems(indices.map { rows[$0] }, firstRow: indices.min() ?? 0, toTrash: toTrash, confirm: confirm)
+    }
+
+    /// `targets` are rows of the listing as it was when they were picked (a move between archives
+    /// picks them before the list is loaded again).
+    func deleteItems(_ targets: [PanelRow], firstRow: Int, toTrash: Bool, confirm: Bool) {
+        guard let snap = snapshot else { return }
         // A file-system delete to the Trash is undoable, so 7zFM asks nothing there
         // (SHFileOperation FOF_ALLOWUNDO); everything else is confirmed (01 §3.11).
         if confirm, !(snap.isFileSystem && toTrash), !confirmDelete(targets) { return }
 
-        let engineIndices = targets.map { NSNumber(value: $0.engineIndex) }
-        let firstRow = indices.min() ?? 0
         var options = OperationRunner.Options(title: Lang.text(6106, "Deleting"))
         options.mainTitle = Lang.text(6107, "Error deleting file or folder")   // IDS_ERROR_DELETING
         options.initialStatus = .deleting
         // A move to the Trash can be undone (TrashUndo.swift).
         let recorder = snap.isFileSystem && toTrash
             ? TrashRecorder(paths: targets.map(\.fullPath).filter { !$0.isEmpty }) : nil
-        _ = runFolderOperation(options) { folder, runner -> Bool in
+        // One that is gone already (a repeated key, another program) needs no deleting.
+        runFolderOperation(options, items: targets, skippingMissing: true) { folder, engineIndices, runner in
             if let fs = folder as? SZFileSystemFolder {
                 try fs.deleteItems(at: engineIndices, toTrash: toTrash, delegate: runner)
             } else {
                 try folder.deleteItems(at: engineIndices, progress: runner)
             }
-            return true
         }
         if let trashed = recorder?.stop() {
+            let paths = Dictionary(targets.map { ($0.name, $0.relativePath) }, uniquingKeysWith: { first, _ in first })
             TrashUndo.register(trashed, undoManager: hostWindow?.undoManager,
-                               refresh: { [weak self] names in self?.refreshAfterOperation(selectNames: names) },
+                               refresh: { [weak self] names in
+                                   self?.refreshAfterOperation(selectNames: names.map { paths[$0] ?? $0 })
+                               },
                                report: { [weak self] error in self?.showError(error) })
         }
         refreshAfterOperation(focusRow: firstRow)
@@ -165,18 +172,18 @@ extension PanelViewController {
         let last = (trimmed as NSString).lastPathComponent
         guard last != ".", last != ".." else {               // IsCorrectFsName
             showError(message: Lang.text(6009, "Error renaming file or folder"))
+            reload()                                         // the timer left the list alone meanwhile
             return
         }
-        let engineIndex = rows[index].engineIndex
+        let row = rows[index]
         var options = OperationRunner.Options(title: Lang.text(6006, "Renaming"))
         options.mainTitle = Lang.text(6009, "Error renaming file or folder")
         options.initialStatus = .renaming
-        let result = runFolderOperation(options) { folder, runner -> Bool in
-            try folder.renameItem(at: engineIndex, to: trimmed, progress: runner)
-            return true
+        let result = runFolderOperation(options, items: [row]) { folder, engineIndices, runner in
+            try folder.renameItem(at: engineIndices[0].intValue, to: trimmed, progress: runner)
         }
         if case .success = result {
-            refreshAfterOperation(selectNames: [(trimmed as NSString).lastPathComponent])
+            refreshAfterOperation(selectNames: [flatMode ? row.prefix + trimmed : last])
         } else {
             reload()
         }
@@ -237,7 +244,6 @@ extension PanelViewController {
         guard checkBeforeUpdate() else { return }
         let index = focusedIndex
         guard index >= 0, index < rows.count, !rows[index].isParentRow else { return }
-        let engineIndex = rows[index].engineIndex
         let current = rows[index].cells[.comment] ?? ""
         // CComboDialog, not the multi-line IDD_COMMENT: Title = "<rel path> : Comment" (IDS_COMMENT
         // 6400), Static = IDS_COMMENT2 6401 "&Comment:" (PanelOperations.cpp ChangeComment;
@@ -248,9 +254,8 @@ extension PanelViewController {
                                             parent: view.window) else { return }
         var options = OperationRunner.Options(title: Lang.text(6400, "Comment"))
         options.mainTitle = Lang.text(6008, "The operation is not supported.")
-        let result = runFolderOperation(options) { folder, runner -> Bool in
-            try folder.setComment(comment, forItemAt: engineIndex, progress: runner)
-            return true
+        let result = runFolderOperation(options, items: [row]) { folder, engineIndices, runner in
+            try folder.setComment(comment, forItemAt: engineIndices[0].intValue, progress: runner)
         }
         if case .success = result { refreshAfterOperation() }
     }
@@ -265,12 +270,11 @@ extension PanelViewController {
             indices = [focusedIndex]
         }
         guard !indices.isEmpty else { return }
-        let engineIndices = indices.map { NSNumber(value: rows[$0].engineIndex) }
-        let names = indices.map { rows[$0].name }
+        let items = indices.map { rows[$0] }
         var options = OperationRunner.Options(title: Lang.text(7500, "Checksum"))
         options.initialStatus = .scanning
         options.mainTitle = SevenZipBundle.productName
-        let result = runFolderOperation(options) { folder, runner -> Bool in
+        let result = runFolderOperation(options, items: items) { folder, engineIndices, runner in
             if let fs = folder as? SZFileSystemFolder {
                 for index in engineIndices {
                     try fs.calculateFullSize(at: index.intValue, delegate: runner)
@@ -278,10 +282,9 @@ extension PanelViewController {
             } else {
                 _ = try folder.calcSize(at: engineIndices, progress: runner)
             }
-            return true
         }
         guard case .success = result else { return }
-        refreshAfterOperation(selectNames: names)
+        refreshAfterOperation(selectNames: items.map(\.relativePath))
     }
 
     // MARK: - Properties (PanelMenu.cpp:172-423, Alt+Enter / toolbar Info): PanelFinderInfo.swift
@@ -296,12 +299,28 @@ extension PanelViewController {
     @discardableResult
     func copyItemsOut(rowIndices: [Int], to destination: String, move: Bool,
                       leavingOutMacFiles: Bool = false) -> Bool {
-        guard let snap = snapshot, snap.supportsOperations else { showUnsupportedOperation(); return false }
-        if move, !checkBeforeUpdate() { return false }
-        let engineIndices = rowIndices.map { NSNumber(value: rows[$0].engineIndex) }
-        guard !engineIndices.isEmpty else { return false }
+        copyItemsOut(rowIndices.map { rows[$0] }, to: destination, move: move,
+                     leavingOutMacFiles: leavingOutMacFiles) != .failed
+    }
+
+    enum CopyOutcome {
+        /// Refused, failed as a whole, or cancelled.
+        case failed
+        /// It ran, but not everything the items hold is there as it was: an item could not be read
+        /// or written, or two of them had one name.
+        case incomplete
+        case complete
+    }
+
+    /// The same with rows of the listing as it was when they were picked (before a dialog, or at
+    /// the start of a drag).
+    func copyItemsOut(_ items: [PanelRow], to destination: String, move: Bool,
+                      leavingOutMacFiles: Bool = false) -> CopyOutcome {
+        guard let snap = snapshot, snap.supportsOperations else { showUnsupportedOperation(); return .failed }
+        if move, !checkBeforeUpdate() { return .failed }
+        guard !items.isEmpty else { return .failed }
         // Never for a move: what is left out would be deleted with the source.
-        let names = rowIndices.map { rows[$0].name }
+        let names = items.map(\.name)
         let considersMacFiles = leavingOutMacFiles && !move && snap.isArchive
         var options = OperationRunner.Options(title: move ? Lang.text(6005, "Moving") : Lang.text(6004, "Copying"))
         options.initialStatus = move ? .moving : .copying
@@ -312,7 +331,8 @@ extension PanelViewController {
         // its top-level parent even when the inner archive's temp file lost the attribute
         // (requests.md, `opsgaps` -> `panel`; 01 section 9 #23).
         let zoneSource: String? = snap.isArchive && !snap.archivePath.isEmpty ? snap.archivePath : nil
-        let result = runFolderOperation(options) { folder, runner -> Bool in
+        var outcome = CopyOutcome.failed
+        let result = runFolderOperation(options, items: items) { folder, engineIndices, runner in
             // CopyTo(..., usePassword, password) then fl.UsePassword / fl.Password = the answer
             // (PanelItemOpen.cpp:1650-1658): a password asked for here stays with this level.
             defer { Self.rememberPassword(of: runner, in: folder) }
@@ -326,11 +346,40 @@ extension PanelViewController {
                                      zoneMode: SZFolder.registryZoneMode, zoneSourcePath: zoneSource,
                                      excludeMacMetadata: leaveOut, progress: runner)
             }
-            return true
+            // The engine answers S_OK for items it could not read or write; it only reports them.
+            outcome = runner.collectedMessages.isEmpty && !runner.overwriteWasAsked ? .complete : .incomplete
         }
-        guard case .success = result else { return false }
+        guard case .success = result else { return .failed }
         killSelection()
         refreshAfterOperation()
+        return outcome
+    }
+
+    /// Archive to archive: extract into a 7zE temp folder, add from there to `destination`'s folder,
+    /// remove the temp folder (01 §3.10 step 6). A move then deletes the originals, but only when
+    /// every one of them arrived whole; otherwise it stops with nothing deleted. (7zFM refuses the
+    /// move: the Agent's CopyTo answers E_NOTIMPL.)
+    func transferItems(_ items: [PanelRow], firstRow: Int, to destination: PanelViewController, move: Bool) -> Bool {
+        guard let temp = PanelDragDrop.makeTempDirectory() else { return false }
+        defer { try? FileManager.default.removeItem(atPath: temp) }
+        let outcome = copyItemsOut(items, to: temp + "/", move: false)
+        guard outcome != .failed else { return false }
+        if move, outcome != .complete {
+            showUnsupportedOperation()                      // the progress window named the items that failed
+            return false
+        }
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: temp)) ?? []
+        let paths = names.map { (temp as NSString).appendingPathComponent($0) }
+        // A transfer between archives, not compressing: every item goes across.
+        let added = destination.addItems(paths: paths, move: false, leavingOutMacFiles: false)
+        guard added != .failed else { return false }
+        if move {
+            guard added == .complete, names.count == items.count else {
+                showUnsupportedOperation()
+                return false
+            }
+            deleteItems(items, firstRow: firstRow, toTrash: false, confirm: false)
+        }
         return true
     }
 
@@ -340,9 +389,13 @@ extension PanelViewController {
     /// on their way here (a move would delete what was left out).
     @discardableResult
     func copyItemsIn(paths: [String], move: Bool, leavingOutMacFiles: Bool = true) -> Bool {
-        guard let snap = snapshot, snap.supportsOperations else { showUnsupportedOperation(); return false }
-        guard checkBeforeUpdate() else { return false }
-        guard !paths.isEmpty else { return false }
+        addItems(paths: paths, move: move, leavingOutMacFiles: leavingOutMacFiles) != .failed
+    }
+
+    fileprivate func addItems(paths: [String], move: Bool, leavingOutMacFiles: Bool) -> CopyOutcome {
+        guard let snap = snapshot, snap.supportsOperations else { showUnsupportedOperation(); return .failed }
+        guard checkBeforeUpdate() else { return .failed }
+        guard !paths.isEmpty else { return .failed }
         // The bridge takes names relative to one folder (IFolderOperations::CopyFrom).
         var groups: [String: [String]] = [:]
         for path in paths {
@@ -354,6 +407,7 @@ extension PanelViewController {
         options.titleFileName = snap.archivePath
         options.password = rememberedPassword
         let leaveOut = leavingOutMacFiles && snap.isArchive && MacMetadataFiles.leaveOutWhenCompressing
+        var outcome = CopyOutcome.failed
         let result = runFolderOperation(options) { folder, runner -> Bool in
             // UpdateCallbackSpec->Password = fl.Password (PanelCopy.cpp:405-411); the re-open after
             // the update may ask, and the answer belongs to this level.
@@ -362,11 +416,12 @@ extension PanelViewController {
                 try folder.copyItems(named: names, fromFolderPath: source, moveMode: move,
                                      excludeMacMetadata: leaveOut, progress: runner)
             }
+            outcome = runner.collectedMessages.isEmpty ? .complete : .incomplete
             return true
         }
-        guard case .success = result else { return false }
+        guard case .success = result else { return .failed }
         refreshAfterOperation(selectNames: paths.map { ($0 as NSString).lastPathComponent })
-        return true
+        return outcome
     }
 
     /// The file-system copy the *target* panel performs for a drop from Finder (CopyFsItems).
