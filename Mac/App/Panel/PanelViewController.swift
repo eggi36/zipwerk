@@ -1246,6 +1246,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         }
         switch result {
         case .failure where isGone: apply(snapshot.withoutItems(), selectNames: [])
+        case .failure(let error as NSError) where error.code == SZError.Code.cancelled.rawValue: break
         case .success, .failure: reload(keepScroll: true)
         case nil: break
         }

@@ -798,7 +798,9 @@ static NSArray<SZHashMethod *> *SZEnumerateHashMethods(void)
 @property (nonatomic, copy, nullable) NSString *digest;
 @property (nonatomic, copy, nullable) NSString *name;
 @property (nonatomic, copy, nullable) NSString *method;
-/// nil for a comment, a folder and an entry without a name or digest.
+/// A folder ("0000...  sub/"), which has nothing to verify; no other property is set then.
+@property (nonatomic) BOOL isFolder;
+/// nil for a comment and an entry without a name or digest.
 + (nullable instancetype)parse:(NSString *)line;
 @end
 
@@ -854,6 +856,14 @@ static NSString *SZUnescapeChecksumName(NSString *name)
     }
     if (escaped)
         name = SZUnescapeChecksumName(name);
+    // CHashPair::IsDir: only zeros, or no digest.
+    if ([name hasSuffix:@"/"]
+        && [item.digest stringByReplacingOccurrencesOfString:@"0" withString:@""].length == 0)
+    {
+        SZChecksumLine *folder = [[SZChecksumLine alloc] init];
+        folder.isFolder = YES;
+        return folder;
+    }
     if (name.length == 0 || item.digest.length == 0 || [name hasSuffix:@"/"])
         return nil;
     item.name = name;
@@ -1249,8 +1259,13 @@ static bool SZHasDotComponent(const UString &path)
     for (NSString *key in newNames)
         [text appendString:newLines[key]];
 
+    // No file in the selection, only folders: no empty file, which is not a checksum file. One that
+    // could not be read has been reported already.
     NSError *writeError = nil;
-    if (![text writeToFile:destinationPath atomically:YES encoding:NSUTF8StringEncoding error:&writeError])
+    if (text.length == 0 && results.numErrors == 0)      // IDS_SELECT_FILES 3015
+        writeError = [SZErrors errorWithCode:SZErrorCodeInvalidArgument
+                                     message:SZLangText(3015, @"You must select one or more files")];
+    if (writeError || ![text writeToFile:destinationPath atomically:YES encoding:NSUTF8StringEncoding error:&writeError])
     {
         if (error)
             *error = writeError ?: [SZErrors errorWithCode:SZErrorCodeEngine message:@"Cannot write the checksum file"];
@@ -1317,10 +1332,10 @@ static bool SZHasDotComponent(const UString &path)
             [progress progressSetCompleted:done++];
         }
         SZChecksumLine *item = [SZChecksumLine parse:line];
-        const BOOL isFolder = !item && [line hasSuffix:@"/"] && ![line hasPrefix:@"#"] && ![line hasPrefix:@";"];
-        if (item || isFolder)
-            hasEntries = YES;
         if (!item)
+            continue;
+        hasEntries = YES;
+        if (item.isFolder)
             continue;
         if (!item.name)
         {

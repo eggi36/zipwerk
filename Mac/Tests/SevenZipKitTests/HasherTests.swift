@@ -436,8 +436,25 @@ final class HasherTests: XCTestCase {
             }
         }
         // A list of folders is one, with no file in it.
-        try "00000000  sub/\n".write(toFile: path, atomically: true, encoding: .utf8)
-        XCTAssertTrue(try offMain { Result { try SZHasher.verifyChecksumFile(at: path, progress: nil) } }.get().succeeded)
+        for text in ["00000000  sub/\n", "CRC32 (sub/) = 00000000\n"] {
+            try text.write(toFile: path, atomically: true, encoding: .utf8)
+            let result = offMain { Result { try SZHasher.verifyChecksumFile(at: path, progress: nil) } }
+            XCTAssertTrue(try result.get().succeeded, text)
+        }
+    }
+
+    /// Only folders selected: no empty checksum file, which could not be verified.
+    func testNoChecksumFileIsWrittenForAFolderWithoutFiles() throws {
+        let (dir, _) = try makeReferenceFile()
+        let folder = (dir as NSString).appendingPathComponent("empty")
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        let path = (dir as NSString).appendingPathComponent("empty.sha256")
+        let result = offMain {
+            Result { try SZHasher.writeChecksumFile(at: path, forPaths: [folder], relativeTo: dir,
+                                                    method: "SHA256", recursive: true, progress: nil) }
+        }
+        XCTAssertThrowsError(try result.get())
+        XCTAssertFalse(FileManager.default.fileExists(atPath: path))
     }
 
     func testVerifyBSDTagForm() throws {

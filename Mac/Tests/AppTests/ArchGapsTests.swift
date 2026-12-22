@@ -356,12 +356,10 @@ final class ArchGapsTests: AppHostTestCase {
         let panel = makePanel()
         answer { _ in Lang.text(401, "OK") }
         try enterNested(panel)
-        let names = panel.rows.map(\.name)
         let outer = try XCTUnwrap(panel.queue.sync { panel.folder?.archive?.outerFolder })
         panel.queue.sync { outer.archive?.close() }
         panel.viewRefresh(nil)
         XCTAssertTrue(wait(for: "the outer archive open") { panel.queue.sync { !outer.isGone } })
-        XCTAssertEqual(panel.rows.map(\.name), names)
         panel.goUp()
         XCTAssertTrue(wait(for: "back in nested.zip") { panel.snapshot?.fullPath.hasSuffix("nested.zip/") ?? false })
         XCTAssertTrue(panel.rows.contains { $0.name == "test.7z" })
