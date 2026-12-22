@@ -106,8 +106,10 @@ open class SevenZipUITestCase: XCTestCase {
             sevenZip?.terminate()
             Self.instances[Self.key] = nil
         }
-        // A passing test's per-test settings domain is throwaway; a failing one's is evidence.
-        if !failed { sevenZip?.seedFile?.remove() }
+        // A passing test's settings domain is throwaway; a failing one's is evidence. A reused app
+        // keeps its file: the next reset finds the keys to clear in it (`SevenZipApp.prepare`), and
+        // the class's tearDown, or the next launch, removes it.
+        if !failed, !willReuse { sevenZip?.seedFile?.remove() }
         if let savedSettings { sevenZip?.settings.restore(savedSettings) }
         super.tearDown()
     }

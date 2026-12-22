@@ -247,7 +247,9 @@ SettingsSeedFile.make(name:values:)   // build one by hand
 `.keep` reuses the same file, which is what makes `relaunch()` a real persistence assertion: the
 app quits, writes its state into that file, and starts again from it. A `.keep` launch with no
 previous launch has no file and falls back to the real domain (which `test.sh` backs up).
-A failing test's seed file is left on disk as evidence; a passing test's is deleted in `tearDown`.
+A failing test's seed file is left on disk as evidence. A passing test's is deleted once the app that
+uses it is gone (the next launch, or the class's `tearDown`), never while the app is reused: the next
+reset needs it to find the keys the app wrote.
 
 Consequences worth knowing:
 
