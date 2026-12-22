@@ -224,7 +224,6 @@ enum CommandExecutor {
         // archive is itself one (`._x.gz`, MacMetadataFiles); a test reads all.
         options.excludeMacMetadata = !options.testMode
             && MacMetadataFiles.leaveOutWhenExtracting(archivePaths: archives)
-        options.outDirMode = .replaceAsterisk                 // 7zG's default, `*` per archive
         options.pathMode = SZExtractPathMode(rawValue: command.command.defaultExtractPathMode) ?? .fullPaths
         if let full = command.fullPathMode {
             options.pathMode = full == 2 ? .absPaths : .fullPaths
@@ -289,16 +288,10 @@ enum CommandExecutor {
                 if !answer.password.isEmpty { options.password = answer.password }
                 Settings.addToExtractPathHistory(answer.directoryPath)
             }
-            options.outputDirectory = outputDirectory
-            // CreateComplexDir before starting (ExtractGUI.cpp:255-270). A `*` is substituted per
-            // archive by the engine, so only an asterisk-free path can be created up front.
-            if !outputDirectory.contains("*") {
-                do {
-                    try SZArchiveExtractor.createOutputDirectory(outputDirectory)
-                } catch {
-                    showError(error.localizedDescription, parent: parentWindow)
-                    return .fatalError
-                }
+            if let message = ExtractCommands.setOutputDirectory(outputDirectory, archives: archives,
+                                                                outDirMode: command.outDirMode, in: options) {
+                showError(message, parent: parentWindow)
+                return .fatalError
             }
         }
 

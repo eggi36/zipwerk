@@ -920,6 +920,7 @@ targets:
       # finder scope: the pure-Foundation command layer (naming, argv grammar, URL transport,
       # menu model, settings snapshot) shared with the two appex targets.
       - path: App/Integration/ArchiveNaming.swift
+      - path: App/Integration/ExtractTarget.swift
       - path: App/Integration/ArgumentGrammar.swift
       - path: App/Integration/CommandURL.swift
       - path: App/Integration/FinderMenuModel.swift

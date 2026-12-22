@@ -128,7 +128,6 @@ enum ExtractCommands {
         }
 
         let options = SZExtractOptions()
-        options.outDirMode = .replaceAsterisk        // 7zG's default; `*` is per archive
         // CBoolPair: nil = "not defined", so the stored Extraction.ElimDup decides.
         options.eliminateDuplicateRoot = eliminateDuplicateRoot.map { NSNumber(value: $0) }
         applyZoneMode(options)
@@ -158,16 +157,9 @@ enum ExtractCommands {
             Settings.addToExtractPathHistory(answer.directoryPath)
         }
 
-        // CreateComplexDir before starting, with IDS_CANNOT_CREATE_FOLDER on failure
-        // (ExtractGUI.cpp:255-270). A `*` in the path is substituted per archive by the engine,
-        // so only an asterisk-free path can be created up front.
-        if !options.outputDirectory.contains("*") {
-            do {
-                try SZArchiveExtractor.createOutputDirectory(options.outputDirectory)
-            } catch {
-                showError(error.localizedDescription, parent: context.window)
-                return
-            }
+        if let message = ExtractCommands.setOutputDirectory(options.outputDirectory, archives: archives, in: options) {
+            showError(message, parent: context.window)
+            return
         }
 
         var runnerOptions = OperationRunner.Options(title: Lang.text(3300, "Extracting"))
@@ -324,6 +316,28 @@ enum ExtractCommands {
         case 1: options.zoneIDMode = .all
         case 2: options.zoneIDMode = .office
         default: options.zoneIDMode = .none      // 0 means "no"; unset reads as 1 (sec113)
+        }
+    }
+
+    /// Sets the output folder of `options` and creates it before the start, with
+    /// IDS_CANNOT_CREATE_FOLDER on failure (ExtractGUI.cpp:255-270). A folder named after each
+    /// archive (`ExtractTarget`; `outDirMode`: `-spo`) is created by the engine instead. Returns
+    /// the error's text.
+    static func setOutputDirectory(_ path: String, archives: [String], outDirMode: Int? = nil,
+                                   in options: SZExtractOptions) -> String? {
+        let target = outDirMode.flatMap(ExtractTarget.Mode.init(rawValue:)).map { ExtractTarget(directory: path, mode: $0) }
+            ?? ExtractTarget.resolve(path, archives: archives)
+        guard let target, let mode = SZExtractOutDirMode(rawValue: target.mode.rawValue) else {
+            return Lang.format(Lang.text(3003, "Cannot create folder '{0}'"), path)
+        }
+        options.outputDirectory = target.directory
+        options.outDirMode = mode
+        guard mode == .direct || (mode == .replaceAsterisk && !target.directory.contains("*")) else { return nil }
+        do {
+            try SZArchiveExtractor.createOutputDirectory(target.directory)
+            return nil
+        } catch {
+            return error.localizedDescription
         }
     }
 
