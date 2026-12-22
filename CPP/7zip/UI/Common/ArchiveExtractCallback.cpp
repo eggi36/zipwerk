@@ -2218,8 +2218,6 @@ HRESULT CArchiveExtractCallback::CloseFile()
 
 #ifdef SUPPORT_LINKS
 
-#ifndef __APPLE__ // macOS uses Apple_CheckLinkPath_in_FS below (Mac/docs/upstream-patches.md)
-
 static bool CheckLinkPath_in_FS_for_pathParts(const FString &path, const UStringVector &v)
 {
   FString path2 = path;
@@ -2264,8 +2262,6 @@ static bool CheckLinkPath_in_FS(
   return CheckLinkPath_in_FS_for_pathParts(path, v);
 }
 
-#endif // __APPLE__
-
 static const unsigned k_DangLevel_MAX_for_Link_over_Link = 9;
 
 #ifdef __APPLE__
@@ -2279,7 +2275,7 @@ exist now, stay inside the output folder. The level <= 5 rules in SetLink2
 still make every relative link at least as deep as it looks, so a link
 created later cannot move a target that was checked here out of the folder.
 */
-static bool Apple_PathResolvesInside(const AString &rootReal, const AString &path)
+static bool Apple_PathResolvesInside(const AString &rootReal, const AString &path, bool loopIsInside)
 {
   AString prefix = path;
   AString rest;
@@ -2295,7 +2291,10 @@ static bool Apple_PathResolvesInside(const AString &rootReal, const AString &pat
     }
     // A part that is missing (ENOENT), or a file in the middle of the path (ENOTDIR: the
     // placeholder of a link set later, itself checked), is taken as plain text. Any other
-    // error (EACCES, ELOOP, ...) leaves the path unknown: refused.
+    // error (EACCES, ELOOP, ...) leaves the path unknown: refused. With (loopIsInside) a loop
+    // (a -> a) is accepted: it leads nowhere, so not out of the folder.
+    if (errno == ELOOP && loopIsInside)
+      return true;
     if (errno != ENOENT && errno != ENOTDIR)
       return false;
     struct stat st;
@@ -2361,24 +2360,37 @@ static bool Apple_CheckLinkPath_in_FS(
     const AString &rootReal,
     const FString &pathPrefix_in_FS,
     const CPostLink &postLink,
-    const UString &relative_item_PathPrefix);
+    const UString &relative_item_PathPrefix,
+    bool loopIsInside);
+
+// kAbsPaths: the item is written to its own absolute path, not into the output folder.
+static bool Apple_IsAbsoluteItem(const CPostLink &postLink)
+{
+  if (postLink.item_PathParts.IsEmpty())
+    return false;
+  const UString &s = postLink.item_PathParts[0];
+  return s.IsEmpty() || NName::IsAbsolutePath(s);
+}
 
 static bool Apple_CheckLinkPath_in_FS(
     const FString &pathPrefix_in_FS,
     const CPostLink &postLink,
     const UString &relative_item_PathPrefix)
 {
+  if (Apple_IsAbsoluteItem(postLink))
+    return CheckLinkPath_in_FS(pathPrefix_in_FS, postLink, relative_item_PathPrefix);
   char buf[PATH_MAX];
   if (!realpath(pathPrefix_in_FS.Ptr(), buf))
     return false;
-  return Apple_CheckLinkPath_in_FS(AString(buf), pathPrefix_in_FS, postLink, relative_item_PathPrefix);
+  return Apple_CheckLinkPath_in_FS(AString(buf), pathPrefix_in_FS, postLink, relative_item_PathPrefix, false);
 }
 
 static bool Apple_CheckLinkPath_in_FS(
     const AString &rootReal,
     const FString &pathPrefix_in_FS,
     const CPostLink &postLink,
-    const UString &relative_item_PathPrefix)
+    const UString &relative_item_PathPrefix,
+    bool loopIsInside)
 {
   const CLinkInfo &link = postLink.LinkInfo;
   if (postLink.item_PathParts.IsEmpty() || link.LinkPath.IsEmpty())
@@ -2388,13 +2400,13 @@ static bool Apple_CheckLinkPath_in_FS(
   dirParts.DeleteBack();
   FString itemDir = pathPrefix_in_FS;
   itemDir += us2fs(MakePathFromParts(dirParts));
-  if (!Apple_PathResolvesInside(rootReal, itemDir))
+  if (!Apple_PathResolvesInside(rootReal, itemDir, loopIsInside))
     return false;
   // what it points to
   FString target = pathPrefix_in_FS;
   target += us2fs(relative_item_PathPrefix);
   target += us2fs(link.LinkPath);
-  return Apple_PathResolvesInside(rootReal, target);
+  return Apple_PathResolvesInside(rootReal, target, loopIsInside);
 }
 
 // The folder a relative link's target is relative to, as SetLink2 computes it; empty for an
@@ -2426,7 +2438,7 @@ leads out of the output folder after all (a -> z/ext/x checked before z -> sub, 
 an existing link out; or a -> z/../x before z -> . at -snld6..9) is removed. Repeat until
 nothing changes, since a removed link can change what others resolve to. It runs when
 SetPostLinks ends in any way, a cancel or an error included, and a message that answers
-E_ABORT (the user cancelled) does not stop it.
+E_ABORT (the user cancelled) does not stop it. A link into a loop (a -> a) leads nowhere and stays.
 */
 static void Apple_RecheckPostLinks(const CArchiveExtractCallback &callback,
     const CObjectVector<CPostLink> &postLinks, const CBoolVector &wasSet)
@@ -2439,7 +2451,7 @@ static void Apple_RecheckPostLinks(const CArchiveExtractCallback &callback,
   const AString rootReal (buf);
   CRecordVector<unsigned> links; // the symbolic links this run set, as SetLink2 reported them
   FOR_VECTOR (i, postLinks)
-    if (wasSet[i] && !postLinks[i].LinkInfo.Is_HardLink())
+    if (wasSet[i] && !postLinks[i].LinkInfo.Is_HardLink() && !Apple_IsAbsoluteItem(postLinks[i]))
       links.Add(i);
   CBoolVector done;
   done.ClearAndSetSize(links.Size());
@@ -2453,7 +2465,7 @@ static void Apple_RecheckPostLinks(const CArchiveExtractCallback &callback,
       if (done[k])
         continue;
       const CPostLink &link = postLinks[links[k]];
-      if (Apple_CheckLinkPath_in_FS(rootReal, callback._dirPathPrefix_Full, link, Apple_RelativePathPrefix(link)))
+      if (Apple_CheckLinkPath_in_FS(rootReal, callback._dirPathPrefix_Full, link, Apple_RelativePathPrefix(link), true))
         continue;
       done[k] = true;
       again = true;
