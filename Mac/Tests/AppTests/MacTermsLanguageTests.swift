@@ -3,7 +3,7 @@
 // Zipwerk", "Services" and Options > Settings said "Reset All Settings...").
 //
 // The Mac names (MacTerm, MacTerms.swift: English there, lang IDs 10000 and up) and the other macOS
-// additions with a lang ID (the theme 9900s, Reset 9960s, Quick Look 9970s) come from
+// additions with a lang ID (the theme 9900s, Reset 9960s, Quick Look 9970s, edited items 9990s) come from
 // LangMac/<code>.txt, which SZLang reads with the language.
 
 import AppKit
@@ -52,6 +52,7 @@ final class MacTermsLanguageTests: AppHostTestCase {
                                               (9960, "Reset All Settings..."), (9961, "Reset all settings?"),
                                               (9970, "Quick Look preview for archives"),
                                               (9972, ""), (9973, "{0}"), (9974, ""), (9975, ""), (9976, ""), (9977, ""),
+                                              (9990, "{0}"), (9991, "{0}"), (9992, "{0}"),
                                               (10_100, "%1 %2"), (10_101, "%1"), (10_120, "%1 %2")]
                 + StatusTerm.keys.dropFirst(3).compactMap { key in StatusTerm.langID(key).map { ($0, "%1") } }
             for (id, english) in others {

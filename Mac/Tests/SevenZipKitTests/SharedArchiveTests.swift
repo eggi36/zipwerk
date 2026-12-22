@@ -196,16 +196,25 @@ final class SharedArchiveTests: UpdaterTestCase {
         XCTAssertEqual(Set(try contents(archive).keys), ["sub/a.txt", "sub/x.txt"])
     }
 
-    /// Runs `meanwhile` once, at the first file the update reports, then cancels when `cancels`.
+    /// Runs `work` once, at the given step of an update, then cancels when `cancels`.
     private final class Meanwhile: NSObject, SZProgressDelegate {
         private var work: (() throws -> Void)?
+        enum Step { case packing, moving, reopening }
+        private let step: Step
         private let cancels: Bool
         private(set) var error: Error?
         private(set) var ran = false
-        init(cancels: Bool, _ work: @escaping () throws -> Void) { self.work = work; self.cancels = cancels }
+        init(_ step: Step = .packing, cancels: Bool = false, _ work: @escaping () throws -> Void) {
+            self.step = step
+            self.work = work
+            self.cancels = cancels
+        }
         func progressSetTotal(_ total: UInt64) {}
-        func progressSetCompleted(_ completed: UInt64) {
-            guard let work else { return }
+        func progressSetCompleted(_ completed: UInt64) { reached(.packing) }
+        func progressMoveArchive(from sourcePath: String, toPath destinationPath: String, size: UInt64) { reached(.moving) }
+        func progressClearCancelState() { reached(.reopening) }
+        private func reached(_ now: Step) {
+            guard now == step, let work else { return }
             self.work = nil
             ran = true
             do { try work() } catch { self.error = error }
@@ -253,6 +262,19 @@ final class SharedArchiveTests: UpdaterTestCase {
         }
     }
 
+    /// The archive's own new file is known from before it is read, so a change during that is noticed.
+    func testAChangeWhileTheUpdatedArchiveIsReadIsNotOverwritten() throws {
+        let archive = try makeArchive()
+        let folder = try SZFolder.folder(forPath: archive, passwordDelegate: nil)
+        let progress = Meanwhile(.reopening) {
+            try (try Data(contentsOf: URL(fileURLWithPath: archive)) + Data([0])).write(to: URL(fileURLWithPath: archive), options: .atomic)
+        }
+        try folder.deleteItems(at: [NSNumber(value: try index("a.txt", folder))], progress: progress)
+        XCTAssertTrue(progress.ran)
+        XCTAssertNil(progress.error)
+        XCTAssertThrowsError(try folder.deleteItems(at: [NSNumber(value: try index("b.txt", folder))], progress: nil))
+    }
+
     /// One of two items of one name is saved twice, after a cancelled update of the archive.
     func testAnItemWithATwinIsSavedAgainAndAgain() throws {
         let archive = try makeArchiveWithTwins()
@@ -262,7 +284,10 @@ final class SharedArchiveTests: UpdaterTestCase {
         XCTAssertThrowsError(try folder.createFolder(named: "new", progress: cancel))
         for text in ["edited", "edited again"] {
             try edit(edited, text)
-            try SZTempOpen.updateItem(of: edited, in: folder, progress: nil)
+            // Saved once more while the update runs: that is for the next one.
+            let saves = Meanwhile(.moving) { [self] in try edit(edited, "saved meanwhile") }
+            try SZTempOpen.updateItem(of: edited, in: folder, progress: saves)
+            XCTAssertTrue(saves.ran)
             try folder.loadItems()
             let texts = try (0..<folder.itemCount).map { i -> String in
                 let file = try SZTempOpen.extractItem(at: i, of: folder, archiveFilePath: nil, archiveLevelCount: 1,

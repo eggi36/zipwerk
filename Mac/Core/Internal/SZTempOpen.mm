@@ -606,12 +606,13 @@ HRESULT CSZVirtFileSystem::FlushToDisk()
                     progress:(id<SZProgressDelegate>)progress
                        error:(NSError **)error
 {
+  NSDictionary *written = [[NSFileManager defaultManager] attributesOfItemAtPath:file.filePath error:NULL];
   if (![self updateItemAtArchivePath:file.archivePath itemName:file.itemName recordedIndex:file.itemIndex
                        recordedCount:file->_updateCount wasUnique:file->_isUnique ofFolder:folder fromFilePath:file.filePath
                             progress:progress error:error])
     return NO;
   // The next save goes into the same item, also when a second one has its path.
-  const NSInteger index = [folder sz_indexOfFileAtArchivePath:file.archivePath writtenFromFile:file.filePath];
+  const NSInteger index = [folder sz_indexOfFileAtArchivePath:file.archivePath writtenWithAttributes:written];
   if (index != NSNotFound)
   {
     file->_itemIndex = index;

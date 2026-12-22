@@ -341,12 +341,11 @@ Z7_COM7F_IMF(CSZGoneFolder::GetFolderProperty(PROPID, PROPVARIANT *)) { return S
   return found;
 }
 
-- (NSInteger)sz_indexOfFileAtArchivePath:(NSString *)path writtenFromFile:(NSString *)filePath
+- (NSInteger)sz_indexOfFileAtArchivePath:(NSString *)path
+                   writtenWithAttributes:(NSDictionary<NSFileAttributeKey, id> *)attributes
 {
   const NSInteger only = [self sz_indexOfOnlyFileAtArchivePath:path];
-  NSDictionary *attributes = only == NSNotFound
-      ? [[NSFileManager defaultManager] attributesOfItemAtPath:filePath error:NULL] : nil;
-  if (!attributes)
+  if (only != NSNotFound || !attributes)
     return only;
   NSInteger found = NSNotFound;
   for (NSInteger i = 0; i < self.itemCount; i++)

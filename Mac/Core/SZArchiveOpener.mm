@@ -484,23 +484,24 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
   }
   catch (...)
   {
-    [self finishUpdateOfFolders:folders names:names wasReread:beganToMove()];
+    [self finishUpdateOfFolders:folders names:names wasReread:beganToMove() wasMoved:beganToMove()];
     throw;
   }
-  [self finishUpdateOfFolders:folders names:names wasReread:result == S_OK || beganToMove()];
+  [self finishUpdateOfFolders:folders names:names wasReread:result == S_OK || beganToMove() wasMoved:beganToMove()];
   return result;
 }
 
 /// `wasReread` NO: the update failed, or was cancelled, before the engine closed the archive. Then the
 /// old listing still stands, for a file that somebody else may have written meanwhile.
 - (void)finishUpdateOfFolders:(NSArray<SZFolder *> *)folders names:(NSArray<NSArray<NSString *> *> *)names
-                    wasReread:(BOOL)wasReread
+                    wasReread:(BOOL)wasReread wasMoved:(BOOL)wasMoved
 {
-  if (wasReread || !_agentSpec->_archiveLink.IsOpen)
-  {
+  const BOOL isOpen = _agentSpec->_archiveLink.IsOpen;
+  if (wasReread || !isOpen)
     _updateCount++;
+  // Always before the listing is read. A new archive in place was recorded by Before_ArcReopen.
+  if (!isOpen || (wasReread && !wasMoved))
     [self recordFile];
-  }
   [self rebindFolders:folders names:names];
 }
 
@@ -626,6 +627,7 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
                               message:[NSString stringWithFormat:@"The archive that holds %@ cannot be updated", name]];
     return NO;
   }
+  NSDictionary *written = [[NSFileManager defaultManager] attributesOfItemAtPath:_tempFilePath error:NULL];
   // CFolderLink::FileIndex; looked up again by its path when the parent archive was updated meanwhile.
   if (![SZTempOpen updateItemAtArchivePath:_outerItemPath itemName:name recordedIndex:_outerItemIndex
                              recordedCount:_outerUpdateCount wasUnique:_outerItemIsUnique
@@ -637,7 +639,7 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
   if (![outer loadItems:&reloadError])
     NSLog(@"7-Zip: reloading %@ after the write-back failed: %@", outer.fullPath, reloadError);
   // The update may have reordered the parent: point at the item again, if it can be told.
-  const NSInteger index = [outer sz_indexOfFileAtArchivePath:_outerItemPath writtenFromFile:_tempFilePath];
+  const NSInteger index = [outer sz_indexOfFileAtArchivePath:_outerItemPath writtenWithAttributes:written];
   if (index != NSNotFound)
   {
     _outerItemIndex = index;

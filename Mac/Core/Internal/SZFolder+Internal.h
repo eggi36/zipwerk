@@ -27,9 +27,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (NSString *)sz_archivePathOfItemAtIndex:(NSInteger)index;
 /// The file at that path. NSNotFound when there is none, or more than one (an archive may hold two).
 - (NSInteger)sz_indexOfOnlyFileAtArchivePath:(NSString *)path;
-/// The same right after an update from the file at `filePath`: of several items of that path, the only
-/// one with that file's size and date.
-- (NSInteger)sz_indexOfFileAtArchivePath:(NSString *)path writtenFromFile:(NSString *)filePath;
+/// The same right after an update from a file: of several items of that path, the only one with the
+/// size and date in `attributes`, read before the update (the file may be saved again while it runs).
+- (NSInteger)sz_indexOfFileAtArchivePath:(NSString *)path
+                   writtenWithAttributes:(nullable NSDictionary<NSFileAttributeKey, id> *)attributes;
 @end
 
 @interface SZArcProps ()
@@ -54,6 +55,9 @@ NS_ASSUME_NONNULL_BEGIN
                          file:(nullable const struct stat *)file;     // the archive's own file, before the open
 /// The file at `path` is not the one this archive read, or wrote last. NO when it cannot be told.
 @property (nonatomic, readonly) BOOL fileWasChangedByOthers;
+/// The file at `path` is this archive's as it is now. Called right before the engine reads it, so that
+/// a change made while it reads counts as one by others.
+- (void)recordFile;
 /// Every folder of the archive reports itself here (held weakly).
 - (void)registerFolder:(SZFolder *)folder;
 /// Runs one updating call of the engine on a folder of this archive. An update re-opens the archive

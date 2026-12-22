@@ -693,6 +693,7 @@ Z7_COM7F_IMF(CSZUpdateCallbackAdapter::MoveArc_Finish())
 
 Z7_COM7F_IMF(CSZUpdateCallbackAdapter::Before_ArcReopen())
 {
+  [Archive recordFile];         // the new archive is in place, and not read yet
   // The caller wants to re-open the archive, so the user-break state must be cleared
   // (UpdateCallback100.cpp:124-128 -> Sync.Clear_Stop_Status()).
   if (Delegate && [Delegate respondsToSelector:@selector(progressClearCancelState)])
