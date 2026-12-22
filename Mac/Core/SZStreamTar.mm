@@ -222,7 +222,7 @@ int FormatIndexNamed(NSString *name)
 
     HRESULT res = S_OK;
     Int32 tarRes = NArchive::NExtract::NOperationResult::kOK;
-    bool atEnd = false;
+    bool atEnd = false, noHeader = false;
     try
     {
       res = tarSeq->OpenSeq(pipeIn);
@@ -237,9 +237,21 @@ int FormatIndexNamed(NSString *name)
         const HRESULT r = tar->GetProperty(i, kpidPath, &pathProp);
         if (r == E_INVALIDARG)          // CHandler::SkipTo: no more headers
         {
+          const Int32 tarError = TarError(tar);
           if (i != 0)
-            tarRes = TarError(tar);
-          atEnd = (tarRes == NArchive::NExtract::NOperationResult::kOK);
+          {
+            tarRes = tarError;
+            atEnd = (tarRes == NArchive::NExtract::NOperationResult::kOK);
+          }
+          else if (tarError == NArchive::NExtract::NOperationResult::kHeadersError)
+            res = S_FALSE;              // no tar header at the start: not worth reading on
+          else
+          {
+            // An empty tar, or a stream that ends inside the first header: cut off, if the outer
+            // level says so, else no tar.
+            atEnd = true;
+            noHeader = tarError != NArchive::NExtract::NOperationResult::kOK;
+          }
           break;
         }
         if (r != S_OK)
@@ -312,13 +324,20 @@ int FormatIndexNamed(NSString *name)
     outer->Close();
     if (stopped)
       return sawTar ? S_OK : res;
-    // The outer level's own verdict first: a cut stream is also a cut tar.
+    // The outer level's own verdict first: a cut stream is also a cut tar. A read error or missing
+    // memory there is not the archive's fault; the other codes say only that the reading stopped.
+    if (callbackSpec->OpRes == NArchive::NExtract::NOperationResult::kOK && outerRes != S_OK
+        && outerRes != S_FALSE && outerRes != E_ABORT && outerRes != k_My_HRESULT_WritingWasCut)
+      return outerRes;
     opRes = callbackSpec->OpRes != NArchive::NExtract::NOperationResult::kOK ? callbackSpec->OpRes : tarRes;
     if (opRes != NArchive::NExtract::NOperationResult::kOK)
       return S_OK;
-    if (res == S_OK && outerRes != S_OK && outerRes != E_ABORT)
-      return outerRes;
-    return res;
+    if (res == S_OK && outerRes == S_FALSE)
+    {
+      opRes = NArchive::NExtract::NOperationResult::kDataError;
+      return S_OK;
+    }
+    return res == S_OK && noHeader ? S_FALSE : res;
   });
 
   if (hr == S_OK && opRes != NArchive::NExtract::NOperationResult::kOK)
