@@ -112,11 +112,14 @@ static const wchar_t *SZResourceOnlyString(UInt32 langID)
 @implementation SZLang
 {
   CLang _english;
-  CLang _current;
+  // A text is a pointer into its table, which callers (the MyLoadString hook on any thread) read after
+  // `_mutex` is released. So a replaced table is kept, never freed: about 100 KB per language switch.
+  CObjectVector<CLang> _tables;
+  CLang *_current;
   // The texts of the macOS additions (IDs the official files do not have: the theme 9900s, Reset
   // 9960s, the Quick Look preview 9970s) for the loaded language: LangMac/<code>.txt, read with
   // Lang/<code>.txt. A text in Lang/<code>.txt itself wins, so a translator can still add them there.
-  CLang _currentMac;
+  CLang *_currentMac;
   std::mutex _mutex;
   NSString *_currentCode;
   NSArray<NSString *> *_comments;
@@ -163,9 +166,9 @@ static const wchar_t *SZResourceOnlyString(UInt32 langID)
 /// `_mutex` held.
 - (const wchar_t *)currentWideStringForID:(uint32_t)langID
 {
-  const wchar_t *s = _current.IsEmpty() ? NULL : _current.Get(langID);
-  if (!s && !_currentMac.IsEmpty())
-    s = _currentMac.Get(langID);
+  const wchar_t *s = _current ? _current->Get(langID) : NULL;
+  if (!s && _currentMac)
+    s = _currentMac->Get(langID);
   return s;
 }
 
@@ -277,16 +280,16 @@ static const wchar_t *SZResourceOnlyString(UInt32 langID)
     [comments addObject:SZStringFromUString(lang.Comments[i])];
   {
     std::lock_guard<std::mutex> lock(_mutex);
-    _current.Clear();
-    // CLang has no move/swap: re-open into the member (the file was just validated)
-    _current.Open([path fileSystemRepresentation], "7-Zip");
+    // CLang has no move/swap: open it again in its place (the file was just validated)
+    CLang &table = _tables.AddNew();
+    _current = table.Open([path fileSystemRepresentation], "7-Zip") ? &table : NULL;
     _comments = comments;
     _currentCode = [[path lastPathComponent] stringByDeletingPathExtension];
     // No file for the language (or a bad one): the macOS additions stay in English.
     NSString *mac = [[SZLang macLangDirectoryPath]
         stringByAppendingPathComponent:[_currentCode stringByAppendingPathExtension:@"txt"]];
-    if (!_currentMac.Open([mac fileSystemRepresentation], "7-Zip"))
-      _currentMac.Clear();
+    CLang &macTable = _tables.AddNew();
+    _currentMac = macTable.Open([mac fileSystemRepresentation], "7-Zip") ? &macTable : NULL;
   }
   return YES;
 }
@@ -294,8 +297,8 @@ static const wchar_t *SZResourceOnlyString(UInt32 langID)
 - (void)unloadLanguage
 {
   std::lock_guard<std::mutex> lock(_mutex);
-  _current.Clear();
-  _currentMac.Clear();
+  _current = NULL;
+  _currentMac = NULL;
   _comments = @[];
   _currentCode = @"";
 }

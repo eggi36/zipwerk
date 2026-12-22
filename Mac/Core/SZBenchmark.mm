@@ -402,7 +402,7 @@ static NSString *SZRatingsLine(const CSZTotalRes &enc, const CSZTotalRes &dec)
 
 - (BOOL)start:(NSError **)error
 {
-    if (_thread && !_thread.isFinished)
+    if (self.isRunning)      // not the thread's isFinished, which turns true a moment later
     {
         if (error)
             *error = [SZErrors errorWithCode:SZErrorCodeInvalidArgument message:@"The benchmark is already running"];

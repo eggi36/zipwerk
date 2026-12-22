@@ -90,6 +90,8 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     private(set) var overwriteWasAsked = false
     /// "Encrypt file names" as answered in the compress-side password dialog.
     private(set) var encryptFileNames = false
+    /// The memory dialog's answer to repeat for the rest of the run.
+    private var rememberedMemoryAnswer: SZMemoryUseAnswer?
     /// Every message the operation collected, in order (CProgressSync::Messages).
     var collectedMessages: [String] { sync.snapshot(background: isBackground).messages }
     /// True once the user confirmed Cancel (_cancelWasPressed).
@@ -623,6 +625,8 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     func progressRequestMemoryUse(forPath path: String?, requiredSize: UInt64,
                                   allowedSize: UnsafeMutablePointer<UInt64>,
                                   testMode: Bool, allowSkipArchive: Bool) -> SZMemoryUseAnswer {
+        // "Repeat selected action for current operation" (_remember / _skipArc, ExtractCallback.cpp:1073)
+        if let rememberedMemoryAnswer { return rememberedMemoryAnswer }
         let gb: (UInt64) -> UInt32 = { UInt32(min(UInt64(UInt32.max), ($0 + (1 << 30) - 1) >> 30)) }
         var memOptions = MemoryUseDialog.Options()
         memOptions.requiredGB = gb(requiredSize)
@@ -638,6 +642,7 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
         _ = sync.checkStop()
         guard let result else { return .stop }
         allowedSize.pointee = UInt64(result.limitGB) << 30
+        if result.remember { rememberedMemoryAnswer = result.answer }
         return result.answer
     }
 
