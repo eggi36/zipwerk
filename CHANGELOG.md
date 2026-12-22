@@ -27,6 +27,12 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
   the items shown by name.
 - A list that reloads while a name is being edited no longer applies the new name to another file.
 - In the flat view, sorting or refreshing selected every item with the same name as a selected one.
+- Copying or moving a file into its own folder reached through a symbolic link deleted the file.
+  It is now refused, as is copying a folder into itself that way.
+- Cancelling while an updated archive was being moved into place from another disk left only a
+  temporary file. The move is now finished, and when it fails the message names that file.
+- Extracted files without write permission did not get the archive's quarantine mark.
+- The progress window could crash on absurd sizes from a damaged archive.
 - Files in sub-folders can be opened from the flat view of an archive; it said "was not extracted".
 
 ## [2.1.2] — 2026-12-20

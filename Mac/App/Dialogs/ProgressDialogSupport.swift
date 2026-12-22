@@ -137,9 +137,23 @@ final class ProgressSync {
 
 enum ProgressFormatting {
 
+    /// The sizes come from archive headers and the engine's callbacks, so any value is possible: a
+    /// plain conversion or multiplication would trap.
+    private static func whole(_ v: Double) -> UInt64 {
+        guard v > 0 else { return 0 }                       // also for NaN
+        return UInt64(exactly: v.rounded(.down)) ?? .max
+    }
+
+    /// `v * 100 / total`, exact as long as it fits.
+    private static func percentage(_ v: UInt64, of total: UInt64) -> UInt64 {
+        let product = v.multipliedFullWidth(by: 100)
+        guard product.high < total else { return .max }
+        return total.dividingFullWidth(product).quotient
+    }
+
     /// GetTimeString (ProgressDialog2.cpp:602): hh:mm:ss.
     static func time(_ seconds: TimeInterval) -> String {
-        let total = UInt64(max(0, seconds.rounded(.down)))
+        let total = whole(seconds)
         return String(format: "%02llu:%02llu:%02llu", total / 3600, (total / 60) % 60, total % 60)
     }
 
@@ -153,10 +167,10 @@ enum ProgressFormatting {
     static func speed(bytes: UInt64, elapsed: TimeInterval) -> String {
         guard elapsed > 0 else { return "" }
         let bps = Double(bytes) / elapsed
-        if bps < 10000 { return "\(UInt64(bps)) B/s" }
+        if bps < 10000 { return "\(whole(bps)) B/s" }
         let kbps = bps / 1024
-        if kbps < 10000 { return "\(UInt64(kbps)) KB/s" }
-        return "\(UInt64(kbps / 1024)) MB/s"
+        if kbps < 10000 { return "\(whole(kbps)) KB/s" }
+        return "\(whole(kbps / 1024)) MB/s"
     }
 
     /// ConvertSizeToString (ProgressDialog2.cpp:623-638): plain digits, then KB / MB / GB from
@@ -171,13 +185,13 @@ enum ProgressFormatting {
     /// Set_Ratio (ProgressDialog2.cpp:176): out * 100 / in, as a percentage.
     static func ratio(inSize: UInt64?, outSize: UInt64?) -> String {
         guard let inSize, let outSize, inSize > 0 else { return "" }
-        return "\(outSize * 100 / inSize)%"
+        return "\(percentage(outSize, of: inSize))%"
     }
 
     /// Percent for the title and the bar (0...100).
     static func percent(completed: UInt64, total: UInt64?) -> Int? {
         guard let total, total > 0 else { return nil }
-        return Int(min(100, completed * 100 / total))
+        return Int(min(100, percentage(completed, of: total)))
     }
 
     /// kTitleFileNameSizeLimit / kCurrentFileNameSizeLimit (ReduceString, :36-47).
