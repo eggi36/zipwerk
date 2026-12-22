@@ -658,6 +658,8 @@ Z7_COM7F_IMF(CSZUpdateCallbackAdapter::MoveArc_Start(const wchar_t *srcTempPath,
 {
   UNUSED_VAR(updateMode)
   RINOK(CheckBreak())
+  MoveTempPath = us2fs(srcTempPath);
+  MoveFinalPath = us2fs(destFinalPath);
   SetStatus(SZProgressStatusMoving);
   if (Delegate && [Delegate respondsToSelector:@selector(progressMoveArchiveFrom:toPath:size:)])
     [Delegate progressMoveArchiveFrom:(srcTempPath ? SZStringFromUString(UString(srcTempPath)) : @"")

@@ -122,7 +122,21 @@ HRESULT SZRunFolderUpdate(SZFolder *folder, CSZUpdateCallbackAdapter *cb,
         cb->Password = SZUStringFromNSString(password);
         cb->PasswordIsDefined = true;
     }
-    return [archive performUpdate:update];
+    const HRESULT hr = [archive performUpdate:update];
+    // The engine deletes the old archive before it moves the new one into place. When that move
+    // fails, the only copy is the temporary file, and the result does not say where it is.
+    if (hr != S_OK && !cb->MoveTempPath.IsEmpty()
+        && NWindows::NFile::NFind::DoesFileExist_Raw(cb->MoveTempPath)
+        && !NWindows::NFile::NFind::DoesFileExist_Raw(cb->MoveFinalPath))
+    {
+        UString text ("cannot move the file");
+        text.Add_LF();
+        text += fs2us(cb->MoveTempPath);
+        text.Add_LF();
+        text += fs2us(cb->MoveFinalPath);
+        ((IFolderArchiveUpdateCallback *)cb)->UpdateErrorMessage(text);
+    }
+    return hr;
 }
 
 @implementation SZFolder (SZFolderOperations)

@@ -187,6 +187,9 @@ public:
   /// Set when the operation may encrypt (ICryptoGetTextPassword2). When
   /// PasswordIsDefined is already true the stored password is used without asking.
   bool AskPasswordForEncryption;
+  /// The new archive and the place it goes to, once the engine has begun to move it.
+  FString MoveTempPath;
+  FString MoveFinalPath;
 
   CSZUpdateCallbackAdapter():
       NumFilesProcessed(0),

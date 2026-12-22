@@ -19,6 +19,7 @@
 #undef BOOL
 #define BOOL SZ_ENGINE_BOOL
 #include "../../CPP/Common/Wildcard.h"
+#include "../../CPP/Windows/ErrorMsg.h"
 #include "../../CPP/7zip/UI/Common/ArchiveName.h"
 #include "../../CPP/7zip/UI/Common/DirItem.h"
 #include "../../CPP/7zip/UI/Common/EnumDirItems.h"
@@ -40,8 +41,9 @@ static NSError *SZUpdaterError(HRESULT hr, NSString *engineMessage);
 /// code 7 (GUI.cpp:452-456). Catching it first and flagging the error keeps that arm reachable.
 /// `engineMessageInOut` may already hold a message the lambda produced (`CUpdateErrorInfo::Message`);
 /// it wins over the one the catch handler derives.
+/// (`__strong`: with the default `__autoreleasing` it would point to a copy the lambda never sets.)
 template <class F>
-static NSError *SZRunCatchingPathException(NSString * _Nullable * _Nullable engineMessageInOut, F &&f)
+static NSError *SZRunCatchingPathException(NSString * __strong _Nullable * _Nullable engineMessageInOut, F &&f)
 {
   NSString *pathMessage = nil;
   NSString *caught = nil;
@@ -358,6 +360,7 @@ private:
   UInt64 _moveTotal = 0;
   UInt64 _moveCurrent = 0;
   UInt64 _movePercents = 0;
+  bool _moveReplacesArchive = false;
 
   HRESULT SetOperationStatus(UInt32 notifyOp, const wchar_t *name, bool isDir)
   {
@@ -594,8 +597,9 @@ HRESULT CSZUpdateUICallback::FinishDeletingAfterArchiving()
 }
 
 HRESULT CSZUpdateUICallback::MoveArc_Start(const wchar_t *srcTempPath, const wchar_t *destFinalPath,
-                                           UInt64 totalSize, Int32 /* updateMode */)
+                                           UInt64 totalSize, Int32 updateMode)
 {
+  _moveReplacesArchive = updateMode != 0;
   _movePercents = 0;
   _moveTotal = totalSize;
   _moveCurrent = 0;
@@ -604,7 +608,8 @@ HRESULT CSZUpdateUICallback::MoveArc_Start(const wchar_t *srcTempPath, const wch
                               toPath:SZStringFromWChars(destFinalPath, destFinalPath ? (unsigned)MyStringLen(destFinalPath) : 0)
                                 size:totalSize];
   SetStatus(SZProgressStatusMoving);
-  return CheckBreak();
+  // A cancel is left to MoveArc_Progress: here the engine would keep the temporary archive.
+  return S_OK;
 }
 
 HRESULT CSZUpdateUICallback::MoveArc_Progress(UInt64 totalSize, UInt64 currentSize)
@@ -615,12 +620,15 @@ HRESULT CSZUpdateUICallback::MoveArc_Progress(UInt64 totalSize, UInt64 currentSi
   if (totalSize != 0)
     percents = (totalSize < ((UInt64)1 << 57)) ? currentSize * 100 / totalSize
                                               : currentSize / (totalSize / 100);
+  // UpdateArchive has deleted the original by now, so an update is moved to its end even when the
+  // user cancels; the Agent does the same (ArchiveFolderOut.cpp:84).
+  const HRESULT result = _moveReplacesArchive ? S_OK : CheckBreak();
   if (percents == _movePercents)
-    return CheckBreak();
+    return result;
   _movePercents = percents;
   if (Delegate && [Delegate respondsToSelector:@selector(progressMoveArchiveCompleted:total:)])
     [Delegate progressMoveArchiveCompleted:currentSize total:totalSize];
-  return CheckBreak();
+  return result;
 }
 
 HRESULT CSZUpdateUICallback::MoveArc_Finish()
@@ -1175,18 +1183,21 @@ static BOOL SZLooksLikeSFXStub(NSString *path)
     finalPath = SZStringFromUString(uo.VolumesSizes.IsEmpty() ? uo.ArchivePath.GetFinalPath()
                                                              : uo.ArchivePath.GetFinalVolPath());
 
+    // UpdateArchive fills errorInfo with and without a failing result. The names matter most when
+    // the new archive could not be moved into place: then it exists only as the temporary file.
+    if (!errorInfo.Message.IsEmpty())
+    {
+      NSMutableArray<NSString *> *lines = [NSMutableArray array];
+      [lines addObject:[NSString stringWithUTF8String:errorInfo.Message.Ptr()] ?: @""];
+      if (errorInfo.SystemError != 0)
+        [lines addObject:SZStringFromUString(NError::MyFormatMessage(errorInfo.SystemError))];
+      for (unsigned i = 0; i < errorInfo.FileNames.Size(); i++)
+        [lines addObject:SZStringFromFString(errorInfo.FileNames[i])];
+      engineMessage = [lines componentsJoinedByString:@"\n"];
+    }
     if (res != S_OK)
       return res;
-    if (errorInfo.ThereIsError())
-    {
-      for (unsigned i = 0; i < errorInfo.FileNames.Size(); i++)
-        [callback.FailedFiles addObject:SZStringFromFString(errorInfo.FileNames[i])];
-      result.failedPaths = callback.FailedFiles;
-      if (!errorInfo.Message.IsEmpty())
-        engineMessage = [NSString stringWithUTF8String:errorInfo.Message.Ptr()];
-      return errorInfo.Get_HRESULT_Error();
-    }
-    return S_OK;
+    return errorInfo.ThereIsError() ? errorInfo.Get_HRESULT_Error() : S_OK;
   });
 
   if (failure)
