@@ -220,7 +220,6 @@ enum ExtractCommands {
         // CPanel::CopyTo passes fl.Password and writes it back afterwards (PanelCopy.cpp,
         // requests.md navgaps -> extract): the archive level's own password, per level.
         runnerOptions.password = answer.password.isEmpty ? folder.archive?.password : answer.password
-        let indices = context.indices.map { NSNumber(value: $0) }
         let names = context.names
         // The panel showing this archive is parked while the worker uses its folder.
         guard let parking = PanelViewController.parkPanels(showing: folder) else { return }
@@ -228,6 +227,7 @@ enum ExtractCommands {
             parking.waitUntilParked()
             defer { parking.release() }       // the work is over: the queues are free
             defer { PanelViewController.rememberPassword(of: runner, in: folder) }
+            let indices = try PanelViewController.engineIndices(of: context, in: folder).map { NSNumber(value: $0) }
             // CPanel::CopyTo with NeedRegistryZone (PanelCopy.cpp:188-198): the quarantine of
             // the archive is propagated per Options.WriteZoneIdExtract (01 §9 #23, opsgaps).
             // "Leave out Mac files when extracting" (MacMetadataFiles).
@@ -252,13 +252,15 @@ enum ExtractCommands {
 
         let folder = context.folder
         runnerOptions.password = folder.archive?.password        // fl.Password, as for Extract
-        let indices = context.indices.isEmpty ? nil : context.indices.map { NSNumber(value: $0) }
         let window = context.window
         guard let parking = PanelViewController.parkPanels(showing: folder) else { return }
         let result = OperationRunner.run(runnerOptions) { runner -> SZOperationSummary in
             parking.waitUntilParked()
             defer { parking.release() }       // the work is over: the queues are free
             defer { PanelViewController.rememberPassword(of: runner, in: folder) }
+            // Nothing selected: everything (nil).
+            let indices = context.indices.isEmpty ? nil
+                : try PanelViewController.engineIndices(of: context, in: folder).map { NSNumber(value: $0) }
             return try folder.extractItems(at: indices, toPath: TestSupport.temporaryDirectory,
                                            pathMode: .curPaths, overwriteMode: .skip,
                                            testMode: true, progress: runner)

@@ -123,6 +123,8 @@ struct PanelSnapshot {
     var isCaseSensitive = false
     /// `SZArchive.updateCount` when the rows were read.
     var archiveUpdateCount = 0
+    /// `PanelItemLookup.repeatedPaths` of the rows, found once, when first asked for.
+    lazy var repeatedPaths = PanelItemLookup.repeatedPaths(in: rows)
 
     /// Number of items excluding the ".." row (the Windows "total" of the status bar).
     var itemCount: Int { rows.reduce(0) { $1.isParentRow ? $0 : $0 + 1 } }
@@ -137,7 +139,7 @@ struct PickedItems {
     /// `PanelSnapshot.fullPath` and `.archiveUpdateCount` of the listing.
     let folderPath: String
     let archiveUpdateCount: Int
-    /// `PanelItemLookup.repeatedPaths`: an archive can hold two items of one path.
+    /// Those of `PanelItemLookup.repeatedPaths` that `rows` have: an archive can hold two items of one path.
     let ambiguous: Set<String>
 
     /// The item at `position` alone.

@@ -307,6 +307,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // so the frontmost one's state is what the next launch reads (MainWindows.swift).
         MainWindows.saveAllForTermination()
         Settings.synchronize()
+        HeldFolder.waitForReleases()               // of the panels whose window was closed just now
         // `FreeGlobalCodecs()` (FM.cpp:776) is left to process exit: a Cmd+Q can arrive while an
         // operation's worker still holds the codecs, and freeing them under it would crash.
     }
