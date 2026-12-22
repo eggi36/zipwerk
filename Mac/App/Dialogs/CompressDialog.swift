@@ -754,7 +754,7 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
         if info.keepName {
             fileName = input.originalFileName
         } else if !keepNameForSelection {
-            if let dot = extensionDotIndex(fileName) {
+            if let dot = CompressArchiveName.extensionDotIndex(fileName) {
                 fileName = String(fileName[fileName.startIndex..<dot])
             }
         }
@@ -791,17 +791,10 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
         setArchiveName(fileName)
     }
 
-    /// `GetExtDotPos` (:772-778): the last dot after the last separator.
-    private func extensionDotIndex(_ s: String) -> String.Index? {
-        guard let dot = s.lastIndex(of: ".") else { return nil }
-        if let slash = s.lastIndex(of: "/"), dot <= slash { return nil }
-        return dot
-    }
-
     /// `SetArcPathFields` (:830-858) / `ArcPath_WasChanged`.
     private func updateFolderLabel() {
-        let typed = Self.expandingTilde(archiveCombo.stringValue)
-        if (typed as NSString).isAbsolutePath {
+        let typed = CompressArchiveName.expandingTilde(archiveCombo.stringValue)
+        if CompressArchiveName.isAbsolute(typed) {
             let dir = (typed as NSString).deletingLastPathComponent
             directoryPrefix = dir.hasSuffix("/") ? dir : dir + "/"
             archiveCombo.stringValue = (typed as NSString).lastPathComponent
@@ -877,19 +870,9 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
         if confirmButton.title != title { confirmButton.title = title }
     }
 
-    /// "~" and "~/..." mean the home folder, as in every Mac save panel (a macOS addition).
-    static func expandingTilde(_ path: String) -> String {
-        path == "~" || path.hasPrefix("~/") ? (path as NSString).expandingTildeInPath : path
-    }
-
     /// `GetFinalPath_Smart` (:811-828): resolve the typed name against the folder prefix.
     private func finalArchivePath() -> String? {
-        let name = Self.expandingTilde(archiveCombo.stringValue.trimmingCharacters(in: .whitespaces))
-        guard !name.isEmpty else { return nil }
-        if (name as NSString).isAbsolutePath { return (name as NSString).standardizingPath }
-        var prefix = directoryPrefix
-        if prefix.isEmpty { prefix = FileManager.default.currentDirectoryPath }
-        return ((prefix as NSString).appendingPathComponent(name) as NSString).standardizingPath
+        CompressArchiveName.finalPath(typed: archiveCombo.stringValue, directoryPrefix: directoryPrefix)
     }
 
     // MARK: - Actions
@@ -932,12 +915,13 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
             let items = model.dictionaryItems(storedDictionary: nil).items
             let i = dictionaryCombo.indexOfSelectedItem
             if i >= 0 && i < items.count { model.dictionary = items[i].data }
-            // The stored block size is reset unless it was Non-solid / Solid.
-            var fo = options(for: currentFormat.name)
-            if fo.blockLogSize != Int(CompressModel.solidLogNonSolid)
-                && fo.blockLogSize != Int(CompressModel.solidLogFullSolid) {
-                fo.blockLogSize = -1
-                formatOptions[currentFormat.name] = fo
+            // SaveOptionsInMem (:1383-1404) keeps the thread count and the block size chosen so far;
+            // the lists are filled again only because their Auto lines change. A block size other
+            // than Non-solid / Solid depends on the dictionary and goes back to Auto.
+            saveOptionsInMemory()
+            if model.blockLogSize != CompressModel.solidLogNonSolid,
+               model.blockLogSize != CompressModel.solidLogFullSolid {
+                formatOptions[currentFormat.name]?.blockLogSize = -1
             }
             isUpdatingControls = true
             setSolidCombo()
@@ -962,6 +946,7 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
         case memUseCombo:
             let i = memUseCombo.indexOfSelectedItem
             if i >= 0 && i < memUseItems.count { model.memUseSpec = memUseItems[i].spec }
+            saveOptionsInMemory()                 // keeps the chosen thread count (:1426-1436)
             isUpdatingControls = true
             setThreadsCombo()
             isUpdatingControls = false
@@ -988,11 +973,11 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
         checkSFXControlsEnable()
         var fileName = archiveCombo.stringValue
         if model.sfxMode {
-            if let dot = extensionDotIndex(fileName) { fileName = String(fileName[fileName.startIndex..<dot]) }
+            if let dot = CompressArchiveName.extensionDotIndex(fileName) { fileName = String(fileName[fileName.startIndex..<dot]) }
             archiveCombo.stringValue = fileName + ".exe"
             updateConfirmTitle()
         } else {
-            if let dot = extensionDotIndex(fileName),
+            if let dot = CompressArchiveName.extensionDotIndex(fileName),
                String(fileName[dot...]).caseInsensitiveCompare(".exe") == .orderedSame {
                 archiveCombo.stringValue = String(fileName[fileName.startIndex..<dot])
             }
@@ -1032,24 +1017,12 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
         var name = (path as NSString).lastPathComponent
         if let index = filter.formatListIndex {
             // The format was confirmed by the filter: the combo follows it (:1008-1014).
-            if index != formatIndexInList {
-                saveOptionsInMemory()
-                formatIndexInList = index
-                isUpdatingControls = true
-                formatCombo.selectItem(at: index)
-                isUpdatingControls = false
-                formatChanged(isChanged: true)
-            }
+            if index != formatIndexInList { switchFormat(to: index) }
         } else if !model.sfxMode, let info = SZCodecs.format(forArchiveName: name),
                   let i = formats.firstIndex(where: { $0.index == info.index }), i != formatIndexInList {
             // The aggregate / All Files filters: a typed extension that names another format
             // switches the combo (macOS addition, the Windows dialog keeps the format).
-            saveOptionsInMemory()
-            formatIndexInList = i
-            isUpdatingControls = true
-            formatCombo.selectItem(at: i)
-            isUpdatingControls = false
-            formatChanged(isChanged: true)
+            switchFormat(to: i)
         } else if (name as NSString).pathExtension.isEmpty {
             name += "." + (model.sfxMode ? "exe" : currentFormat.mainExtension)
         }
@@ -1289,7 +1262,35 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
 
     func comboBoxSelectionDidChange(_ notification: Notification) {
         guard (notification.object as? NSComboBox) === archiveCombo else { return }
-        // k_Message_ArcChanged: the folder part of a history entry moves to the folder line.
-        DispatchQueue.main.async { [weak self] in self?.updateFolderLabel() }
+        // k_Message_ArcChanged: AppKit puts the entry into the field after this notification. A
+        // run-loop block, not the main queue: the dialog may run inside a main-queue block.
+        RunLoop.main.perform(inModes: [.common]) { [weak self] in
+            guard let self, self.archiveCombo.indexOfSelectedItem >= 0 else { return }
+            self.historyEntryChosen()
+        }
+    }
+
+    /// A history entry was chosen: the format follows its extension (`ArcPath_WasChanged`,
+    /// :1263-1287) and its folder moves to the folder line (`SetArcPathFields`).
+    private func historyEntryChosen() {
+        if let index = CompressArchiveName.formatToSwitchTo(path: archiveCombo.stringValue,
+                                                            formats: formats.map(\.extensions),
+                                                            current: formatIndexInList) {
+            switchFormat(to: index)
+            // The name carries this format's extension: the next format switch strips that one.
+            previousFormatIndexInList = index
+            previousWasSFX = model.sfxMode
+        }
+        updateFolderLabel()
+    }
+
+    /// Selects a format the way a change of the format combo does, without touching the name.
+    private func switchFormat(to index: Int) {
+        saveOptionsInMemory()
+        formatIndexInList = index
+        isUpdatingControls = true
+        formatCombo.selectItem(at: index)
+        isUpdatingControls = false
+        formatChanged(isChanged: true)
     }
 }

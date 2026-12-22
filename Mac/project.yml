@@ -917,6 +917,7 @@ targets:
       - path: App/Panel/PanelLogic.swift
       # compress scope: the Compress dialog's format/level/method model.
       - path: App/Dialogs/CompressModel.swift
+      - path: App/Dialogs/LinkMaker.swift
       # finder scope: the pure-Foundation command layer (naming, argv grammar, URL transport,
       # menu model, settings snapshot) shared with the two appex targets.
       - path: App/Integration/ArchiveNaming.swift

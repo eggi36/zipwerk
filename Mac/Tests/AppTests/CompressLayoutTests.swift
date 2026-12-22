@@ -33,6 +33,30 @@ final class CompressLayoutTests: AppHostTestCase {
         views.compactMap { ($0 as? NSTextField)?.stringValue } + views.compactMap { ($0 as? NSButton)?.title }
     }
 
+    /// A change of the dictionary fills the thread and block-size lists again (their Auto lines
+    /// change) and keeps what was chosen in them (SaveOptionsInMem, CompressDialog.cpp:1383-1404).
+    func testChangingTheDictionaryKeepsThreadsAndNonSolid() {
+        present { window in
+            func popup(_ title: String) -> NSPopUpButton? {
+                self.views(window.contentView!).compactMap { $0 as? NSPopUpButton }
+                    .first { $0.itemTitles.contains(title) }
+            }
+            func choose(_ title: String, in popup: NSPopUpButton?) {
+                popup?.selectItem(withTitle: title)
+                popup?.sendAction(popup?.action, to: popup?.target)
+            }
+            guard let format = popup("7z") else { return XCTFail("no format list") }
+            choose("7z", in: format)
+            let dictionary = popup("3840 MB"), solid = popup("Non-solid"), threads = popup("2")
+            choose("2", in: threads)
+            choose("Non-solid", in: solid)
+            choose("16 MB", in: dictionary)
+            XCTAssertEqual(dictionary?.titleOfSelectedItem, "16 MB")
+            XCTAssertEqual(threads?.titleOfSelectedItem, "2")
+            XCTAssertEqual(solid?.titleOfSelectedItem, "Non-solid")
+        }
+    }
+
     func testBasicsInViewAndTheRestUnderMoreOptions() {
         present { window in
             let basics = self.texts(self.shown(window))

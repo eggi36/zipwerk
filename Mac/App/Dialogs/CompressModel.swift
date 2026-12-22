@@ -359,7 +359,8 @@ final class CompressModel {
         // -2 is the "at least 4 GB" marker written by SaveOptionsInMem.
         var stored: UInt64? = nil
         if let s = storedDictionary, s != -1 {
-            stored = (s == -2) ? UInt64.max : UInt64(bitPattern: s)
+            // The setting holds the 32 bits of a UInt32: 2 GB and more read back negative.
+            stored = (s == -2) ? UInt64.max : UInt64(UInt32(truncatingIfNeeded: s))
         }
 
         switch m {
@@ -955,6 +956,52 @@ struct CompressMemUse: Equatable {
 
     /// The `memuse=` value: "NN%" or "<bytes>b".
     var propertyValue: String { isPercent ? "\(value)%" : "\(value)b" }
+}
+
+// ---------------------------------------------------------------------------
+// MARK: - The archive name
+
+enum CompressArchiveName {
+
+    /// `GetExtDotPos` (CompressDialog.cpp:772-778): the dot of the extension in the last path
+    /// component. A dot that starts the name (".env") starts no extension.
+    static func extensionDotIndex(_ s: String) -> String.Index? {
+        guard let dot = s.lastIndex(of: ".") else { return nil }
+        let nameStart = s.lastIndex(of: "/").map { s.index(after: $0) } ?? s.startIndex
+        return dot > nameStart ? dot : nil
+    }
+
+    /// "~" and "~/..." mean the home folder, as in every Mac save panel (a macOS addition). Any
+    /// other name with a leading "~" ("~$report.docx") is a plain name.
+    static func expandingTilde(_ path: String) -> String {
+        path == "~" || path.hasPrefix("~/") ? (path as NSString).expandingTildeInPath : path
+    }
+
+    /// Whether `path` names its folder itself. Not `NSString.isAbsolutePath`, which is also true
+    /// for every name that starts with "~".
+    static func isAbsolute(_ path: String) -> Bool { path.hasPrefix("/") }
+
+    /// `GetFinalPath_Smart` (:811-828): the typed name against the dialog's folder. nil = no name.
+    static func finalPath(typed: String, directoryPrefix: String) -> String? {
+        let name = expandingTilde(typed.trimmingCharacters(in: .whitespaces))
+        guard !name.isEmpty else { return nil }
+        if isAbsolute(name) { return (name as NSString).standardizingPath }
+        let prefix = directoryPrefix.isEmpty ? FileManager.default.currentDirectoryPath : directoryPrefix
+        return ((prefix as NSString).appendingPathComponent(name) as NSString).standardizingPath
+    }
+
+    /// `ArcPath_WasChanged` (:1263-1287): the format (an index into `formats`, each a list of
+    /// extensions) that a path chosen from the history switches to. nil = no extension, one of the
+    /// current format's own, or one no format has.
+    static func formatToSwitchTo(path: String, formats: [[String]], current: Int) -> Int? {
+        guard let dot = extensionDotIndex(path) else { return nil }
+        let ext = String(path[path.index(after: dot)...])
+        func owns(_ extensions: [String]) -> Bool {
+            extensions.contains { $0.caseInsensitiveCompare(ext) == .orderedSame }
+        }
+        if formats.indices.contains(current), owns(formats[current]) { return nil }
+        return formats.firstIndex(where: owns)
+    }
 }
 
 // ---------------------------------------------------------------------------

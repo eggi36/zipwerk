@@ -158,6 +158,63 @@ final class CompressModelTests: XCTestCase {
         XCTAssertEqual(items2[selection2].title, "3840 MB")
     }
 
+    /// The setting keeps the 32 bits of a UInt32, so 2 GB and more are stored as negative numbers.
+    func testStoredDictionaryOfTwoGigabytesAndMoreComesBack() {
+        let m = model("7z")
+        m.level = 9
+        m.selectedMethodRaw = CompressMethodID.lzma2.rawValue
+        for (bytes, title) in [(UInt32(2) << 30, "2048 MB"), (UInt32(3) << 30, "3072 MB"),
+                               (UInt32(CompressModel.lzmaMaxDictSize), "3840 MB")] {
+            let stored = Int64(Int32(bitPattern: bytes))
+            let (items, selection) = m.dictionaryItems(storedDictionary: stored)
+            XCTAssertEqual(items[selection].title, title)
+        }
+    }
+
+    // MARK: - The archive name
+
+    /// `GetExtDotPos`: a dot that starts the name starts no extension.
+    func testExtensionDotIsNotTheFirstCharacterOfTheName() {
+        func stripped(_ s: String) -> String {
+            CompressArchiveName.extensionDotIndex(s).map { String(s[..<$0]) } ?? s
+        }
+        XCTAssertEqual(stripped(".env"), ".env")
+        XCTAssertEqual(stripped("/tmp/.gitignore"), "/tmp/.gitignore")
+        XCTAssertEqual(stripped("/tmp/.env.local"), "/tmp/.env")
+        XCTAssertEqual(stripped("/tmp/a.tar.gz"), "/tmp/a.tar")
+        XCTAssertEqual(stripped("/tmp/v1.2/readme"), "/tmp/v1.2/readme")
+        XCTAssertEqual(stripped("a.txt"), "a")
+    }
+
+    /// A name that starts with "~" is not a path of its own (`NSString.isAbsolutePath` says so).
+    func testNamesWithALeadingTildeStayInTheFolder() {
+        func path(_ typed: String) -> String? {
+            CompressArchiveName.finalPath(typed: typed, directoryPrefix: "/data/work/")
+        }
+        XCTAssertEqual(path("~old.7z"), "/data/work/~old.7z")
+        XCTAssertEqual(path("~$report.7z"), "/data/work/~$report.7z")
+        XCTAssertEqual(path("~/a.7z"), NSHomeDirectory() + "/a.7z")
+        XCTAssertEqual(path("/x/b.7z"), "/x/b.7z")
+        XCTAssertEqual(path("sub/../c.7z"), "/data/work/c.7z")
+        XCTAssertNil(path("  "))
+        XCTAssertFalse(CompressArchiveName.isAbsolute("~old.7z"))
+    }
+
+    /// `ArcPath_WasChanged`: the current format is kept when it owns the extension too.
+    func testHistoryEntrySwitchesToTheFormatOfItsExtension() {
+        let formats = [["7z"], ["zip", "jar"], ["gz", "gzip", "tgz"], ["jar"]]
+        func index(_ path: String, current: Int) -> Int? {
+            CompressArchiveName.formatToSwitchTo(path: path, formats: formats, current: current)
+        }
+        XCTAssertEqual(index("/x/backup.zip", current: 0), 1)
+        XCTAssertEqual(index("/x/backup.ZIP", current: 0), 1)
+        XCTAssertEqual(index("/x/a.jar", current: 0), 1)
+        XCTAssertNil(index("/x/a.jar", current: 3))
+        XCTAssertNil(index("/x/a.7z", current: 0))
+        XCTAssertNil(index("/x/a.unknown", current: 0))
+        XCTAssertNil(index("/x.zip/noextension", current: 0))
+    }
+
     func testPpmdAndOtherDictionaryLists() {
         let m = model("7z")
         m.level = 5

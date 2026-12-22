@@ -180,7 +180,7 @@ enum CommandExecutor {
         guard !paths.isEmpty else { return }
         NSApp.activate(ignoringOtherApps: true)
         for path in paths {
-            let full = (path as NSString).isAbsolutePath
+            let full = path.hasPrefix("/")
                 ? path
                 : FileManager.default.currentDirectoryPath + "/" + path
             let controller = MainWindows.open()
