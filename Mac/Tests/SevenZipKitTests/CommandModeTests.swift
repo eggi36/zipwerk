@@ -163,6 +163,31 @@ final class CommandModeTests: UpdaterTestCase {
                        false)
     }
 
+    /// ":600-625": `@file` before `--` is a list file for every command, after it a plain name.
+    func testPositionalListFileIsExpandedOnlyBeforeTheStopSwitch() throws {
+        let dir = try tempDir("positional-list")
+        let list = (dir as NSString).appendingPathComponent("names.txt")
+        try "one.txt\ntwo.txt\n".write(toFile: list, atomically: true, encoding: .utf8)
+
+        let add = try parse("a /tmp/x.7z zero.txt @\(list) three.txt")
+        XCTAssertEqual(add.archiveName, "/tmp/x.7z")
+        XCTAssertEqual(add.itemPaths, ["zero.txt", "one.txt", "two.txt", "three.txt"])
+        XCTAssertEqual(add.consumedListFiles, [list])
+        XCTAssertEqual(try parse("a /tmp/x.7z -- @\(list)").itemPaths, ["@\(list)"])
+        XCTAssertEqual(try parse("a /tmp/x.7z @\(list) -- @b").itemPaths, ["one.txt", "two.txt", "@b"])
+
+        XCTAssertEqual(try parse("rn /tmp/x.7z -- @a b").renamePairs,
+                       [SevenZipRenamePair(oldName: "@a", newName: "b")])
+        // A list file between the two names of a pair brings its own pairs.
+        XCTAssertEqual(try parse("rn /tmp/x.7z old @\(list) new").renamePairs,
+                       [SevenZipRenamePair(oldName: "one.txt", newName: "two.txt"),
+                        SevenZipRenamePair(oldName: "old", newName: "new")])
+
+        XCTAssertThrowsError(try SevenZipArguments.parse(["a", "/tmp/x.7z", ""])) { error in
+            XCTAssertEqual((error as? SevenZipArgumentError)?.message, "Empty file path")
+        }
+    }
+
     func testRenameCommandReadsPairsFromAListFile() throws {
         let dir = try tempDir("rn-list")
         let list = (dir as NSString).appendingPathComponent("pairs.txt")

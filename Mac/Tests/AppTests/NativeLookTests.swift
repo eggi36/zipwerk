@@ -205,7 +205,7 @@ final class NativeLookTests: AppHostTestCase {
         controller.viewModeChosen(group)
         XCTAssertEqual(panel.listViewMode, 2, "a segment switches the panel")
         panel.viewLargeIcons(nil)                                 // Cmd-1
-        MainWindowController.selectViewMode(panel.listViewMode, in: [group])   // what windowDidUpdate does
+        MainWindowController.selectViewMode(panel.listViewMode, in: [group])   // what syncViewModeItems does
         XCTAssertEqual(group.selectedIndex, 0, "the switcher follows the menu")
     }
 

@@ -84,7 +84,8 @@ enum VersionControl {
         guard let current = FileState(path: path) else { return .error(lastError(path)) }
         let stored = FileState(path: path2)
         let sameData = stored.map { $0.data == current.data } ?? false
-        let sameTime = stored.map { $0.modified == current.modified } ?? false
+        // `write` sets the time through a `Date`, a Double that does not hold every nanosecond.
+        let sameTime = stored.map { abs($0.modified.timeIntervalSince(current.modified)) < 0.001 } ?? false
         let identical = sameData && sameTime
         let fm = FileManager.default
 
@@ -125,7 +126,7 @@ enum VersionControl {
             }
             let original = current.modified.timeIntervalSince1970
             let storedTime = stored?.modified.timeIntervalSince1970 ?? -Double.greatestFiniteMagnitude
-            if original > storedTime {
+            if !sameTime, original > storedTime {
                 var rounded = original
                 for precision in [3600.0, 60, 2, 1] {
                     rounded = (original / precision).rounded(.down) * precision

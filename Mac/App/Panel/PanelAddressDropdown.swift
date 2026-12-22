@@ -54,17 +54,6 @@ enum AddressDropdown {
         }
         return result
     }
-
-    /// A drop-down entry commits (CBN_SELENDOK) when it was picked with the mouse. Arrow keys in
-    /// the open list only move the selection (CBN_SELCHANGE), and Return commits through the
-    /// combo's action instead.
-    static func isCommitEvent(_ event: NSEvent?) -> Bool {
-        guard let event else { return false }
-        switch event.type {
-        case .leftMouseDown, .leftMouseUp, .rightMouseUp, .otherMouseUp: return true
-        default: return false
-        }
-    }
 }
 
 extension AddressDropdown {

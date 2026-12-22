@@ -6,6 +6,7 @@
 //
 // Parity references: 01-fm-feature-inventory.md §8.1-8.4, 01b-fm-dialogs-settings.md §4.25.
 
+import CryptoKit
 import XCTest
 import SevenZipKit
 
@@ -163,6 +164,89 @@ final class ExtractorTests: XCTestCase {
             XCTAssertTrue(r2.isOK)
             XCTAssertEqual(tree(inner), ["notes.md", "readme.txt", "sub/big.txt", "sub/deep/inner.txt"], name)
         }
+    }
+
+    /// `x arc.7z <names> -x!<name>`: the item censor (options.Censor, GUI.cpp:322).
+    func testItemNamesSelectWhatIsExtracted() throws {
+        func extracted(_ line: [String]) throws -> [String] {
+            let command = try SevenZipArguments.parse(["x", fixture("test.7z")] + line)
+            let dest = tempDir("items")
+            let o = options(dest)
+            o.pathMode = .fullPaths
+            o.itemSpecs = command.extractSpecs.map {
+                SZPathSpec.spec(path: $0.path, include: $0.include,
+                                recursedType: SZRecursedType(rawValue: $0.recursedType.rawValue) ?? .nonRecursed,
+                                wildcardMatching: $0.wildcardMatching, markMode: .fileOrDir)
+            }
+            let result = try XCTUnwrap(SZArchiveExtractor.extractArchives(at: [fixture("test.7z")], options: o, progress: nil))
+            XCTAssertTrue(result.isOK, "\(result.messages)")
+            return tree(dest)
+        }
+        XCTAssertEqual(try extracted([]), ["notes.md", "readme.txt", "sub/big.txt", "sub/deep/inner.txt"])
+        XCTAssertEqual(try extracted(["readme.txt"]), ["readme.txt"])
+        XCTAssertEqual(try extracted(["sub"]), ["sub/big.txt", "sub/deep/inner.txt"])
+        XCTAssertEqual(try extracted(["sub/big.txt", "notes.md"]), ["notes.md", "sub/big.txt"])
+        XCTAssertEqual(try extracted(["*.txt", "-r"]), ["readme.txt", "sub/big.txt", "sub/deep/inner.txt"])
+        XCTAssertEqual(try extracted(["-xr!*.txt"]), ["notes.md"])
+        XCTAssertEqual(try extracted(["/readme.txt"]), [], "no item has an absolute name; 7zz: No files to process")
+        // An empty list file is not "no names": it does not stand for everything.
+        let empty = tempDir("list") + "/empty.txt"
+        try "".write(toFile: empty, atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try extracted(["@" + empty]))
+        XCTAssertThrowsError(try extracted(["-i@" + empty]))
+        XCTAssertEqual(try extracted(["@" + empty, "-x!notes.md"]), [])
+        XCTAssertEqual(try extracted(["@" + empty, "notes.md"]), ["notes.md"])
+    }
+
+    /// Test on two selected checksum files: both are verified, also when the first is good.
+    func testEverySelectedChecksumFileIsVerified() throws {
+        let dir = tempDir()
+        try "hello 7-zip\n".write(toFile: dir + "/data", atomically: true, encoding: .utf8)
+        let good = SHA256.hash(data: Data("hello 7-zip\n".utf8)).map { String(format: "%02x", $0) }.joined()
+        let files = [dir + "/a.sha256", dir + "/b.sha256"]
+        try "\(good)  data\n".write(toFile: files[0], atomically: true, encoding: .utf8)
+        try "\(String(repeating: "0", count: 64))  data\n".write(toFile: files[1], atomically: true, encoding: .utf8)
+        let command = try SevenZipArguments.parse(CommandURL.checksumTestArguments(paths: files))
+        XCTAssertEqual(command.resolvedArchivePaths, files)
+        XCTAssertFalse(command.hasItemNames)
+        func test(_ paths: [String]) throws -> ChecksumTest {
+            try ChecksumTest(paths: paths) {
+                let verification = try SZHasher.verifyChecksumFile(at: $0, filesDirectory: nil, progress: nil)
+                return (verification.text, verification.succeeded)
+            }
+        }
+        let both = try test(command.resolvedArchivePaths)
+        XCTAssertEqual(both.texts.count, 2)
+        XCTAssertFalse(both.succeeded)
+        XCTAssertTrue(try test([files[0], files[0]]).succeeded)
+
+        // One that cannot be read fails the test and does not stop it; alone, its error is thrown.
+        let missing = dir + "/none.sha256"
+        let withMissing = try test([missing, files[0]])
+        XCTAssertEqual(withMissing.texts.count, 2)
+        XCTAssertFalse(withMissing.succeeded)
+        XCTAssertThrowsError(try test([missing]))
+        XCTAssertThrowsError(try ChecksumTest(paths: files) { _ in
+            throw NSError(domain: SZErrorDomain, code: SZError.Code.cancelled.rawValue)
+        })
+    }
+
+    /// `t -thash sums.sha256 <name>`: only the named file is checked.
+    func testItemNamesSelectWhatAChecksumFileTests() throws {
+        let dir = tempDir()
+        let sums = dir + "/sums.sha256"
+        try "hello 7-zip\n".write(toFile: dir + "/good", atomically: true, encoding: .utf8)
+        try "changed\n".write(toFile: dir + "/bad", atomically: true, encoding: .utf8)
+        let zeros = String(repeating: "0", count: 64)
+        let good = SHA256.hash(data: Data("hello 7-zip\n".utf8)).map { String(format: "%02x", $0) }.joined()
+        try "\(good)  good\n\(zeros)  bad\n".write(toFile: sums, atomically: true, encoding: .utf8)
+        let o = SZExtractOptions()
+        o.formatHint = "hash"
+        XCTAssertFalse(try XCTUnwrap(SZArchiveExtractor.testArchives(at: [sums], options: o, progress: nil)).isOK)
+        o.itemSpecs = [.literal("good")]
+        let result = try XCTUnwrap(SZArchiveExtractor.testArchives(at: [sums], options: o, progress: nil))
+        XCTAssertTrue(result.isOK, "\(result.messages)")
+        XCTAssertEqual(result.statistics.fileCount, 1)
     }
 
     func testExtractManyArchivesIntoOneDirectory() throws {

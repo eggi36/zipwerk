@@ -218,7 +218,8 @@ enum CommandExecutor {
 
         // `t -thash`: verify a checksum file instead of opening it as an archive
         // (03 section 2.6; api/tools.md section 2).
-        if command.command == .test,
+        // With item names it is opened like any archive: that driver takes the filter.
+        if command.command == .test, command.itemSpecs.isEmpty,
            command.formatHint?.caseInsensitiveCompare("hash") == .orderedSame {
             return verifyChecksumFiles(archives, filesDirectory: command.hashDirectory, parentWindow: parentWindow)
         }
@@ -248,6 +249,7 @@ enum CommandExecutor {
         if let password = command.password { options.password = password }
         if let hint = command.formatHint, !hint.isEmpty { options.formatHint = hint }
         options.excludedFormats = command.excludedFormats                       // -stx
+        options.itemSpecs = command.extractSpecs.map(bridgeSpec)                // names, -i, -x
         options.hashDirectory = command.hashDirectory                           // -shd
         if let limit = command.memoryLimit { options.memoryLimit = limit }      // -smemx
         // `-scrc[method]` on `x`/`t`: the engine hashes the *extracted* data and the digests are
@@ -345,22 +347,20 @@ enum CommandExecutor {
         runnerOptions.parentWindow = parentWindow
         runnerOptions.waitMode = false
 
-        let result = OperationRunner.run(runnerOptions) { runner -> [SZChecksumVerification] in
-            try paths.map { try SZHasher.verifyChecksumFile(at: $0, filesDirectory: filesDirectory, progress: runner) }
+        let result = OperationRunner.run(runnerOptions) { runner -> ChecksumTest in
+            try ChecksumTest(paths: paths) { path in
+                let verification = try SZHasher.verifyChecksumFile(at: path, filesDirectory: filesDirectory,
+                                                                   progress: runner)
+                return (verification.text, verification.succeeded)
+            }
         }
         switch result {
-        case .success(let verifications):
-            var lines: [String] = []
-            var ok = true
-            for verification in verifications {
-                lines.append(verification.text)
-                if !verification.succeeded { ok = false }
-            }
-            if ok {
-                showInfo(lines.joined(separator: "\n\n"), parent: parentWindow)
+        case .success(let test):
+            if test.succeeded {
+                showInfo(test.texts.joined(separator: "\n\n"), parent: parentWindow)
                 return .success
             }
-            MessagesDialog.show(messages: lines, parent: parentWindow)
+            MessagesDialog.show(messages: test.texts, parent: parentWindow)
             return .fatalError
         case .failure(let error):
             return failure(for: error).exitCode

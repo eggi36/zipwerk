@@ -513,6 +513,16 @@ final class FinderCommandTests: XCTestCase {
         XCTAssertEqual(result.arguments, ["-iw-!/tmp/a.txt"])
     }
 
+    /// A Dock drop runs in the app itself: no list file, which would trim and split the names.
+    func testInlineArgvKeepsEveryNameOfALongSelection() throws {
+        let paths = (1...20).map { "/tmp/file\($0)" } + ["/tmp/notes ", "/tmp/two\nlines"]
+        let selection = FinderSelection(paths: paths, directoryFlags: paths.map { _ in false })
+        let command = try XCTUnwrap(FinderMenuModel.command(verb: "SevenZipCompress", selection: selection))
+        let parsed = try SevenZipArguments.parse(command.inlineArgv(for: paths))
+        XCTAssertEqual(parsed.resolvedItemPaths, paths)
+        XCTAssertEqual(parsed.consumedListFiles, [])
+    }
+
     func testRemoveTemporaryFilesRefusesForeignNames() throws {
         let directory = try temporaryDirectory("foreign")
         let path = (directory as NSString).appendingPathComponent("my-own-list.txt")
@@ -945,6 +955,19 @@ final class FinderCommandTests: XCTestCase {
             XCTAssertFalse((service["NSSendFileTypes"] as? [String] ?? []).isEmpty)
             let item = service["NSMenuItem"] as? [String: String]
             XCTAssertTrue((item?["default"] ?? "").hasPrefix(SevenZipBundle.productName + ": "))
+        }
+
+        // Extract and Test are offered for every type the app associates, each listed once.
+        let documentTypes = try XCTUnwrap(plist["CFBundleDocumentTypes"] as? [[String: Any]])
+        let associated = Set(FileTypes.all.map(\.ext))
+        let expected = Set(documentTypes.flatMap { type -> [String] in
+            let extensions = type["CFBundleTypeExtensions"] as? [String] ?? []
+            return associated.isDisjoint(with: extensions) ? [] : type["LSItemContentTypes"] as? [String] ?? []
+        })
+        for service in services.prefix(3) {
+            let types = service["NSSendFileTypes"] as? [String] ?? []
+            XCTAssertEqual(types.count, Set(types).count, "a type is listed twice")
+            XCTAssertEqual(Set(types), expected)
         }
     }
 

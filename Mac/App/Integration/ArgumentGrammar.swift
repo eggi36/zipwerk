@@ -336,7 +336,7 @@ struct SevenZipCommandLine: Equatable {
     /// `-x` / `-ax` exclude sources, already resolved.
     var excludePaths: [String] = []
     var archiveExcludePaths: [String] = []
-    /// List files consumed by `-i@` / `-ai@`; the receiver deletes them (03 section 6.4).
+    /// List files consumed by `-i@`, `-ai@` and a positional `@`; the receiver deletes them (03 section 6.4).
     var consumedListFiles: [String] = []
 
     /// The same four lists as censor entries, with the `r`/`w`/`m` modifiers of the switch each
@@ -418,6 +418,14 @@ struct SevenZipCommandLine: Equatable {
                                         wildcardMatching: defaultWildcardMatching))
         }
         return out + excludeSpecs
+    }
+
+    /// A name after the archive name or an `-i` was given, be it an empty list file.
+    var hasItemNames = false
+
+    /// `itemSpecs` for `x`, `e` and `t`, with the `*` that stands for "no names given" (:574-591).
+    var extractSpecs: [SevenZipPathSpec] {
+        hasItemNames ? itemSpecs : itemSpecs + [SevenZipPathSpec(path: "*", include: true)]
     }
 
     /// The archive censor (`options.arcCensor`, :1670-1701): `-ai`, then the archive name with
@@ -702,61 +710,69 @@ enum SevenZipArguments {
 
         // ":1527-1553": the archive name is the first non-switch string after the command,
         // unless -an or a command that has no archive.
-        var nonSwitch = parser.nonSwitchStrings
+        let nonSwitch = parser.nonSwitchStrings
+        var nextIndex = 0
         let thereIsArchiveName = !out.noArchiveName
             && command != .benchmark && command != .info && command != .hash
             && !(command.isFromExtractGroup && out.stdInName != nil)
         if thereIsArchiveName {
-            guard !nonSwitch.isEmpty else {
+            guard let name = nonSwitch.first else {
                 throw SevenZipArgumentError("Cannot find archive name")
             }
-            let name = nonSwitch.removeFirst()
+            nextIndex = 1
             guard !name.isEmpty else {
                 throw SevenZipArgumentError("Archive name cannot by empty")
             }
             out.archiveName = name
         }
 
-        if command == .rename {
-            // ":600-625" `AddToCensorFromNonSwitchesStrings` with `renamePairs`: the positional
-            // strings are old/new pairs; a `@listfile` among them contributes pairs of its own and
-            // must hold an even number of names.
-            var names: [String] = []
-            for token in nonSwitch {
-                guard !token.isEmpty else { throw SevenZipArgumentError("Empty file path") }
-                if token.hasPrefix("@") {
-                    let file = String(token.dropFirst())
-                    let listed = try Self.readListFile(file)
+        // ":600-625" `AddToCensorFromNonSwitchesStrings`: a `@listfile` before `--` stands for the
+        // names in it. For `rn` the strings are old/new pairs, and a list file holds pairs of its own.
+        let isRename = command == .rename
+        var oldName: String?
+        func addPair(_ old: String, _ new: String) {
+            out.renamePairs.append(SevenZipRenamePair(oldName: old, newName: new,
+                                                      wildcardParsing: out.defaultWildcardMatching))
+        }
+        for index in nextIndex..<nonSwitch.count {
+            let token = nonSwitch[index]
+            guard !token.isEmpty else { throw SevenZipArgumentError("Empty file path") }
+            if index < parser.stopSwitchIndex ?? nonSwitch.count, token.hasPrefix("@") {
+                let file = String(token.dropFirst())
+                let listed = try Self.readListFile(file)
+                if isRename {
                     guard listed.count % 2 == 0 else {
                         throw SevenZipArgumentError(
                             "Incorrect item in listfile.\nCheck charset encoding and -scs switch.",
                             file)
                     }
-                    out.consumedListFiles.append(file)
-                    names += listed
+                    for pair in stride(from: 0, to: listed.count, by: 2) { addPair(listed[pair], listed[pair + 1]) }
                 } else {
-                    names.append(token)
+                    out.itemPaths += listed
                 }
+                out.consumedListFiles.append(file)
+            } else if !isRename {
+                out.itemPaths.append(token)
+            } else if let old = oldName {
+                addPair(old, token)
+                oldName = nil
+            } else {
+                oldName = token
             }
-            var index = 0
-            while index + 1 < names.count {
-                out.renamePairs.append(SevenZipRenamePair(
-                    oldName: names[index], newName: names[index + 1],
-                    wildcardParsing: out.defaultWildcardMatching))
-                index += 2
-            }
-            if index < names.count {
-                // ":624": an odd number of names is a user error, not a silent drop.
-                throw SevenZipArgumentError("There is no second file name for rename pair:",
-                                           names[index])
-            }
-            for pair in out.renamePairs where !pair.isSupported {
-                // `AddRenamePair` (:511-522): "Unsupported rename command:" + old, new, recursion.
-                throw SevenZipArgumentError("Unsupported rename command:",
-                                           pair.oldName + "\n" + pair.newName)
-            }
-        } else {
-            out.itemPaths = nonSwitch
+        }
+        out.hasItemNames = nextIndex < nonSwitch.count || parser["i"].thereIs
+        if command.isFromExtractGroup, out.extractSpecs.isEmpty {
+            // Only empty list files. Upstream's text for a censor with nothing in it (:1667-1668).
+            throw SevenZipArgumentError("Cannot use absolute pathnames for this command")
+        }
+        if let oldName {
+            // ":624": an odd number of names is a user error, not a silent drop.
+            throw SevenZipArgumentError("There is no second file name for rename pair:", oldName)
+        }
+        for pair in out.renamePairs where !pair.isSupported {
+            // `AddRenamePair` (:511-522): "Unsupported rename command:" + old, new, recursion.
+            throw SevenZipArgumentError("Unsupported rename command:",
+                                       pair.oldName + "\n" + pair.newName)
         }
 
         return out
@@ -1136,5 +1152,27 @@ extension SevenZipCommandLine {
     var dialogUpdateMode: SevenZipDialogUpdateMode? {
         guard let set = updateActionSet else { return nil }
         return Self.actionSets.first { $0.1 == set }?.0
+    }
+}
+
+// MARK: - t -thash
+
+/// The result of verifying several checksum files: any failure fails the test. One that cannot be
+/// read counts as failed and the rest are verified; the only one's error is thrown, as is a cancel.
+struct ChecksumTest {
+    private(set) var texts: [String] = []
+    private(set) var succeeded = true
+
+    init(paths: [String], verify: (String) throws -> (text: String, succeeded: Bool)) throws {
+        for path in paths {
+            do {
+                let result = try verify(path)
+                texts.append(result.text)
+                if !result.succeeded { succeeded = false }
+            } catch where paths.count > 1 && SevenZipFailureLadder.exitCode(for: error) != .userBreak {
+                texts.append(path + "\n" + error.localizedDescription)
+                succeeded = false
+            }
+        }
     }
 }

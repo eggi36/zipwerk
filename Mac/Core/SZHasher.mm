@@ -1261,6 +1261,7 @@ static NSString *SZUnescapeChecksumName(NSString *name)
     if (progress)
         [progress progressSetTotal:totalLines];
     uint64_t done = 0;
+    BOOL hasEntries = NO;
     SZVerifyFileProgress *fileProgress = [SZVerifyFileProgress new];
     fileProgress.target = progress;
 
@@ -1280,6 +1281,9 @@ static NSString *SZUnescapeChecksumName(NSString *name)
             [progress progressSetCompleted:done++];
         }
         SZChecksumLine *item = [SZChecksumLine parse:line];
+        const BOOL isFolder = !item && [line hasSuffix:@"/"] && ![line hasPrefix:@"#"] && ![line hasPrefix:@";"];
+        if (item || isFolder)
+            hasEntries = YES;
         if (!item)
             continue;
         if (!item.name)
@@ -1332,6 +1336,16 @@ static NSString *SZUnescapeChecksumName(NSString *name)
                                  // IDS_EXTRACT_MSG_CRC_ERROR 3723
                                  [SZLang.shared stringForID:3723 fallback:@"CRC failed"]]];
         }
+    }
+
+    if (!hasEntries)
+    {
+        // Not a checksum file: nothing was verified. IDS_CANT_OPEN_ARCHIVE 3005.
+        if (error)
+            *error = [SZErrors errorWithCode:SZErrorCodeNotArchive
+                                     message:[SZLangText(3005, @"Cannot open file '{0}' as archive")
+                                              stringByReplacingOccurrencesOfString:@"{0}" withString:path]];
+        return nil;
     }
 
     SZChecksumVerification *v = [SZChecksumVerification new];

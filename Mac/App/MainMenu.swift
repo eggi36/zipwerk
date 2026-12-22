@@ -80,7 +80,6 @@ enum MainMenu {
 
     static func build() -> NSMenu {
         OpsInfraDemo.installIfRequested()   // SZ_OPSINFRA_DEMO: opsinfra scope verification hook
-        ToolsCommands.install()             // tools scope: real About dialog on the IDM_ABOUT items
         ExtractVerificationContext.installIfRequested()   // SZ_EXTRACT_CONTEXT: extract scope verification hook
         CompressDemo.installIfRequested()   // SZ_COMPRESS_DEMO: compress scope verification hook
         FinderIntegration.install()         // finder scope: Services provider, zipwerk:// URLs, 7zG argv
@@ -131,8 +130,9 @@ enum MainMenu {
         let menu = NSMenu(title: Lang.menuTitle(idmFile, "&File"))
         let a = MenuActions.self
         // macOS addition, no Windows resource ID: a second 7zFM.exe launch is a new window on
-        // Windows (01 §1.1), here a window of this process (MainWindows.swift). Option+Cmd+N,
-        // because Cmd+N is IDM_CREATE_FILE's Ctrl+N under the Ctrl -> Cmd mapping.
+        // Windows (01 §1.1), here a window of this process (MainWindows.swift). Option+Cmd+N
+        // under the Windows mapping, where Cmd+N is IDM_CREATE_FILE's Ctrl+N; `macify` below
+        // makes it Cmd+N.
         let newWindow = item(menu, 0, lang: noLangID, "New Window", key: "n", mods: [.command, .option],
                              action: #selector(a.fileNewWindow(_:)))
         // native-look: Cmd+N opens a window, as in Finder; Create File moves to Option+Cmd+N.
@@ -597,14 +597,6 @@ final class FavoritesMenuDelegate: NSObject, NSMenuDelegate {
     // 7-Zip Explorer commands (kSevenZipStartMenuID 1100 + kExtractHere / kExtractTo, 01 §2.9)
     func extractHere(_ sender: Any?)
     func extractToSubfolder(_ sender: Any?)
-    // Explorer context-menu compress commands (ContextMenu.cpp:278-283); 7zFM itself has no
-    // menu items for these, the `finder` scope wires them into the Finder menu.
-    func compressToSevenZip(_ sender: Any?)          // kCompressTo7z
-    func compressToZip(_ sender: Any?)               // kCompressToZip
-    func compressAndEmail(_ sender: Any?)            // kCompressEmail
-    func compressToSevenZipAndEmail(_ sender: Any?)  // kCompressTo7zEmail
-    func compressToZipAndEmail(_ sender: Any?)       // kCompressToZipEmail
-    func compressAddToOpenArchive(_ sender: Any?)    // add files to the open archive (01 3.10)
 }
 
 /// Inserts the 7-Zip Explorer commands at the top of the File menu each time it opens, the way

@@ -41,8 +41,8 @@ extension NSToolbarItem.Identifier {
 /// 700 - IDM_VIEW_DETAILS 703; 01 §3.1), as Finder's toolbar has one: four segments, the focused
 /// panel's mode selected. It is NSToolbarItemGroup's own selection group (only the factory
 /// initializer gives one that keeps a selection, and it cannot make a subclass), so the window
-/// controller syncs the selection in `windowDidUpdate` -- after every event, which covers the
-/// menu, Cmd-1 ... Cmd-4 and a focus change between the panels.
+/// controller syncs the selection (`syncViewModeItems`) when a panel's mode changes and when
+/// the focus moves to the other panel.
 enum ViewModeToolbarItem {
     /// Index = 7zFM's _listViewMode: 0 large icons, 1 small icons, 2 list, 3 details.
     /// Details is Finder's list view (rows with columns), so it gets Finder's list symbol.

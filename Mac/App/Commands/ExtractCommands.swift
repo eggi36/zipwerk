@@ -79,7 +79,8 @@ enum ExtractCommands {
         // file the panel's Test verifies it, through the same command line as the context menu's
         // C13 "Test archive : Checksum" and Finder's, instead of the archive statistics box.
         if areChecksumFiles(archives) {
-            _ = CommandExecutor.run(argv: ["t", "-thash", "--"] + archives, parentWindow: context.window)
+            _ = CommandExecutor.run(argv: CommandURL.checksumTestArguments(paths: archives),
+                                    parentWindow: context.window)
             ActiveContext.refresh()
             return
         }

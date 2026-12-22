@@ -150,13 +150,6 @@ extension PanelViewController {
 
 extension PanelViewController: PanelTableViewKeyHandler, NSComboBoxDelegate, NSTextFieldDelegate {
 
-    func tableViewOpenSelection(_ tableView: PanelTableView, outside: Bool) {
-        if outside { openSelectionOutside() } else { openSelection() }
-    }
-
-    func tableViewGoUp(_ tableView: PanelTableView) { goUp() }
-    func tableViewGoRoot(_ tableView: PanelTableView) { goRoot() }
-
     func tableViewDidBecomeFirstResponder(_ tableView: PanelTableView) {
         delegate?.panelDidBecomeActive(self)
     }
@@ -192,22 +185,6 @@ extension PanelViewController: PanelTableViewKeyHandler, NSComboBoxDelegate, NST
         default:
             return false
         }
-    }
-
-    /// CBN_DROPDOWN: rebuild the breadcrumb list every time it opens (01 §3.9).
-    func comboBoxWillPopUp(_ notification: Notification) {
-        rebuildAddressDropdown()
-    }
-
-    /// CBN_SELENDOK (PanelFolderChange.cpp:803-822): an entry picked in the drop-down binds its
-    /// path at once and focuses the list. A mouse pick commits on the click; moving through the
-    /// open list with the arrow keys only previews the entry, and Return commits it (the
-    /// combo's action), as Windows sends CBN_SELENDOK only when the list closes on a choice.
-    func comboBoxSelectionDidChange(_ notification: Notification) {
-        guard (notification.object as? NSComboBox) === pathCombo else { return }
-        let index = pathCombo.indexOfSelectedItem
-        guard index >= 0, AddressDropdown.isCommitEvent(NSApp.currentEvent) else { return }
-        commitAddressDropdownEntry(at: index)
     }
 }
 
@@ -614,7 +591,7 @@ final class PanelCollectionView: NSCollectionView {
         guard let panel else { return super.menu(for: event) }
         let point = convert(event.locationInWindow, from: nil)
         if let path = indexPathForItem(at: point) {
-            if !panel.selectedIndexes.contains(path.item) { panel.setFocus(path.item) }
+            panel.setFocus(path.item, extendingSelection: panel.selectedIndexes.contains(path.item))
         }
         return panel.makeItemContextMenu()
     }
@@ -622,8 +599,6 @@ final class PanelCollectionView: NSCollectionView {
 
 /// One icon cell: 32 px icon above the name (large) or a 16 px icon left of it.
 final class PanelCollectionItem: NSCollectionViewItem {
-
-    static let identifier = NSUserInterfaceItemIdentifier("PanelCollectionItem")
 
     weak var panel: PanelViewController?
     var index = -1

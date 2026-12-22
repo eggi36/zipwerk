@@ -100,7 +100,7 @@ struct IntegrationSettings: Equatable {
         return (text?.isEmpty == false) ? text! : fallback
     }
 
-    /// `-snz<N>` for the extract commands, or nil when the value is unset or 0.
+    /// `-snz<N>` for the extract commands, or nil when the value is unset (-1); 0 gives `-snz0`.
     var zoneIDSwitchValue: Int? {
         writeZoneIdExtract == -1 ? nil : writeZoneIdExtract
     }

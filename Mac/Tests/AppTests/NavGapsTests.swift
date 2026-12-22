@@ -395,4 +395,27 @@ final class NavGapsTests: AppHostTestCase {
         XCTAssertEqual(VersionControl.menuCommands(forFile: file, diffPath: "x", store: store), [.edit])
         try? fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file)
     }
+
+    /// Edit, no change, Commit: read-only again. A time with a fraction of a second does not survive
+    /// the copy into the store exactly, and must still count as the same.
+    func testVersionControlCommitOfAnUnchangedFile() throws {
+        let fm = FileManager.default
+        let store = scratch + "/vc-same"
+        let dir = scratch + "/work-same"
+        try fm.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        let never: (VersionControl.FileState, VersionControl.FileState, String) -> Bool = { _, _, _ in XCTFail("no question"); return false }
+        for (index, nanoseconds) in [1, 123_456_789, 333_333_333, 700_000_001, 999_999_999].enumerated() {
+            let file = dir + "/\(index).txt"
+            try Data("one\n".utf8).write(to: URL(fileURLWithPath: file))
+            let time = timespec(tv_sec: 1_700_000_000, tv_nsec: nanoseconds)
+            XCTAssertEqual(utimensat(AT_FDCWD, file, [time, time], 0), 0)
+            try fm.setAttributes([.posixPermissions: 0o444], ofItemAtPath: file)
+            XCTAssertEqual(VersionControl.run(.edit, path: file, store: store, askRevert: never), .done)
+            XCTAssertEqual(VersionControl.run(.commit, path: file, store: store, askRevert: never), .done, "\(nanoseconds) ns")
+            // A second Edit stores no second version of the same content.
+            XCTAssertEqual(VersionControl.run(.edit, path: file, store: store, askRevert: never), .done)
+        }
+        let history = (VersionControl.storedPath(of: dir + "/0.txt", store: store) as NSString).deletingLastPathComponent + "/_7vc"
+        XCTAssertFalse(fm.fileExists(atPath: history))
+    }
 }

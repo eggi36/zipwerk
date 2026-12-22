@@ -65,10 +65,10 @@ enum CompressDemo {
                   FileManager.default.fileExists(atPath: expected) ? 1 : 0, expected)
         case "options":
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { clickOptionsButton() }
-            CompressCommands.addToArchive(showDialog: true, email: false)
+            CompressCommands.addToArchive(email: false)
             NSLog("compress-demo: dialog closed")
         default:
-            CompressCommands.addToArchive(showDialog: true, email: false)
+            CompressCommands.addToArchive(email: false)
             NSLog("compress-demo: dialog closed")
         }
     }

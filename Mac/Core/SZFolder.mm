@@ -533,6 +533,7 @@ bool MacPath_IsOnRemovableVolume(const FString &path);
 {
   IFolderFolder *f = _folder;
   NSString *msg = nil;
+  _itemCount = 0;   // LoadItems drops the old items first (CFSFolder::Clear), also when it fails
   const HRESULT hr = SZRunCatching(&msg, [&]() { return f->LoadItems(); });
   if (SZFail(hr, error, msg))
     return NO;
@@ -543,6 +544,11 @@ bool MacPath_IsOnRemovableVolume(const FString &path);
   _properties = nil;
   _rawPropIDs.clear();
   return YES;
+}
+
+- (BOOL)isGone
+{
+  return _goneNames != nil;
 }
 
 - (NSInteger)itemCount

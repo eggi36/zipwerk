@@ -30,9 +30,6 @@ enum AddressPopupMetrics {
     static var textFromIcon: CGFloat { 22 }
     static var baseline: CGFloat { 16 }
     static let maxVisibleRows = 30
-
-    static let highlight = NSColor.selectedContentBackgroundColor
-    static let highlightText = NSColor.alternateSelectedControlTextColor
 }
 
 /// The list's content: draws the rows, follows the mouse.
@@ -116,15 +113,6 @@ final class AddressPopupListView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         drawMac(dirtyRect)
-    }
-
-    static func blended(_ icon: NSImage, with color: NSColor) -> NSImage {
-        NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
-            icon.draw(in: rect)
-            color.withAlphaComponent(0.5).setFill()
-            rect.fill(using: .sourceAtop)
-            return true
-        }
     }
 
     // MARK: accessibility: one element per row, pressable

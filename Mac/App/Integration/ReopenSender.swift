@@ -80,7 +80,7 @@ enum ReopenSender {
     }
 
     /// The current event's classification. Debug builds log it (`log stream --predicate
-    /// 'process == "7-Zip"' | grep reopen`), which is how the Dock's sender was checked by hand.
+    /// 'process == "Zipwerk"' | grep reopen`), which is how the Dock's sender was checked by hand.
     static func classifyCurrent() -> Kind {
         let sender = current()
         let kind = classify(sender)

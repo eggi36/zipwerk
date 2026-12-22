@@ -7,8 +7,7 @@
 //   ContextMenu.cpp:1297-1339, 03-shell-integration-inventory.md section 1.6): no dialog, the
 //   default name plus the format's extension, `addExtension = false`;
 // * "Compress and email" (`-seml`, 01 section 8.5 step 4 / section 9 #22): the archive is built
-//   in a fresh temp folder and handed to `NSSharingService.composeEmail`;
-// * adding files to the archive an open panel is already inside.
+//   in a fresh temp folder and handed to `NSSharingService.composeEmail`.
 //
 // Everything runs under `OperationRunner` (ai/api/opsinfra.md section 5) with the
 // progress title IDS_PROGRESS_COMPRESSING 3301 and the Packed size / Ratio rows, like
@@ -23,37 +22,7 @@ extension MainWindowController {
 
     /// Toolbar "Add" (kMenuCmdID_Toolbar_Add 1070). `CPanel::AddToArchive`.
     @objc func toolbarAddToArchive(_ sender: Any?) {
-        CompressCommands.addToArchive(showDialog: true, email: false)
-    }
-
-    /// "Compress to <name>.7z" — the Explorer quick command, no dialog.
-    @objc func compressToSevenZip(_ sender: Any?) {
-        CompressCommands.compressTo(formatName: "7z", email: false)
-    }
-
-    /// "Compress to <name>.zip".
-    @objc func compressToZip(_ sender: Any?) {
-        CompressCommands.compressTo(formatName: "zip", email: false)
-    }
-
-    /// "Compress and email..." — the dialog, then the system mail composer.
-    @objc func compressAndEmail(_ sender: Any?) {
-        CompressCommands.addToArchive(showDialog: true, email: true)
-    }
-
-    /// "Compress to <name>.7z and email".
-    @objc func compressToSevenZipAndEmail(_ sender: Any?) {
-        CompressCommands.compressTo(formatName: "7z", email: true)
-    }
-
-    /// "Compress to <name>.zip and email".
-    @objc func compressToZipAndEmail(_ sender: Any?) {
-        CompressCommands.compressTo(formatName: "zip", email: true)
-    }
-
-    /// Add files from outside into the archive the active panel is inside.
-    @objc func compressAddToOpenArchive(_ sender: Any?) {
-        CompressCommands.addFilesToOpenArchive()
+        CompressCommands.addToArchive(email: false)
     }
 }
 
@@ -65,20 +34,18 @@ enum CompressCommands {
 
     /// `CompressFiles(prefix, CreateArchiveName(paths), "", addExtension: true, paths, email,
     /// showDialog: true, waitFinish: false)`.
-    static func addToArchive(showDialog: Bool, email: Bool, forcedFormatName: String? = nil) {
+    static func addToArchive(email: Bool) {
         guard let context = ActiveContext.current() else { return }
-        addToArchive(context: context, showDialog: showDialog, email: email,
-                     forcedFormatName: forcedFormatName)
+        addToArchive(context: context, email: email)
     }
 
     /// The same for an explicit context: `paths` are the items, `folderPath` the destination
     /// folder. The panel's background drop (CompressDropFiles, 01 §3.15) passes the *dropped*
     /// files here, which are not the panel's selection.
-    static func addToArchive(context: OperationContext, showDialog: Bool, email: Bool,
-                             forcedFormatName: String? = nil) {
+    static func addToArchive(context: OperationContext, email: Bool) {
         guard let paths = operatedFileSystemPaths(context) else { return }
 
-        var base = SZUpdater.archiveBaseName(forItemPaths: paths, isHash: false, baseName: nil)
+        let base = SZUpdater.archiveBaseName(forItemPaths: paths, isHash: false, baseName: nil)
         var directory = context.folderPath
         if email {
             // The archive must not land in the browsed folder: 7zG builds it in a temp dir and
@@ -95,20 +62,8 @@ enum CompressCommands {
         input.directoryPrefix = directory
         input.archiveBaseName = (directory as NSString).appendingPathComponent(base)
         input.itemPaths = paths
-        input.forcedFormatName = forcedFormatName
         input.parentWindow = context.window
         input.isUpdatingExistingArchive = false
-
-        guard showDialog else {
-            // Without a dialog the name already carries its extension.
-            if let format = forcedFormatName.flatMap({ SZCodecs.format(named: $0) }) {
-                base += "." + format.mainExtension
-            }
-            let path = (directory as NSString).appendingPathComponent(base)
-            runQuickUpdate(archivePath: path, formatName: forcedFormatName ?? "7z",
-                           sourcePaths: paths, email: email, context: context)
-            return
-        }
 
         guard let result = CompressDialogController.run(input) else { return }   // Cancel = E_ABORT
         run(result, sourcePaths: paths, email: email, context: context)
@@ -151,78 +106,6 @@ enum CompressCommands {
         result.level = -1                 // nothing emitted: the handler's own default
         result.excludeMacResourceForks = Settings.compressExcludeMacResourceForks   // Options > Settings
         run(result, sourcePaths: sourcePaths, email: email, context: context)
-    }
-
-    // MARK: - Adding to an archive the panel is inside
-
-    /// Asks for files and adds them to the archive the active panel shows. At the archive root
-    /// this is `SZUpdater.addPathSpecs(_:toArchiveAt:)` (the engine's in-place update); inside a
-    /// sub-folder it is the Agent's `IFolderOperations::CopyFrom`, which is what 7zFM's
-    /// drag-into-an-archive does (01 section 3.10).
-    static func addFilesToOpenArchive() {
-        guard let context = ActiveContext.current(), context.isArchive else {
-            if let window = ActiveContext.current()?.window {
-                showError(Lang.text(6008, "The operation is not supported for this folder."),
-                          parent: window)
-            }
-            return
-        }
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = true
-        panel.prompt = Lang.text(7200, "Add")
-        guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
-        addFiles(panel.urls.map(\.path), to: context)
-    }
-
-    /// Adds `paths` to the archive `context` is inside. Public so the panel's drag-and-drop and
-    /// the `finder` scope can reuse it.
-    static func addFiles(_ paths: [String], to context: OperationContext) {
-        guard context.isArchive, let archive = context.folder.archive else { return }
-        let archivePath = archive.path
-        let internalPath = context.folder.path
-
-        var options = OperationRunner.Options(title: Lang.text(3301, "Compressing"))
-        options.initialStatus = .compressing
-        options.showCompressionInfo = true
-        options.titleFileName = archivePath
-        options.parentWindow = context.window
-        options.asksPasswordForEncryption = true
-
-        let folder = context.folder
-        let outcome: Result<Void, Error>
-        // "Leave out Mac files when compressing" (Options > Settings) reaches this path too: at
-        // the root through the updater's filter (CompressMacMetadata), below it through the
-        // Agent's CopyFrom hook.
-        let leaveOut = MacMetadataFiles.leaveOutWhenCompressing
-        // The panels showing this archive are parked while the worker rewrites it / uses its folder.
-        guard let parking = PanelViewController.parkPanels(showing: folder) else { return }
-        defer { parking.release() }
-        if internalPath.isEmpty {
-            let updateOptions = SZUpdateOptions(archivePath: archivePath)
-            CompressMacMetadata.apply(to: updateOptions, exclude: leaveOut)
-            let specs = paths.map { SZPathSpec.literal($0) }
-            outcome = OperationRunner.run(options) { runner in
-                parking.waitUntilParked()
-                defer { parking.release() }       // the work is over: the queues are free
-                _ = try SZUpdater.addPathSpecs(specs, toArchiveAt: archivePath, options: updateOptions,
-                                               progress: runner)
-            }
-        } else {
-            // CopyFrom wants names relative to one folder; group by parent directory.
-            let groups = Dictionary(grouping: paths) { ($0 as NSString).deletingLastPathComponent }
-            outcome = OperationRunner.run(options) { runner in
-                parking.waitUntilParked()
-                defer { parking.release() }       // the work is over: the queues are free
-                for (directory, members) in groups {
-                    try folder.copyItems(named: members.map { ($0 as NSString).lastPathComponent },
-                                         fromFolderPath: directory, moveMode: false,
-                                         excludeMacMetadata: leaveOut, progress: runner)
-                }
-            }
-        }
-        if case .success = outcome { ActiveContext.refreshAll() }
     }
 
     // MARK: - Running an update

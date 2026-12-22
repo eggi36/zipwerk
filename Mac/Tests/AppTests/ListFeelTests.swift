@@ -202,7 +202,7 @@ final class ListFeelTests: AppHostTestCase {
     // MARK: - address bar
 
     /// CBN_DROPDOWN's list: the path's components by name, indented, then Documents, Computer and
-    /// the volumes; a mouse pick binds at once (CBN_SELENDOK), the arrow keys do not.
+    /// the volumes; a picked entry is bound (CBN_SELENDOK).
     func testAddressDropdownEntriesAndCommit() throws {
         let entries = AddressDropdown.entries(currentPath: "/Users/me/arc.7z/sub/", documents: "/Users/me/Documents/",
                                               volumes: ["/", "/Volumes/Data"])
@@ -210,13 +210,6 @@ final class ListFeelTests: AppHostTestCase {
                                                   "Documents", "Computer", "   /", "   /Volumes/Data"])
         XCTAssertEqual(entries.map { $0.path }, ["/", "/Users/", "/Users/me/", "/Users/me/arc.7z/", "/Users/me/arc.7z/sub/",
                                                  "/Users/me/Documents/", "", "/", "/Volumes/Data/"])
-        let mouse = NSEvent.mouseEvent(with: .leftMouseUp, location: .zero, modifierFlags: [], timestamp: 0,
-                                       windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 0)
-        let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
-                                   context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 125)
-        XCTAssertTrue(AddressDropdown.isCommitEvent(mouse))
-        XCTAssertFalse(AddressDropdown.isCommitEvent(key))
-        XCTAssertFalse(AddressDropdown.isCommitEvent(nil))
 
         let scratch = makeScratch()
         let controller = makeWindow()

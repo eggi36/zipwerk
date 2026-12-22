@@ -271,7 +271,10 @@ final class SharedArchiveTests: UpdaterTestCase {
         archive.close()
         XCTAssertEqual(folder.itemCount, 0)
         XCTAssertEqual(sub.itemCount, 0)
+        XCTAssertTrue(sub.isGone)
+        XCTAssertThrowsError(try sub.loadItems())
         try archive.reopen()
+        XCTAssertFalse(sub.isGone)
         XCTAssertEqual(names(folder), ["a.txt", "b.txt", "c.txt", "sub"])
         XCTAssertEqual(names(sub), ["a.txt", "x.txt"])
 
@@ -284,6 +287,46 @@ final class SharedArchiveTests: UpdaterTestCase {
         try FileManager.default.moveItem(atPath: away, toPath: path)
         try archive.reopen()
         XCTAssertEqual(names(sub), ["a.txt", "x.txt"])
+    }
+
+    /// The archive now needs a password: a mistyped one is forgotten, so the next attempt asks again.
+    func testAPasswordMistypedAtAReopenIsAskedAgain() throws {
+        final class Answers: NSObject, SZPasswordDelegate {
+            var password = "wrong"
+            var questions = 0
+            func passwordForArchive(atPath path: String) -> String? { questions += 1; return password }
+        }
+        let answers = Answers()
+        let folder = try SZFolder.folder(forPath: try makeArchive("7z"), passwordDelegate: answers)
+        let archive = try XCTUnwrap(folder.archive)
+        archive.close()
+        let locked = try XCTUnwrap(Bundle(for: Self.self).resourceURL).appendingPathComponent("Fixtures/secret.7z").path
+        try FileManager.default.removeItem(atPath: archive.path)
+        try FileManager.default.copyItem(atPath: locked, toPath: archive.path)
+        XCTAssertThrowsError(try archive.reopen())
+        XCTAssertEqual(answers.questions, 1)
+        answers.password = "secret"
+        try archive.reopen()
+        XCTAssertEqual(answers.questions, 2)
+        XCTAssertGreaterThan(folder.itemCount, 0)
+        archive.close()
+        try archive.reopen()
+        XCTAssertEqual(answers.questions, 2, "the right one is kept")
+    }
+
+    func testAReopenCanBeCancelled() throws {
+        let folder = try SZFolder.folder(forPath: try makeArchive(), passwordDelegate: nil)
+        let archive = try XCTUnwrap(folder.archive)
+        archive.close()
+        let progress = RecordingProgress()
+        progress.cancelAfterFiles = 0
+        progress.progressSetOperationResult(.OK, path: "", isEncrypted: false)     // cancelled from now on
+        XCTAssertThrowsError(try archive.reopen(progress: progress)) {
+            XCTAssertEqual(($0 as NSError).code, SZError.Code.cancelled.rawValue)
+        }
+        XCTAssertTrue(folder.isGone)
+        try archive.reopen()
+        XCTAssertEqual(names(folder), ["a.txt", "b.txt", "c.txt", "sub"])
     }
 
     /// The archive's own new file is known from before it is read, so a change during that is noticed.

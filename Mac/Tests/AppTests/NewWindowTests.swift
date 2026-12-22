@@ -107,6 +107,26 @@ final class NewWindowTests: AppHostTestCase {
         XCTAssertEqual(added.count, 2)
     }
 
+    /// The frame saved with a zoomed window is the zoomed one, and `zoom(_:)` is a toggle: a new
+    /// window has that frame, not the one before zooming.
+    func testAWindowSavedZoomedOpensZoomed() throws {
+        let first = delegate.openNewWindow()
+        let window = try XCTUnwrap(first.window)
+        let screen = try XCTUnwrap(window.screen).visibleFrame
+        window.setFrame(NSRect(x: screen.minX + 60, y: screen.minY + 60, width: 700, height: 450), display: false)
+        window.zoom(nil)
+        XCTAssertTrue(wait(for: "zoomed") { window.isZoomed && window.frame.width > 700 })
+        let zoomed = window.frame
+        window.close()                                             // saves frame and state
+        XCTAssertTrue(Settings.maximized)
+
+        let second = MainWindowController()
+        defer { second.window?.close() }
+        second.showWindow(nil)
+        XCTAssertEqual(second.window?.frame, zoomed)
+        XCTAssertTrue(second.window?.isZoomed ?? false)
+    }
+
     // MARK: - File > New Window (macOS addition)
 
     /// The item exists, sits first in File, has Cmd+N as in Finder (New File moves to

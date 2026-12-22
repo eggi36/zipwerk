@@ -377,7 +377,7 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     /// first its caller -- and whatever it holds: the panel queue of an archive open or a nested
     /// write-back, the follow-up refresh -- resumes only after that one has ended. Giving the
     /// window back earlier let the user start a second operation in it that parked behind the
-    /// first one's queue for good, or close it into a `queue.sync` on that queue (a deadlock). A
+    /// first one's queue for good, or close it into an endless wait for that queue. A
     /// click on the window meanwhile brings forward the operation it is waiting for
     /// (`bringProgressForward`).
     private func endWindowModal() {

@@ -93,6 +93,9 @@ FOUNDATION_EXPORT NSErrorUserInfoKey const SZArchiveOpenPathKey;
 - (nullable SZFolder *)rootFolder:(NSError **)error NS_SWIFT_NAME(rootFolder());
 /// IInFolderArchive::ReOpen with the same callback. The archive's folders show the new listing.
 - (BOOL)reopen:(NSError **)error NS_SWIFT_NAME(reopen());
+/// The same with a progress delegate, as `openArchiveAtPath:...progress:` has it.
+- (BOOL)reopenWithProgress:(nullable id<SZProgressDelegate>)progress error:(NSError **)error
+    NS_SWIFT_NAME(reopen(progress:));
 /// The archive's folders are empty afterwards.
 - (void)close;
 

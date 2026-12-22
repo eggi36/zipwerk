@@ -99,7 +99,7 @@ struct PanelSnapshot {
     /// True when any folder of the chain is read-only (CheckBeforeUpdate, 01 §2.8).
     let chainIsReadOnly: Bool
     let columns: [SZPropertyInfo]
-    let rows: [PanelRow]
+    private(set) var rows: [PanelRow]
     let supportsFlatMode: Bool
     let supportsOperations: Bool
     let supportsChangeNotification: Bool
@@ -128,6 +128,14 @@ struct PanelSnapshot {
 
     /// Number of items excluding the ".." row (the Windows "total" of the status bar).
     var itemCount: Int { rows.reduce(0) { $1.isParentRow ? $0 : $0 + 1 } }
+
+    /// The same folder with no items; the ".." row stays.
+    func withoutItems() -> PanelSnapshot {
+        var empty = self
+        empty.rows = rows.filter { $0.isParentRow }
+        empty.repeatedPaths = []
+        return empty
+    }
 }
 
 /// The rows an operation works on and the listing they come from. The list can change before the

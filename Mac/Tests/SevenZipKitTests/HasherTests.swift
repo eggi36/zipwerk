@@ -423,6 +423,23 @@ final class HasherTests: XCTestCase {
                                                  method: "SHA3-256"), "a.sha3256")
     }
 
+    /// Nothing to verify is no success: the file is not a checksum file.
+    func testAFileWithoutChecksumsIsNotVerified() throws {
+        let (dir, _) = try makeReferenceFile()
+        let path = (dir as NSString).appendingPathComponent("empty.sha256")
+        for text in ["", "\n\n", "# a note\n", "; a note\n"] {
+            try text.write(toFile: path, atomically: true, encoding: .utf8)
+            let result = offMain { Result { try SZHasher.verifyChecksumFile(at: path, progress: nil) } }
+            XCTAssertThrowsError(try result.get(), text) { error in
+                XCTAssertEqual((error as? SZError)?.code, .notArchive)
+                XCTAssertTrue(error.localizedDescription.contains(path), error.localizedDescription)
+            }
+        }
+        // A list of folders is one, with no file in it.
+        try "00000000  sub/\n".write(toFile: path, atomically: true, encoding: .utf8)
+        XCTAssertTrue(try offMain { Result { try SZHasher.verifyChecksumFile(at: path, progress: nil) } }.get().succeeded)
+    }
+
     func testVerifyBSDTagForm() throws {
         let (dir, _) = try makeReferenceFile()
         let checksumPath = (dir as NSString).appendingPathComponent("tags.txt")
