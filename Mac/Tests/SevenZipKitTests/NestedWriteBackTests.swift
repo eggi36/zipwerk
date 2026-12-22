@@ -36,6 +36,7 @@ final class NestedWriteBackTests: XCTestCase {
     private var work = ""
 
     override func setUpWithError() throws {
+        useIsolatedSettings()          // the Agent's working folder is a setting: never the user's own
         work = (NSTemporaryDirectory() as NSString).appendingPathComponent("archgaps-nested-\(UUID().uuidString)")
         try FileManager.default.createDirectory(atPath: work, withIntermediateDirectories: true)
         let fixture = Bundle(for: NestedWriteBackTests.self).resourceURL!
