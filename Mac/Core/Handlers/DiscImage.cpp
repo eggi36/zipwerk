@@ -417,9 +417,7 @@ Z7_COM7F_IMF(CDiscHandler::Open(IInStream *stream, const UInt64 * /* maxCheckSta
   BuildSessions();
   {
     // A file system that cannot be read (a damaged CHD hunk) only costs its XA files.
-    HRESULT xaRes = ParseXa(callback);
-    if (xaRes == S_OK)
-      xaRes = PlaceGuessedTracks();
+    const HRESULT xaRes = ParseXa(callback);
     if (xaRes != S_OK && xaRes != S_FALSE)
       return xaRes;
   }
