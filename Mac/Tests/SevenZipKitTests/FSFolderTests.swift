@@ -556,7 +556,9 @@ final class FSFolderTests: XCTestCase {
         try write("perm", to: "perm.txt")
         try mkdir("permdir/nested")
         try write("deep", to: "permdir/nested/deep.txt")
-        try write("trashed", to: "trashme.txt")
+        // A name of its own, so that what the test leaves behind can be told apart if removing it fails.
+        let trashName = "trashme-\(UUID().uuidString).txt"
+        try write("trashed", to: trashName)
 
         let f = try folder()
         XCTAssertTrue(f.deleteToTrash, "macOS Delete goes to the Trash by default")
@@ -573,19 +575,23 @@ final class FSFolderTests: XCTestCase {
         XCTAssertTrue(stub.messages.isEmpty, "\(stub.messages)")
 
         // to the Trash
-        try f.loadItems()
-        try f.deleteItems(at: [NSNumber(value: try index(of: "trashme.txt", in: f))], toTrash: true, delegate: nil)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: path("trashme.txt")))
-        // Listing ~/.Trash needs Full Disk Access, which the test host may not have; when it is
-        // readable, check the file really landed there (the Trash renames on a name clash).
-        if let trash = try? FileManager.default.url(for: .trashDirectory, in: .userDomainMask,
-                                                   appropriateFor: nil, create: false),
-           let trashNames = try? FileManager.default.contentsOfDirectory(atPath: trash.path) {
-            XCTAssertTrue(trashNames.contains { $0.hasPrefix("trashme") }, "not found in \(trash.path)")
-            for name in trashNames where name.hasPrefix("trashme") {
-                try? FileManager.default.removeItem(at: trash.appendingPathComponent(name))
-            }
+        // The bridge posts where the item went: this, and nothing else in the user's Trash, is
+        // removed again. (Listing ~/.Trash needs Full Disk Access, which the test host may not have.)
+        var trashed: [String] = []
+        let observer = NotificationCenter.default.addObserver(
+            forName: Notification.Name("SZFileSystemDidTrashItem"), object: nil, queue: nil) { note in
+            if (note.userInfo?["source"] as? String)?.hasSuffix("/" + trashName) == true,
+               let result = note.userInfo?["result"] as? String { trashed.append(result) }
         }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        try f.loadItems()
+        try f.deleteItems(at: [NSNumber(value: try index(of: trashName, in: f))], toTrash: true, delegate: nil)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: path(trashName)))
+        XCTAssertEqual(trashed.count, 1, "\(trashed)")
+        let inTrash = try XCTUnwrap(trashed.first)
+        XCTAssertTrue(inTrash.contains("/.Trash"), inTrash)
+        XCTAssertEqual((inTrash as NSString).lastPathComponent, trashName)
+        try FileManager.default.removeItem(atPath: inTrash)
 
         try f.loadItems()
         XCTAssertEqual(names(f), [])

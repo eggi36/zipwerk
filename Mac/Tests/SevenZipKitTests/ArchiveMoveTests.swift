@@ -93,8 +93,7 @@ final class ArchiveMoveTests: UpdaterTestCase {
     func testAFailedMoveInAnOpenArchiveNamesTheTemporaryFile() throws {
         let (dir, archive, extra) = try fixture()
         // The temporary file goes to another folder than the archive (Options > Folders).
-        let saved = SZWorkDirSettings.loadFromSettings()
-        defer { saved.save() }
+        useIsolatedSettings()          // the working folder is a setting: never the user's own
         let work = SZWorkDirSettings()
         work.mode = .specified
         work.path = try tempDir("move-work") + "/"
