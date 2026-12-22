@@ -314,8 +314,37 @@ final class PanelLogicTests: XCTestCase {
         XCTAssertEqual(model([], stored).layout(keeping: stored), stored, "no columns: the stored layout as it is")
     }
 
+    /// Sorting or hiding a column in one archive leaves the stored columns of the others alone.
+    func testSavingALayoutKeepsTheColumnsOfOtherArchives() throws {
+        let suite = "io.github.eggi36.zipwerk.tests.columns.\(ProcessInfo.processInfo.processIdentifier)"
+        setenv(SZSettingsSuiteEnvironmentVariable, suite, 1)
+        let type = "7-Zip.columntest"
+        defer {
+            Settings.setColumnLayout(nil, forFolderType: type)
+            CFPreferencesAppSynchronize(suite as CFString)
+            unsetenv(SZSettingsSuiteEnvironmentVariable)
+        }
+        let properties = try fsProperties().filter { $0.propID != .isDir }
+        func model(_ properties: [SZPropertyInfo]) -> PanelColumnsModel {
+            PanelColumnsModel(properties: properties, folderType: type, isFileSystem: false, hiddenByDefault: [],
+                              layout: Settings.columnLayout(forFolderType: type))
+        }
+        var a = model(properties)
+        a.setWidth(333, propID: .mtime)
+        a.save(forFolderType: type)
+        var b = model(properties.filter { $0.propID != .mtime })
+        b.sort(by: .size)
+        b.setVisible(false, propID: .ctime)
+        b.save(forFolderType: type)
+        let back = model(properties)
+        XCTAssertEqual(back.columns.first { $0.propID == .mtime }?.width, 333)
+        XCTAssertEqual(back.columns.first { $0.propID == .ctime }?.visible, false)
+        XCTAssertEqual(back.sortID, .size)
+        XCTAssertEqual(back.columns.map(\.propID), a.columns.map(\.propID))
+    }
+
     /// Paste after Cut: a move that skips an item succeeds all the same, but not everything moved.
-    func testCutItemsKnowWhetherAllMoved() throws {
+    func testCutItemsKnowWhatIsStillToBeMoved() throws {
         let dir = (NSTemporaryDirectory() as NSString).appendingPathComponent("sz-cut-\(UUID().uuidString)")
         let target = dir + "/target"
         try FileManager.default.createDirectory(atPath: target, withIntermediateDirectories: true)
@@ -325,17 +354,17 @@ final class PanelLogicTests: XCTestCase {
         }
         let recorder = RecordingProgress()
         recorder.overwriteAnswer = .no
-        func move(_ names: [String]) throws -> Bool {
+        func move(_ names: [String]) throws -> [String] {
             let items = CutItems(paths: names.map { dir + "/" + $0 })
             try SZFileSystemFolder.copy(paths: items.paths, toDirectory: target, move: true, delegate: recorder)
-            return items.haveAllMoved
+            return items.remaining.map { ($0 as NSString).lastPathComponent }
         }
-        XCTAssertFalse(try move(["a.txt", "b.txt"]), "a.txt was not replaced")
+        XCTAssertEqual(try move(["a.txt", "b.txt"]), ["a.txt"], "a.txt was not replaced")
         XCTAssertEqual(recorder.overwriteQuestions.count, 1)
         XCTAssertFalse(FileManager.default.fileExists(atPath: dir + "/b.txt"))
-        XCTAssertFalse(CutItems(paths: [dir + "/b.txt"]).haveAllMoved, "it was gone before")
+        XCTAssertEqual(CutItems(paths: [dir + "/b.txt"]).remaining, [dir + "/b.txt"], "it was gone before")
         recorder.overwriteAnswer = .yes
-        XCTAssertTrue(try move(["a.txt"]))
+        XCTAssertEqual(try move(["a.txt"]), [], "the second Paste empties the clipboard")
     }
 
     func testRootFolderStartsUnsorted() {

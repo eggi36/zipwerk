@@ -121,6 +121,8 @@ struct PanelSnapshot {
     /// and compares paths without case; on macOS that depends on the volume. Archives follow the
     /// engine (g_CaseSensitive is false on macOS), so this is false for them.
     var isCaseSensitive = false
+    /// `SZFolder.isGone`: the archive could not be opened again.
+    var isGone = false
     /// `SZArchive.updateCount` when the rows were read.
     var archiveUpdateCount = 0
     /// `PanelItemLookup.repeatedPaths` of the rows, found once, when first asked for.
@@ -130,8 +132,9 @@ struct PanelSnapshot {
     var itemCount: Int { rows.reduce(0) { $1.isParentRow ? $0 : $0 + 1 } }
 
     /// The same folder with no items; the ".." row stays.
-    func withoutItems() -> PanelSnapshot {
+    func withoutItems(isGone: Bool) -> PanelSnapshot {
         var empty = self
+        empty.isGone = isGone
         empty.rows = rows.filter { $0.isParentRow }
         empty.repeatedPaths = []
         return empty

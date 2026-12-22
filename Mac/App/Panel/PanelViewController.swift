@@ -830,6 +830,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
                              supportsCompare: supportsCompare,
                              sortParams: params)
         snapshot.isCaseSensitive = isFS && SZFolder.volumeIsCaseSensitive(atPath: folder.fullPath)
+        snapshot.isGone = folder.isGone
         snapshot.archiveUpdateCount = folder.archive?.updateCount ?? 0
         snapshot.innermostArchiveName = folder.archive.map { ($0.path as NSString).lastPathComponent } ?? ""
         return snapshot
@@ -981,8 +982,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
             model.reorder(to: full)
         }
         columnsModel = model
-        let stored = Settings.columnLayout(forFolderType: folderTypeOfColumns)
-        Settings.setColumnLayout(model.layout(keeping: stored), forFolderType: folderTypeOfColumns)
+        model.save(forFolderType: folderTypeOfColumns)
     }
 
     static func propID(of column: NSTableColumn) -> SZPropID? {
@@ -1012,7 +1012,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         let params = currentSortParams()
         sortState.set(params)
         updateSortIndicator()
-        Settings.setColumnLayout(columnsModel.layout(), forFolderType: folderTypeOfColumns)
+        columnsModel.save(forFolderType: folderTypeOfColumns)
         if snapshot?.supportsCompare == true {
             let unsorted = rows                       // a value copy: the queue never sees `rows`
             let generation = loadGeneration
@@ -1123,7 +1123,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     /// (an archive that could not be opened again).
     func listing(_ loaded: PanelSnapshot, after failure: Error?) -> PanelSnapshot {
         guard failure != nil, let snapshot else { return loaded }
-        return snapshot.withoutItems()
+        return snapshot.withoutItems(isGone: loaded.isGone)
     }
 
     // MARK: - Test support: rebuild this panel in place (ai/api/resetcmd.md)
@@ -1213,6 +1213,23 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
                 if let failure { self.showError(failure) }
             }
         }
+    }
+
+    /// View > Refresh. An archive that could not be opened again after an update is tried once more,
+    /// at the place the panel shows; a failure shows its error and changes nothing.
+    func refreshByUser() {
+        if let snapshot, snapshot.isGone {
+            var options = OperationRunner.Options(title: Lang.text(3303, "Opening"))   // IDS_OPENNING
+            options.initialStatus = .opening
+            options.titleFileName = snapshot.archivePath
+            options.isStartedByUser = false                 // opening is not a new operation
+            let result = runFolderOperation(options) { folder, _ -> Bool in
+                if folder.isGone { try folder.archive?.reopen() }
+                return true
+            }
+            guard case .success = result else { return }
+        }
+        reload(keepScroll: true)
     }
 
     private func flatModeValueForQueue(_ folder: SZFolder) -> Bool {

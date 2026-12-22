@@ -271,7 +271,10 @@ final class SharedArchiveTests: UpdaterTestCase {
         archive.close()
         XCTAssertEqual(folder.itemCount, 0)
         XCTAssertEqual(sub.itemCount, 0)
+        XCTAssertTrue(sub.isGone)
+        XCTAssertThrowsError(try sub.loadItems())
         try archive.reopen()
+        XCTAssertFalse(sub.isGone)
         XCTAssertEqual(names(folder), ["a.txt", "b.txt", "c.txt", "sub"])
         XCTAssertEqual(names(sub), ["a.txt", "x.txt"])
 

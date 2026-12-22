@@ -472,17 +472,24 @@ extension PanelViewController {
     @objc func copy(_ sender: Any?) {
         let items = operatedRowIndices().map { rows[$0] }
         guard !items.isEmpty else { return }
+        putOnClipboard(paths: items.map { $0.fullPath }.filter { !$0.isEmpty }, names: items.map { $0.name })
+    }
+
+    private func putOnClipboard(paths: [String], names: [String]) {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
-        let urls = items.filter { !$0.fullPath.isEmpty }.map { NSURL(fileURLWithPath: $0.fullPath) }
-        if !urls.isEmpty { pasteboard.writeObjects(urls) }
-        pasteboard.setString(items.map { $0.name }.joined(separator: "\n"), forType: .string)
+        if !paths.isEmpty { pasteboard.writeObjects(paths.map { NSURL(fileURLWithPath: $0) }) }
+        pasteboard.setString(names.joined(separator: "\n"), forType: .string)
+    }
+
+    private func markClipboardAsCut() {
+        NSPasteboard.general.setString("1", forType: PanelDragDrop.cutMarkerType)
     }
 
     /// EditCut is a no-op on Windows; here it marks the clipboard so Paste moves.
     @objc func cut(_ sender: Any?) {
         copy(sender)
-        NSPasteboard.general.setString("1", forType: PanelDragDrop.cutMarkerType)
+        markClipboardAsCut()
     }
 
     /// EditPaste = CopyFromNoAsk of the pasteboard's file URLs (01 §3.16 macOS variant).
@@ -495,17 +502,21 @@ extension PanelViewController {
         let move = NSPasteboard.general.string(forType: PanelDragDrop.cutMarkerType) == "1"
         let clipboard = NSPasteboard.general.changeCount
         let sources = CutItems(paths: paths)
-        let done: Bool
         if snap.isArchive {
             guard confirmCopyToArchive(move: move) else { return }
-            done = copyItemsIn(paths: paths, move: move)
+            copyItemsIn(paths: paths, move: move)
         } else {
-            done = copyFileSystemItems(paths: paths, toDirectory: snap.fullPath, move: move)
+            copyFileSystemItems(paths: paths, toDirectory: snap.fullPath, move: move)
         }
-        // Cancelled, failed, skipped ("No" to a replace question) or missing: the cut items stay on
+        // Cancelled, failed, skipped ("No" to a replace question) or missing: those items stay on
         // the clipboard for another try. So does what was copied elsewhere during a long move.
-        if move, done, sources.haveAllMoved, NSPasteboard.general.changeCount == clipboard {
+        guard move, NSPasteboard.general.changeCount == clipboard else { return }
+        let remaining = sources.remaining
+        if remaining.isEmpty {
             NSPasteboard.general.clearContents()
+        } else if remaining.count < paths.count {
+            putOnClipboard(paths: remaining, names: remaining.map { ($0 as NSString).lastPathComponent })
+            markClipboardAsCut()
         }
     }
 }

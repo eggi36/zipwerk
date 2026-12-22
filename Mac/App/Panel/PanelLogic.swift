@@ -445,6 +445,12 @@ struct PanelColumnsModel {
         return merged
     }
 
+    /// Every write of FM.Columns.<FolderTypeID> goes through here.
+    func save(forFolderType type: String) {
+        guard !type.isEmpty else { return }
+        Settings.setColumnLayout(layout(keeping: Settings.columnLayout(forFolderType: type)), forFolderType: type)
+    }
+
     var visibleColumns: [PanelColumn] { columns.filter { $0.visible } }
 
     /// The columns in the folder's property order, for the header's column menu.
@@ -488,18 +494,19 @@ struct PanelColumnsModel {
 
 // MARK: - Paste after Cut
 
-/// The files of a move, made before it runs: whether all of them went. The engine reports success
-/// for a skipped item too ("No" to a replace question) and for one that is missing.
+/// The files of a move, made before it runs: which of them are still to be moved. The engine
+/// reports success for a skipped item too ("No" to a replace question) and for one that is missing.
 struct CutItems {
     let paths: [String]
-    private let allExisted: Bool
+    private let existed: Set<String>
 
     init(paths: [String]) {
         self.paths = paths
-        allExisted = paths.allSatisfy(Self.exists)
+        existed = Set(paths.filter(Self.exists))
     }
 
-    var haveAllMoved: Bool { allExisted && !paths.contains(where: Self.exists) }
+    /// Those that did not go. One that was not there before (an ejected disk) did not go either.
+    var remaining: [String] { paths.filter { !existed.contains($0) || Self.exists($0) } }
 
     /// Without following a link: a link itself is what moves.
     private static func exists(_ path: String) -> Bool {

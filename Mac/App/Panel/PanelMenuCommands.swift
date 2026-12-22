@@ -97,7 +97,7 @@ extension PanelViewController: NSUserInterfaceValidations {
     @objc func viewOpenRootFolder(_ sender: Any?) { goRoot() }                    // IDM_OPEN_ROOT_FOLDER 734
     @objc func viewOpenParentFolder(_ sender: Any?) { goUp() }                    // IDM_OPEN_PARENT_FOLDER 735
     @objc func viewFoldersHistory(_ sender: Any?) { showFoldersHistory() }        // IDM_FOLDERS_HISTORY 736
-    @objc func viewRefresh(_ sender: Any?) { reload(keepScroll: true) }           // IDM_VIEW_REFRESH 737
+    @objc func viewRefresh(_ sender: Any?) { refreshByUser() }                    // IDM_VIEW_REFRESH 737
     @objc func viewGoBack(_ sender: Any?) { goBack() }                            // macOS addition
     @objc func viewGoForward(_ sender: Any?) { goForward() }                      // macOS addition
 

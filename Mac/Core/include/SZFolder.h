@@ -71,6 +71,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// After a failure the folder has no items.
 - (BOOL)loadItems:(NSError **)error;
 @property (nonatomic, readonly) NSInteger itemCount;
+/// The folder's archive is closed: it could not be opened again after an update. The folder has no
+/// items and cannot be loaded until -[SZArchive reopen:] succeeds, which brings it back.
+@property (nonatomic, readonly) BOOL isGone;
 
 - (NSString *)nameOfItemAtIndex:(NSInteger)index NS_SWIFT_NAME(nameOfItem(at:));
 /// Flat-mode path prefix of the item (empty otherwise).

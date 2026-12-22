@@ -546,6 +546,11 @@ bool MacPath_IsOnRemovableVolume(const FString &path);
   return YES;
 }
 
+- (BOOL)isGone
+{
+  return _goneNames != nil;
+}
+
 - (NSInteger)itemCount
 {
   return _itemCount;

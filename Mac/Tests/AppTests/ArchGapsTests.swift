@@ -19,7 +19,8 @@ private final class AlertAnswerer {
     private(set) var seen: [String] = []
     private let answer: (String) -> String
     private var timer: Timer?
-    private var handled = Set<ObjectIdentifier>()
+    /// The windows themselves, not their addresses: a freed box's address can be the next one's.
+    private var handled: [NSWindow] = []
 
     init(answer: @escaping (String) -> String) { self.answer = answer }
 
@@ -33,13 +34,13 @@ private final class AlertAnswerer {
 
     private func tick() {
         guard let window = NSApp.modalWindow, window.isVisible,
-              !handled.contains(ObjectIdentifier(window)) else { return }
+              !handled.contains(where: { $0 === window }) else { return }
         let texts = Self.views(of: NSTextField.self, in: window.contentView).map(\.stringValue)
         let buttons = Self.views(of: NSButton.self, in: window.contentView)
         let text = texts.joined(separator: "\n")
         let title = answer(text)
         guard let button = buttons.first(where: { $0.title == title }) else { return }
-        handled.insert(ObjectIdentifier(window))
+        handled.append(window)
         seen.append(text)
         button.performClick(nil)
     }
@@ -265,7 +266,13 @@ final class ArchGapsTests: AppHostTestCase {
         XCTAssertTrue(added.failedPaths.isEmpty)
         let delegate = try XCTUnwrap(NSApp.delegate as? AppDelegate)
         let savedTerminate = delegate.terminateForPendingQuit
-        defer { delegate.terminateForPendingQuit = savedTerminate }
+        defer {
+            // Never the real one while the timer still runs: it would end the test host.
+            delegate.terminateForPendingQuit = {}
+            if wait(for: "no quit is pending", timeout: 10, until: { !delegate.isQuitPending }) {
+                delegate.terminateForPendingQuit = savedTerminate
+            }
+        }
         var closing = true
         var quitsWhileClosing = 0, quits = 0
         delegate.terminateForPendingQuit = { quits += 1; if closing { quitsWhileClosing += 1 } }
@@ -325,6 +332,27 @@ final class ArchGapsTests: AppHostTestCase {
         panel.reload()
         XCTAssertTrue(wait(for: "the items again") { panel.snapshot?.itemCount ?? 0 > 0 })
         XCTAssertEqual(panel.columnsModel.columns.map { $0.propID }, columns)
+    }
+
+    /// View > Refresh opens an archive again that could not be opened after an update.
+    func testRefreshOpensALostArchiveAgain() throws {
+        let panel = makePanel()
+        navigate(panel, to: scratch + "/test.xar")
+        let path = panel.snapshot?.fullPath
+        let names = panel.rows.map(\.name)
+        let (gone, failure) = panel.queue.sync { () -> (PanelSnapshot, Error?) in
+            let folder = panel.folder!
+            folder.archive?.close()
+            let failure = panel.loadInPlace(folder)
+            return (panel.makeSnapshot(folder), failure)
+        }
+        XCTAssertNotNil(failure)
+        panel.apply(panel.listing(gone, after: failure), selectNames: [])
+        XCTAssertEqual(panel.snapshot?.itemCount, 0)
+        panel.viewRefresh(nil)
+        XCTAssertTrue(wait(for: "the items again") { panel.rows.map(\.name) == names }, "\(panel.rows.map(\.name))")
+        XCTAssertEqual(panel.snapshot?.fullPath, path)
+        XCTAssertFalse(panel.snapshot?.isGone ?? true)
     }
 
     func testUnchangedNestedArchiveAsksNothing() throws {
