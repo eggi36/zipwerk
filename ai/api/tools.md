@@ -32,8 +32,8 @@ SZHasher.methodName(forMenuID: 105)  // "SHA256"; 101 -> "*"; nil for a foreign 
 SZHasher.isMethodSupported("sha256") // case-insensitive; "*" means "all"
 
 // File-system items. `paths` may be absolute or relative to `basePath`; the reported names
-// (and therefore the "data and names" sums) are relative to the containing directory, exactly
-// like `7zz h`. `recursive` = !flatMode: with `false` a selected folder is skipped.
+// (and therefore the "data and names" sums) are relative to `basePath` for an item below it (flat
+// view: "sub/deep/inner.txt"), else to the containing directory, like `7zz h`. `recursive` = !flatMode: with `false` a selected folder is skipped.
 let results = try SZHasher.hash(paths: [String], relativeTo: String?,
                                 methods: [String], recursive: Bool,
                                 progress: SZProgressDelegate?)

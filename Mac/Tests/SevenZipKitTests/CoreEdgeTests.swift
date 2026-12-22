@@ -46,7 +46,7 @@ final class CoreEdgeTests: XCTestCase {
     }
 
     @discardableResult
-    private func run(_ tool: String, _ arguments: [String]) throws -> Int32 {
+    private static func run(_ tool: String, _ arguments: [String]) throws -> Int32 {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: tool)
         p.arguments = arguments
@@ -76,22 +76,94 @@ final class CoreEdgeTests: XCTestCase {
         XCTAssertEqual(progress.messages.filter { $0.contains("a-pipe") }.count, 1, "\(progress.messages)")
     }
 
-    /// exFAT has no RENAME_EXCL and ignores case: the new name finds the item itself.
+    /// A small exFAT volume, mounted once for the class: no RENAME_EXCL, and not the volume of `work`.
+    private static var mount: Result<String, Error>?
+    private static var image = ""
+
+    override class func tearDown() {
+        if case .success(let path)? = mount {
+            _ = try? run("/usr/bin/hdiutil", ["detach", "-quiet", "-force", path])
+        }
+        try? FileManager.default.removeItem(atPath: image)
+        mount = nil
+        super.tearDown()
+    }
+
+    /// An empty folder on that volume.
+    private func exFATFolder() throws -> String {
+        if Self.mount == nil {
+            Self.mount = Result {
+                Self.image = (NSTemporaryDirectory() as NSString).appendingPathComponent("sz-exfat-\(UUID().uuidString)")
+                let mount = Self.image + "/mount", file = Self.image + "/ex.dmg"
+                try FileManager.default.createDirectory(atPath: mount, withIntermediateDirectories: true)
+                guard try Self.run("/usr/bin/hdiutil", ["create", "-quiet", "-size", "8m", "-fs", "ExFAT", "-volname", "SZEDGE", file]) == 0,
+                      try Self.run("/usr/bin/hdiutil", ["attach", "-quiet", "-nobrowse", "-mountpoint", mount, file]) == 0
+                else { throw XCTSkip("no exFAT image") }
+                return mount
+            }
+        }
+        let folder = try Self.mount!.get() + "/" + UUID().uuidString
+        try fm.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        return folder
+    }
+
+    private func text(_ path: String) -> String? { try? String(contentsOfFile: path, encoding: .utf8) }
+
+    /// The new name finds the item itself there.
     func testRenameThatChangesOnlyTheCaseOnExFAT() throws {
-        let image = path("ex.dmg"), mount = path("mount")
-        try fm.createDirectory(atPath: mount, withIntermediateDirectories: true)
-        guard try run("/usr/bin/hdiutil", ["create", "-quiet", "-size", "8m", "-fs", "ExFAT", "-volname", "SZEDGE", image]) == 0,
-              try run("/usr/bin/hdiutil", ["attach", "-quiet", "-nobrowse", "-mountpoint", mount, image]) == 0
-        else { throw XCTSkip("no exFAT image") }
-        defer { _ = try? run("/usr/bin/hdiutil", ["detach", "-quiet", "-force", mount]) }
-        try write("a", "mount/readme.txt")
-        try write("b", "mount/other.txt")
-        let folder = try SZFileSystemFolder.folder(withPath: mount)
+        let volume = try exFATFolder()
+        for (name, text) in [("readme.txt", "a"), ("other.txt", "b"), ("\u{FC}ber.txt", "c")] {
+            try Data(text.utf8).write(to: URL(fileURLWithPath: volume + "/" + name))
+        }
+        let folder = try SZFileSystemFolder.folder(withPath: volume)
         XCTAssertThrowsError(try folder.renameItem(at: index(of: "readme.txt", in: folder), to: "OTHER.txt"))
-        XCTAssertEqual(read("mount/other.txt"), "b", "another file is not replaced")
+        XCTAssertEqual(text(volume + "/other.txt"), "b", "another file is not replaced")
         try folder.renameItem(at: index(of: "readme.txt", in: folder), to: "README.txt")
-        XCTAssertTrue(try fm.contentsOfDirectory(atPath: mount).contains("README.txt"))
-        XCTAssertEqual(read("mount/README.txt"), "a")
+        XCTAssertTrue(try fm.contentsOfDirectory(atPath: volume).contains("README.txt"))
+        XCTAssertEqual(text(volume + "/README.txt"), "a")
+
+        // beyond ASCII, and another normalization of one name
+        for name in ["\u{DC}ber.txt", "U\u{308}ber.txt"] {
+            let folder = try SZFileSystemFolder.folder(withPath: volume)
+            let i = try XCTUnwrap((0..<folder.itemCount).first { folder.nameOfItem(at: $0).lowercased().hasSuffix("ber.txt") })
+            XCTAssertNoThrow(try folder.renameItem(at: i, to: name), name)
+            XCTAssertEqual(text(volume + "/" + name), "c")
+        }
+        XCTAssertTrue(try fm.contentsOfDirectory(atPath: volume).contains { $0 == "\u{DC}ber.txt" })
+    }
+
+    /// Moved to another volume: a pipe stays where it is, before the file it would replace is touched,
+    /// its folder stays with it, and everything else is moved.
+    func testMovingAPipeToAnotherVolume() throws {
+        let volume = try exFATFolder()
+        try write("one", "src/a-tree/one.txt")
+        try write("two", "src/b.txt")
+        XCTAssertEqual(mkfifo(path("src/a-tree/pipe"), 0o600), 0)
+        try fm.createDirectory(atPath: volume + "/a-tree", withIntermediateDirectories: true)
+        try Data("old".utf8).write(to: URL(fileURLWithPath: volume + "/a-tree/pipe"))
+        let folder = try SZFileSystemFolder.folder(withPath: path("src"))
+        let items = try ["a-tree", "b.txt"].map { NSNumber(value: try index(of: $0, in: folder)) }
+        let progress = FSProgressStub()
+        try offMain { try folder.copyItems(at: items, toPath: volume + "/", move: true, delegate: progress) }
+        XCTAssertEqual(progress.messages.count, 1, "\(progress.messages)")
+        XCTAssertTrue(progress.overwriteQuestions.isEmpty)
+        XCTAssertEqual(text(volume + "/a-tree/pipe"), "old")
+        XCTAssertEqual(text(volume + "/a-tree/one.txt"), "one")
+        XCTAssertEqual(text(volume + "/b.txt"), "two")
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: path("src")), ["a-tree"])
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: path("src/a-tree")), ["pipe"])
+    }
+
+    func testMovingAPipeWithinTheVolumeRenamesIt() throws {
+        try fm.createDirectory(atPath: path("src"), withIntermediateDirectories: true)
+        try fm.createDirectory(atPath: path("dest"), withIntermediateDirectories: true)
+        XCTAssertEqual(mkfifo(path("src/pipe"), 0o600), 0)
+        let folder = try SZFileSystemFolder.folder(withPath: path("src"))
+        let i = NSNumber(value: try index(of: "pipe", in: folder))
+        let progress = FSProgressStub()
+        try offMain { try folder.copyItems(at: [i], toPath: self.path("dest") + "/", move: true, delegate: progress) }
+        XCTAssertEqual(progress.messages, [])
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: path("dest")), ["pipe"])
     }
 
     /// The name a delegate suggests for "Auto Rename" is used when it is free.
@@ -111,6 +183,14 @@ final class CoreEdgeTests: XCTestCase {
                 XCTAssertEqual(read(dest + "/" + expected), "new")
                 XCTAssertEqual(read(dest + "/f.txt"), "old")
                 if taken { XCTAssertEqual(read(dest + "/" + suggestion), "other") }
+                // the same through the interface archive folders share
+                if !whole {
+                    try fm.removeItem(atPath: path(dest + "/" + expected))
+                    let generic: SZFolder = folder
+                    try generic.copyItems(at: [i], toPath: path(dest) + "/", progress: progress)
+                    XCTAssertEqual(read(dest + "/" + expected), "new")
+                    if taken { XCTAssertEqual(read(dest + "/" + suggestion), "other") }
+                }
             }
         }
     }
@@ -287,6 +367,40 @@ final class CoreEdgeTests: XCTestCase {
         XCTAssertFalse(fm.fileExists(atPath: path("none.dat")))
     }
 
+    /// The engine alone would descend to the innermost archive and put that in place of the file.
+    func testAnArchiveInsideAnArchiveIsRefused() throws {
+        try write("c", "c.txt")
+        try write("data", "data.txt")
+        let tar = ["--no-mac-metadata", "--format", "gnutar", "-C", work]
+        for (name, data, option) in [("gz.dat", "data.tar.gz", "-czf"), ("tar.dat", "data.tar", "-cf")] {
+            XCTAssertEqual(try Self.run("/usr/bin/tar", tar + [option, path(data), "data.txt"]), 0)
+            // a Debian package: an ar archive
+            var deb = Data("!<arch>\n".utf8)
+            for (member, body) in [("debian-binary", Data("2.0\n".utf8)), (data, try XCTUnwrap(fm.contents(atPath: path(data))))] {
+                func field(_ s: String, _ n: Int) -> String { s.padding(toLength: n, withPad: " ", startingAt: 0) }
+                deb += Data((field(member, 16) + field("0", 12) + field("0", 6) + field("0", 6) + field("100644", 8)
+                    + field(String(body.count), 10) + "`\n").utf8) + body
+                if body.count % 2 != 0 { deb.append(0x0A) }
+            }
+            try deb.write(to: URL(fileURLWithPath: path(name)))
+        }
+        for (name, item) in [("gz.dat", "data.tar"), ("tar.dat", "data.txt")] {
+            let file = path(name)
+            let before = fm.contents(atPath: file)
+            let pair = SZRenamePair.pair(oldName: item, newName: "other", wildcardParsing: false)
+            XCTAssertThrowsError(try offMain {
+                try SZUpdater.renameItems(pairs: [pair], inArchiveAt: file, itemSpecs: [], options: nil, progress: nil)
+            }, name)
+            XCTAssertThrowsError(try offMain {
+                try SZUpdater.deleteItems(named: [item], fromArchiveAt: file, options: nil, progress: nil)
+            }, name)
+            XCTAssertThrowsError(try offMain {
+                try SZUpdater.addPaths([self.path("c.txt")], toArchiveAt: file, options: nil, progress: nil)
+            }, name)
+            XCTAssertEqual(fm.contents(atPath: file), before, name)
+        }
+    }
+
     /// A folder that keeps a file is not among the deleted paths.
     func testDeletedPathsAreGone() throws {
         try write("a", "move/kept/a.txt")
@@ -307,9 +421,9 @@ final class CoreEdgeTests: XCTestCase {
 
     // MARK: - links
 
-    private func extract(_ archive: String, _ pathMode: SZExtractPathMode) throws -> SZExtractResult {
+    private func extract(_ archive: String, _ pathMode: SZExtractPathMode = .fullPaths, to out: String = "out") throws -> SZExtractResult {
         let options = SZExtractOptions()
-        options.outputDirectory = path("out")
+        options.outputDirectory = path(out)
         options.outDirMode = .direct
         options.overwriteMode = .overwrite
         options.pathMode = pathMode
@@ -318,27 +432,64 @@ final class CoreEdgeTests: XCTestCase {
         }
     }
 
-    func testALinkToItselfIsKept() throws {
-        try fm.createSymbolicLink(atPath: path("loop"), withDestinationPath: "loop")
-        XCTAssertEqual(try run("/usr/bin/tar", ["--no-mac-metadata", "--format", "gnutar", "-b", "20", "-cf", path("loop.tar"), "-C", work, "loop"]), 0)
-        let result = try extract("loop.tar", .fullPaths)
-        XCTAssertTrue(result.isOK, "\(result.messages)")
-        XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: path("out/loop")), "loop")
+    /// A tar of `items`, in this order; absolute paths stay absolute.
+    private func tar(_ archive: String, in folder: String, _ items: [String]) throws {
+        XCTAssertEqual(try Self.run("/usr/bin/tar", ["--no-mac-metadata", "--format", "gnutar", "-b", "20", "-n", "-cPf",
+                                                     path(archive), "-C", path(folder)] + items), 0)
     }
 
-    /// "Absolute pathnames": the check looks at the place the link is written to.
-    func testAHardLinkWithAnAbsolutePathBehindALinkIsRefused() throws {
+    private func link(_ name: String, _ target: String) throws {
+        try fm.createDirectory(atPath: (path(name) as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+        try fm.createSymbolicLink(atPath: path(name), withDestinationPath: target)
+    }
+
+    private func target(_ name: String) -> String? { try? fm.destinationOfSymbolicLink(atPath: path(name)) }
+
+    func testLinksThatRunInACircleAreKept() throws {
+        let links = ["self": "self", "a": "b", "b": "a", "sub/c": "d", "sub/d": "c"]
+        for (name, target) in links { try link("src/" + name, target) }
+        try tar("loop.tar", in: "src", ["self", "a", "b", "sub/c", "sub/d"])
+        let result = try extract("loop.tar")
+        XCTAssertTrue(result.isOK, "\(result.messages)")
+        for (name, target) in links { XCTAssertEqual(self.target("out/" + name), target) }
+    }
+
+    /// More links than the kernel follows give ELOOP as well, but this chain leads out of the folder
+    /// once it is opened by its real path.
+    func testALongChainThatLeadsOutIsRemoved() throws {
+        let depth = 30
+        try write("secret", "outside/x")
+        let deepest = Array(repeating: "d", count: depth).joined(separator: "/")
+        try link("real/out/" + deepest + "/ext", path("outside"))
+        try link("s1", "s2")
+        try link("s2", "s3")
+        try link("s3", "real")
+        try link("src/a", Array(repeating: "L", count: depth).joined(separator: "/") + "/ext/x")
+        var items = ["a"]
+        for i in 0..<depth {
+            items.append(Array(repeating: "d", count: i).map { $0 + "/" }.joined() + "L")
+            try link("src/" + items[i + 1], "d")
+        }
+        try tar("chain.tar", in: "src", items)
+        let result = try extract("chain.tar", to: "s1/out")
+        XCTAssertTrue(result.messages.contains { $0.contains("Dangerous link via another link was removed") }, "\(result.messages)")
+        XCTAssertNil(target("real/out/a"), "opened as \(text(path("real/out/a")) ?? "-")")
+        XCTAssertEqual(target("real/out/L"), "d")
+    }
+
+    /// "Absolute pathnames" writes to any place by design, also through a link that is there already.
+    func testAHardLinkWithAnAbsolutePath() throws {
         try write("text", "abs/file.txt")
         try fm.createDirectory(atPath: path("abs/dir"), withIntermediateDirectories: true)
         try fm.linkItem(atPath: path("abs/file.txt"), toPath: path("abs/dir/hard"))
-        XCTAssertEqual(try run("/usr/bin/tar", ["--no-mac-metadata", "--format", "gnutar", "-b", "20", "-cPf", path("abs.tar"), path("abs/file.txt"), path("abs/dir/hard")]), 0)
-        try fm.removeItem(atPath: path("abs/dir"))
+        try tar("abs.tar", in: ".", [path("abs/file.txt"), path("abs/dir/hard")])
+        try fm.removeItem(atPath: path("abs"))
+        try link("abs/dir", path("elsewhere"))
         try fm.createDirectory(atPath: path("elsewhere"), withIntermediateDirectories: true)
-        try fm.createSymbolicLink(atPath: path("abs/dir"), withDestinationPath: path("elsewhere"))
         // the engine looks for the target of a hard link in the output folder
         try write("text", "out" + path("abs/file.txt"))
         let result = try extract("abs.tar", .absPaths)
-        XCTAssertTrue(result.messages.contains { $0.contains("Dangerous link via another link was ignored") }, "\(result.messages)")
-        XCTAssertNotEqual(read("elsewhere/hard"), "text", "no link (the engine's empty placeholder may stay)")
+        XCTAssertTrue(result.isOK, "\(result.messages)")
+        XCTAssertEqual(read("elsewhere/hard"), "text")
     }
 }

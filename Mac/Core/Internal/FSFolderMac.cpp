@@ -16,6 +16,8 @@
 #include <sys/stdio.h>
 #include <unistd.h>
 
+#include <CoreFoundation/CoreFoundation.h>
+
 #include "../../../CPP/Common/ComTry.h"
 #include "../../../CPP/Common/Defs.h"
 #include "../../../CPP/Common/MyBuffer.h"
@@ -315,8 +317,9 @@ struct CCopyStateMac
   UInt64 StartPos;     // bytes already reported as completed
   IFolderOperationsExtractCallback *Callback;
   bool MoveMode;
+  unsigned NumNotCopyable;   // pipes, sockets and devices reported and left out
 
-  CCopyStateMac(): TotalSize(0), StartPos(0), Callback(NULL), MoveMode(false) {}
+  CCopyStateMac(): TotalSize(0), StartPos(0), Callback(NULL), MoveMode(false), NumNotCopyable(0) {}
   HRESULT CallProgress() { return Callback->SetCompleted(&StartPos); }
 };
 
@@ -521,6 +524,7 @@ static bool IsCopyable(const struct stat &st)
 
 static HRESULT ReportNotCopyable(CCopyStateMac &state, const FString &srcPath)
 {
+  state.NumNotCopyable++;
   RINOK(SendMessageError(state.Callback, "Cannot copy a pipe, socket or device", srcPath))
   return state.CallProgress();
 }
@@ -531,8 +535,13 @@ static HRESULT CopyFile_Ask(CCopyStateMac &state, const FString &srcPath, const 
   // Before AskWrite, which deletes the file to replace.
   if (IsSameFile(srcPath, st, destPath))
     return RefuseFileOntoItself(state, destPath);
-  if (!state.MoveMode && !IsCopyable(st))
-    return ReportNotCopyable(state, srcPath);
+  // Before AskWrite as well. A move within the volume only renames.
+  if (!IsCopyable(st))
+  {
+    struct stat destDir;
+    if (!state.MoveMode || !StatParent(destPath, destDir) || destDir.st_dev != st.st_dev)
+      return ReportNotCopyable(state, srcPath);
+  }
 
   const UInt64 srcSize = (UInt64)st.st_size;
   FILETIME srcTime;
@@ -665,6 +674,7 @@ static HRESULT CopyFolder(CCopyStateMac &state,
       return S_OK;
   }
 
+  const unsigned numNotCopyable = state.NumNotCopyable;
   if (!NDir::CreateComplexDir(destPath))
   {
     RINOK(SendMessageError(state.Callback, "Cannot create folder", destPath))
@@ -702,7 +712,8 @@ static HRESULT CopyFolder(CCopyStateMac &state,
 
   CopyAttributes(srcPath, destPath, srcStat);
 
-  if (state.MoveMode)
+  // A folder that still holds a reported pipe, socket or device stays; the message was given.
+  if (state.MoveMode && state.NumNotCopyable == numNotCopyable)
   {
     if (!RemoveDirForced(srcPath))
     {
@@ -1406,6 +1417,19 @@ Z7_COM7F_IMF(CFSFolderMac::CreateFile(const wchar_t *name, IProgress *progress))
   COM_TRY_END
 }
 
+// "über" and "Über", and one name in two Unicode normalizations; the engine's own comparison folds
+// the case of ASCII letters only.
+static bool IsSameName_NoCase(const FString &a, const FString &b)
+{
+  CFStringRef s1 = CFStringCreateWithCString(kCFAllocatorDefault, a.Ptr(), kCFStringEncodingUTF8);
+  CFStringRef s2 = CFStringCreateWithCString(kCFAllocatorDefault, b.Ptr(), kCFStringEncodingUTF8);
+  const bool same = s1 && s2
+      && CFStringCompare(s1, s2, kCFCompareCaseInsensitive | kCFCompareNonliteral) == kCFCompareEqualTo;
+  if (s1) CFRelease(s1);
+  if (s2) CFRelease(s2);
+  return same;
+}
+
 Z7_COM7F_IMF(CFSFolderMac::Rename(UInt32 index, const wchar_t *newName, IProgress *progress))
 {
   COM_TRY_BEGIN
@@ -1428,7 +1452,7 @@ Z7_COM7F_IMF(CFSFolderMac::Rename(UInt32 index, const wchar_t *newName, IProgres
     // "readme" -> "README": on a volume that ignores case the new name finds the item itself.
     const bool caseOnly = oldPath != newPath && LStat(newPath, st) && LStat(oldPath, oldStat)
         && IsSameItem(oldStat, st) && !VolumeIsCaseSensitive(newPath)
-        && fs2us(oldPath).IsEqualTo_NoCase(fs2us(newPath));
+        && IsSameName_NoCase(oldPath, newPath);
     if (!caseOnly && LStat(newPath, st))
     {
       errno = EEXIST;

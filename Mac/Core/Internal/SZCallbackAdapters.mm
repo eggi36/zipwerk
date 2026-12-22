@@ -328,7 +328,9 @@ Z7_COM7F_IMF(CSZExtractCallbackAdapter::AskWrite(
     if (OverwriteMode == NExtract::NOverwriteMode::kRename)
     {
       // The Overwrite dialog may hand back the name it showed for "Auto Rename"; a bare
-      // name replaces the last path component, a full path is taken as is.
+      // name replaces the last path component, a full path is taken as is. A name that is
+      // taken by now is numbered like any other.
+      bool isFree = false;
       if (!SuggestedName.IsEmpty())
       {
         UString s = SuggestedName;
@@ -340,8 +342,9 @@ Z7_COM7F_IMF(CSZExtractCallbackAdapter::AskWrite(
         }
         destPathSys = us2fs(s);
         SuggestedName.Empty();
+        isFree = !NFind::DoesFileOrDirExist(destPathSys);
       }
-      else if (!AutoRenamePath(destPathSys))
+      if (!isFree && !AutoRenamePath(destPathSys))
       {
         ShowMessageWithName(@"Cannot create name for file", destPath);
         return E_ABORT;

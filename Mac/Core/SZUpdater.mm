@@ -967,6 +967,39 @@ static BOOL SZLooksLikeSFXStub(NSString *path)
   return result;
 }
 
+/// The format of an existing archive by its signature. UpdateArchive could find it itself (FormatIndex
+/// < 0), but it then descends to the innermost archive (the data.tar.gz of a .deb) and puts that in
+/// place of the whole file: an archive inside another one is refused with E_NOTIMPL.
+static HRESULT SZFindFormatOfArchive(CCodecs *codecs, SZUpdateOptions *options,
+                                     CSZUpdateUICallback &callback, int &formatIndex)
+{
+  const UString path = SZUStringFromNSString(options.archivePath);
+  CObjectVector<COpenType> types;
+  CIntVector excluded;
+  CObjectVector<CProperty> props;
+  COpenOptions op;
+  op.props = &props;              // its constructor leaves this pointer unset
+  op.codecs = codecs;
+  op.types = &types;
+  op.excludedFormats = &excluded;
+  op.stdInMode = false;
+  op.stream = NULL;
+  op.filePath = path;
+  CArchiveLink link;
+  // Not strict: a file inside that only looks like an archive leaves one level.
+  const HRESULT res = link.Open3(op, &callback);
+  if (res != S_OK)
+  {
+    if (res != E_ABORT)
+      RINOK(static_cast<IUpdateCallbackUI2 &>(callback).OpenResult(codecs, link, path, res))
+    return res;
+  }
+  if (link.Arcs.Size() != 1)
+    return E_NOTIMPL;
+  formatIndex = link.Arcs[0].FormatIndex;
+  return formatIndex >= 0 && codecs->Formats[(unsigned)formatIndex].UpdateEnabled ? S_OK : E_NOTIMPL;
+}
+
 /// The one implementation behind `updateWithOptions:sourcePaths:`,
 /// `updateWithOptions:pathSpecs:` and `renameItemsWithPairs:...`. `renamePairs` non-empty puts
 /// `UpdateArchive` into rename mode (Update.cpp:1140-1145, :477-520).
@@ -994,9 +1027,8 @@ static BOOL SZLooksLikeSFXStub(NSString *path)
   }
 
   CCodecs *codecs = g_CodecsObj;
-  const int formatIndex = SZResolveFormatIndex(codecs, options);
-  // A change of an archive whose name tells no format ("backup.dat"): UpdateArchive opens it by its
-  // signature and takes the format from there (Update.cpp, FormatIndex < 0).
+  int formatIndex = SZResolveFormatIndex(codecs, options);
+  // A change of an archive whose name tells no format ("backup.dat"): its signature does, below.
   const bool formatFromArchive = formatIndex < 0 && !options.sfxMode
       && options.formatName.length == 0 && options.nameMode == SZArchiveNameModeExact
       && [[NSFileManager defaultManager] fileExistsAtPath:options.archivePath];
@@ -1035,6 +1067,24 @@ static BOOL SZLooksLikeSFXStub(NSString *path)
   NSError *failure = SZRunCatchingPathException(&engineMessage, [&]() -> HRESULT {
     CUpdateOptions uo;
 
+    CSZUpdateUICallback callback;
+    callback.Delegate = progress;
+    callback.ArchivePath = options.archivePath;
+    callback.AskPasswordForEncryption = options.asksPassword ? true : false;
+    if (options.password.length != 0)
+    {
+      callback.Password = SZUStringFromNSString(options.password);
+      callback.PasswordIsDefined = true;
+    }
+
+    if (formatFromArchive)
+    {
+      const HRESULT res = SZFindFormatOfArchive(codecs, options, callback, formatIndex);
+      if (res == E_NOTIMPL)
+        engineMessage = @"Update operations are not supported for this archive.";
+      RINOK(res)
+    }
+
     // ---- the action set (the "Update mode:" combo) ----
     uo.Commands.Clear();
     {
@@ -1046,7 +1096,7 @@ static BOOL SZLooksLikeSFXStub(NSString *path)
     // ---- format + -m properties (already in the documented emission order) ----
     uo.MethodMode.Type = COpenType();
     uo.MethodMode.Type.FormatIndex = formatIndex;
-    uo.MethodMode.Type_Defined = !formatFromArchive;
+    uo.MethodMode.Type_Defined = true;
     for (SZUpdateProperty *p in options.properties)
     {
       CProperty property;
@@ -1057,8 +1107,7 @@ static BOOL SZLooksLikeSFXStub(NSString *path)
 
     // ---- archive path (UpdateGUI.cpp:519-525) ----
     uo.ArcNameMode = SZEngineArcNameMode(options.nameMode);
-    if (!formatFromArchive)       // else UpdateArchive sets them once it knows the format
-      uo.ArchivePath.VolExtension = codecs->Formats[(unsigned)formatIndex].GetMainExt();
+    uo.ArchivePath.VolExtension = codecs->Formats[(unsigned)formatIndex].GetMainExt();
     // kSFXExtension is "" in Update.cpp on non-Windows; the port keeps the Windows stubs and
     // therefore the Windows ".exe" name (00-orchestration "Windows-only").
     uo.ArchivePath.BaseExtension = options.sfxMode ? UString("exe") : uo.ArchivePath.VolExtension;
@@ -1130,20 +1179,8 @@ static BOOL SZLooksLikeSFXStub(NSString *path)
     if (!thereIsInclude)
       censor.AddPreItem_Wildcard();
 
-    // ---- the callback ----
-    CSZUpdateUICallback callback;
-    callback.Delegate = progress;
-    callback.ArchivePath = options.archivePath;
-    callback.AskPasswordForEncryption = options.asksPassword ? true : false;
-    if (options.password.length != 0)
-    {
-      callback.Password = SZUStringFromNSString(options.password);
-      callback.PasswordIsDefined = true;
-    }
-
     CObjectVector<COpenType> types;
-    if (!formatFromArchive)
-      types.Add(uo.MethodMode.Type);
+    types.Add(uo.MethodMode.Type);
 
     // "Leave out Mac files when compressing": the include entries as the censor gets them; the
     // items they name are added whole, only what lies inside them is filtered, and a move removes
@@ -1173,7 +1210,7 @@ static BOOL SZLooksLikeSFXStub(NSString *path)
     const HRESULT res = UpdateArchive(codecs, types,
                                       SZUStringFromNSString(options.archivePath),
                                       censor, uo, errorInfo, &callback, &callback,
-                                      formatFromArchive);  // needSetPath: else the path is already prepared
+                                      false);  // needSetPath: the path is already prepared
 
     result.filesProcessed = callback.NumFiles;
     result.errorCount = callback.NumErrors;
