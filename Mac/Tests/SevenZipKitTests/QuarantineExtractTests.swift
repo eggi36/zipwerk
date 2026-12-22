@@ -124,4 +124,34 @@ final class QuarantineExtractTests: UpdaterTestCase {
         XCTAssertEqual(quarantine(of: path(out, "report.docx")), Self.value)
         XCTAssertNil(quarantine(of: path(out, "readme.txt")))
     }
+
+    /// setxattr needs write permission, which a file stored as 0444 or 0555 does not give.
+    func testFilesWithoutWritePermissionAreMarkedToo() throws {
+        let src = try tempDir("qro") as NSString
+        let modes = ["tool": 0o555, "note.txt": 0o444]
+        for (name, mode) in modes {
+            try "x".write(toFile: src.appendingPathComponent(name), atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: src.appendingPathComponent(name))
+        }
+        let archive = (try tempDir("qroarc") as NSString).appendingPathComponent("downloaded.7z")
+        let options = SZUpdateOptions(archivePath: archive)
+        options.formatName = "7z"
+        _ = try update(options, modes.keys.sorted().map(src.appendingPathComponent))
+        setQuarantine(archive)
+
+        func check(_ file: String, _ mode: Int) throws {
+            XCTAssertEqual(quarantine(of: file), Self.value, file)
+            XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: file)[.posixPermissions] as? Int, mode, file)
+        }
+        let out = try extract(archive, mode: .all)
+        let root = try SZFolder.folder(forPath: archive, passwordDelegate: nil)
+        for (name, mode) in modes {
+            try check(path(out, name), mode)
+            let index = try XCTUnwrap((0..<root.itemCount).first { root.nameOfItem(at: $0) == name })
+            let temp = try SZTempOpen.extractItem(at: index, of: root, archiveFilePath: archive,
+                                                  archiveLevelCount: 1, zoneMode: .all, progress: nil)
+            addTeardownBlock { SZTempOpen.removeTemporaryDirectory(atPath: temp.directoryPath) }
+            XCTAssertEqual(quarantine(of: temp.filePath), Self.value, "opened from the archive: \(name)")
+        }
+    }
 }

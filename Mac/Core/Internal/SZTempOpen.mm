@@ -15,6 +15,7 @@
 
 #include "../../../CPP/7zip/UI/Common/ExtractingFilePath.h"
 
+#include "../../../CPP/7zip/UI/Common/ArchiveExtractCallback.h"
 #include <sys/sysctl.h>
 #include <sys/xattr.h>
 #include <vector>
@@ -63,7 +64,7 @@ void SZApplyQuarantine(const FString &source, const FString &destination, int zo
   CByteBuffer buf((size_t)size);
   if (getxattr(source.Ptr(), kQuarantineAttribute, buf, (size_t)size, 0, XATTR_NOFOLLOW) != size)
     return;
-  setxattr(destination.Ptr(), kQuarantineAttribute, buf, (size_t)size, 0, XATTR_NOFOLLOW);
+  WriteZoneFile_To_BaseFile(destination, buf);   // also onto a file without write permission
 }
 
 bool SZCreateParentDirectories(const FString &path)
