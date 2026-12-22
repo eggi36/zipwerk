@@ -720,14 +720,18 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
 
 - (BOOL)reopen:(NSError **)error
 {
-  IInFolderArchive *agent = _agent;
-  IArchiveOpenCallback *cb = _openCallback;
   NSString *msg = nil;
-  [self recordFile];
-  const HRESULT hr = SZRunCatching(&msg, [&]() { return agent->ReOpen(cb); });
+  // Like an update: the folder objects need the new listing, too.
+  const HRESULT hr = SZRunCatching(&msg, [&]() {
+    return [self performUpdate:^HRESULT {
+      [self recordFile];
+      return self->_agent->ReOpen(self->_openCallback);
+    } beganToMove:^BOOL { return YES; }];
+  });
   if (hr != S_OK && msg == nil)
     msg = self.errorMessage;
-  _updateCount++;
+  if (hr == S_OK)
+    _closed = NO;
   return !SZFail(hr, error, msg);
 }
 
@@ -735,6 +739,16 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
 {
   if (_agent && !_closed)
   {
+    NSArray<SZFolder *> *folders;
+    @synchronized (self)
+    {
+      folders = _folders.allObjects;
+    }
+    for (SZFolder *folder in folders)
+    {
+      (void)folder.folderType;
+      [folder rebindFromRoot:nil names:@[]];      // the listing they point into is freed now
+    }
     _agent->Close();
     _closed = YES;
   }

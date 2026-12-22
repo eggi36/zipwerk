@@ -191,6 +191,7 @@ final class SharedArchiveTests: UpdaterTestCase {
         try one.loadItems()
         try one.deleteItems(at: [NSNumber(value: try index("b.txt", one))], progress: nil)
         try XCTUnwrap(two.archive).reopen()
+        XCTAssertEqual(names(two), ["c.txt", "sub"], "a folder object from before has the new listing")
         let again = try XCTUnwrap(two.archive).rootFolder()
         try again.deleteItems(at: [NSNumber(value: try index("c.txt", again))], progress: nil)
         XCTAssertEqual(Set(try contents(archive).keys), ["sub/a.txt", "sub/x.txt"])
@@ -262,17 +263,31 @@ final class SharedArchiveTests: UpdaterTestCase {
         }
     }
 
+    func testAFolderOfAClosedArchiveIsEmpty() throws {
+        let folder = try SZFolder.folder(forPath: try makeArchive(), passwordDelegate: nil)
+        let sub = try folder.bindToFolder(named: "sub")
+        let archive = try XCTUnwrap(folder.archive)
+        archive.close()
+        XCTAssertEqual(folder.itemCount, 0)
+        XCTAssertEqual(sub.itemCount, 0)
+        try archive.reopen()
+        XCTAssertEqual(names(folder), ["a.txt", "b.txt", "c.txt", "sub"])
+    }
+
     /// The archive's own new file is known from before it is read, so a change during that is noticed.
     func testAChangeWhileTheUpdatedArchiveIsReadIsNotOverwritten() throws {
         let archive = try makeArchive()
         let folder = try SZFolder.folder(forPath: archive, passwordDelegate: nil)
-        let progress = Meanwhile(.reopening) {
-            try (try Data(contentsOf: URL(fileURLWithPath: archive)) + Data([0])).write(to: URL(fileURLWithPath: archive), options: .atomic)
+        let progress = Meanwhile(.reopening) { [self] in
+            let other = try SZFolder.folder(forPath: archive, passwordDelegate: nil)
+            try other.deleteItems(at: [NSNumber(value: try index("c.txt", other))], progress: nil)
         }
         try folder.deleteItems(at: [NSNumber(value: try index("a.txt", folder))], progress: progress)
         XCTAssertTrue(progress.ran)
         XCTAssertNil(progress.error)
-        XCTAssertThrowsError(try folder.deleteItems(at: [NSNumber(value: try index("b.txt", folder))], progress: nil))
+        XCTAssertThrowsError(try folder.deleteItems(at: [NSNumber(value: try index("b.txt", folder))], progress: nil)) {
+            XCTAssertTrue($0.localizedDescription.contains("“shared.zip” was changed"), $0.localizedDescription)
+        }
     }
 
     /// One of two items of one name is saved twice, after a cancelled update of the archive.

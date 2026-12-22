@@ -91,8 +91,9 @@ FOUNDATION_EXPORT NSErrorUserInfoKey const SZArchiveOpenPathKey;
 
 /// IInFolderArchive::BindToRootFolder, items loaded.
 - (nullable SZFolder *)rootFolder:(NSError **)error NS_SWIFT_NAME(rootFolder());
-/// IInFolderArchive::ReOpen with the same callback.
+/// IInFolderArchive::ReOpen with the same callback. The archive's folders show the new listing.
 - (BOOL)reopen:(NSError **)error NS_SWIFT_NAME(reopen());
+/// The archive's folders are empty afterwards.
 - (void)close;
 
 @end
