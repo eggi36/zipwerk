@@ -420,6 +420,42 @@ final class FSFolderTests: XCTestCase {
         XCTAssertEqual(try String(contentsOfFile: path("file.txt"), encoding: .utf8), "payload")
     }
 
+    /// The destination names the source through a symlinked folder: replacing it would delete the
+    /// source before the copy.
+    func testCopyOntoItselfThroughASymlinkedFolderIsRefused() throws {
+        try mkdir("real/sub")
+        try write("payload", to: "real/file.txt")
+        try write("deep", to: "real/sub/deep.txt")
+        try FileManager.default.createSymbolicLink(atPath: path("alias"), withDestinationPath: "real")
+        for (move, verb) in [(false, "copy"), (true, "move")] {
+            let stub = FSProgressStub()
+            XCTAssertThrowsError(try SZFileSystemFolder.copy(paths: [path("real/file.txt")], toDirectory: path("alias"),
+                                                             move: move, delegate: stub))
+            XCTAssertEqual(stub.messages, ["Cannot \(verb) file onto itself : \(path("alias/file.txt"))"])
+            XCTAssertTrue(stub.overwriteQuestions.isEmpty)
+            for target in ["alias", "alias/sub"] {          // onto itself, and into itself
+                let folder = FSProgressStub()
+                XCTAssertThrowsError(try SZFileSystemFolder.copy(paths: [path("real/sub")], toDirectory: path(target),
+                                                                 move: move, delegate: folder))
+                XCTAssertEqual(folder.messages, ["Cannot \(verb) folder onto itself : \(path(target + "/sub"))"])
+            }
+            XCTAssertEqual(try String(contentsOfFile: path("real/file.txt"), encoding: .utf8), "payload")
+            XCTAssertEqual(try String(contentsOfFile: path("real/sub/deep.txt"), encoding: .utf8), "deep")
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: path("real/sub")), ["deep.txt"])
+        }
+    }
+
+    /// A hard link in another folder is another file: replacing it leaves the source.
+    func testCopyOntoAHardLinkInAnotherFolderReplacesIt() throws {
+        try write("payload", to: "file.txt")
+        try mkdir("dest")
+        try FileManager.default.linkItem(atPath: path("file.txt"), toPath: path("dest/file.txt"))
+        try SZFileSystemFolder.copy(paths: [path("file.txt")], toDirectory: path("dest"), move: false,
+                                    delegate: FSProgressStub())
+        XCTAssertEqual(try String(contentsOfFile: path("file.txt"), encoding: .utf8), "payload")
+        XCTAssertEqual(try String(contentsOfFile: path("dest/file.txt"), encoding: .utf8), "payload")
+    }
+
     func testCopyFromExternalPaths() throws {
         // an "external" tree outside the destination folder
         try mkdir("outside")
