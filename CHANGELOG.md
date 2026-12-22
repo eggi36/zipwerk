@@ -65,7 +65,8 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
   quarantine mark, so Gatekeeper checks apps too.
 - Extracting several archives stops when the disk is full.
 - Copying or deleting a locked or hidden symbolic link no longer changes the file it points to.
-- Link no longer deletes what is at *Link from* when the new link cannot be made.
+- Link no longer deletes what is at *Link from* when the new link cannot be made, and no longer
+  replaces a link by one that leads back to itself.
 - Add to Archive: names such as `.env`, `~name` and, from Finder, `Project v1.2` are proposed
   correctly; changing the dictionary size or memory use keeps the chosen threads and *Non-solid* or
   *Solid*; a dictionary of 2 or 3 GB is remembered; choosing an earlier archive also chooses its
