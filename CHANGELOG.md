@@ -45,6 +45,49 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 - Extracted files without write permission did not get the archive's quarantine mark.
 - The progress window and the status bar could crash on absurd sizes from a damaged archive.
 - Files in sub-folders can be opened from the flat view of an archive; it said "was not extracted".
+- Extracting to a folder, or an archive, with `*` in its name no longer writes to a different
+  folder, and folders and archives with `?` or `*` in their name open from Back, Favorites, the
+  history and at launch.
+- Extract commands from Finder, a Service or a link also check for symbolic links that lead into a
+  protected folder such as `~/Library`, and the Services no longer extract into the home folder when
+  an archive comes from elsewhere.
+- CRC in the flat view of an archive computes the selected items; Link, Split and Combine use the
+  item's real folder.
+- Dragging an item out of an archive never overwrites an existing file. Items whose names begin with
+  `._` can be dragged out and copied to another archive.
+- Dropping on a folder inside an open archive adds to the open folder, the one the question names.
+- Every save of a file opened from an archive is noticed, also with editors that replace the file. A
+  folder opened from an archive no longer offers an update that cannot work; if you changed it, it
+  is kept in Recovered Edits.
+- Opening an item with a wrong password or damaged data shows the error and opens nothing, and an
+  item of unknown size (`.bz2`, `.zst`, `.lzma`) no longer fills the memory.
+- Folders extracted from a downloaded archive, and everything in a folder opened from one, carry the
+  quarantine mark, so Gatekeeper checks apps too.
+- Extracting several archives stops when the disk is full.
+- Copying or deleting a locked or hidden symbolic link no longer changes the file it points to.
+- Link no longer deletes what is at *Link from* when the new link cannot be made.
+- Add to Archive: names such as `.env`, `~name` and, from Finder, `Project v1.2` are proposed
+  correctly; changing the dictionary size or memory use keeps the chosen threads and *Non-solid* or
+  *Solid*; a dictionary of 2 or 3 GB is remembered; choosing an earlier archive also chooses its
+  format.
+- The Add to Archive dialog opened from Finder while Zipwerk was not running works fully, and
+  *Compress and email* waits for the mail app.
+- Checksum files keep their entries when more files are added. Checksum results count an unreadable
+  file once, and Cancel works while a checksum file is verified.
+- Options: a file type can be given back to the app that opened it before, and *Reset All Settings*
+  is refused while an operation runs.
+- Delete Temporary Files: the context menu works on the item you right-clicked.
+- Elapsed time, speed and remaining time leave pauses out.
+- Ending a rename without a change no longer strips spaces from the name, and Option with a digit
+  types its character while you edit a path or a name.
+- A viewer or editor that is no longer installed is reported.
+- Quick Look says when a `.tar.gz` is damaged or incomplete, and no longer crashes on crafted
+  archives.
+- Disc images: Video CD movies behind a pregap and later CloneCD sessions are read from the right
+  place, and cue sheets with a byte order mark or with gaps in the previous file open. Incomplete or
+  damaged images are reported instead of being filled with zeros, one damaged part of a CHD no
+  longer stops the other tracks, and crafted images no longer hang the app.
+- Command line: more switches take effect, and unsupported ones report an error.
 
 ## [2.1.2] — 2026-12-20
 
