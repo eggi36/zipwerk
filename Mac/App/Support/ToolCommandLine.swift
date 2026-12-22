@@ -1,6 +1,7 @@
 // ToolCommandLine.swift -- the command line of a configured viewer, editor or diff tool
 // (Options > Editor), split into the program and its arguments: SplitCmdLineSmart
-// (PanelItemOpen.cpp:675) and the argument rules a Windows program applies to the rest.
+// (PanelItemOpen.cpp:675), then the rest at the spaces outside double quotes. A backslash is an
+// ordinary character: `\"` does not escape the quote.
 // Foundation only: also compiled into the unit tests.
 
 import Foundation
