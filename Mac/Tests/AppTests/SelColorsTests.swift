@@ -1,9 +1,8 @@
-// SelColorsTests.swift -- selection, focus and grid colours of the panel list and of every other
-// list in the app (ai/reports/selcolors.md). Rows are rendered in each state, Light and Dark,
-// and every visible cell text is measured against what is really drawn behind it: the WCAG
-// contrast of the text's most distinct pixel against the cell's dominant colour must be >= 4.5.
-// The bug this guards: with "Full row select" off, a selected row's Size / Modified / ... cells
-// were drawn white on the white list background.
+// SelColorsTests.swift -- selection and focus of the panel lists, and the colours of every other
+// list in the app (ai/reports/selcolors.md). A selected row is rendered Light and Dark and its text
+// measured against what is really drawn behind it: the WCAG contrast of the text's most distinct
+// pixel against the cell's dominant colour must be >= 4.5. The panel's own selected rows are
+// measured in `ThemeTests.testMainWindowIsReadableInBothForcedThemes`.
 //
 // Also writes the Mac half of the paired captures, `screenshots/wincompare-selection-<state>-mac.png`
 // (the Windows half is 7zFM 25.01, `selcolors-data/win/`).
@@ -45,7 +44,6 @@ struct RGB: Hashable, CustomStringConvertible {
         self.init(r: byte(color.redComponent), g: byte(color.greenComponent), b: byte(color.blueComponent))
     }
 
-    static let highlight = RGB(r: 0, g: 120, b: 212)
     static let white = RGB(r: 255, g: 255, b: 255)
 }
 
@@ -162,7 +160,7 @@ final class SelColorsTests: AppHostTestCase {
         }
         var c = DateComponents()
         (c.year, c.month, c.day, c.hour, c.minute) = (2024, 1, 15, 10, 30)
-        if let date = Calendar.current.date(from: c) {
+        if let date = Calendar(identifier: .gregorian).date(from: c) {
             for name in ["sub", "a.txt", "b.bin", "c.txt", "notes.md"] {
                 try? fm.setAttributes([.modificationDate: date, .creationDate: date], ofItemAtPath: path + "/sel/" + name)
             }
@@ -205,38 +203,6 @@ final class SelColorsTests: AppHostTestCase {
     }
 
     private func appearanceName(_ dark: Bool) -> String { dark ? "dark" : "light" }
-
-    /// Every non-empty cell of every row of the Details table: contrast >= 4.5, and highlighted
-    /// exactly where 7zFM highlights.
-    private func checkDetails(_ panel: PanelViewController, state: String, selected: Set<Int>,
-                              focused: Bool, fullRow: Bool) {
-        let table = panel.tableView
-        table.layoutSubtreeIfNeeded()
-        for r in 0..<table.numberOfRows {
-            for c in 0..<table.numberOfColumns {
-                guard let cell = table.view(atColumn: c, row: r, makeIfNecessary: false) as? NSTableCellView,
-                      let field = cell.textField, !field.stringValue.isEmpty else { continue }
-                let isName = PanelViewController.propID(of: table.tableColumns[c]) == .name
-                var rect = field.convert(field.bounds, to: table)
-                if isName {         // only the text: the name label's highlight is the text's width
-                    rect.size.width = min(rect.width, field.intrinsicContentSize.width)
-                }
-                // Only what is on screen: a column (partly) scrolled out of the window is skipped.
-                guard table.visibleRect.contains(rect) else { continue }
-                guard let m = ContrastProbe.measure(table, rect) else { XCTFail("no pixels"); continue }
-                let what = "\(state) row \(r) '\(field.stringValue)' col \(table.tableColumns[c].title)"
-                XCTAssertGreaterThanOrEqual(m.ratio, 4.5, "\(what): text \(m.text) on \(m.background)")
-                let lit = focused && selected.contains(r) && (isName || fullRow)
-                if lit {
-                    XCTAssertTrue(m.background.isClose(to: .highlight), "\(what): \(m.background) is not the highlight")
-                    XCTAssertTrue(m.text.isClose(to: .white, tolerance: 8), "\(what): text \(m.text) is not white")
-                } else {
-                    XCTAssertFalse(m.background.isClose(to: .highlight, tolerance: 30),
-                                   "\(what): highlighted, 7zFM does not highlight it")
-                }
-            }
-        }
-    }
 
     // MARK: - Details
 

@@ -434,8 +434,9 @@ final class ThemeTests: AppHostTestCase {
     func testFirstLaunchElectionCommands() throws {
         let saved = FinderExtensionControl.runner
         defer { FinderExtensionControl.runner = saved }
-        let scratch = (TestPaths.artifacts as NSString).appendingPathComponent("theme-\(UUID().uuidString)/Zipwerk.app/Contents/PlugIns")
-        defer { try? FileManager.default.removeItem(atPath: ((scratch as NSString).deletingLastPathComponent as NSString).deletingLastPathComponent) }
+        let root = (TestPaths.artifacts as NSString).appendingPathComponent("theme-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(atPath: root) }
+        let scratch = root + "/Zipwerk.app/Contents/PlugIns"
         for name in ["FinderSync", "QuickActionExtract", "QuickActionCompress"] {
             try FileManager.default.createDirectory(atPath: scratch + "/\(name).appex", withIntermediateDirectories: true)
         }

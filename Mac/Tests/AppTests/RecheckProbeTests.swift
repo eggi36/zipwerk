@@ -12,7 +12,11 @@ final class RecheckProbeTests: AppHostTestCase {
     override var screenshotPrefix: String { "recheck" }
 
     private var controllers: [MainWindowController] = []
-    private var saved: [String: Any] = [:]
+    private var savedNumPanels = 1
+    private var savedListModes: [Int] = []
+    private var savedFrame: String?
+    private var savedMaximized = false
+    private var savedLayout: Settings.ColumnLayout?
     private var savedAppearance: NSAppearance?
 
     private var base: String { (TestPaths.repoRoot ?? "/tmp") + "/Mac/build" }
@@ -20,11 +24,17 @@ final class RecheckProbeTests: AppHostTestCase {
 
     override func setUpWithError() throws {
         try super.setUpWithError()
+        // Before the skip: tearDown puts these back whether or not the test ran.
+        savedNumPanels = Settings.numPanels
+        savedListModes = [Settings.listMode(0), Settings.listMode(1)]
+        savedFrame = Settings.windowFrame
+        savedMaximized = Settings.maximized
+        savedLayout = Settings.columnLayout(forFolderType: "FSFolder")
+        savedAppearance = NSApp.appearance
         try XCTSkipUnless(FileManager.default.fileExists(atPath: base + "/recheck/PROBE")
                           && FileManager.default.fileExists(atPath: base + "/recheck/cmp"),
                           "recheck probe not requested")
         try? FileManager.default.createDirectory(atPath: outDir, withIntermediateDirectories: true)
-        savedAppearance = NSApp.appearance
         NSApp.appearance = NSAppearance(named: .aqua)
     }
 
@@ -32,6 +42,11 @@ final class RecheckProbeTests: AppHostTestCase {
         while NSApp.modalWindow != nil { NSApp.abortModal() }
         for c in controllers { c.closeDiscardingState() }
         controllers = []
+        Settings.numPanels = savedNumPanels
+        for (i, mode) in savedListModes.enumerated() { Settings.setListMode(mode, i) }
+        Settings.windowFrame = savedFrame
+        Settings.maximized = savedMaximized
+        Settings.setColumnLayout(savedLayout, forFolderType: "FSFolder")
         NSApp.appearance = savedAppearance
         super.tearDown()
     }

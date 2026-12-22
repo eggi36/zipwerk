@@ -2,7 +2,7 @@
 // column starts wide enough for the widest value of its kind -- a date at the View > Time level in
 // force (with the "Z" of UTC), "9 999 999 999 999" in a size column -- checked on the real list
 // cells, drawn, not on a measured string; the status bar's time is 7zFM's (seconds, local time,
-// "Z" only with View > Time > UTC) and its size parts hold the widest size.
+// "Z" only with View > Time > UTC).
 
 import AppKit
 import SevenZipKit
@@ -114,9 +114,9 @@ final class DateColsTests: AppHostTestCase {
                        "the status bar keeps seconds at the day level")
     }
 
-    /// The status bar's parts: both size parts hold "9 999 999 999 999", the time part the widest
-    /// status date with its "Z", drawn whole; part 0 still ends at Windows' 220.
-    func testStatusBarPartsHoldTheWidestValues() throws {
+    /// The status bar's parts: part 0 still ends at Windows' 220 and the two size parts are equally
+    /// wide. None of them is shown, whatever it holds: the status bar is one sentence.
+    func testStatusBarPartsKeepTheirEdgesAndStayHidden() throws {
         let (_, panel) = try openPanel(on: makeFixture())
         let edges = PanelViewController.statusSectionEdges
         XCTAssertEqual(edges[0], 220)
@@ -317,7 +317,7 @@ final class DateColsTests: AppHostTestCase {
         for (name, size) in files { fm.createFile(atPath: path + "/" + name, contents: Data(count: size)) }
         var c = DateComponents()
         (c.year, c.month, c.day, c.hour, c.minute, c.second) = (2024, 11, 28, 22, 58, 31)
-        if let date = Calendar.current.date(from: c) {
+        if let date = Calendar(identifier: .gregorian).date(from: c) {
             for name in ((try? fm.contentsOfDirectory(atPath: path)) ?? []) + [""] {
                 try? fm.setAttributes([.modificationDate: date, .creationDate: date],
                                       ofItemAtPath: name.isEmpty ? path : path + "/" + name)

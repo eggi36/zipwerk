@@ -27,10 +27,33 @@ final class MainWindowLayoutTests: AppHostTestCase {
     override var screenshotPrefix: String { "fastui" }
 
     private var controllers: [MainWindowController] = []
+    private var savedPaths: [String?] = []
+    private var savedNumPanels = 1
+    private var savedCurrentPanel = 0
+    private var savedFrame: String?
+    private var savedMaximized = false
+    private var savedSplitter = 0.5
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        savedPaths = [Settings.panelPath(0), Settings.panelPath(1)]
+        savedNumPanels = Settings.numPanels
+        savedCurrentPanel = Settings.currentPanel
+        savedFrame = Settings.windowFrame
+        savedMaximized = Settings.maximized
+        savedSplitter = Settings.splitterPos
+    }
 
     override func tearDown() {
         for controller in controllers { controller.window?.close() }
         controllers = []
+        // After the windows: each one saves its state when it closes.
+        for (i, path) in savedPaths.enumerated() { Settings.setPanelPath(path, i) }
+        Settings.numPanels = savedNumPanels
+        Settings.currentPanel = savedCurrentPanel
+        Settings.windowFrame = savedFrame
+        Settings.maximized = savedMaximized
+        Settings.splitterPos = savedSplitter
         super.tearDown()
     }
 
@@ -133,6 +156,7 @@ final class MainWindowLayoutTests: AppHostTestCase {
     /// defect was a race that showed up in roughly one launch in four.
     func testTwoPanelsSplitEvenlyOnFirstUse() {
         continueAfterFailure = true
+        Settings.splitterPos = 0.5
         for trial in 1...3 {
             let controller = makeWindow()
             XCTAssertEqual(controller.numPanels, 1, "trial \(trial): started with two panels")
@@ -149,8 +173,6 @@ final class MainWindowLayoutTests: AppHostTestCase {
     /// not at the 120 pt minimum and not in the middle.
     func testStoredSplitterPositionIsRestored() {
         continueAfterFailure = true
-        let savedRatio = Settings.splitterPos
-        defer { Settings.splitterPos = savedRatio }
         Settings.splitterPos = 0.35
         let controller = makeWindow()
         controller.switchOnOffOnePanel()
@@ -168,8 +190,6 @@ final class MainWindowLayoutTests: AppHostTestCase {
     /// than kPanelSizeMin 120, so the split stays even instead of snapping to the minimum.
     func testTwoPanelsAtMinimumWindowSize() {
         continueAfterFailure = true
-        let savedRatio = Settings.splitterPos
-        defer { Settings.splitterPos = savedRatio }
         Settings.splitterPos = 0.5
         let controller = makeWindow(size: NSSize(width: 360, height: 240))
         controller.switchOnOffOnePanel()
