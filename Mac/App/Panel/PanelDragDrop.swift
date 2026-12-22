@@ -58,6 +58,8 @@ enum PanelDragDrop {
         let items: PickedItems
         let isArchiveSource: Bool
         let tempDirectory: String?
+        /// One of our own panels got the drop. It uses `items`, never the file promises.
+        var wasDroppedOnPanel = false
         init(panel: PanelViewController, items: PickedItems, isArchiveSource: Bool, tempDirectory: String?) {
             self.panel = panel
             self.items = items
@@ -142,7 +144,10 @@ extension PanelViewController {
             ? .folder
             : (UTType(filenameExtension: item.pathExtension) ?? .data)
         let provider = NSFilePromiseProvider(fileType: type.identifier, delegate: self)
-        provider.userInfo = ["name": item.name, "index": item.engineIndex]
+        if let promise = promisedItem(row: row) {
+            provider.userInfo = promise
+            promisedItems.add(promise)
+        }
         return provider
     }
 
@@ -155,6 +160,7 @@ extension PanelViewController {
     }
 
     func dragSessionEnded(operation: NSDragOperation) {
+        promisedItems.dragEnded(mayBeAskedFor: !operation.isEmpty && PanelDragDrop.current?.wasDroppedOnPanel != true)
         PanelDragDrop.current = nil
         if operation == .move { refreshAfterOperation() }
     }
@@ -173,6 +179,7 @@ extension PanelViewController {
 
     /// CDropTarget::Drop for a drop on the list.
     func acceptListDrop(info: NSDraggingInfo, proposedRow: Int) -> Bool {
+        PanelDragDrop.current?.wasDroppedOnPanel = true
         guard !OperationRunner.isBlocked(view.window) else { return false }   // see validateListDrop
         let targetRow = dropTargetRow(proposedRow)
         let target = dropTargetPath(row: targetRow)
@@ -181,10 +188,8 @@ extension PanelViewController {
         return performDrop(info: info, targetRow: targetRow, targetPath: target, move: move)
     }
 
-    /// Only a real folder row is a drop target; anything else means the panel's own folder.
     private func dropTargetRow(_ row: Int) -> Int {
-        guard row >= 0, row < rows.count, rows[row].isDirectory, !rows[row].isParentRow else { return -1 }
-        return row
+        PanelRules.dropTarget(row: row, rows: rows, isArchive: snapshot?.isArchive ?? false)
     }
 
     /// Destination of a drop: the folder of the highlighted row, else this panel's folder.
@@ -324,13 +329,12 @@ extension PanelViewController: NSFilePromiseProviderDelegate {
     /// touched from the main thread (panel api §1).
     func filePromiseProvider(_ filePromiseProvider: NSFilePromiseProvider,
                              fileNameForType fileType: String) -> String {
-        (filePromiseProvider.userInfo as? [String: Any])?["name"] as? String ?? "item"
+        (filePromiseProvider.userInfo as? PromisedItem)?.row.name ?? "item"
     }
 
     func filePromiseProvider(_ filePromiseProvider: NSFilePromiseProvider, writePromiseTo url: URL,
                              completionHandler: @escaping (Error?) -> Void) {
-        guard let info = filePromiseProvider.userInfo as? [String: Any],
-              let index = info["index"] as? Int else {
+        guard let item = filePromiseProvider.userInfo as? PromisedItem else {
             completionHandler(SZErrors.error(with: .invalidArgument, message: "no item"))
             return
         }
@@ -338,10 +342,9 @@ extension PanelViewController: NSFilePromiseProviderDelegate {
         // (never from the main thread, which the extraction itself needs) so exactly one thread
         // touches the folder while ArchiveDragOut runs -- the ownership rule of
         // runFolderOperation / opsinfra api §1.
-        let directory = url.deletingLastPathComponent().path
         var ok = false
         if Thread.isMainThread {
-            ok = extractForPromise(engineIndex: index, toDirectory: directory)   // cannot park
+            ok = extractForPromise(item, to: url)            // cannot park
         } else {
             let parked = DispatchSemaphore(value: 0)
             let release = DispatchSemaphore(value: 0)
@@ -352,10 +355,11 @@ extension PanelViewController: NSFilePromiseProviderDelegate {
             // re-entered by the nested run loop, so a worker question would wait for ever
             // (requests.md, navgaps -> every scope).
             Self.performOnMainRunLoop {
-                ok = self.extractForPromise(engineIndex: index, toDirectory: directory)
+                ok = self.extractForPromise(item, to: url)
             }
             release.signal()
         }
+        item.close()                                         // kept, or it failed: not asked for again
         completionHandler(ok ? nil : SZErrors.error(with: .engine, message: "extraction failed"))
     }
 
@@ -380,15 +384,41 @@ extension PanelViewController: NSFilePromiseProviderDelegate {
     /// archive that is already unlocked does not raise a second prompt (ai/requests.md,
     /// `cleanup` -> `extract`).
     /// "Leave out Mac files when extracting" applies inside the promised item (MacMetadataFiles).
-    func extractForPromise(engineIndex: Int, toDirectory directory: String) -> Bool {
-        guard let folder = currentFolderForContext() else { return false }
-        let destination = directory.hasSuffix("/") ? directory : directory + "/"
-        return ArchiveDragOut.extract(indices: [engineIndex], from: folder, to: destination,
-                                      archiveDisplayPath: currentPath,
-                                      parentWindow: view.window,
-                                      overwriteMode: .overwrite,
-                                      password: rememberedPassword,
-                                      leavesOutMacFiles: true) != nil
+    ///
+    /// The item goes through a folder of its own to `url`, which the receiver chose: a name that is
+    /// taken there is never overwritten (`PromisedFile`).
+    func extractForPromise(_ item: PromisedItem, to url: URL) -> Bool {
+        // Not after an update of the archive: which item was dragged is then only known by its name.
+        guard let folder = item.folder,
+              folder.fullPath == item.folderPath, folder.archive?.updateCount ?? 0 == item.updateCount,
+              let index = PanelItemLookup.engineIndices(of: [item.row], in: folder,
+                                                        updateCount: item.updateCount).first else {
+            showError(message: String(cString: strerror(ENOENT)))
+            return false
+        }
+        var staging: URL?
+        defer { if let staging { try? FileManager.default.removeItem(at: staging) } }
+        do {
+            let directory = try PromisedFile.stagingDirectory(for: url)
+            staging = directory
+            guard ArchiveDragOut.extract(indices: [index], from: folder, to: directory.path + "/",
+                                         archiveDisplayPath: item.folderPath,
+                                         parentWindow: view.window,
+                                         overwriteMode: .overwrite,
+                                         password: folder.archive?.password,
+                                         leavesOutMacFiles: true) != nil else { return false }
+            try PromisedFile.deliver(from: directory.path, prefix: item.row.prefix, to: url)
+            return true
+        } catch {
+            showError(error)
+            return false
+        }
+    }
+
+    func promisedItem(row: Int) -> PromisedItem? {
+        guard let snapshot, let folder = currentFolderForContext() else { return nil }
+        return PromisedItem(folder: folder, row: rows[row], folderPath: snapshot.fullPath,
+                            updateCount: snapshot.archiveUpdateCount, queue: queue)
     }
 }
 

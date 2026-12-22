@@ -59,11 +59,15 @@ enum ExternalTool {
         return (program, parts)
     }
 
-    /// Runs `kind` on `paths`. Returns false when nothing could be started, which the caller
-    /// reports with IDS_CANNOT_START_EDITOR 3011.
+    /// Main thread, once the application has been asked to open: the application, when it is known,
+    /// or why it did not start.
+    typealias Completion = (NSRunningApplication?, Error?) -> Void
+
+    /// Runs `kind` on `paths`. The caller reports with IDS_CANNOT_START_EDITOR 3011 that nothing
+    /// could be started: false, or an error in `completion` (not one the user caused by cancelling
+    /// a system question, `isCancel`).
     @discardableResult
-    static func open(_ paths: [String], with kind: Kind,
-                     completion: ((NSRunningApplication?) -> Void)? = nil) -> Bool {
+    static func open(_ paths: [String], with kind: Kind, completion: @escaping Completion) -> Bool {
         let configured = kind.configuredPath
         let urls = paths.map { URL(fileURLWithPath: $0) }
 
@@ -78,7 +82,7 @@ enum ExternalTool {
                 process.standardOutput = FileHandle.nullDevice
                 process.standardError = FileHandle.nullDevice
                 do { try process.run() } catch { return openWithSystemDefault(urls, completion: completion) }
-                completion?(nil)
+                completion(nil, nil)
                 return true
             case .editor:
                 return open(urls, withApplicationNamed: "TextEdit", completion: completion)
@@ -89,11 +93,12 @@ enum ExternalTool {
 
         let (program, leadingArguments) = splitCommandLine(configured)
         if program.hasSuffix(".app") || program.hasSuffix(".app/") {
+            guard FileManager.default.fileExists(atPath: program) else { return false }
             let configuration = NSWorkspace.OpenConfiguration()
             configuration.arguments = leadingArguments
             NSWorkspace.shared.open(urls, withApplicationAt: URL(fileURLWithPath: program),
-                                    configuration: configuration) { app, _ in
-                DispatchQueue.main.async { completion?(app) }
+                                    configuration: configuration) { app, error in
+                DispatchQueue.main.async { completion(app, error) }
             }
             return true
         }
@@ -102,24 +107,36 @@ enum ExternalTool {
             process.executableURL = URL(fileURLWithPath: program)
             process.arguments = leadingArguments + paths
             do { try process.run() } catch { return false }
-            completion?(nil)
+            completion(nil, nil)
             return true
         }
+        guard !program.hasPrefix("/") else { return false }         // a program that is gone
         // Not a path: treat it as an application name ("TextEdit", "BBEdit").
         return open(urls, withApplicationNamed: program, completion: completion)
     }
 
     private static func open(_ urls: [URL], withApplicationNamed name: String,
-                             completion: ((NSRunningApplication?) -> Void)?) -> Bool {
+                             completion: @escaping Completion) -> Bool {
         guard let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: name)
                 ?? applicationURL(named: name) else {
             return openWithSystemDefault(urls, completion: completion)
         }
         NSWorkspace.shared.open(urls, withApplicationAt: appURL,
-                                configuration: NSWorkspace.OpenConfiguration()) { app, _ in
-            DispatchQueue.main.async { completion?(app) }
+                                configuration: NSWorkspace.OpenConfiguration()) { app, error in
+            DispatchQueue.main.async { completion(app, error) }
         }
         return true
+    }
+
+    /// The user said no to a question of the system's (a first launch, a password).
+    static func isCancel(_ error: Error) -> Bool {
+        var current: NSError? = error as NSError
+        while let e = current {
+            if e.domain == NSCocoaErrorDomain, e.code == NSUserCancelledError { return true }
+            if e.domain == NSOSStatusErrorDomain, e.code == userCanceledErr { return true }
+            current = e.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        return false
     }
 
     private static func applicationURL(named name: String) -> URL? {
@@ -130,21 +147,21 @@ enum ExternalTool {
         return nil
     }
 
-    /// StartApplication: the shell "open" verb (NSWorkspace.open).
+    /// StartApplication: the shell "open" verb (NSWorkspace.open). The system itself tells the user
+    /// when there is no application for the file, and offers to choose one: no error is passed on.
     @discardableResult
-    static func openWithSystemDefault(_ urls: [URL],
-                                      completion: ((NSRunningApplication?) -> Void)? = nil) -> Bool {
+    static func openWithSystemDefault(_ urls: [URL], completion: Completion? = nil) -> Bool {
         guard let first = urls.first else { return false }
         if urls.count == 1 {
             NSWorkspace.shared.open(first, configuration: NSWorkspace.OpenConfiguration()) { app, _ in
-                DispatchQueue.main.async { completion?(app) }
+                DispatchQueue.main.async { completion?(app, nil) }
             }
             return true
         }
         guard let appURL = NSWorkspace.shared.urlForApplication(toOpen: first) else { return false }
         NSWorkspace.shared.open(urls, withApplicationAt: appURL,
                                 configuration: NSWorkspace.OpenConfiguration()) { app, _ in
-            DispatchQueue.main.async { completion?(app) }
+            DispatchQueue.main.async { completion?(app, nil) }
         }
         return true
     }
@@ -366,6 +383,9 @@ final class TempOpenSession: NSObject {
         /// Diff (IDM_DIFF): the tool only reads the copies. Saves are ignored and the session ends
         /// silently, its folder removed.
         case ignored
+        /// A folder opened in Finder: the engine updates one file at a time, so nothing is offered.
+        /// At the session's end a folder the user changed is kept (3010 with its path).
+        case folder
     }
 
     let tempFile: SZTempFile
@@ -376,8 +396,9 @@ final class TempOpenSession: NSObject {
     private let displayPath: String
     private weak var window: NSWindow?
 
-    private var fileDescriptor: CInt = -1
-    private var watcher: DispatchSourceFileSystemObject?
+    /// `.folder`: what it held when it was opened.
+    private var openedContents: FolderContents?
+    private var watcher: EditedFileWatcher?
     private var applicationObserver: NSObjectProtocol?
     private var launched: NSRunningApplication?
     private var finished = false
@@ -403,28 +424,26 @@ final class TempOpenSession: NSObject {
         self.folder = folder
         self.writeBack = writeBack
         if case .readOnly(let warned) = writeBack { readOnlyWarned = warned }
+        if case .folder = writeBack { openedContents = FolderContents(of: tempFile.filePath) }
         self.displayPath = displayPath
         self.window = window
         super.init()
     }
 
-    /// Starts the watcher: a DispatchSource on the file plus, when we know which application was
-    /// launched, its termination.
+    /// A folder's own date says nothing about what is in it, and Finder changes it.
+    private var isModified: Bool {
+        guard let openedContents else { return tempFile.wasModified }
+        return FileManager.default.fileExists(atPath: tempFile.filePath)
+            && FolderContents(of: tempFile.filePath) != openedContents
+    }
+
+    /// Starts the watcher: of the file (`EditedFileWatcher`; not of a folder, whose changes are only
+    /// looked at when the session ends) plus, when we know which application was launched, its
+    /// termination.
     func startWatching(launchedApplication: NSRunningApplication?) {
         launched = launchedApplication
-        fileDescriptor = open(tempFile.filePath, O_EVTONLY)
-        if fileDescriptor >= 0 {
-            let source = DispatchSource.makeFileSystemObjectSource(
-                fileDescriptor: fileDescriptor, eventMask: [.write, .rename, .delete, .extend],
-                queue: .main)
-            source.setEventHandler { [weak self] in self?.fileDidChange() }
-            source.setCancelHandler { [weak self] in
-                guard let self, self.fileDescriptor >= 0 else { return }
-                close(self.fileDescriptor)
-                self.fileDescriptor = -1
-            }
-            source.resume()
-            watcher = source
+        if openedContents == nil {
+            watcher = EditedFileWatcher(path: tempFile.filePath) { [weak self] in self?.fileDidChange() }
         }
         if let app = launchedApplication {
             applicationObserver = NSWorkspace.shared.notificationCenter.addObserver(
@@ -450,7 +469,7 @@ final class TempOpenSession: NSObject {
     }
 
     @objc private func settle() {
-        guard !finished, tempFile.wasModified else { return }
+        guard !finished, isModified else { return }
         offerUpdate(finishAfterwards: false)
     }
 
@@ -464,7 +483,7 @@ final class TempOpenSession: NSObject {
         guard !finished else { return }
         if isAsking {
             deferEvent(finishAfterwards: true, atShutdown: atShutdown)
-        } else if tempFile.wasModified {
+        } else if isModified {
             offerUpdate(finishAfterwards: true, atShutdown: atShutdown)
         } else {
             finish()
@@ -500,7 +519,7 @@ final class TempOpenSession: NSObject {
         guard let event = deferred else { return }
         deferred = nil
         guard !finished else { return }
-        if tempFile.wasModified {
+        if isModified {
             offerUpdate(finishAfterwards: event.finishAfterwards, atShutdown: event.atShutdown)
         } else if event.finishAfterwards {
             finish()                                // the edit went in meanwhile
@@ -510,7 +529,7 @@ final class TempOpenSession: NSObject {
     private func offerUpdateNow(finishAfterwards: Bool, atShutdown: Bool) {
         if archiveClosed {
             // Never an update into a copy that is gone.
-            if tempFile.wasModified { keepFileAndTell() } else { finish() }
+            if isModified { keepFileAndTell() } else { finish() }
             return
         }
         switch writeBack {
@@ -518,6 +537,9 @@ final class TempOpenSession: NSObject {
             break
         case .ignored:
             if finishAfterwards { finish() }
+            return
+        case .folder:
+            if finishAfterwards { keepFileAndTell() }
             return
         case .readOnly:
             // Step 3 of OpenItemInArchive: a read-only archive cannot take the change back. Said
@@ -596,7 +618,7 @@ final class TempOpenSession: NSObject {
             tempFile.recordSize(readSize, modificationDate: readDate)
             ActiveContext.refresh()
             if finishAfterwards {
-                if tempFile.wasModified {
+                if isModified {
                     // Saved again during the update: offered once this box is gone.
                     deferEvent(finishAfterwards: true, atShutdown: atShutdown)
                 } else {
@@ -629,7 +651,7 @@ final class TempOpenSession: NSObject {
             self.retryTimer = nil
             let finishes = self.retryFinishes
             self.retryFinishes = false
-            if self.tempFile.wasModified {
+            if self.isModified {
                 self.offerUpdate(finishAfterwards: finishes)
             } else if finishes {
                 self.finish()                       // updated meanwhile (a later save was offered)
@@ -701,7 +723,7 @@ final class TempOpenSession: NSObject {
         if isAsking, case .ignored = writeBack {
             finish()
         } else if isAsking {
-            if tempFile.wasModified {
+            if isModified {
                 let kept = keepFile().path
                 NSLog("Zipwerk: the edit of %@ was kept at %@", tempFile.itemName, kept ?? tempFile.filePath)
                 finish(removingFile: kept != nil)

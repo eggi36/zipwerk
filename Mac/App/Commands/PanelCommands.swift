@@ -243,7 +243,8 @@ extension PanelViewController {
     /// name the rows itself -- Open Outside of several archive members, one at a time.
     func operationContext(rowIndices: [Int]) -> OperationContext? {
         guard let snapshot, let folder = currentFolderForContext() else { return nil }
-        let picked = rowIndices.filter { $0 >= 0 && $0 < rows.count }.map { rows[$0] }
+        let items = pick(rowIndices.filter { $0 >= 0 && $0 < rows.count })
+        let picked = items.rows
         let window = hostWindow
         let controller = window?.windowController as? MainWindowController
         return OperationContext(folder: folder,
@@ -255,6 +256,7 @@ extension PanelViewController {
                                 paths: snapshot.isFileSystem ? picked.map { $0.fullPath } : [],
                                 folderPath: snapshot.isFileSystem ? snapshot.fullPath : "",
                                 otherPanelPath: controller?.otherPanel(of: self)?.snapshot?.fullPath,
-                                window: window)
+                                window: window,
+                                items: items)
     }
 }

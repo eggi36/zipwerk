@@ -282,8 +282,11 @@ final class MacFilesPanelTests: AppHostTestCase {
         // Every promise is kept: the promised `__MACOSX` is written whole, and inside Foo the Mac
         // files are left out.
         let out = try scratch("promise")
-        XCTAssertTrue(panel.extractForPromise(engineIndex: panel.rows[foo].engineIndex, toDirectory: out))
-        XCTAssertTrue(panel.extractForPromise(engineIndex: panel.rows[macosx].engineIndex, toDirectory: out))
+        let folderURL = URL(fileURLWithPath: out)
+        for (row, name) in [(foo, "Foo"), (macosx, "__MACOSX")] {
+            let item = try XCTUnwrap(panel.promisedItem(row: row))
+            XCTAssertTrue(panel.extractForPromise(item, to: folderURL.appendingPathComponent(name)))
+        }
         XCTAssertTrue(fm.fileExists(atPath: out + "/Foo/a.txt"))
         XCTAssertFalse(fm.fileExists(atPath: out + "/Foo/.DS_Store"))
         XCTAssertTrue(fm.fileExists(atPath: out + "/__MACOSX/Foo/._a.txt"))

@@ -46,6 +46,8 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     }
     /// The innermost archive level of `folder`, readable from any thread (PanelArchiveOpen.swift).
     let archiveLevel = PanelArchiveLevel()
+    /// The file promises of this panel's drags (PanelDragDrop.swift).
+    let promisedItems = PromisedItems()
     /// CFolderLink::Password of the innermost archive level (`_parentFolders.Back()`): every level
     /// keeps its own (`SZArchive.password`), so leaving a level forgets its password and an
     /// unrelated archive never inherits one (01 §8.7, 01b §4.16). Setting it outside an archive
@@ -194,6 +196,11 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     deinit {
+        // The folder and those of the promises can share an archive: all go on the queue.
+        promisedItems.closeAll()
+        let held = HeldFolder(folder)
+        folder = nil
+        held.release(on: queue)
         NotificationCenter.default.removeObserver(self)
         ArchivePreviewStore.shared.remove(id: ObjectIdentifier(self))   // its Quick Look copies
     }
@@ -533,27 +540,34 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     func runFolderOperation(_ options: OperationRunner.Options, items: PickedItems, skippingMissing: Bool = false,
                             work: @escaping (SZFolder, [NSNumber], OperationRunner) throws -> Void) -> Result<Bool, Error>? {
         runFolderOperation(options) { folder, runner -> Bool in
-            let isSameFolder = folder.fullPath == items.folderPath
-            let indices = isSameFolder
-                ? PanelItemLookup.engineIndices(of: items.rows, in: folder, updateCount: items.archiveUpdateCount,
-                                                ambiguous: items.ambiguous)
-                    .map { NSNumber(value: $0) }
-                : []
-            if isSameFolder, indices.count < items.rows.count,
-               let twin = PanelItemLookup.undecided(items.rows, in: folder, ambiguous: items.ambiguous) {
-                // Still there, or its twin is: not "gone", so nothing is skipped.
-                let text = Lang.get(9992, "The archive had several items named “{0}”, and it can no longer be told which one was meant.")
-                throw NSError(domain: SZErrorDomain, code: SZError.Code.fileNotFound.rawValue,
-                              userInfo: [NSLocalizedDescriptionKey: Lang.format(text, twin.name)])
-            }
-            guard isSameFolder, skippingMissing || indices.count == items.rows.count else {
-                throw NSError(domain: SZErrorDomain, code: SZError.Code.fileNotFound.rawValue,
-                              userInfo: [NSLocalizedDescriptionKey: String(cString: strerror(ENOENT))])
-            }
+            let indices = try Self.engineIndices(of: items, in: folder, skippingMissing: skippingMissing)
+                .map { NSNumber(value: $0) }
             guard !indices.isEmpty else { return true }
             try work(folder, indices, runner)
             return true
         }
+    }
+
+    /// The engine indexes of `items` in `folder` as it is now, with the errors described above. Call
+    /// where the folder is used: on its queue, or with the queue parked.
+    static func engineIndices(of items: PickedItems, in folder: SZFolder, skippingMissing: Bool = false) throws -> [Int] {
+        let isSameFolder = folder.fullPath == items.folderPath
+        let indices = isSameFolder
+            ? PanelItemLookup.engineIndices(of: items.rows, in: folder, updateCount: items.archiveUpdateCount,
+                                            ambiguous: items.ambiguous)
+            : []
+        if isSameFolder, indices.count < items.rows.count,
+           let twin = PanelItemLookup.undecided(items.rows, in: folder, ambiguous: items.ambiguous) {
+            // Still there, or its twin is: not "gone", so nothing is skipped.
+            let text = Lang.get(9992, "The archive had several items named “{0}”, and it can no longer be told which one was meant.")
+            throw NSError(domain: SZErrorDomain, code: SZError.Code.fileNotFound.rawValue,
+                          userInfo: [NSLocalizedDescriptionKey: Lang.format(text, twin.name)])
+        }
+        guard isSameFolder, skippingMissing || indices.count == items.rows.count else {
+            throw NSError(domain: SZErrorDomain, code: SZError.Code.fileNotFound.rawValue,
+                          userInfo: [NSLocalizedDescriptionKey: String(cString: strerror(ENOENT))])
+        }
+        return indices
     }
 
     // MARK: - Parking for the command scopes

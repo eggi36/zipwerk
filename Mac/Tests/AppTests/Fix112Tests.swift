@@ -215,7 +215,7 @@ final class Fix112Tests: AppHostTestCase {
                                                                  "HOME": "/Users/x"])
         XCTAssertEqual(Array(args.prefix(2)), ["/bin/sh", "-c"])
         let script = args[2]
-        XCTAssertTrue(script.contains("kill -0 4242"), script)
+        XCTAssertTrue(script.contains("while kill -0 4242 2>/dev/null; do sleep 0.1; done;"), "no limit: \(script)")
         XCTAssertTrue(script.contains("exec '/usr/bin/open' '-n' '-a' '/Applications/Zipwerk.app' '--env' 'SEVENZIP_DEFAULTS_SUITE=/tmp/it'\\''s.plist'"), script)
         XCTAssertFalse(script.contains("HOME"), "only the domain and test-support variables are passed on")
         let plain = SettingsReset.relaunchArguments(bundlePath: "/Applications/Zipwerk.app", pid: 1, environment: [:])[2]
@@ -267,6 +267,14 @@ final class Fix112Tests: AppHostTestCase {
         SettingsReset.startRelauncher = { relaunch = $0 }
         SettingsReset.terminate = { terminated = true }
         answer = .yes
+        // While the app would refuse to quit (an operation runs), it is not even asked.
+        let quitWouldBeRefused = SettingsReset.quitWouldBeRefused
+        SettingsReset.quitWouldBeRefused = { true }
+        mac.resetAllClicked(nil)
+        SettingsReset.quitWouldBeRefused = quitWouldBeRefused
+        XCTAssertEqual(asked.count, 1)
+        XCTAssertFalse(terminated)
+        XCTAssertFalse(SZSettings.writesSuspended)
         mac.resetAllClicked(nil)
         XCTAssertEqual(asked.count, 2)
         XCTAssertTrue(terminated, "the app quits")

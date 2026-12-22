@@ -468,6 +468,24 @@ final class TimeMenuDelegate: NSObject, NSMenuDelegate {
 final class FavoritesMenuDelegate: NSObject, NSMenuDelegate {
     static let shared = FavoritesMenuDelegate()
 
+    /// Option is also the Mac's key for special characters: on a German keyboard Option+5 types
+    /// "[". While a text of a file-manager window is being edited (address field, a rename) such a
+    /// key goes to the text and not to a bookmark. A disabled item would not do: the menu swallows
+    /// its key all the same.
+    private let textKeyMonitor: Any?
+
+    private override init() {
+        textKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard event.modifierFlags.contains(.option), event.modifierFlags.isDisjoint(with: [.command, .control]),
+                  PanelRules.optionKeyTypes(event.charactersIgnoringModifiers),
+                  let window = NSApp.keyWindow, window.windowController is MainWindowController,
+                  let text = window.firstResponder as? NSTextView, text.isEditable else { return event }
+            text.keyDown(with: event)
+            return nil
+        }
+        super.init()
+    }
+
     func rebuild(_ menu: NSMenu) {
         menu.removeAllItems()
         let add = NSMenuItem(title: Lang.menuTitle(800, "&Add folder to Favorites as"), action: nil, keyEquivalent: "")   // IDM_ADD_TO_FAVORITES
