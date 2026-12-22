@@ -27,6 +27,12 @@ Kazakh
 Көптомды мұрағаттың бөлігі — тек осы файлдың мазмұны көрсетілген
 Көптомды мұрағаттың бөлігі — оны барлық томдарымен бірге 7-Zip-те ашыңыз
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+«{0}» осында ашылғаннан кейін оны басқа терезе немесе бағдарлама өзгертті. Мұрағаттан шығып, оны қайта ашыңыз.
+«{0}» енді өз мұрағатында жоқ.
+Мұрағатта «{0}» атты бірнеше нысан болды, енді қайсысы меңзелгенін анықтау мүмкін емес.
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000

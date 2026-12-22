@@ -5,6 +5,39 @@ All notable changes to Zipwerk (called 7-Zip for macOS up to 1.3.2) are recorded
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for its own version; the engine version
 is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
+## [Unreleased]
+
+### Fixed
+
+- A file edited in, or added to, an open archive whose password is known was stored unencrypted
+  (zip, and 7z without encrypted file names). It is now encrypted with that password. A password an
+  item could not be read with is no longer remembered.
+- Add to Archive: changing the format after typing a password cleared it; with *Show Password* on
+  the archive was then created without encryption.
+- An edited item goes back into the item it was opened from. After another change to the archive its
+  old position was used, which could overwrite a different file. If the item is gone, the edited
+  file is kept and the message says where.
+- Editing an item and then moving to another folder of the same archive could crash the app when the
+  edit was written back.
+- Moving items from one open archive to another deleted the originals even when some of them could
+  not be extracted (a wrong password, damaged data, two items of one name in the flat view). The
+  move now stops and deletes nothing.
+- An archive open in two panels or windows, or changed by another program, lost those changes when
+  it was updated from the first one. The update is now refused until the archive is opened again,
+  also when the change came while it ran, and so is a move from an archive into itself.
+- Delete, Move, Rename and Comment could work on a neighbouring item when the list was being loaded
+  again at that moment, for example after pressing Delete twice in a large folder. They now find
+  the items shown by name.
+- A list that reloads while a name is being edited no longer applies the new name to another file.
+- In the flat view, sorting or refreshing selected every item with the same name as a selected one.
+- Copying or moving a file into its own folder reached through a symbolic link deleted the file.
+  It is now refused, as is copying a folder into itself that way.
+- Cancelling while an updated archive was being moved into place from another disk left only a
+  temporary file. The move is now finished, and when it fails the message names that file.
+- Extracted files without write permission did not get the archive's quarantine mark.
+- The progress window and the status bar could crash on absurd sizes from a damaged archive.
+- Files in sub-folders can be opened from the flat view of an archive; it said "was not extracted".
+
 ## [2.1.2] — 2026-12-20
 
 Zipwerk 2.1.2, based on 7-Zip 26.06.

@@ -27,6 +27,12 @@ Prea multe articole pentru previzualizare – deschideți în 7-Zip
 Parte dintr-o arhivă cu mai multe volume – se afișează conținutul acestui fișier
 Parte dintr-o arhivă cu mai multe volume – deschideți-o în 7-Zip cu toate volumele
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+„{0}” a fost modificat de altă fereastră sau de alt program după ce a fost deschis aici. Ieșiți din arhivă și deschideți-o din nou.
+„{0}” nu mai este în arhiva sa.
+Arhiva avea mai multe articole denumite „{0}” și nu se mai poate stabili la care se făcea referire.
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000

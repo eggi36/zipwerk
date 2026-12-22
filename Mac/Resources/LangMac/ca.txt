@@ -27,6 +27,12 @@ Massa ítems per a la previsualització – obre’l al 7-Zip
 Part d’un arxiu comprimit de volum múltiple – mostra el que conté aquest fitxer
 Part d’un arxiu comprimit de volum múltiple – obre’l al 7-Zip amb tots els volums
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+Una altra finestra o un altre programa ha modificat “{0}” després d’obrir-lo aquí. Surt de l’arxiu comprimit i torna’l a obrir.
+“{0}” ja no és a l’arxiu comprimit.
+L’arxiu comprimit tenia diversos elements anomenats “{0}” i ja no es pot saber de quin es tractava.
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000

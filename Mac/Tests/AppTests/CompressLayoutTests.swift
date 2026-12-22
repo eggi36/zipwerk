@@ -69,6 +69,30 @@ final class CompressLayoutTests: AppHostTestCase {
         }
     }
 
+    /// A format change keeps the password typed so far, whether it is shown or not (01b §4.23,
+    /// UpdatePasswordControl).
+    func testAFormatChangeKeepsThePassword() {
+        let show = Settings.compressShowPassword
+        defer { Settings.compressShowPassword = show }
+        for shown in [true, false] {
+            Settings.compressShowPassword = shown
+            present { window in
+                let all = self.views(window.contentView!)
+                guard let field = all.compactMap({ $0 as? NSTextField }).first(where: {
+                          !$0.isHiddenOrHasHiddenAncestor && $0.accessibilityIdentifier() == "compressPassword" }),
+                      let formats = all.compactMap({ $0 as? NSPopUpButton }).first(where: {
+                          $0.itemTitles.contains("7z") && $0.itemTitles.contains("zip") }) else {
+                    return XCTFail("no password field or format list")
+                }
+                field.stringValue = "secret"
+                let other = formats.titleOfSelectedItem == "zip" ? "7z" : "zip"
+                formats.selectItem(withTitle: other)
+                NSApp.sendAction(formats.action!, to: formats.target, from: formats)
+                XCTAssertEqual(field.stringValue, "secret", "shown: \(shown)")
+            }
+        }
+    }
+
     private func shot(_ window: NSWindow, _ name: String) {
         guard let frameView = window.contentView?.superview,
               let rep = frameView.bitmapImageRepForCachingDisplay(in: frameView.bounds) else { return }

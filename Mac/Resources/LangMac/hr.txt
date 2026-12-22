@@ -27,6 +27,12 @@ Previše stavki za pregled – otvorite u aplikaciji 7-Zip
 Dio višedijelne arhive – prikazuje se sadržaj ove datoteke
 Dio višedijelne arhive – otvorite je u aplikaciji 7-Zip sa svim dijelovima
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+Drugi prozor ili program promijenio je “{0}” nakon otvaranja ovdje. Napustite arhivu i ponovno je otvorite.
+“{0}” više nije u svojoj arhivi.
+Arhiva je imala nekoliko stavki s nazivom “{0}” i više nije moguće utvrditi na koju se mislilo.
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000

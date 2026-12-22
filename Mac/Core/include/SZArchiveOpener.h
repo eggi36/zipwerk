@@ -45,6 +45,8 @@ FOUNDATION_EXPORT NSErrorUserInfoKey const SZArchiveOpenPathKey;
 /// The folder this archive was opened from (nil when opened by path).
 @property (nonatomic, readonly, nullable) SZFolder *outerFolder;
 @property (nonatomic, readonly) NSInteger outerItemIndex;
+/// How often the archive was updated since it was opened. Item indexes are good for one count.
+@property (nonatomic, readonly) NSInteger updateCount;
 @property (nonatomic, readonly) BOOL isReadOnly;      ///< no handler in the chain can update
 /// Temp folder (7zO...) holding the extracted copy of a nested archive whose item stream was
 /// not seekable; removed when the archive is closed / deallocated. nil otherwise.
@@ -89,8 +91,9 @@ FOUNDATION_EXPORT NSErrorUserInfoKey const SZArchiveOpenPathKey;
 
 /// IInFolderArchive::BindToRootFolder, items loaded.
 - (nullable SZFolder *)rootFolder:(NSError **)error NS_SWIFT_NAME(rootFolder());
-/// IInFolderArchive::ReOpen with the same callback.
+/// IInFolderArchive::ReOpen with the same callback. The archive's folders show the new listing.
 - (BOOL)reopen:(NSError **)error NS_SWIFT_NAME(reopen());
+/// The archive's folders are empty afterwards.
 - (void)close;
 
 @end

@@ -27,6 +27,12 @@ För många objekt att förhandsvisa – öppna i 7-Zip
 Del av ett arkiv med flera volymer – visar vad den här filen innehåller
 Del av ett arkiv med flera volymer – öppna det i 7-Zip med alla volymer
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+”{0}” ändrades av ett annat fönster eller program efter att det öppnades här. Lämna arkivet och öppna det igen.
+”{0}” finns inte längre i sitt arkiv.
+Arkivet hade flera objekt med namnet ”{0}” och det går inte längre att avgöra vilket som avsågs.
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000

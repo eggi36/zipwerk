@@ -27,6 +27,12 @@ Korean
 분할 압축파일의 일부 — 이 파일에 포함된 내용을 표시함
 분할 압축파일의 일부 — 7-Zip에서 모든 볼륨과 함께 여십시오
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+여기에서 연 후 다른 윈도우 또는 프로그램에서 ‘{0}’을(를) 변경했습니다. 압축파일에서 나간 다음 다시 여십시오.
+‘{0}’이(가) 더 이상 해당 압축파일에 없습니다.
+압축파일에 이름이 ‘{0}’인 항목이 여러 개 있었으며, 어느 항목을 가리켰는지 더 이상 확인할 수 없습니다.
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000

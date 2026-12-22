@@ -27,6 +27,12 @@ Liian monta kohdetta esikatseltavaksi – avaa 7-Zipissä
 Osa moniosaisesta paketista – näyttää, mitä tämä tiedosto sisältää
 Osa moniosaisesta paketista – avaa se 7-Zipissä kaikkien osien kanssa
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+Toinen ikkuna tai ohjelma muutti kohdetta ”{0}” sen jälkeen, kun se avattiin täällä. Poistu paketista ja avaa se uudelleen.
+”{0}” ei ole enää paketissaan.
+Paketissa oli useita kohteita nimeltä ”{0}”, eikä enää voida päätellä, mitä niistä tarkoitettiin.
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000

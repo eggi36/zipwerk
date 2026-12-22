@@ -82,6 +82,12 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     private(set) var password: String?
     /// YES when the engine asked for a password during the run (PasswordWasAsked).
     private(set) var passwordWasAsked = false
+    /// An encrypted item could not be read, or the user stopped the operation before that could show
+    /// (many formats notice at the end of an item): the password typed may be wrong. Written by the
+    /// worker, read by it (`PanelViewController.rememberPassword`).
+    private(set) var passwordIsDoubtful = false
+    /// The engine asked whether to replace an existing file (written by the worker).
+    private(set) var overwriteWasAsked = false
     /// "Encrypt file names" as answered in the compress-side password dialog.
     private(set) var encryptFileNames = false
     /// Every message the operation collected, in order (CProgressSync::Messages).
@@ -544,7 +550,8 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
 
     func progressSetOperationResult(_ result: SZOperationResult, path: String, isEncrypted: Bool) {
         // The message text was already produced by the callback adapter
-        // (SetExtractErrorMessage); nothing else to do here.
+        // (SetExtractErrorMessage).
+        if result != .OK, isEncrypted || result == .wrongPassword { passwordIsDoubtful = true }
     }
 
     func progressScanFolders(_ numFolders: UInt64, files: UInt64, totalSize: UInt64,
@@ -554,13 +561,18 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
         sync.setFilePath(path, isDir: isDirectory)
     }
 
-    func progressCheckBreak() -> Bool { sync.checkStop() }
+    func progressCheckBreak() -> Bool {
+        let stop = sync.checkStop()
+        if stop { passwordIsDoubtful = true }
+        return stop
+    }
 
     // MARK: questions (worker thread blocks while the dialog runs on the main thread)
 
     func progressAskOverwriteExisting(_ existName: String, existTime: Date?, existSize: NSNumber?,
                                       newName: String, newTime: Date?, newSize: NSNumber?,
                                       suggestedName: AutoreleasingUnsafeMutablePointer<NSString?>?) -> SZOverwriteAnswer {
+        overwriteWasAsked = true
         let answer = onMain { () -> OverwriteDialog.Result in
             OverwriteDialog.run(
                 oldFile: .init(path: existName, size: existSize?.uint64Value, time: existTime,

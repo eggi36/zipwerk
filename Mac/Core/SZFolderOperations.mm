@@ -106,6 +106,50 @@ static BOOL SZFinishOperation(HRESULT hr, NSString *message, NSString *operation
     return NO;
 }
 
+/// CUpdateCallbackGUI2's UsePassword / Password, filled from CFolderLink (PanelOperations.cpp:86-87,
+/// PanelCopy.cpp:405-411, PanelItemOpen.cpp:1055-1056): what is added to an archive whose password
+/// is known is encrypted with it. The callback is never told to ask, which would prompt for plain
+/// archives too.
+HRESULT SZRunFolderUpdate(SZFolder *folder, CSZUpdateCallbackAdapter *cb,
+    HRESULT (NS_NOESCAPE ^update)(void))
+{
+    SZArchive *archive = folder.archive;
+    if (!archive)
+        return update();
+    // Another panel, window or program has written the file since. An update starts from the archive
+    // as this object read it, so it would undo that. (Caught by SZRunCatching, like engine errors.)
+    NSString *changed = [SZEditText(SZEditTextArchiveChanged,
+        @"“{0}” was changed by another window or program after it was opened here. Leave the archive and open it again.")
+        stringByReplacingOccurrencesOfString:@"{0}" withString:archive.path.lastPathComponent];
+    if ([archive fileWasChangedByOthers])
+        throw SZUStringFromNSString(changed);
+    cb->Archive = archive;
+    NSString *password = archive.password;
+    if (password.length != 0)
+    {
+        cb->Password = SZUStringFromNSString(password);
+        cb->PasswordIsDefined = true;
+    }
+    const HRESULT hr = [archive performUpdate:update beganToMove:^BOOL { return !cb->MoveTempPath.IsEmpty(); }];
+    cb->Archive = nil;
+    if (cb->ArchiveWasChanged)
+        throw SZUStringFromNSString(changed);
+    // The engine deletes the old archive before it moves the new one into place. When that move
+    // fails, the only copy is the temporary file, and the result does not say where it is.
+    if (hr != S_OK && !cb->MoveTempPath.IsEmpty()
+        && NWindows::NFile::NFind::DoesFileExist_Raw(cb->MoveTempPath)
+        && !NWindows::NFile::NFind::DoesFileExist_Raw(cb->MoveFinalPath))
+    {
+        UString text ("cannot move the file");
+        text.Add_LF();
+        text += fs2us(cb->MoveTempPath);
+        text.Add_LF();
+        text += fs2us(cb->MoveFinalPath);
+        ((IFolderArchiveUpdateCallback *)cb)->UpdateErrorMessage(text);
+    }
+    return hr;
+}
+
 @implementation SZFolder (SZFolderOperations)
 
 #pragma mark Capabilities
@@ -282,9 +326,13 @@ static BOOL SZFinishOperation(HRESULT hr, NSString *message, NSString *operation
         // CAgent::DoOperation asks g_Apple_Agent_FilterDirItems on this thread; a file-system
         // folder's CopyFrom is a plain copy and never asks.
         CMacMetadataExcludeScope excludeScope(excludeMacMetadata != NO);
-        return ops->CopyFrom(BoolToInt(moveMode != NO),
-            SZUStringFromNSString(SZDirPathWithSeparator(folderPath)).Ptr(),
-            pointers.ConstData(), pointers.Size(), cb.Interface());
+        const UString source = SZUStringFromNSString(SZDirPathWithSeparator(folderPath));
+        IProgress *callback = cb.Interface();
+        const wchar_t * const *items = pointers.ConstData();
+        const UInt32 numItems = pointers.Size();
+        return SZRunFolderUpdate(self, cb.ClsPtr(), ^HRESULT {
+            return ops->CopyFrom(BoolToInt(moveMode != NO), source.Ptr(), items, numItems, callback);
+        });
     });
     return SZFinishOperation(hr, message, @"CopyFrom", self, error);
 }
@@ -314,7 +362,9 @@ static BOOL SZFinishOperation(HRESULT hr, NSString *message, NSString *operation
         cb->ArchivePath = self.fullPath;
         if (status != SZProgressStatusNone && [progress respondsToSelector:@selector(progressSetStatus:)])
             [progress progressSetStatus:status];
-        return block(ops, cb.Interface());
+        IFolderOperations *operations = ops;
+        IProgress *callback = cb.Interface();
+        return SZRunFolderUpdate(self, cb.ClsPtr(), ^HRESULT { return block(operations, callback); });
     });
     return SZFinishOperation(hr, message, name, self, error);
 }

@@ -52,7 +52,9 @@ extension MainWindowController {
             // the panel's path, so inside "/a/b/x.zip/sub/" it is the archive's folder "/a/b/".
             proposal = Self.realFileSystemFolder(sourceSnapshot.fullPath)
         }
-        let info = PanelFormat.itemsInfo(rows: rowIndices.map { source.rows[$0] }, folderPrefix: sourceSnapshot.fullPath)
+        // Taken before the dialog: the list may be loaded again while it is up.
+        let items = source.pick(rowIndices)
+        let info = PanelFormat.itemsInfo(rows: items.rows, folderPrefix: sourceSnapshot.fullPath)
         // macOS addition (docs/parity.md, docs/DECISIONS.md "Extracting"): Copy / toolbar Extract
         // out of an archive into the file system offers the Extract dialog's sub-folder row,
         // checked, named after the archive.
@@ -78,9 +80,9 @@ extension MainWindowController {
         // panel re-packs (IFolderOperations::CopyFrom).
         if let destinationSnapshot, destinationSnapshot.isArchive, destination == destinationSnapshot.fullPath,
            let destinationPanel {
-            let paths = rowIndices.map { source.rows[$0] }.compactMap { $0.fullPath.isEmpty ? nil : $0.fullPath }
+            let paths = items.rows.compactMap { $0.fullPath.isEmpty ? nil : $0.fullPath }
             guard paths.count == rowIndices.count else {
-                copyArchiveToArchive(source: source, rowIndices: rowIndices, destination: destinationPanel, move: move)
+                _ = source.transferItems(items, to: destinationPanel, move: move)
                 return
             }
             if destinationPanel.copyItemsIn(paths: paths, move: move) {
@@ -161,27 +163,10 @@ extension MainWindowController {
             source.showError(message: "Cannot copy files onto itself")    // not a lang string on Windows
             return
         }
-        if source.copyItemsOut(rowIndices: rowIndices, to: finalPath, move: move, leavingOutMacFiles: true) {
+        if source.copyItemsOut(items, to: finalPath, move: move, leavingOutMacFiles: true) != .failed {
             Settings.addToCopyHistory(historyPath ?? finalPath)
             destinationPanel?.refreshAfterOperation()
             if numPanels == 1 { source.refreshAfterOperation() }
-        }
-    }
-
-    /// Archive -> archive: extract into a 7zE temp folder, add from there, remove the temp folder
-    /// (01 §3.10 step 6).
-    private func copyArchiveToArchive(source: PanelViewController, rowIndices: [Int],
-                                      destination: PanelViewController, move: Bool) {
-        guard let temp = PanelDragDrop.makeTempDirectory() else { return }
-        defer { try? FileManager.default.removeItem(atPath: temp) }
-        guard source.copyItemsOut(rowIndices: rowIndices, to: temp + "/", move: false) else { return }
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: temp)) ?? []
-        let paths = names.map { (temp as NSString).appendingPathComponent($0) }
-        // Archive to archive is a transfer, not compressing: every item goes across.
-        guard destination.copyItemsIn(paths: paths, move: false, leavingOutMacFiles: false) else { return }
-        if move {
-            // copyItemsOut killed the selection, so the rows captured before the copy are used.
-            source.deleteItems(rowIndices: rowIndices, toTrash: false, confirm: false)
         }
     }
 

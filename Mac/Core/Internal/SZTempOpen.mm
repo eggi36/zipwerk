@@ -15,6 +15,7 @@
 
 #include "../../../CPP/7zip/UI/Common/ExtractingFilePath.h"
 
+#include "../../../CPP/7zip/UI/Common/ArchiveExtractCallback.h"
 #include <sys/sysctl.h>
 #include <sys/xattr.h>
 #include <vector>
@@ -63,7 +64,7 @@ void SZApplyQuarantine(const FString &source, const FString &destination, int zo
   CByteBuffer buf((size_t)size);
   if (getxattr(source.Ptr(), kQuarantineAttribute, buf, (size_t)size, 0, XATTR_NOFOLLOW) != size)
     return;
-  setxattr(destination.Ptr(), kQuarantineAttribute, buf, (size_t)size, 0, XATTR_NOFOLLOW);
+  WriteZoneFile_To_BaseFile(destination, buf);   // also onto a file without write permission
 }
 
 bool SZCreateParentDirectories(const FString &path)
@@ -311,8 +312,11 @@ HRESULT CSZVirtFileSystem::FlushToDisk()
   NSString *_directoryPath;
   NSString *_filePath;
   NSString *_relativePath;
+  NSString *_archivePath;
   NSString *_itemName;
   NSInteger _itemIndex;
+  NSInteger _updateCount;       // SZArchive.updateCount that _itemIndex is good for
+  BOOL _isUnique;               // no second item of that path in the archive
   BOOL _isDirectory;
   BOOL _wasHeldInMemory;
   uint64_t _size;
@@ -322,6 +326,7 @@ HRESULT CSZVirtFileSystem::FlushToDisk()
 - (NSString *)directoryPath { return _directoryPath; }
 - (NSString *)filePath { return _filePath; }
 - (NSString *)relativePath { return _relativePath; }
+- (NSString *)archivePath { return _archivePath; }
 - (NSString *)itemName { return _itemName; }
 - (NSInteger)itemIndex { return _itemIndex; }
 - (BOOL)isDirectory { return _isDirectory; }
@@ -499,7 +504,7 @@ HRESULT CSZVirtFileSystem::FlushToDisk()
     NSError *diskError = nil;
     SZOperationSummary *summary =
         [folder extractItemsAtIndexes:@[ @(index) ] toPath:directory
-                            pathMode:SZExtractPathModeCurPaths
+                            pathMode:(folder.flatMode && !isDirectory ? SZExtractPathModeNoPaths : SZExtractPathModeCurPaths)
                        overwriteMode:SZOverwriteModeOverwrite
                             testMode:NO progress:progress error:&diskError];
     if (!summary)
@@ -519,6 +524,9 @@ HRESULT CSZVirtFileSystem::FlushToDisk()
   result->_filePath = [[directory stringByAppendingPathComponent:name] copy];
   result->_itemName = [name copy];
   result->_relativePath = [[folder prefixOfItemAtIndex:index] stringByAppendingString:name];
+  result->_archivePath = [folder sz_archivePathOfItemAtIndex:index];
+  result->_updateCount = folder.archive.updateCount;
+  result->_isUnique = [folder sz_indexOfOnlyFileAtArchivePath:result->_archivePath] != NSNotFound;
   result->_itemIndex = index;
   result->_isDirectory = isDirectory;
   result->_wasHeldInMemory = heldInMemory;
@@ -568,7 +576,9 @@ HRESULT CSZVirtFileSystem::FlushToDisk()
 
     const UInt32 one = (UInt32)index;
     const HRESULT res = archiveFolder->Extract(&one, 1, BoolToInt(false), 0,
-        NExtract::NPathMode::kCurPaths, NExtract::NOverwriteMode::kOverwrite,
+        // as CAgentFolder::CopyTo: in the flat view the item's sub-folder would go into its path
+        folder.flatMode ? NExtract::NPathMode::kNoPaths : NExtract::NPathMode::kCurPaths,
+        NExtract::NOverwriteMode::kOverwrite,
         SZUStringFromNSString(directory).Ptr(), BoolToInt(false), cb.Interface());
     firstBadOpRes = cb->FirstBadOpRes;
     if (res != S_OK)
@@ -586,6 +596,71 @@ HRESULT CSZVirtFileSystem::FlushToDisk()
       *error = [SZErrors errorWithHRESULT:(uint32_t)hr message:message];
   }
   return NO;
+}
+
+/// OnOpenItemChanged's lookup (PanelItemOpen.cpp:1078-1087): the recorded index when it still names
+/// the item, else the item found by its path. `folder` itself may show another folder by now, or
+/// the same one flat or not, so the search starts at the archive's root.
++ (BOOL)updateItemOfTempFile:(SZTempFile *)file
+                    ofFolder:(SZFolder *)folder
+                    progress:(id<SZProgressDelegate>)progress
+                       error:(NSError **)error
+{
+  NSDictionary *written = [[NSFileManager defaultManager] attributesOfItemAtPath:file.filePath error:NULL];
+  if (![self updateItemAtArchivePath:file.archivePath itemName:file.itemName recordedIndex:file.itemIndex
+                       recordedCount:file->_updateCount wasUnique:file->_isUnique ofFolder:folder fromFilePath:file.filePath
+                            progress:progress error:error])
+    return NO;
+  // The next save goes into the same item, also when a second one has its path.
+  const NSInteger index = [folder sz_indexOfFileAtArchivePath:file.archivePath writtenWithAttributes:written];
+  if (index != NSNotFound)
+  {
+    file->_itemIndex = index;
+    file->_updateCount = folder.archive.updateCount;
+  }
+  return YES;
+}
+
++ (BOOL)updateItemAtArchivePath:(NSString *)archivePath
+                       itemName:(NSString *)itemName
+                  recordedIndex:(NSInteger)recorded
+                  recordedCount:(NSInteger)recordedCount
+                      wasUnique:(BOOL)wasUnique
+                       ofFolder:(SZFolder *)folder
+                   fromFilePath:(NSString *)filePath
+                       progress:(id<SZProgressDelegate>)progress
+                          error:(NSError **)error
+{
+  // After an update even a matching path does not prove it: an archive can hold two items of one path.
+  if (folder.archive.updateCount == recordedCount && recorded >= 0 && recorded < folder.itemCount
+      && ![folder isDirectoryAtIndex:recorded]
+      && [[folder sz_archivePathOfItemAtIndex:recorded] isEqualToString:archivePath])
+    return [self updateItemAtIndex:recorded ofFolder:folder fromFilePath:filePath progress:progress error:error];
+
+  SZFolder *parent = nil;
+  NSInteger found = NSNotFound;
+  if (wasUnique && archivePath.length >= itemName.length)
+  {
+    parent = [folder.archive rootFolder:NULL];
+    NSString *directory = [archivePath substringToIndex:archivePath.length - itemName.length];
+    for (NSString *name in [directory componentsSeparatedByString:@"/"])
+      if (name.length != 0)
+        parent = [parent bindToFolderNamed:name error:NULL];
+    if (parent)
+      found = [parent sz_indexOfOnlyFileAtArchivePath:archivePath];
+  }
+  if (found == NSNotFound)
+  {
+    NSString *text = wasUnique
+        ? SZEditText(SZEditTextItemGone, @"“{0}” is no longer in its archive.")
+        : SZEditText(SZEditTextItemAmbiguous,
+                     @"The archive had several items named “{0}”, and it can no longer be told which one was meant.");
+    if (error)
+      *error = [SZErrors errorWithCode:SZErrorCodeFileNotFound
+                              message:[text stringByReplacingOccurrencesOfString:@"{0}" withString:itemName]];
+    return NO;
+  }
+  return [self updateItemAtIndex:found ofFolder:parent fromFilePath:filePath progress:progress error:error];
 }
 
 + (BOOL)updateItemAtIndex:(NSInteger)index
@@ -614,7 +689,12 @@ HRESULT CSZVirtFileSystem::FlushToDisk()
     cb.Create_if_Empty();
     cb->Delegate = progress;
     cb->ArchivePath = folder.fullPath;
-    return operations->CopyFromFile((UInt32)index, SZUStringFromNSString(filePath).Ptr(), cb.Interface());
+    const UString path = SZUStringFromNSString(filePath);
+    IFolderOperations *ops = operations;
+    IProgress *callback = cb.Interface();
+    return SZRunFolderUpdate(folder, cb.ClsPtr(), ^HRESULT {
+      return ops->CopyFromFile((UInt32)index, path.Ptr(), callback);
+    });
   });
   if (hr == S_OK)
     return YES;

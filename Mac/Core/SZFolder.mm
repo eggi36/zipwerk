@@ -240,6 +240,27 @@ static NSString *SZRawPropertyString(const void *data, UInt32 dataSize, PROPID p
 @end
 
 // ---------------------------------------------------------------------------
+/// Stands in for a folder of an archive that could not be opened again after an update: it has no
+/// items, and loading it fails. The engine's own folder object would read the freed listing.
+class CSZGoneFolder Z7_final:
+  public IFolderFolder,
+  public CMyUnknownImp
+{
+  Z7_COM_UNKNOWN_IMP_1(IFolderFolder)
+  Z7_IFACE_COM7_IMP(IFolderFolder)
+};
+
+Z7_COM7F_IMF(CSZGoneFolder::LoadItems()) { return E_FAIL; }
+Z7_COM7F_IMF(CSZGoneFolder::GetNumberOfItems(UInt32 *numItems)) { *numItems = 0; return S_OK; }
+Z7_COM7F_IMF(CSZGoneFolder::GetProperty(UInt32, PROPID, PROPVARIANT *)) { return E_INVALIDARG; }
+Z7_COM7F_IMF(CSZGoneFolder::BindToFolder(UInt32, IFolderFolder **resultFolder)) { *resultFolder = NULL; return E_FAIL; }
+Z7_COM7F_IMF(CSZGoneFolder::BindToFolder(const wchar_t *, IFolderFolder **resultFolder)) { *resultFolder = NULL; return E_FAIL; }
+Z7_COM7F_IMF(CSZGoneFolder::BindToParentFolder(IFolderFolder **resultFolder)) { *resultFolder = NULL; return S_OK; }
+Z7_COM7F_IMF(CSZGoneFolder::GetNumberOfProperties(UInt32 *numProperties)) { *numProperties = 0; return S_OK; }
+Z7_COM7F_IMF(CSZGoneFolder::GetPropertyInfo(UInt32, BSTR *, PROPID *, VARTYPE *)) { return E_INVALIDARG; }
+Z7_COM7F_IMF(CSZGoneFolder::GetFolderProperty(PROPID, PROPVARIANT *)) { return S_OK; }   // *value stays VT_EMPTY
+
+// ---------------------------------------------------------------------------
 @implementation SZFolder
 {
   CMyComPtr<IFolderFolder> _folder;
@@ -256,6 +277,7 @@ static NSString *SZRawPropertyString(const void *data, UInt32 dataSize, PROPID p
   BOOL _flatMode;
   NSString *_folderType;
   NSString *_path;
+  NSArray<NSString *> *_goneNames;      // where it was, while the archive cannot be read
   NSArray<SZPropertyInfo *> *_properties;
 }
 
@@ -278,15 +300,115 @@ static NSString *SZRawPropertyString(const void *data, UInt32 dataSize, PROPID p
   self = [super init];
   if (!self)
     return nil;
-  _folder = folder;
   _archive = archive;
+  [self adoptRawFolder:folder];
+  [archive registerFolder:self];
+  return self;
+}
+
+- (void)adoptRawFolder:(IFolderFolder *)folder
+{
+  _getItemName.Release();
+  _wasChangedIface.Release();
+  _setFlatMode.Release();
+  _compare.Release();
+  _getArcProps.Release();
+  _rawProps.Release();
+  _folder = folder;
   _folder.QueryInterface(IID_IFolderGetItemName, &_getItemName);
   _folder.QueryInterface(IID_IFolderWasChanged, &_wasChangedIface);
   _folder.QueryInterface(IID_IFolderSetFlatMode, &_setFlatMode);
   _folder.QueryInterface(IID_IFolderCompare, &_compare);
   _folder.QueryInterface(IID_IGetFolderArcProps, &_getArcProps);
   _folder.QueryInterface(IID_IArchiveGetRawProps, &_rawProps);
-  return self;
+}
+
+- (NSString *)sz_archivePathOfItemAtIndex:(NSInteger)index
+{
+  return [[self.path stringByAppendingString:[self prefixOfItemAtIndex:index]]
+      stringByAppendingString:[self nameOfItemAtIndex:index]];
+}
+
+- (NSInteger)sz_indexOfOnlyFileAtArchivePath:(NSString *)path
+{
+  NSInteger found = NSNotFound;
+  for (NSInteger i = 0; i < self.itemCount; i++)
+    if (![self isDirectoryAtIndex:i] && [[self sz_archivePathOfItemAtIndex:i] isEqualToString:path])
+    {
+      if (found != NSNotFound)
+        return NSNotFound;
+      found = i;
+    }
+  return found;
+}
+
+- (NSInteger)sz_indexOfFileAtArchivePath:(NSString *)path
+                   writtenWithAttributes:(NSDictionary<NSFileAttributeKey, id> *)attributes
+{
+  const NSInteger only = [self sz_indexOfOnlyFileAtArchivePath:path];
+  if (only != NSNotFound || !attributes)
+    return only;
+  NSInteger found = NSNotFound;
+  for (NSInteger i = 0; i < self.itemCount; i++)
+  {
+    if ([self isDirectoryAtIndex:i] || [self sizeOfItemAtIndex:i] != attributes.fileSize
+        || ![[self sz_archivePathOfItemAtIndex:i] isEqualToString:path])
+      continue;
+    // Two seconds: the precision of the date in a zip.
+    id date = [self propertyOfItemAtIndex:i propID:SZPropIDMTime];
+    if (![date isKindOfClass:[NSDate class]]
+        || fabs([(NSDate *)date timeIntervalSinceDate:attributes.fileModificationDate]) > 2)
+      continue;
+    if (found != NSNotFound)
+      return NSNotFound;
+    found = i;
+  }
+  return found;
+}
+
+- (NSArray<NSString *> *)namesFromArchiveRoot
+{
+  if (_goneNames)
+    return _goneNames;
+  NSMutableArray<NSString *> *names = [NSMutableArray array];
+  CMyComPtr<IFolderFolder> folder = _folder;
+  for (;;)
+  {
+    CMyComPtr<IFolderFolder> parent;
+    if (folder->BindToParentFolder(&parent) != S_OK || !parent)
+      return names;
+    NWindows::NCOM::CPropVariant prop;
+    id name = folder->GetFolderProperty(kpidName, &prop) == S_OK ? SZObjectFromPropVariant(prop) : nil;
+    [names insertObject:([name isKindOfClass:[NSString class]] ? name : @"") atIndex:0];
+    folder = parent;
+  }
+}
+
+- (void)rebindFromRoot:(IFolderFolder *)root names:(NSArray<NSString *> *)names
+{
+  _path = nil;
+  _properties = nil;
+  _rawPropIDs.clear();
+  _itemCount = 0;
+  CMyComPtr<IFolderFolder> folder = root;
+  _goneNames = root ? nil : names;
+  if (!folder)
+    folder = new CSZGoneFolder;
+  else
+    for (NSString *name in names)
+    {
+      // CommonUpdateOperation does the same for the folder that ran the update: a folder that is
+      // gone leaves the nearest one above it.
+      CMyComPtr<IFolderFolder> next;
+      if (folder->BindToFolder(SZUStringFromNSString(name).Ptr(), &next) != S_OK || !next)
+        break;
+      folder = next;
+    }
+  [self adoptRawFolder:folder];
+  if (_setFlatMode)
+    _setFlatMode->SetFlatMode(BoolToInt(_flatMode));
+  if (root)
+    [self loadItems:nil];
 }
 
 - (IFolderFolder *)rawFolder
@@ -447,7 +569,8 @@ bool MacPath_IsOnRemovableVolume(const FString &path);
   {
     const wchar_t *name = NULL;
     unsigned len = 0;
-    if (_getItemName->GetItemPrefix((UInt32)index, &name, &len) == S_OK)
+    // An archive folder answers S_OK without a prefix: kpidPrefix has it (PanelItems.cpp:697-714).
+    if (_getItemName->GetItemPrefix((UInt32)index, &name, &len) == S_OK && name)
       return SZStringFromWChars(name, len);
   }
   id v = [self propertyOfItemAtIndex:index propID:SZPropIDPrefix];

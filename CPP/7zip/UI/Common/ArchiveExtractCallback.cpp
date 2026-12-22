@@ -197,7 +197,26 @@ void ReadZoneFile_Of_BaseFile(CFSTR fileName, CByteBuffer &buf)
 
 bool WriteZoneFile_To_BaseFile(CFSTR fileName, const CByteBuffer &buf)
 {
-  return setxattr(fileName, k_Quarantine_XattrName, buf, buf.Size(), 0, XATTR_NOFOLLOW) == 0;
+  if (setxattr(fileName, k_Quarantine_XattrName, buf, buf.Size(), 0, XATTR_NOFOLLOW) == 0)
+    return true;
+  // An extracted file without write permission for its owner (its mode is set before this call)
+  // takes no attribute: give the permission for the moment it needs.
+  const int error = errno;
+  struct stat st;
+  if ((error != EACCES && error != EPERM)
+      || lstat(fileName, &st) != 0
+      || S_ISLNK(st.st_mode)
+      || (st.st_mode & S_IWUSR) != 0
+      || chmod(fileName, (st.st_mode & 07777) | S_IWUSR) != 0)
+  {
+    errno = error;
+    return false;
+  }
+  const bool res = setxattr(fileName, k_Quarantine_XattrName, buf, buf.Size(), 0, XATTR_NOFOLLOW) == 0;
+  const int error2 = errno;
+  chmod(fileName, st.st_mode & 07777);
+  errno = error2;
+  return res;
 }
 
 #else

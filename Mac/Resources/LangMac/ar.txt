@@ -27,6 +27,12 @@ Arabic
 جزء من أرشيف متعدد الأجزاء – يُعرض ما يحتويه هذا الملف
 جزء من أرشيف متعدد الأجزاء – افتحه في 7-Zip مع كل أجزائه
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+تم تغيير «{0}» بواسطة نافذة أو برنامج آخر بعد فتحه هنا. اخرج من الأرشيف وافتحه من جديد.
+لم يعد «{0}» موجودًا في الأرشيف الخاص به.
+كانت في الأرشيف عدة عناصر باسم «{0}»، ولم يعد من الممكن تحديد العنصر المقصود.
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000

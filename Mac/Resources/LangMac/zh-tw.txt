@@ -27,6 +27,12 @@ Chinese Traditional
 分割壓縮檔的一部分 — 顯示此檔案包含的內容
 分割壓縮檔的一部分 — 在7-Zip中連同所有分割檔一起打開
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+「{0}」在此處打開後已被其他視窗或程式更改。請離開壓縮檔，然後重新打開。
+「{0}」已不在其壓縮檔中。
+壓縮檔中曾有多個名為「{0}」的項目，已無法確定所指的是哪一個。
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000

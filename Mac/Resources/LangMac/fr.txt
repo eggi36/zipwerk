@@ -27,6 +27,12 @@ Trop d’éléments pour l’aperçu – ouvrir dans 7-Zip
 Partie d’une archive multivolume – affiche le contenu de ce fichier
 Partie d’une archive multivolume – l’ouvrir dans 7-Zip avec tous ses volumes
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+« {0} » a été modifié par une autre fenêtre ou un autre programme après son ouverture ici. Quittez l’archive et ouvrez-la à nouveau.
+« {0} » n’est plus dans son archive.
+L’archive contenait plusieurs éléments nommés « {0} » et il n’est plus possible de savoir lequel était visé.
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000

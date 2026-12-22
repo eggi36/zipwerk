@@ -27,6 +27,12 @@ Hindi, Indian, हिन्दुस्तान
 बहु-खंड संग्रह का हिस्सा – इस फ़ाइल में मौजूद सामग्री दिखाई जा रही है
 बहु-खंड संग्रह का हिस्सा – इसे इसके सभी खंडों के साथ 7-Zip में खोलें
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+यहाँ खोले जाने के बाद “{0}” को किसी अन्य विंडो या प्रोग्राम ने बदल दिया। संग्रह से बाहर जाएँ और उसे फिर से खोलें।
+“{0}” अब अपने संग्रह में नहीं है।
+संग्रह में “{0}” नाम के कई आइटम थे और अब यह पता नहीं लगाया जा सकता कि कौन-सा आइटम अभिप्रेत था।
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000

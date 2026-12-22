@@ -27,6 +27,12 @@ Chinese Simplified
 分卷压缩包的一部分 — 显示的是此文件包含的内容
 分卷压缩包的一部分 — 在7-Zip中连同所有分卷一起打开
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+“{0}”在此处打开后已被其他窗口或程序更改。请离开该压缩包，然后重新打开。
+“{0}”已不在其压缩包中。
+压缩包中曾有多个名为“{0}”的项目，已无法确定所指的是哪一个。
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000

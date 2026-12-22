@@ -24,6 +24,8 @@
 #import "SZProgressDelegate.h"
 #include "SZEngine.h"
 
+@class SZFolder, SZArchive;
+
 // ---------------------------------------------------------------------------
 /// Delegate holder + the pieces every adapter shares.
 class CSZCallbackBase
@@ -185,16 +187,31 @@ public:
   /// Set when the operation may encrypt (ICryptoGetTextPassword2). When
   /// PasswordIsDefined is already true the stored password is used without asking.
   bool AskPasswordForEncryption;
+  /// The new archive and the place it goes to, once the engine has begun to move it.
+  FString MoveTempPath;
+  FString MoveFinalPath;
+  /// The archive that is updated. MoveArc_Start stops, with ArchiveWasChanged set, when its file was
+  /// changed by others while the update ran.
+  SZArchive *Archive;
+  bool ArchiveWasChanged;
 
   CSZUpdateCallbackAdapter():
       NumFilesProcessed(0),
       NumErrors(0),
       FirstBadOpRes(NArchive::NExtract::NOperationResult::kOK),
-      AskPasswordForEncryption(false)
+      AskPasswordForEncryption(false),
+      ArchiveWasChanged(false)
   {}
 
   IProgress *AsProgress() { return static_cast<IFolderArchiveUpdateCallback *>(this); }
 };
+
+/// Runs `update`, one call of an updating IFolderOperations method of `folder` with `cb` as its
+/// callback. In an archive, the callback first gets the archive's known password
+/// (`SZArchive.password`), so that what is written into an encrypted archive is encrypted too, and
+/// afterwards every folder object of the archive is current again (`-[SZArchive performUpdate:]`).
+HRESULT SZRunFolderUpdate(SZFolder *folder, CSZUpdateCallbackAdapter *cb,
+    HRESULT (NS_NOESCAPE ^update)(void));
 
 // ---------------------------------------------------------------------------
 /// The bare `IProgress` for operations that report nothing else

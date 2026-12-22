@@ -27,6 +27,12 @@ For mange emner at vise – åbn i 7-Zip
 Del af et arkiv i flere bind – viser, hvad denne fil indeholder
 Del af et arkiv i flere bind – åbn det i 7-Zip med alle bind
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+“{0}” blev ændret af et andet vindue eller program, efter at det blev åbnet her. Forlad arkivet, og åbn det igen.
+“{0}” findes ikke længere i sit arkiv.
+Arkivet havde flere emner med navnet “{0}”, og det kan ikke længere afgøres, hvilket der var ment.
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000

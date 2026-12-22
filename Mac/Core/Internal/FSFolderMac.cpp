@@ -455,16 +455,52 @@ static int ComparePathsOnVolume(const FString &a, const FString &b)
   return CompareFileNames(fs2us(a), fs2us(b));
 }
 
+static bool IsSameItem(const struct stat &a, const struct stat &b)
+{
+  return a.st_dev == b.st_dev && a.st_ino == b.st_ino;
+}
+
+static bool StatParent(const FString &path, struct stat &st)
+{
+  const int slash = path.ReverseFind_PathSepar();
+  FString dir;
+  if (slash < 0)
+    dir = ".";
+  else
+    dir = slash == 0 ? FString("/") : path.Left((unsigned)slash);
+  return stat((const char *)dir, &st) == 0;
+}
+
+// Whether `destPath` is the directory entry `srcPath`, perhaps spelled another way: through a
+// symlinked folder, or in another Unicode normalization. The paths differ then, but replacing the
+// destination would delete the source. The inode alone does not tell: a hard link in another folder
+// is an entry of its own, and some file systems give every empty file one number. (A hard link in the
+// same folder counts as the same file: harmless, and not worth comparing the names.)
+static bool IsSameFile(const FString &srcPath, const struct stat &srcStat, const FString &destPath)
+{
+  if (ComparePathsOnVolume(destPath, srcPath) == 0)
+    return true;
+  struct stat st;
+  if (!LStat(destPath, st) || !IsSameItem(srcStat, st))
+    return false;
+  struct stat srcDir, destDir;
+  return !StatParent(srcPath, srcDir) || !StatParent(destPath, destDir) || IsSameItem(srcDir, destDir);
+}
+
+static HRESULT RefuseFileOntoItself(CCopyStateMac &state, const FString &destPath)
+{
+  RINOK(SendMessageError(state.Callback,
+      state.MoveMode ? "Cannot move file onto itself"
+                     : "Cannot copy file onto itself", destPath))
+  return E_ABORT;
+}
+
 static HRESULT CopyFile_Ask(CCopyStateMac &state, const FString &srcPath, const struct stat &st,
     const FString &destPath)
 {
-  if (ComparePathsOnVolume(destPath, srcPath) == 0)
-  {
-    RINOK(SendMessageError(state.Callback,
-        state.MoveMode ? "Cannot move file onto itself"
-                       : "Cannot copy file onto itself", destPath))
-    return E_ABORT;
-  }
+  // Before AskWrite, which deletes the file to replace.
+  if (IsSameFile(srcPath, st, destPath))
+    return RefuseFileOntoItself(state, destPath);
 
   const UInt64 srcSize = (UInt64)st.st_size;
   FILETIME srcTime;
@@ -496,6 +532,8 @@ static HRESULT CopyFile_Ask(CCopyStateMac &state, const FString &srcPath, const 
   const FString destPathNew = destPathResult
       ? us2fs((LPCOLESTR)destPathResult)
       : destPath;
+  if (IsSameFile(srcPath, st, destPathNew))
+    return RefuseFileOntoItself(state, destPathNew);
   RINOK(state.Callback->SetCurrentFilePath(fs2us(srcPath)))
 
   if (state.MoveMode)
@@ -548,24 +586,41 @@ static bool IsDestChild(const FString &src, const FString &dest)
   return ComparePathsOnVolume(dest.Left(len), src) == 0;
 }
 
+// The same by what the paths lead to: `dest`, or a folder above it, is `src` under another
+// spelling (see IsSameFile).
+static bool IsInsideFolder(const struct stat &srcStat, const FString &dest)
+{
+  FString p = dest;
+  for (;;)
+  {
+    struct stat st;
+    if (stat((const char *)p, &st) == 0 && IsSameItem(srcStat, st))
+      return true;
+    const int slash = p.ReverseFind_PathSepar();
+    if (slash <= 0)
+      return false;
+    p.DeleteFrom((unsigned)slash);
+  }
+}
+
 static HRESULT CopyFolder(CCopyStateMac &state,
     const FString &srcPath,    // without a trailing separator
     const FString &destPath)   // without a trailing separator
 {
   RINOK(state.CallProgress())
 
-  if (IsDestChild(srcPath, destPath))
-  {
-    RINOK(SendMessageError(state.Callback,
-        state.MoveMode ? "Cannot move folder onto itself"
-                       : "Cannot copy folder onto itself", destPath))
-    return E_ABORT;
-  }
-
   struct stat srcStat;
   if (!LStat(srcPath, srcStat))
   {
     RINOK(SendLastErrorMessage(state.Callback, srcPath))
+    return E_ABORT;
+  }
+
+  if (IsDestChild(srcPath, destPath) || IsInsideFolder(srcStat, destPath))
+  {
+    RINOK(SendMessageError(state.Callback,
+        state.MoveMode ? "Cannot move folder onto itself"
+                       : "Cannot copy folder onto itself", destPath))
     return E_ABORT;
   }
 

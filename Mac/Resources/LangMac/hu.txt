@@ -27,6 +27,12 @@ Túl sok elem az előnézethez – nyissa meg a 7-Zipben
 Többkötetes archívum része – csak ennek a fájlnak a tartalma látható
 Többkötetes archívum része – nyissa meg a 7-Zipben az összes kötetével együtt
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+A(z) „{0}” elemet egy másik ablak vagy program módosította, miután itt megnyitotta. Lépjen ki az archívumból, és nyissa meg újra.
+A(z) „{0}” már nincs az archívumában.
+Az archívumban több „{0}” nevű elem volt, és már nem állapítható meg, melyikről volt szó.
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000

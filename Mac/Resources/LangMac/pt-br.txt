@@ -27,6 +27,12 @@ Itens demais para visualizar – abrir no 7-Zip
 Parte de um arquivo compactado multivolume – mostrando o conteúdo deste arquivo
 Parte de um arquivo compactado multivolume – abrir no 7-Zip com todos os volumes
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+“{0}” foi alterado por outra janela ou programa depois de ser aberto aqui. Saia do arquivo compactado e abra-o novamente.
+“{0}” não está mais no arquivo compactado.
+O arquivo compactado tinha vários itens com o nome “{0}” e não é mais possível saber qual deles era o desejado.
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000

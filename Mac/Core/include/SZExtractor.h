@@ -209,7 +209,10 @@ typedef NS_ENUM(NSInteger, SZZoneIDMode) {
 @property (nonatomic, readonly, copy) NSString *filePath;
 /// Path of the item relative to the archive folder it came from (CTempFileInfo::RelPath).
 @property (nonatomic, readonly, copy) NSString *relativePath;
+/// The item's path from the archive's root.
+@property (nonatomic, readonly, copy) NSString *archivePath;
 @property (nonatomic, readonly, copy) NSString *itemName;
+/// Its index in that folder at the time; the archive may have changed since.
 @property (nonatomic, readonly) NSInteger itemIndex;
 @property (nonatomic, readonly) BOOL isDirectory;
 /// YES when the item went through the in-memory path (CVirtFileSystem) before being written.
@@ -272,6 +275,14 @@ typedef NS_ENUM(NSInteger, SZZoneIDMode) {
                  progress:(nullable id<SZProgressDelegate>)progress
                     error:(NSError **)error
     NS_SWIFT_NAME(updateItem(at:of:fromFilePath:progress:));
+
+/// The same for the item `file` was extracted from, wherever it is in the listing by now: another
+/// change of the archive moves the indexes. Fails when the item is gone, changing nothing. BLOCKS.
++ (BOOL)updateItemOfTempFile:(SZTempFile *)file
+                    ofFolder:(SZFolder *)folder
+                    progress:(nullable id<SZProgressDelegate>)progress
+                       error:(NSError **)error
+    NS_SWIFT_NAME(updateItem(of:in:progress:));
 
 /// Every `7zO*` / `7zE*` directory currently in the temp folder, for Tools > Delete Temporary
 /// Files and for a startup sweep (01 §9 #11: Windows never sweeps, so this is an addition).

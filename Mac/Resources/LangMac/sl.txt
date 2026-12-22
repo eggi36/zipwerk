@@ -27,6 +27,12 @@ Preveč elementov za predogled – odprite v aplikaciji 7-Zip
 Del arhiva na več nosilcih – prikazana je vsebina te datoteke
 Del arhiva na več nosilcih – odprite ga v aplikaciji 7-Zip z vsemi nosilci
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+Element »{0}« je po odprtju tukaj spremenilo drugo okno ali program. Zapustite arhiv in ga znova odprite.
+Elementa »{0}« ni več v njegovem arhivu.
+V arhivu je bilo več elementov z imenom »{0}« in ni več mogoče ugotoviti, kateri je bil mišljen.
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000

@@ -91,6 +91,14 @@ final class RecheckTests: AppHostTestCase {
     // MARK: - §5 progress window
 
     func testProgressSizesUseConvertSizeToString() {
+        // Sizes from a damaged header must not trap.
+        XCTAssertEqual(ProgressFormatting.percent(completed: .max, total: .max), 100)
+        XCTAssertEqual(ProgressFormatting.percent(completed: .max / 2, total: .max), 49)
+        XCTAssertEqual(ProgressFormatting.percent(completed: .max, total: 1), 100)
+        XCTAssertEqual(ProgressFormatting.ratio(inSize: .max, outSize: .max), "100%")
+        XCTAssertFalse(ProgressFormatting.ratio(inSize: 1, outSize: .max).isEmpty)
+        XCTAssertFalse(ProgressFormatting.speed(bytes: .max, elapsed: 1e-9).isEmpty)
+        XCTAssertFalse(ProgressFormatting.remaining(elapsed: 1e9, total: .max, completed: 1).isEmpty)
         XCTAssertEqual(ProgressFormatting.size(0), "0")
         XCTAssertEqual(ProgressFormatting.size(99_999), "99999")
         XCTAssertEqual(ProgressFormatting.size(69_206_016), "67584 KB")          // measured
