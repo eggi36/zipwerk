@@ -473,7 +473,9 @@ static bool StatParent(const FString &path, struct stat &st)
 
 // Whether `destPath` is the directory entry `srcPath`, perhaps spelled another way: through a
 // symlinked folder, or in another Unicode normalization. The paths differ then, but replacing the
-// destination would delete the source. A hard link in another folder is an entry of its own.
+// destination would delete the source. The inode alone does not tell: a hard link in another folder
+// is an entry of its own, and some file systems give every empty file one number. (A hard link in the
+// same folder counts as the same file: harmless, and not worth comparing the names.)
 static bool IsSameFile(const FString &srcPath, const struct stat &srcStat, const FString &destPath)
 {
   if (ComparePathsOnVolume(destPath, srcPath) == 0)
@@ -481,8 +483,6 @@ static bool IsSameFile(const FString &srcPath, const struct stat &srcStat, const
   struct stat st;
   if (!LStat(destPath, st) || !IsSameItem(srcStat, st))
     return false;
-  if (srcStat.st_nlink <= 1)
-    return true;
   struct stat srcDir, destDir;
   return !StatParent(srcPath, srcDir) || !StatParent(destPath, destDir) || IsSameItem(srcDir, destDir);
 }

@@ -15,6 +15,10 @@ final class StatusSentenceTests: AppHostTestCase {
         XCTAssertEqual(f.sentence(en), "13 items · \(b(182_000_000_000)) available")
         f.selected = 1; f.selectedSize = 296
         XCTAssertEqual(f.sentence(en), "1 of 13 selected · \(b(296)) · \(b(182_000_000_000)) available")
+        var damaged = PanelStatusFacts(total: 1, selected: 0, selectedSize: 0, isArchive: true)
+        damaged.size = 1
+        damaged.packSize = .max
+        XCTAssertFalse(damaged.sentence(en).isEmpty)          // must not trap
         f = PanelStatusFacts(total: 1, selected: 0, selectedSize: 0, isArchive: false)
         XCTAssertEqual(f.sentence(en), "1 item", "no free space known yet: left out")
         var plural = en

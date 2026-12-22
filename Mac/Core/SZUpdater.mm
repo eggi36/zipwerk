@@ -608,6 +608,7 @@ HRESULT CSZUpdateUICallback::MoveArc_Start(const wchar_t *srcTempPath, const wch
                               toPath:SZStringFromWChars(destFinalPath, destFinalPath ? (unsigned)MyStringLen(destFinalPath) : 0)
                                 size:totalSize];
   SetStatus(SZProgressStatusMoving);
+  CheckBreak();                 // waits while the user has paused
   // A cancel is left to MoveArc_Progress: here the engine would keep the temporary archive.
   return S_OK;
 }
@@ -622,7 +623,9 @@ HRESULT CSZUpdateUICallback::MoveArc_Progress(UInt64 totalSize, UInt64 currentSi
                                               : currentSize / (totalSize / 100);
   // UpdateArchive has deleted the original by now, so an update is moved to its end even when the
   // user cancels; the Agent does the same (ArchiveFolderOut.cpp:84).
-  const HRESULT result = _moveReplacesArchive ? S_OK : CheckBreak();
+  HRESULT result = CheckBreak();   // also waits while the user has paused
+  if (_moveReplacesArchive && result == E_ABORT)
+    result = S_OK;
   if (percents == _movePercents)
     return result;
   _movePercents = percents;

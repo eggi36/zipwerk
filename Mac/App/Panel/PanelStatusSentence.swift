@@ -128,7 +128,8 @@ struct PanelStatusFacts {
             parts.append(counts.joined(separator: ", "))
             if size > 0 || (packSize ?? 0) > 0 {
                 if let packSize, size > 0 {
-                    let ratio = Int((Double(packSize) / Double(size) * 100).rounded())
+                    // Clamped: the sizes come from the archive, a damaged one can hold anything.
+                    let ratio = Int(min(Double(packSize) / Double(size) * 100, 1e15).rounded())
                     parts.append("\(StatusTerm.bytes(size)) → \(StatusTerm.bytes(packSize)) (\(ratio) %)")
                 } else {
                     parts.append(StatusTerm.bytes(size))
