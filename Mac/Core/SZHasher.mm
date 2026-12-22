@@ -1259,10 +1259,12 @@ static bool SZHasDotComponent(const UString &path)
     for (NSString *key in newNames)
         [text appendString:newLines[key]];
 
-    // No file in the selection, only folders: no empty file, which is not a checksum file. One that
-    // could not be read has been reported already.
+    // Never an empty file, which is not a checksum file. A file that could not be read has been
+    // reported already; a selection of folders without files has not.
+    if (text.length == 0 && results.numErrors != 0)
+        return results;
     NSError *writeError = nil;
-    if (text.length == 0 && results.numErrors == 0)      // IDS_SELECT_FILES 3015
+    if (text.length == 0)      // IDS_SELECT_FILES 3015
         writeError = [SZErrors errorWithCode:SZErrorCodeInvalidArgument
                                      message:SZLangText(3015, @"You must select one or more files")];
     if (writeError || ![text writeToFile:destinationPath atomically:YES encoding:NSUTF8StringEncoding error:&writeError])

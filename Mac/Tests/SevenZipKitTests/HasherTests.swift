@@ -457,6 +457,21 @@ final class HasherTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: path))
     }
 
+    /// The only file cannot be read: an error in the results, no file.
+    func testNoChecksumFileIsWrittenWhenNothingCouldBeRead() throws {
+        let (dir, _) = try makeReferenceFile()
+        let locked = (dir as NSString).appendingPathComponent("locked.txt")
+        try "x".write(toFile: locked, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: locked)
+        let path = (dir as NSString).appendingPathComponent("locked.txt.sha256")
+        let result = try offMain {
+            Result { try SZHasher.writeChecksumFile(at: path, forPaths: [locked], relativeTo: dir,
+                                                    method: "SHA256", recursive: true, progress: nil) }
+        }
+        XCTAssertEqual(try result.get().numErrors, 1)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: path))
+    }
+
     func testVerifyBSDTagForm() throws {
         let (dir, _) = try makeReferenceFile()
         let checksumPath = (dir as NSString).appendingPathComponent("tags.txt")
