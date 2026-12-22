@@ -209,9 +209,26 @@ final class ExtractorTests: XCTestCase {
         let command = try SevenZipArguments.parse(CommandURL.checksumTestArguments(paths: files))
         XCTAssertEqual(command.resolvedArchivePaths, files)
         XCTAssertFalse(command.hasItemNames)
-        XCTAssertEqual(try command.resolvedArchivePaths.map {
-            try SZHasher.verifyChecksumFile(at: $0, filesDirectory: nil, progress: nil).succeeded
-        }, [true, false])
+        func test(_ paths: [String]) throws -> ChecksumTest {
+            try ChecksumTest(paths: paths) {
+                let verification = try SZHasher.verifyChecksumFile(at: $0, filesDirectory: nil, progress: nil)
+                return (verification.text, verification.succeeded)
+            }
+        }
+        let both = try test(command.resolvedArchivePaths)
+        XCTAssertEqual(both.texts.count, 2)
+        XCTAssertFalse(both.succeeded)
+        XCTAssertTrue(try test([files[0], files[0]]).succeeded)
+
+        // One that cannot be read fails the test and does not stop it; alone, its error is thrown.
+        let missing = dir + "/none.sha256"
+        let withMissing = try test([missing, files[0]])
+        XCTAssertEqual(withMissing.texts.count, 2)
+        XCTAssertFalse(withMissing.succeeded)
+        XCTAssertThrowsError(try test([missing]))
+        XCTAssertThrowsError(try ChecksumTest(paths: files) { _ in
+            throw NSError(domain: SZErrorDomain, code: SZError.Code.cancelled.rawValue)
+        })
     }
 
     /// `t -thash sums.sha256 <name>`: only the named file is checked.

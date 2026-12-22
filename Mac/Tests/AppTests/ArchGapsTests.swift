@@ -334,25 +334,38 @@ final class ArchGapsTests: AppHostTestCase {
         XCTAssertEqual(panel.columnsModel.columns.map { $0.propID }, columns)
     }
 
-    /// View > Refresh opens an archive again that could not be opened after an update.
+    /// View > Refresh opens an archive again that could not be opened after an update, at once: the
+    /// list still shows the items.
     func testRefreshOpensALostArchiveAgain() throws {
         let panel = makePanel()
+        answer { _ in Lang.text(401, "OK") }                       // the box of a failure
         navigate(panel, to: scratch + "/test.xar")
         let path = panel.snapshot?.fullPath
         let names = panel.rows.map(\.name)
-        let (gone, failure) = panel.queue.sync { () -> (PanelSnapshot, Error?) in
-            let folder = panel.folder!
-            folder.archive?.close()
-            let failure = panel.loadInPlace(folder)
-            return (panel.makeSnapshot(folder), failure)
-        }
-        XCTAssertNotNil(failure)
-        panel.apply(panel.listing(gone, after: failure), selectNames: [])
-        XCTAssertEqual(panel.snapshot?.itemCount, 0)
+        let count = panel.snapshot?.archiveUpdateCount
+        panel.queue.sync { panel.folder?.archive?.close() }
         panel.viewRefresh(nil)
-        XCTAssertTrue(wait(for: "the items again") { panel.rows.map(\.name) == names }, "\(panel.rows.map(\.name))")
+        XCTAssertTrue(wait(for: "the archive read again") { panel.snapshot?.archiveUpdateCount != count })
+        XCTAssertEqual(panel.rows.map(\.name), names)
         XCTAssertEqual(panel.snapshot?.fullPath, path)
-        XCTAssertFalse(panel.snapshot?.isGone ?? true)
+        XCTAssertEqual(answerer?.seen ?? [], [])
+    }
+
+    /// The same for the archive around the one the panel is in.
+    func testRefreshOpensALostOuterArchiveAgain() throws {
+        let panel = makePanel()
+        answer { _ in Lang.text(401, "OK") }
+        try enterNested(panel)
+        let names = panel.rows.map(\.name)
+        let outer = try XCTUnwrap(panel.queue.sync { panel.folder?.archive?.outerFolder })
+        panel.queue.sync { outer.archive?.close() }
+        panel.viewRefresh(nil)
+        XCTAssertTrue(wait(for: "the outer archive open") { panel.queue.sync { !outer.isGone } })
+        XCTAssertEqual(panel.rows.map(\.name), names)
+        panel.goUp()
+        XCTAssertTrue(wait(for: "back in nested.zip") { panel.snapshot?.fullPath.hasSuffix("nested.zip/") ?? false })
+        XCTAssertTrue(panel.rows.contains { $0.name == "test.7z" })
+        XCTAssertEqual(answerer?.seen ?? [], [])
     }
 
     func testUnchangedNestedArchiveAsksNothing() throws {

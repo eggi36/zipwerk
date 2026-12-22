@@ -1154,3 +1154,25 @@ extension SevenZipCommandLine {
         return Self.actionSets.first { $0.1 == set }?.0
     }
 }
+
+// MARK: - t -thash
+
+/// The result of verifying several checksum files: any failure fails the test. One that cannot be
+/// read counts as failed and the rest are verified; the only one's error is thrown, as is a cancel.
+struct ChecksumTest {
+    private(set) var texts: [String] = []
+    private(set) var succeeded = true
+
+    init(paths: [String], verify: (String) throws -> (text: String, succeeded: Bool)) throws {
+        for path in paths {
+            do {
+                let result = try verify(path)
+                texts.append(result.text)
+                if !result.succeeded { succeeded = false }
+            } catch where paths.count > 1 && SevenZipFailureLadder.exitCode(for: error) != .userBreak {
+                texts.append(path + "\n" + error.localizedDescription)
+                succeeded = false
+            }
+        }
+    }
+}

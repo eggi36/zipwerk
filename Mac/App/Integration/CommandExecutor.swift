@@ -340,7 +340,6 @@ enum CommandExecutor {
 
     /// `t -thash`: `SZHasher.verifyChecksumFile` per listed file (api/tools.md section 2).
     /// `filesDirectory` is `-shd`: where the listed files are, nil = beside the checksum file.
-    /// Of several checksum files, one that cannot be read counts as failed and the rest are verified.
     private static func verifyChecksumFiles(_ paths: [String], filesDirectory: String?,
                                             parentWindow: NSWindow?) -> SevenZipExitCode {
         var runnerOptions = OperationRunner.Options(title: Lang.text(3302, "Testing"))
@@ -348,30 +347,20 @@ enum CommandExecutor {
         runnerOptions.parentWindow = parentWindow
         runnerOptions.waitMode = false
 
-        let result = OperationRunner.run(runnerOptions) { runner -> [(text: String, succeeded: Bool)] in
-            try paths.map { path in
-                do {
-                    let verification = try SZHasher.verifyChecksumFile(at: path, filesDirectory: filesDirectory,
-                                                                       progress: runner)
-                    return (verification.text, verification.succeeded)
-                } catch where paths.count > 1 && (error as NSError).code != SZError.Code.cancelled.rawValue {
-                    return (path + "\n" + error.localizedDescription, false)
-                }
+        let result = OperationRunner.run(runnerOptions) { runner -> ChecksumTest in
+            try ChecksumTest(paths: paths) { path in
+                let verification = try SZHasher.verifyChecksumFile(at: path, filesDirectory: filesDirectory,
+                                                                   progress: runner)
+                return (verification.text, verification.succeeded)
             }
         }
         switch result {
-        case .success(let verifications):
-            var lines: [String] = []
-            var ok = true
-            for verification in verifications {
-                lines.append(verification.text)
-                if !verification.succeeded { ok = false }
-            }
-            if ok {
-                showInfo(lines.joined(separator: "\n\n"), parent: parentWindow)
+        case .success(let test):
+            if test.succeeded {
+                showInfo(test.texts.joined(separator: "\n\n"), parent: parentWindow)
                 return .success
             }
-            MessagesDialog.show(messages: lines, parent: parentWindow)
+            MessagesDialog.show(messages: test.texts, parent: parentWindow)
             return .fatalError
         case .failure(let error):
             return failure(for: error).exitCode

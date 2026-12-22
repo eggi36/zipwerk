@@ -830,7 +830,6 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
                              supportsCompare: supportsCompare,
                              sortParams: params)
         snapshot.isCaseSensitive = isFS && SZFolder.volumeIsCaseSensitive(atPath: folder.fullPath)
-        snapshot.isGone = folder.isGone
         snapshot.archiveUpdateCount = folder.archive?.updateCount ?? 0
         snapshot.innermostArchiveName = folder.archive.map { ($0.path as NSString).lastPathComponent } ?? ""
         return snapshot
@@ -1123,7 +1122,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     /// (an archive that could not be opened again).
     func listing(_ loaded: PanelSnapshot, after failure: Error?) -> PanelSnapshot {
         guard failure != nil, let snapshot else { return loaded }
-        return snapshot.withoutItems(isGone: loaded.isGone)
+        return snapshot.withoutItems()
     }
 
     // MARK: - Test support: rebuild this panel in place (ai/api/resetcmd.md)
@@ -1198,12 +1197,18 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     /// deleted used to report the error with nowhere to put it. Every route that reloads *every*
     /// panel rather than the visible ones (the View menu's timestamp items, an Options apply, a
     /// language switch, `ActiveContext.refreshAll()`) goes through here.
-    func reload(keepScroll: Bool = false) {
+    func reload(keepScroll: Bool = false, reopeningLostArchives: Bool = false) {
         guard isPanelVisible else { needsReloadWhenShown = true; return }
         let names = selectedNames()
         let focus = focusedRow()?.relativePath
         runOnQueue { [self] in
             guard let folder = self.folder else { return }
+            if reopeningLostArchives, !Self.lostArchives(of: folder).isEmpty {
+                // Not the main queue: it must stay free for a question of the operation's worker.
+                RunLoop.main.perform(inModes: [.common]) { self.reopenLostArchives() }
+                CFRunLoopWakeUp(CFRunLoopGetMain())
+                return
+            }
             folder.flatMode = self.flatModeValueForQueue(folder)
             let failure = self.loadInPlace(folder)
             let snap = self.makeSnapshot(folder)
@@ -1215,21 +1220,42 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         }
     }
 
-    /// View > Refresh. An archive that could not be opened again after an update is tried once more,
-    /// at the place the panel shows; a failure shows its error and changes nothing.
-    func refreshByUser() {
-        if let snapshot, snapshot.isGone {
-            var options = OperationRunner.Options(title: Lang.text(3303, "Opening"))   // IDS_OPENNING
-            options.initialStatus = .opening
-            options.titleFileName = snapshot.archivePath
-            options.isStartedByUser = false                 // opening is not a new operation
-            let result = runFolderOperation(options) { folder, _ -> Bool in
-                if folder.isGone { try folder.archive?.reopen() }
-                return true
+    /// View > Refresh: a reload that also opens archives again that could not be opened after an update.
+    func refreshByUser() { reload(keepScroll: true, reopeningLostArchives: true) }
+
+    /// Tries the lost archives of the folder's chain once more, from the outside in, at the place the
+    /// panel shows. A failure shows its error; the list is empty then, if its own archive is lost.
+    private func reopenLostArchives() {
+        guard isPanelVisible, let snapshot else { return }
+        var options = OperationRunner.Options(title: Lang.text(3303, "Opening"))   // IDS_OPENNING
+        options.initialStatus = .opening
+        options.titleFileName = snapshot.archivePath
+        options.isStartedByUser = false                     // opening is not a new operation
+        var isGone = false
+        let result = runFolderOperation(options) { folder, runner -> Bool in
+            defer { isGone = folder.isGone }
+            var failure: Error?
+            for archive in Self.lostArchives(of: folder).reversed() {
+                do { try archive.reopen(progress: runner) } catch {
+                    failure = failure ?? error
+                    if (error as NSError).code == SZError.Code.cancelled.rawValue { break }
+                }
             }
-            guard case .success = result else { return }
+            if let failure { throw failure }
+            return true
         }
-        reload(keepScroll: true)
+        switch result {
+        case .failure where isGone: apply(snapshot.withoutItems(), selectNames: [])
+        case .success, .failure: reload(keepScroll: true)
+        case nil: break
+        }
+    }
+
+    /// Innermost first. Where the folder is used: on its queue, or with the queue parked.
+    private static func lostArchives(of folder: SZFolder) -> [SZArchive] {
+        let chain = archiveChain(of: folder)
+        let folders = [folder] + chain.compactMap { $0.outerFolder }
+        return zip(chain, folders).filter { $0.1.isGone }.map { $0.0 }
     }
 
     private func flatModeValueForQueue(_ folder: SZFolder) -> Bool {

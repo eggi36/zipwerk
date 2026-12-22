@@ -506,6 +506,27 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
   [self rebindFolders:folders names:names];
 }
 
+/// CAgent::ReOpen. A password typed for an open that failed is forgotten, so the next one asks again.
+- (HRESULT)reopenAgent
+{
+  CSZOpenCallbackUI *ui = _openCallbackUI;
+  const bool hadPassword = ui->PasswordIsDefined;
+  HRESULT hr = E_FAIL;
+  @try
+  {
+    hr = _agent->ReOpen(_openCallback);
+  }
+  @finally
+  {
+    if (hr != S_OK && !hadPassword)
+    {
+      ui->PasswordIsDefined = false;
+      ui->Password.Wipe_and_Empty();
+    }
+  }
+  return hr;
+}
+
 - (void)rebindFolders:(NSArray<SZFolder *> *)folders names:(NSArray<NSArray<NSString *> *> *)names
 {
   NSString *message = nil;
@@ -515,7 +536,7 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
       return S_OK;
     if (_isReopening)           // -reopen: has just tried, and may have asked for a password
       return E_FAIL;
-    return _agent->ReOpen(_openCallback);
+    return [self reopenAgent];
   });
   if (hr != S_OK && !_isReopening)
     NSLog(@"7-Zip: %@ could not be opened again after an update: 0x%08x %@", _path, (unsigned)hr, message ?: @"");
@@ -723,18 +744,25 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
 
 - (BOOL)reopen:(NSError **)error
 {
+  return [self reopenWithProgress:nil error:error];
+}
+
+- (BOOL)reopenWithProgress:(id<SZProgressDelegate>)progress error:(NSError **)error
+{
   NSString *msg = nil;
+  _openCallbackUI->Progress = progress;
   // Like an update: the folder objects need the new listing, too.
   _isReopening = YES;
   const HRESULT hr = SZRunCatching(&msg, [&]() {
     return [self performUpdate:^HRESULT {
       [self recordFile];
-      return self->_agent->ReOpen(self->_openCallback);
+      return [self reopenAgent];
     } beganToMove:^BOOL { return YES; }];
   });
   if (hr != S_OK && msg == nil)
     msg = self.errorMessage;
   _isReopening = NO;
+  _openCallbackUI->Progress = nil;
   _closed = !_agentSpec->_archiveLink.IsOpen;
   return !SZFail(hr, error, msg);
 }
