@@ -401,6 +401,25 @@ final class CoreEdgeTests: XCTestCase {
         }
     }
 
+    /// Adding a name an archive holds twice (GetUpdatePairInfoList throws) ended the app.
+    func testAddingANameTheArchiveHoldsTwiceIsAnError() throws {
+        try makeArchive("twice.zip", format: "zip")
+        var data = try XCTUnwrap(fm.contents(atPath: path("twice.zip")))
+        while let r = data.range(of: Data("b.txt".utf8)) { data.replaceSubrange(r, with: Data("a.txt".utf8)) }
+        try data.write(to: URL(fileURLWithPath: path("twice.zip")))
+        try write("new", "add/a.txt")
+
+        let folder = try SZFolder.folder(forPath: path("twice.zip"), formatHint: nil, passwordDelegate: nil)
+        XCTAssertEqual(folder.itemCount, 2)
+        let progress = FSProgressStub()
+        XCTAssertThrowsError(try offMain {
+            try folder.copyItems(named: ["a.txt"], fromFolderPath: self.path("add"), moveMode: false, progress: progress)
+        })
+        XCTAssertEqual(progress.messages.count, 1, "\(progress.messages)")
+        XCTAssertTrue(progress.messages.first?.contains("a.txt") ?? false, "\(progress.messages)")
+        XCTAssertEqual(fm.contents(atPath: path("twice.zip")), data, "the archive is unchanged")
+    }
+
     /// A folder that keeps a file is not among the deleted paths.
     func testDeletedPathsAreGone() throws {
         try write("a", "move/kept/a.txt")

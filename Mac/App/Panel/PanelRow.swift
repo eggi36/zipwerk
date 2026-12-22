@@ -118,8 +118,8 @@ struct PanelSnapshot {
     /// (sortID, ascending, flatMode) the rows were sorted with.
     let sortParams: PanelSortParams
     /// A file-system folder on a volume that tells "A" from "a" (01 §9 #24). Windows matches masks
-    /// and compares paths without case; on macOS that depends on the volume. Archives follow the
-    /// engine (g_CaseSensitive is false on macOS), so this is false for them.
+    /// and compares paths without case; on macOS that depends on the volume. In an archive masks
+    /// match without case, as on Windows, so this is false there.
     var isCaseSensitive = false
     /// `SZArchive.updateCount` when the rows were read.
     var archiveUpdateCount = 0

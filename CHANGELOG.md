@@ -158,6 +158,8 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 - Test on several checksum files verifies all of them; before, only the first was checked.
 - Creating a checksum file for a folder that contains no files reports an error, and no empty
   checksum file is written any more.
+- Adding a file to an open archive that holds its name twice ended the app. It is now an error that
+  names the item.
 
 ## [2.1.2] — 2026-12-20
 

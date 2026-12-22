@@ -118,7 +118,7 @@ index e19ccd8..4712cc9 100644
  
    void LoadFormats();
 diff --git a/CPP/7zip/UI/Agent/AgentOut.cpp b/CPP/7zip/UI/Agent/AgentOut.cpp
-index 1caf1fc..aab085a 100644
+index 1caf1fc..94f2ce7 100644
 --- a/CPP/7zip/UI/Agent/AgentOut.cpp
 +++ b/CPP/7zip/UI/Agent/AgentOut.cpp
 @@ -252,6 +252,15 @@ struct CDirItemsCallback_AgentOut Z7_final: public IDirItemsCallback
@@ -168,7 +168,31 @@ index 1caf1fc..aab085a 100644
      }
    }
  
-@@ -566,7 +585,11 @@ HRESULT CAgent::CreateFolder(ISequentialOutStream *outArchiveStream,
+@@ -365,7 +384,23 @@ Z7_COM7F_IMF(CAgent::DoOperation(
+ 
+   {
+     CRecordVector<CUpdatePair> updatePairs;
++    #ifdef __APPLE__
++    // it throws a message for names that are there twice; this method must not throw
++    try
++    {
++      GetUpdatePairInfoList(dirItems, arcItems, fileTimeType, updatePairs);
++    }
++    catch(const UString &message)
++    {
++      if (updateCallback100)
++      {
++        RINOK(updateCallback100->UpdateErrorMessage(message))
++      }
++      return E_FAIL;
++    }
++    #else
+     GetUpdatePairInfoList(dirItems, arcItems, fileTimeType, updatePairs);
++    #endif
+     CAgUpCallbackImp upCallback(&arcItems, updateCallback100);
+     UpdateProduce(updatePairs, actionSet, updatePairs2, &upCallback);
+   }
+@@ -566,7 +601,11 @@ HRESULT CAgent::CreateFolder(ISequentialOutStream *outArchiveStream,
  
    CDirItem di;
  
@@ -180,7 +204,7 @@ index 1caf1fc..aab085a 100644
    di.Size = 0;
    if (_proxy2)
      di.Name = _proxy2->GetDirPath_as_Prefix(_agentFolder->_proxyDirIndex /* , isAltStreamFolder */);
-@@ -574,8 +597,8 @@ HRESULT CAgent::CreateFolder(ISequentialOutStream *outArchiveStream,
+@@ -574,8 +613,8 @@ HRESULT CAgent::CreateFolder(ISequentialOutStream *outArchiveStream,
      di.Name = _proxy->GetDirPath_as_Prefix(_agentFolder->_proxyDirIndex);
    di.Name += folderName;
  

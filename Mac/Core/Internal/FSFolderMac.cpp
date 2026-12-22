@@ -447,7 +447,7 @@ static HRESULT CopyFileData(CCopyStateMac &state, const FString &srcPath, const 
 }
 
 // CompareFileNames for two paths on the volume of `onVolume` (01 §9 #24): Windows compares paths
-// without case (g_CaseSensitive is false, and on macOS too); a case-sensitive volume holds "a" and
+// without case, and so do most volumes here; a case-sensitive volume holds "a" and
 // "A" as two files, so copying one onto the other is not a copy onto itself there.
 static bool VolumeIsCaseSensitive(const FString &onVolume)
 {

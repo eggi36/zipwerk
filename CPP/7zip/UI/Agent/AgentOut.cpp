@@ -384,7 +384,23 @@ Z7_COM7F_IMF(CAgent::DoOperation(
 
   {
     CRecordVector<CUpdatePair> updatePairs;
+    #ifdef __APPLE__
+    // it throws a message for names that are there twice; this method must not throw
+    try
+    {
+      GetUpdatePairInfoList(dirItems, arcItems, fileTimeType, updatePairs);
+    }
+    catch(const UString &message)
+    {
+      if (updateCallback100)
+      {
+        RINOK(updateCallback100->UpdateErrorMessage(message))
+      }
+      return E_FAIL;
+    }
+    #else
     GetUpdatePairInfoList(dirItems, arcItems, fileTimeType, updatePairs);
+    #endif
     CAgUpCallbackImp upCallback(&arcItems, updateCallback100);
     UpdateProduce(updatePairs, actionSet, updatePairs2, &upCallback);
   }

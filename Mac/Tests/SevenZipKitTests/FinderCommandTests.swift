@@ -420,7 +420,7 @@ final class FinderCommandTests: XCTestCase {
             paths: ["/tmp/data/data.7z", "/tmp/data/data_2.7z"], isHash: false), "data_3")
         XCTAssertEqual(ArchiveNaming.createArchiveName(
             paths: ["/tmp/data/data.7z", "/tmp/data/data_3.7z"], isHash: false), "data_2")
-        // Case-insensitive, because g_CaseSensitive is false on macOS (Wildcard.cpp:9-20).
+        // Without case, as on Windows and as most volumes here.
         XCTAssertEqual(ArchiveNaming.createArchiveName(paths: ["/tmp/Data.ZIP"], isHash: false),
                        "Data_2")
         // isHash keeps the file extension (keepName) and uses .sha256 as the collision extension,
