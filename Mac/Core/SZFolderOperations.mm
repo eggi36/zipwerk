@@ -149,6 +149,10 @@ HRESULT SZRunFolderUpdate(SZFolder *folder, CSZUpdateCallbackAdapter *cb,
         text += fs2us(cb->MoveFinalPath);
         ((IFolderArchiveUpdateCallback *)cb)->UpdateErrorMessage(text);
     }
+    // The engine reports the reason as a message and then fails with this code, which says nothing:
+    // the reason is the error, so the app does not show "Unspecified error" after it.
+    if (hr == E_FAIL && cb->ErrorReason)
+        throw SZUStringFromNSString(cb->ErrorReason);
     return hr;
 }
 

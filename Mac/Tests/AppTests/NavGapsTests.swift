@@ -28,7 +28,8 @@ private final class ModalAnswerer {
     private let onlyPasswordDialogs: Bool
     private let button: (String) -> String
     private var timer: Timer?
-    private var handled = Set<ObjectIdentifier>()
+    /// The windows themselves, not their addresses: a freed box's address can be the next one's.
+    private var handled: [NSWindow] = []
 
     init(password: String?, onlyPasswordDialogs: Bool, button: @escaping (String) -> String) {
         self.password = password
@@ -46,7 +47,7 @@ private final class ModalAnswerer {
 
     private func tick() {
         guard let window = NSApp.modalWindow, window.isVisible,
-              !handled.contains(ObjectIdentifier(window)) else { return }
+              !handled.contains(where: { $0 === window }) else { return }
         let fields = Self.views(of: NSTextField.self, in: window.contentView)
         let text = fields.map(\.stringValue).joined(separator: "\n")
         let secure = fields.compactMap { $0 as? NSSecureTextField }.filter { !$0.isHidden }
@@ -55,7 +56,7 @@ private final class ModalAnswerer {
         if let password, let field = secure.first { field.stringValue = password }
         let title = button(text)
         guard let target = Self.views(of: NSButton.self, in: window.contentView).first(where: { $0.title == title }) else { return }
-        handled.insert(ObjectIdentifier(window))
+        handled.append(window)
         let others = NSApp.windows.filter { $0 !== window && $0.isVisible }.map(\.title)
         seen.append(Seen(text: text, otherWindowTitles: others))
         target.performClick(nil)
@@ -325,12 +326,11 @@ final class NavGapsTests: AppHostTestCase {
         XCTAssertFalse(texts[1].isEmpty, "the selected size")
         XCTAssertFalse(texts[3].isEmpty, "the focused item's time")
         // SetParts {220, 320, 420, -1}; datecols widened the two size parts for SF Pro.
-        XCTAssertEqual(PanelViewController.statusSectionEdges, PanelMetrics.statusSectionEdges)
         XCTAssertEqual(PanelViewController.statusSectionEdges.first, 220)
         _ = attach(try XCTUnwrap(controller.window), "navgaps-02-status-sections")
     }
 
-    /// Every toolbar command has its symbol; no commands when both toolbars are off; AppKit's thin splitter.
+    /// Every toolbar command has its symbol and is in the toolbar; AppKit's thin splitter.
     func testToolbarBitmapsAndVisibility() throws {
         let savedMask = Settings.toolbarsMask
         defer { Settings.toolbarsMask = savedMask }
@@ -394,5 +394,28 @@ final class NavGapsTests: AppHostTestCase {
         XCTAssertEqual(fm.contents(atPath: file), Data("two\n".utf8))
         XCTAssertEqual(VersionControl.menuCommands(forFile: file, diffPath: "x", store: store), [.edit])
         try? fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file)
+    }
+
+    /// Edit, no change, Commit: read-only again. A time with a fraction of a second does not survive
+    /// the copy into the store exactly, and must still count as the same.
+    func testVersionControlCommitOfAnUnchangedFile() throws {
+        let fm = FileManager.default
+        let store = scratch + "/vc-same"
+        let dir = scratch + "/work-same"
+        try fm.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        let never: (VersionControl.FileState, VersionControl.FileState, String) -> Bool = { _, _, _ in XCTFail("no question"); return false }
+        for (index, nanoseconds) in [1, 123_456_789, 333_333_333, 700_000_001, 999_999_999].enumerated() {
+            let file = dir + "/\(index).txt"
+            try Data("one\n".utf8).write(to: URL(fileURLWithPath: file))
+            let time = timespec(tv_sec: 1_700_000_000, tv_nsec: nanoseconds)
+            XCTAssertEqual(utimensat(AT_FDCWD, file, [time, time], 0), 0)
+            try fm.setAttributes([.posixPermissions: 0o444], ofItemAtPath: file)
+            XCTAssertEqual(VersionControl.run(.edit, path: file, store: store, askRevert: never), .done)
+            XCTAssertEqual(VersionControl.run(.commit, path: file, store: store, askRevert: never), .done, "\(nanoseconds) ns")
+            // A second Edit stores no second version of the same content.
+            XCTAssertEqual(VersionControl.run(.edit, path: file, store: store, askRevert: never), .done)
+        }
+        let history = (VersionControl.storedPath(of: dir + "/0.txt", store: store) as NSString).deletingLastPathComponent + "/_7vc"
+        XCTAssertFalse(fm.fileExists(atPath: history))
     }
 }

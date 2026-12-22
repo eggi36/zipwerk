@@ -41,8 +41,6 @@ enum PreviewMetrics {
     static let headerHeight: CGFloat = 28
     static let iconSize: CGFloat = 16
     static let subitemPadding: CGFloat = 6
-    static let bandPadding: CGFloat = 12
-    static let summaryRowHeight: CGFloat = 17
     static let minimumColumnWidth: CGFloat = 100
 
     static var font: NSFont { NSFont.systemFont(ofSize: NSFont.systemFontSize) }
@@ -50,7 +48,6 @@ enum PreviewMetrics {
     static var background: NSColor { .textBackgroundColor }
     static var text: NSColor { .labelColor }
     static var digitsFont: NSFont { ListFontChoice.withTabularDigits(font) }
-    static var boldFont: NSFont { NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask) }
 
     static func textWidth(_ text: String, _ font: NSFont) -> CGFloat {
         let field = NSTextField(labelWithString: text)

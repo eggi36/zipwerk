@@ -18,7 +18,8 @@ private let log = Logger(subsystem: ExtensionHandoff.subsystem, category: "Quick
 ///  2. `loadInPlaceFileRepresentation` of its content type, which yields the original file (not a
 ///     copy, and without reading it into memory);
 ///  3. `loadItem` of its content type, which some hosts answer with the file's URL.
-/// Order is preserved; an attachment that resolves to nothing is dropped.
+/// Order is preserved. When any attachment resolves to nothing the result is empty, so the caller
+/// reports it: an archive that silently lacks one of the selected files is worse than none.
 enum QuickActionInput {
 
     static func fileURLs(from providers: [NSItemProvider],
@@ -38,7 +39,7 @@ enum QuickActionInput {
         group.notify(queue: .main) {
             let resolved = urls.compactMap { $0 }
             log.log("resolved \(resolved.count, privacy: .public) of \(providers.count, privacy: .public) attachments")
-            completion(resolved)
+            completion(resolved.count == providers.count ? resolved : [])
         }
     }
 

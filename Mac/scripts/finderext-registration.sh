@@ -92,7 +92,7 @@ finderext_restore() {
     "${MAC:-/nonexistent}"/build/*) return 0 ;;   # the developer uses this tree's own build
   esac
   local app
-  for app in "${MAC:-/nonexistent}"/build/DerivedData/Build/Products/*/Zipwerk.app; do
+  for app in "${MAC:-/nonexistent}"/build/DerivedData*/Build/Products/*/Zipwerk.app; do   # -x86_64 too
     [ -d "$app" ] || continue
     "$FINDEREXT_LSREGISTER" -u "$app" >/dev/null 2>&1 || true
   done

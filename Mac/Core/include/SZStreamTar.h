@@ -31,6 +31,11 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly, copy) NSString *modifiedText;
 @end
 
+/// In the userInfo of the error of a damaged file, @YES when every entry had been received before the
+/// damage: the tar's end mark was read, and only what lies behind it (the outer level's checksum or
+/// length) is wrong.
+FOUNDATION_EXPORT NSErrorUserInfoKey const SZStreamTarEveryEntryReadKey;
+
 @interface SZStreamTar : NSObject
 
 /// Lists the tar inside the file at `path`, whose outer format is `outerFormat` (an engine handler

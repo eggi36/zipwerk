@@ -330,7 +330,7 @@ extension PanelViewController {
               let pid = SZPropID(rawValue: UInt32(truncatingIfNeeded: item.tag)) else { return }
         let visible = item.state != .on
         columnsModel.setVisible(visible, propID: pid)
-        Settings.setColumnLayout(columnsModel.layout(), forFolderType: snapshot?.folderType ?? "")
+        columnsModel.save(forFolderType: snapshot?.folderType ?? "")
         rebuildVisibleColumns()
     }
 

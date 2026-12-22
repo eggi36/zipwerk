@@ -50,8 +50,6 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
         var titleFileName: String = ""
         /// Ask for a password to *encrypt* with (ICryptoGetTextPassword2, compress side).
         var asksPasswordForEncryption = false
-        /// Show the "Encrypt file names" checkbox in that password dialog.
-        var showsEncryptFileNames = false
         /// Pre-seeded password (7zFM remembers it per archive chain, CFolderLink).
         var password: String?
         /// An operation the user started (extract, compress, test, copy, delete ...), as opposed
@@ -88,8 +86,8 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     private(set) var passwordIsDoubtful = false
     /// The engine asked whether to replace an existing file (written by the worker).
     private(set) var overwriteWasAsked = false
-    /// "Encrypt file names" as answered in the compress-side password dialog.
-    private(set) var encryptFileNames = false
+    /// The memory dialog's answer to repeat for the rest of the run.
+    private var rememberedMemoryAnswer: SZMemoryUseAnswer?
     /// Every message the operation collected, in order (CProgressSync::Messages).
     var collectedMessages: [String] { sync.snapshot(background: isBackground).messages }
     /// True once the user confirmed Cancel (_cancelWasPressed).
@@ -195,7 +193,7 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
            sync.messageCount == 0 {
             finishHandled = true
             restoreForegroundPriority()
-            return finish(outcome: outcome, showedDialog: false)
+            return finish(outcome: outcome)
         }
 
         let progressDialog = ProgressDialog(title: options.title, mainTitle: options.mainTitle,
@@ -269,11 +267,11 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
         dialog?.restoreMainWindowTitle()
         dialog = nil
         restoreForegroundPriority()
-        return finish(outcome: outcome, showedDialog: true)
+        return finish(outcome: outcome)
     }
 
     /// OnExternalCloseMessage (:991-1035) + CProgressThreadVirt result handling.
-    private func finish<T>(outcome: Result<T, Error>?, showedDialog: Bool) -> Result<T, Error> {
+    private func finish<T>(outcome: Result<T, Error>?) -> Result<T, Error> {
         let messages = collectedMessages
         let result: Result<T, Error> = outcome ?? .failure(NSError(
             domain: SZErrorDomain, code: SZError.Code.unknown.rawValue,
@@ -285,16 +283,12 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
         case .failure(let error):
             // FinalMessage.ErrorMessage, shown with MB_ICONERROR (:1009-1016).
             guard let text = Self.failureMessage(for: error) else { break }
-            if showedDialog && messages.contains(text) { break }    // read in the progress dialog already
+            if messages.contains(text) { break }    // read in the progress dialog already
             WinMessageBox.run(text, caption: options.mainTitle, icon: .error, owner: options.parentWindow)
         case .success:
             // FinalMessage.OkMessage is only shown when nothing went wrong (:1023-1034).
             if let okMessage = options.okMessage, messages.isEmpty {
                 WinMessageBox.run(okMessage, caption: options.mainTitle, owner: options.parentWindow)   // MB_OK
-            } else if !messages.isEmpty && !showedDialog {
-                // Messages without a progress dialog (a fast operation): show them the way
-                // 7zFM does after a drag-and-drop copy (PanelDrag.cpp:1788).
-                MessagesDialog.show(messages: messages, parent: options.parentWindow)
             }
         }
         return result
@@ -385,7 +379,7 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     /// first its caller -- and whatever it holds: the panel queue of an archive open or a nested
     /// write-back, the follow-up refresh -- resumes only after that one has ended. Giving the
     /// window back earlier let the user start a second operation in it that parked behind the
-    /// first one's queue for good, or close it into a `queue.sync` on that queue (a deadlock). A
+    /// first one's queue for good, or close it into an endless wait for that queue. A
     /// click on the window meanwhile brings forward the operation it is waiting for
     /// (`bringProgressForward`).
     private func endWindowModal() {
@@ -615,7 +609,6 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
             return nil
         }
         password = result.password.isEmpty ? nil : result.password
-        encryptFileNames = result.encryptFileNames
         _ = sync.checkStop()
         return password
     }
@@ -623,6 +616,8 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     func progressRequestMemoryUse(forPath path: String?, requiredSize: UInt64,
                                   allowedSize: UnsafeMutablePointer<UInt64>,
                                   testMode: Bool, allowSkipArchive: Bool) -> SZMemoryUseAnswer {
+        // "Repeat selected action for current operation" (_remember / _skipArc, ExtractCallback.cpp:1073)
+        if let rememberedMemoryAnswer { return rememberedMemoryAnswer }
         let gb: (UInt64) -> UInt32 = { UInt32(min(UInt64(UInt32.max), ($0 + (1 << 30) - 1) >> 30)) }
         var memOptions = MemoryUseDialog.Options()
         memOptions.requiredGB = gb(requiredSize)
@@ -638,6 +633,7 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
         _ = sync.checkStop()
         guard let result else { return .stop }
         allowedSize.pointee = UInt64(result.limitGB) << 30
+        if result.remember { rememberedMemoryAnswer = result.answer }
         return result.answer
     }
 

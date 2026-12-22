@@ -21,6 +21,7 @@
 #import <SevenZipKit/SZHasher.h>
 #import <SevenZipKit/SZProgressDelegate.h>
 #import <SevenZipKit/SZTypes.h>
+#import <SevenZipKit/SZUpdater.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -70,6 +71,9 @@ typedef NS_ENUM(NSInteger, SZZoneIDMode) {
 /// `-spd` / `-spf` counterparts of CExtractOptionsBase::ExcludeDirItems / ExcludeFileItems.
 @property (nonatomic) BOOL excludeDirectoryItems;
 @property (nonatomic) BOOL excludeFileItems;
+/// The item names, `-i` and `-x` of `x` / `e` / `t`: only what they select is extracted or tested
+/// (`options.Censor`, GUI.cpp:322). Empty, the default: everything.
+@property (nonatomic, copy) NSArray<SZPathSpec *> *itemSpecs;
 /// macOS addition: leave out what macOS writes next to the user's own files -- Archive Utility's
 /// `__MACOSX` folder, AppleDouble `._*` companions and Finder's `.DS_Store` -- as the recursive
 /// excludes `-xr!__MACOSX -xr!._* -xr!.DS_Store` would. Off by default.

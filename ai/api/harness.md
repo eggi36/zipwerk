@@ -117,8 +117,9 @@ on every exit path, including a failure or Ctrl-C:
 
 * acquire: `mkdir` in a loop, 180 tries five seconds apart (15 minutes), then the scope name and
   pid go into `$LOCK/owner`;
-* a lock whose directory is **older than 30 minutes** is reported and broken, so a killed run never
-  blocks the repository — and a lock taken by hand keeps no pid worth checking, so **if you take it
+* a lock whose directory is **older than 30 minutes** is reported and broken, unless the pid in its
+  `owner` is still a running `test.sh` or `verify.sh`, so a killed run never blocks the repository — a
+  lock taken by hand names no such pid and goes by its age alone, so **if you take it
   yourself, take it with the recipe below and release it**: a run that breaks a lock whose owner is
   still driving the app produces failures in both (measured: two agents on
   `io.github.eggi36.zipwerk` at once, four false failures in the input shard, every one of them a
@@ -155,7 +156,8 @@ and `sevenZip.lastPreparation` says which happened (`.reset(generation:)` / `.re
 * `seed: .keep` and `relaunch()` — their point is that the app quit and came back;
 * a `path:` / `formatHint:` argv (7zG command mode, an archive on the command line);
 * extra `arguments:` or `environment:` — a process's environment cannot be changed once it runs, so
-  a test that needs `SZ_OPSINFRA_DEMO` needs its own process. `launchFreshProcess(...)` forces one;
+  a test that needs `SZ_OPSINFRA_DEMO` needs its own process
+  (pass it to `launch(environment:)`);
 * an app that does not implement the contract yet — `sevenZip.testSupportIsImplemented` is a pure
   read (the main window's accessibility value is the reset generation), so nothing is sent to an app
   that would answer with an "Unsupported URL command" box. Until `mac/resetcmd` merges this is every
@@ -303,7 +305,7 @@ toolbar, toolbarButton("Extract"), toolbarButtonTitles
 menuBar, topLevelMenuTitles, menuBarItem("View")
 menuItem("View", "2 Panels"), menuItem("File", "CRC", "MD5")
 menuItem(selector: "viewTwoPanels:")        // language independent (AX id == selector)
-itemTitles(in: "File"), isMenuItemEnabled("File", "Open")
+itemTitles(in: "File")
 selectMenuItem("View", "2 Panels") -> Bool  // opens the menus and clicks
 closeOpenMenus()
 

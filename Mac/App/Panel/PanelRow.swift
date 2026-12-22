@@ -99,7 +99,7 @@ struct PanelSnapshot {
     /// True when any folder of the chain is read-only (CheckBeforeUpdate, 01 §2.8).
     let chainIsReadOnly: Bool
     let columns: [SZPropertyInfo]
-    let rows: [PanelRow]
+    private(set) var rows: [PanelRow]
     let supportsFlatMode: Bool
     let supportsOperations: Bool
     let supportsChangeNotification: Bool
@@ -118,8 +118,8 @@ struct PanelSnapshot {
     /// (sortID, ascending, flatMode) the rows were sorted with.
     let sortParams: PanelSortParams
     /// A file-system folder on a volume that tells "A" from "a" (01 §9 #24). Windows matches masks
-    /// and compares paths without case; on macOS that depends on the volume. Archives follow the
-    /// engine (g_CaseSensitive is false on macOS), so this is false for them.
+    /// and compares paths without case; on macOS that depends on the volume. In an archive masks
+    /// match without case, as on Windows, so this is false there.
     var isCaseSensitive = false
     /// `SZArchive.updateCount` when the rows were read.
     var archiveUpdateCount = 0
@@ -128,6 +128,14 @@ struct PanelSnapshot {
 
     /// Number of items excluding the ".." row (the Windows "total" of the status bar).
     var itemCount: Int { rows.reduce(0) { $1.isParentRow ? $0 : $0 + 1 } }
+
+    /// The same folder with no items; the ".." row stays.
+    func withoutItems() -> PanelSnapshot {
+        var empty = self
+        empty.rows = rows.filter { $0.isParentRow }
+        empty.repeatedPaths = []
+        return empty
+    }
 }
 
 /// The rows an operation works on and the listing they come from. The list can change before the

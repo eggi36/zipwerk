@@ -7,7 +7,8 @@
 // 01b-fm-dialogs-settings.md section 4.23 (the SFX module rule).
 //
 // Archives and checksums produced here are cross-checked against the console 7zz built from this
-// tree (CPP/7zip/Bundles/Alone2/b/m_arm64/7zz), which is the reference implementation.
+// tree (CPP/7zip/Bundles/Alone2/b/m_arm64/7zz), which is the reference implementation, where one is
+// built (docs/testing.md, "The console cross-checks").
 
 import XCTest
 import SevenZipKit
@@ -162,6 +163,31 @@ final class CommandModeTests: UpdaterTestCase {
                        false)
     }
 
+    /// ":600-625": `@file` before `--` is a list file for every command, after it a plain name.
+    func testPositionalListFileIsExpandedOnlyBeforeTheStopSwitch() throws {
+        let dir = try tempDir("positional-list")
+        let list = (dir as NSString).appendingPathComponent("names.txt")
+        try "one.txt\ntwo.txt\n".write(toFile: list, atomically: true, encoding: .utf8)
+
+        let add = try parse("a /tmp/x.7z zero.txt @\(list) three.txt")
+        XCTAssertEqual(add.archiveName, "/tmp/x.7z")
+        XCTAssertEqual(add.itemPaths, ["zero.txt", "one.txt", "two.txt", "three.txt"])
+        XCTAssertEqual(add.consumedListFiles, [list])
+        XCTAssertEqual(try parse("a /tmp/x.7z -- @\(list)").itemPaths, ["@\(list)"])
+        XCTAssertEqual(try parse("a /tmp/x.7z @\(list) -- @b").itemPaths, ["one.txt", "two.txt", "@b"])
+
+        XCTAssertEqual(try parse("rn /tmp/x.7z -- @a b").renamePairs,
+                       [SevenZipRenamePair(oldName: "@a", newName: "b")])
+        // A list file between the two names of a pair brings its own pairs.
+        XCTAssertEqual(try parse("rn /tmp/x.7z old @\(list) new").renamePairs,
+                       [SevenZipRenamePair(oldName: "one.txt", newName: "two.txt"),
+                        SevenZipRenamePair(oldName: "old", newName: "new")])
+
+        XCTAssertThrowsError(try SevenZipArguments.parse(["a", "/tmp/x.7z", ""])) { error in
+            XCTAssertEqual((error as? SevenZipArgumentError)?.message, "Empty file path")
+        }
+    }
+
     func testRenameCommandReadsPairsFromAListFile() throws {
         let dir = try tempDir("rn-list")
         let list = (dir as NSString).appendingPathComponent("pairs.txt")
@@ -193,7 +219,7 @@ final class CommandModeTests: UpdaterTestCase {
 
         let pairs = [SZRenamePair.pair(oldName: "readme.txt", newName: "README.1st",
                                       wildcardParsing: true)]
-        let outcome: Result<SZUpdateResult, Error> = offMain {
+        let outcome: Result<SZUpdateResult, Error> = try offMain {
             do {
                 return .success(try SZUpdater.renameItems(pairs: pairs, inArchiveAt: archive,
                                                           itemSpecs: [], options: nil,
@@ -224,7 +250,7 @@ final class CommandModeTests: UpdaterTestCase {
         let bad = SZRenamePair.pair(oldName: "*.txt", newName: "x.txt", wildcardParsing: true)
         XCTAssertFalse(bad.isSupported)
         XCTAssertEqual(bad.unsupportedDetail, "*.txt\nx.txt\n")
-        let outcome: Result<SZUpdateResult, Error> = offMain {
+        let outcome: Result<SZUpdateResult, Error> = try offMain {
             do {
                 return .success(try SZUpdater.renameItems(pairs: [bad], inArchiveAt: archive,
                                                           itemSpecs: [], options: nil, progress: nil))
@@ -236,7 +262,7 @@ final class CommandModeTests: UpdaterTestCase {
             XCTAssertEqual(SevenZipFailureLadder.exitCode(for: error), SevenZipExitCode.fatalError)
         }
         // An empty pair list is the parser's "no second file name" case, i.e. a user error.
-        let empty: Result<SZUpdateResult, Error> = offMain {
+        let empty: Result<SZUpdateResult, Error> = try offMain {
             do {
                 return .success(try SZUpdater.renameItems(pairs: [], inArchiveAt: archive,
                                                           itemSpecs: [], options: nil, progress: nil))
@@ -290,7 +316,7 @@ final class CommandModeTests: UpdaterTestCase {
         XCTAssertTrue(fm.fileExists(atPath: (dir as NSString).appendingPathComponent("noise.log")))
 
         func expand(_ specs: [SZPathSpec]) throws -> [String] {
-            let out: Result<[String], Error> = offMain {
+            let out: Result<[String], Error> = try offMain {
                 do { return .success(try SZUpdater.expandPathSpecs(specs, sortedArchiveList: true)) }
                 catch { return .failure(error) }
             }
@@ -341,7 +367,7 @@ final class CommandModeTests: UpdaterTestCase {
         // The **item-censor** walk (EnumerateItems, what UpdateArchive and HashCalc run) has no such
         // rule: nothing matched is a legitimate empty list, so `a arc -i!*.nothing` is not an
         // exception inside the engine.
-        let itemWalk: Result<[String], Error> = offMain {
+        let itemWalk: Result<[String], Error> = try offMain {
             do {
                 return .success(try SZUpdater.expandPathSpecs(
                     [spec((dir as NSString).appendingPathComponent("*.nothing"))],
@@ -350,7 +376,7 @@ final class CommandModeTests: UpdaterTestCase {
         }
         XCTAssertEqual(try itemWalk.get(), [])
         // ... and the same walk really does expand a pattern that matches.
-        let itemHits: Result<[String], Error> = offMain {
+        let itemHits: Result<[String], Error> = try offMain {
             do {
                 return .success(try SZUpdater.expandPathSpecs([spec(star, recursed: .recursed)],
                                                               sortedArchiveList: false))
@@ -368,7 +394,7 @@ final class CommandModeTests: UpdaterTestCase {
         let dir = try tempDir("expand-star")
         let odd = (dir as NSString).appendingPathComponent("we*rd.txt")
         try "x\n".write(toFile: odd, atomically: true, encoding: .utf8)
-        let out: Result<[String], Error> = offMain {
+        let out: Result<[String], Error> = try offMain {
             do { return .success(try SZUpdater.expandPathSpecs([SZPathSpec.literal(odd)], sortedArchiveList: true)) }
             catch { return .failure(error) }
         }
@@ -394,7 +420,7 @@ final class CommandModeTests: UpdaterTestCase {
                             wildcardMatching: $0.wildcardMatching,
                             markMode: SZWildcardMarkMode(rawValue: $0.markMode.rawValue)!)
         }
-        let out: Result<[String], Error> = offMain {
+        let out: Result<[String], Error> = try offMain {
             do { return .success(try SZUpdater.expandPathSpecs(specs, sortedArchiveList: true)) }
             catch { return .failure(error) }
         }
@@ -411,7 +437,7 @@ final class CommandModeTests: UpdaterTestCase {
         let specs = [SZPathSpec.spec(path: (dir as NSString).appendingPathComponent("*.txt"),
                                      include: true, recursedType: .recursed,
                                      wildcardMatching: true, markMode: .fileOrDir)]
-        let out: Result<SZUpdateResult, Error> = offMain {
+        let out: Result<SZUpdateResult, Error> = try offMain {
             do {
                 return .success(try SZUpdater.update(with: SZUpdateOptions.options(archivePath: archive),
                                                      pathSpecs: specs, progress: nil))
@@ -443,7 +469,7 @@ final class CommandModeTests: UpdaterTestCase {
         let excludeOnly = [SZPathSpec.spec(path: "*.md", include: false,
                                            recursedType: .nonRecursed, wildcardMatching: true,
                                            markMode: .fileOrDir)]
-        let outcome: Result<SZUpdateResult, Error> = offMain {
+        let outcome: Result<SZUpdateResult, Error> = try offMain {
             do {
                 return .success(try SZUpdater.deleteItems(specs: excludeOnly, fromArchiveAt: archive,
                                                           options: nil, progress: nil))
@@ -456,7 +482,7 @@ final class CommandModeTests: UpdaterTestCase {
         // With an include entry it really deletes just that one.
         let ok = [SZPathSpec.spec(path: "*.md", include: true, recursedType: .nonRecursed,
                                   wildcardMatching: true, markMode: .fileOrDir)]
-        let done: Result<SZUpdateResult, Error> = offMain {
+        let done: Result<SZUpdateResult, Error> = try offMain {
             do {
                 return .success(try SZUpdater.deleteItems(specs: ok, fromArchiveAt: archive,
                                                           options: nil, progress: nil))
@@ -478,7 +504,6 @@ final class CommandModeTests: UpdaterTestCase {
     /// The command half of item 4: the digests the bridge reports for an extraction and for a test
     /// are the extracted data's, and they match `7zz t -scrcSHA256`.
     func testChecksumsWhileExtractingAndTesting() throws {
-        guard Self.consoleTool != nil else { throw XCTSkip("console 7zz is not built") }
         let dir = try tempDir("scrc")
         try makeSourceTree(in: dir)
         let archive = (dir as NSString).appendingPathComponent("arc.7z")
@@ -504,7 +529,7 @@ final class CommandModeTests: UpdaterTestCase {
                 options.outDirMode = .direct
                 options.overwriteMode = .overwrite
             }
-            let out: Result<SZExtractResult, Error> = offMain {
+            let out: Result<SZExtractResult, Error> = try offMain {
                 do {
                     return .success(testMode
                         ? try SZArchiveExtractor.testArchives(at: [archive], options: options,
@@ -527,10 +552,13 @@ final class CommandModeTests: UpdaterTestCase {
         XCTAssertEqual(whileExtracting, whileTesting,
                        "the same bytes must hash the same whether extracted or only tested")
 
-        let console = try XCTUnwrap(runConsole(["t", "-scrcSHA256", archive]))
-        XCTAssertEqual(console.status, 0, console.output)
-        XCTAssertTrue(console.output.uppercased().contains(whileExtracting),
-                      "7zz must report the same SHA-256 \(whileExtracting)\n\(console.output)")
+        // The sum of the two files' digests, as `7zz t -scrcSHA256` prints it ("SHA256 for data").
+        XCTAssertEqual(whileExtracting, "f93a29706be52d054b97011914fa67bdd4bd6d9bbebdc30bc24bc80543256d0e-00000001".uppercased())
+        if let console = runConsole(["t", "-scrcSHA256", archive]) {
+            XCTAssertEqual(console.status, 0, console.output)
+            XCTAssertTrue(console.output.uppercased().contains(whileExtracting),
+                          "7zz must report the same SHA-256 \(whileExtracting)\n\(console.output)")
+        }
     }
 
     // MARK: - 01b section 4.23: `-sfx<module>`

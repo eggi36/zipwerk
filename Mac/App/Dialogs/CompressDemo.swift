@@ -4,8 +4,8 @@
 //
 //   SZ_COMPRESS_DEMO=dialog   registers a stand-in OperationContext over a freshly made
 //                             temp folder and opens the Compress dialog, so every control,
-//                             the dependent combos and the memory estimate can be driven
-//                             with osascript and captured with screencapture.
+//                             the dependent combos and the memory estimate can be tried
+//                             by hand.
 //   SZ_COMPRESS_DEMO=options  the same, and clicks the Options button once the dialog is up.
 //   SZ_COMPRESS_DEMO=quick    runs the "Compress to <name>.7z" quick command (no dialog) and
 //                             logs the resulting archive.
@@ -65,16 +65,16 @@ enum CompressDemo {
                   FileManager.default.fileExists(atPath: expected) ? 1 : 0, expected)
         case "options":
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { clickOptionsButton() }
-            CompressCommands.addToArchive(showDialog: true, email: false)
+            CompressCommands.addToArchive(email: false)
             NSLog("compress-demo: dialog closed")
         default:
-            CompressCommands.addToArchive(showDialog: true, email: false)
+            CompressCommands.addToArchive(email: false)
             NSLog("compress-demo: dialog closed")
         }
     }
 
-    /// Presses the Options button of the modal Compress dialog, so the sheet can be captured
-    /// without a second osascript round-trip.
+    /// Presses the Options button of the modal Compress dialog, so the sheet is up
+    /// without a click.
     private static func clickOptionsButton() {
         guard let window = NSApp.windows.first(where: { $0.isVisible && $0.isKeyWindow }) else { return }
         func find(_ view: NSView) -> NSButton? {

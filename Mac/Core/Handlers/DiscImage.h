@@ -111,6 +111,8 @@ protected:
   UInt64 PhySize;
   bool IsArc;
   bool Unsupported;
+  bool Incomplete;       // the descriptor broke off after some tracks
+  bool StoppedAtUnsupported;    // ParseImage's S_FALSE is a track it does not know, not a broken descriptor
   AString MissingFile;   // a referenced data file that could not be opened
   UStringVector _volumeNames;   // parallel to Sources
   // The one data track of a disc is named after the image ("Game.cue" -> "Game.iso") instead of
@@ -154,7 +156,7 @@ protected:
   friend HRESULT CreateExtraStream(CDiscHandler *handler, const CItem &item, ISequentialInStream **stream);
 
 public:
-  CDiscHandler(): PhySize(0), IsArc(false), Unsupported(false), _namedTrack(-1) {}
+  CDiscHandler(): PhySize(0), IsArc(false), Unsupported(false), Incomplete(false), StoppedAtUnsupported(false), _namedTrack(-1) {}
   virtual ~CDiscHandler() {}
 };
 

@@ -904,15 +904,6 @@
 			<key>LSHandlerRank</key>
 			<string>Alternate</string>
 		</dict>
-		<!-- Dropping on the Dock icon = "Add to archive..." (03-shell-integration-inventory.md
-		     section 1.7, section 6.2). The Dock highlights the icon only for types the app claims,
-		     and the compress gesture has to accept any file or folder, so this last group claims
-		     public.item and public.folder. `CFBundleTypeRole = Viewer` + `LSHandlerRank = None` is
-		     the documented "can open it, must never be its default handler" pair; `Shell` would
-		     also grant the drop but means "provides runtime services for other processes", which is
-		     not what this is. It claims no extension, so it never competes with the 39 association
-		     groups above. `DockDropRouter.action` then routes a single recognised archive to an
-		     open and everything else to the compress command. -->
 		<dict>
 			<key>CFBundleTypeName</key>
 			<string>CUE Archive</string>
@@ -1193,6 +1184,15 @@
 			<key>LSTypeIsPackage</key>
 			<false/>
 		</dict>
+		<!-- Dropping on the Dock icon = "Add to archive..." (03-shell-integration-inventory.md
+		     section 1.7, section 6.2). The Dock highlights the icon only for types the app claims,
+		     and the compress gesture has to accept any file or folder, so this last group claims
+		     public.item and public.folder. `CFBundleTypeRole = Viewer` + `LSHandlerRank = None` is
+		     the documented "can open it, must never be its default handler" pair; `Shell` would
+		     also grant the drop but means "provides runtime services for other processes", which is
+		     not what this is. It claims no extension, so it never competes with the association
+		     groups above. `DockDropRouter.action` then routes a single recognised archive to an
+		     open and everything else to the compress command. -->
 		<dict>
 			<key>CFBundleTypeName</key>
 			<string>Any file or folder (drop to compress)</string>
@@ -1327,29 +1327,20 @@
 				<string>com.apple.xar-archive</string>
 				<string>org.7-zip.squashfs-archive</string>
 				<string>org.7-zip.apfs-archive</string>
-				<string>org.7-zip.rar-archive</string>
-				<string>org.7-zip.001-archive</string>
-				<string>org.7-zip.lzma-archive</string>
-				<string>org.7-zip.bzip2-archive</string>
-				<string>org.7-zip.tpz-archive</string>
-				<string>org.7-zip.zst-archive</string>
-				<string>org.7-zip.tzst-archive</string>
-				<string>org.7-zip.taz-archive</string>
-				<string>org.7-zip.lzh-archive</string>
-				<string>org.7-zip.lha-archive</string>
-				<string>org.7-zip.rpm-archive</string>
-				<string>org.7-zip.deb-archive</string>
-				<string>org.7-zip.arj-archive</string>
-				<string>org.7-zip.vhd-archive</string>
-				<string>org.7-zip.vhdx-archive</string>
-				<string>org.7-zip.wim-archive</string>
-				<string>org.7-zip.swm-archive</string>
-				<string>org.7-zip.esd-archive</string>
-				<string>org.7-zip.fat-archive</string>
-				<string>org.7-zip.ntfs-archive</string>
-				<string>org.7-zip.hfs-archive</string>
-				<string>org.7-zip.squashfs-archive</string>
-				<string>org.7-zip.apfs-archive</string>
+				<string>org.7-zip.cue-archive</string>
+				<string>org.7-zip.ccd-archive</string>
+				<string>org.7-zip.gdi-archive</string>
+				<string>org.7-zip.mds-archive</string>
+				<string>org.7-zip.mdf-archive</string>
+				<string>org.7-zip.nrg-archive</string>
+				<string>org.7-zip.cdi-archive</string>
+				<string>org.7-zip.chd-archive</string>
+				<string>org.7-zip.cso-archive</string>
+				<string>org.7-zip.ciso-archive</string>
+				<string>org.7-zip.zso-archive</string>
+				<string>org.7-zip.isz-archive</string>
+				<string>org.7-zip.ecm-archive</string>
+				<string>org.7-zip.gcm-archive</string>
 			</array>
 		</dict>
 		<dict>
@@ -1402,29 +1393,20 @@
 				<string>com.apple.xar-archive</string>
 				<string>org.7-zip.squashfs-archive</string>
 				<string>org.7-zip.apfs-archive</string>
-				<string>org.7-zip.rar-archive</string>
-				<string>org.7-zip.001-archive</string>
-				<string>org.7-zip.lzma-archive</string>
-				<string>org.7-zip.bzip2-archive</string>
-				<string>org.7-zip.tpz-archive</string>
-				<string>org.7-zip.zst-archive</string>
-				<string>org.7-zip.tzst-archive</string>
-				<string>org.7-zip.taz-archive</string>
-				<string>org.7-zip.lzh-archive</string>
-				<string>org.7-zip.lha-archive</string>
-				<string>org.7-zip.rpm-archive</string>
-				<string>org.7-zip.deb-archive</string>
-				<string>org.7-zip.arj-archive</string>
-				<string>org.7-zip.vhd-archive</string>
-				<string>org.7-zip.vhdx-archive</string>
-				<string>org.7-zip.wim-archive</string>
-				<string>org.7-zip.swm-archive</string>
-				<string>org.7-zip.esd-archive</string>
-				<string>org.7-zip.fat-archive</string>
-				<string>org.7-zip.ntfs-archive</string>
-				<string>org.7-zip.hfs-archive</string>
-				<string>org.7-zip.squashfs-archive</string>
-				<string>org.7-zip.apfs-archive</string>
+				<string>org.7-zip.cue-archive</string>
+				<string>org.7-zip.ccd-archive</string>
+				<string>org.7-zip.gdi-archive</string>
+				<string>org.7-zip.mds-archive</string>
+				<string>org.7-zip.mdf-archive</string>
+				<string>org.7-zip.nrg-archive</string>
+				<string>org.7-zip.cdi-archive</string>
+				<string>org.7-zip.chd-archive</string>
+				<string>org.7-zip.cso-archive</string>
+				<string>org.7-zip.ciso-archive</string>
+				<string>org.7-zip.zso-archive</string>
+				<string>org.7-zip.isz-archive</string>
+				<string>org.7-zip.ecm-archive</string>
+				<string>org.7-zip.gcm-archive</string>
 			</array>
 		</dict>
 		<dict>
@@ -1477,29 +1459,20 @@
 				<string>com.apple.xar-archive</string>
 				<string>org.7-zip.squashfs-archive</string>
 				<string>org.7-zip.apfs-archive</string>
-				<string>org.7-zip.rar-archive</string>
-				<string>org.7-zip.001-archive</string>
-				<string>org.7-zip.lzma-archive</string>
-				<string>org.7-zip.bzip2-archive</string>
-				<string>org.7-zip.tpz-archive</string>
-				<string>org.7-zip.zst-archive</string>
-				<string>org.7-zip.tzst-archive</string>
-				<string>org.7-zip.taz-archive</string>
-				<string>org.7-zip.lzh-archive</string>
-				<string>org.7-zip.lha-archive</string>
-				<string>org.7-zip.rpm-archive</string>
-				<string>org.7-zip.deb-archive</string>
-				<string>org.7-zip.arj-archive</string>
-				<string>org.7-zip.vhd-archive</string>
-				<string>org.7-zip.vhdx-archive</string>
-				<string>org.7-zip.wim-archive</string>
-				<string>org.7-zip.swm-archive</string>
-				<string>org.7-zip.esd-archive</string>
-				<string>org.7-zip.fat-archive</string>
-				<string>org.7-zip.ntfs-archive</string>
-				<string>org.7-zip.hfs-archive</string>
-				<string>org.7-zip.squashfs-archive</string>
-				<string>org.7-zip.apfs-archive</string>
+				<string>org.7-zip.cue-archive</string>
+				<string>org.7-zip.ccd-archive</string>
+				<string>org.7-zip.gdi-archive</string>
+				<string>org.7-zip.mds-archive</string>
+				<string>org.7-zip.mdf-archive</string>
+				<string>org.7-zip.nrg-archive</string>
+				<string>org.7-zip.cdi-archive</string>
+				<string>org.7-zip.chd-archive</string>
+				<string>org.7-zip.cso-archive</string>
+				<string>org.7-zip.ciso-archive</string>
+				<string>org.7-zip.zso-archive</string>
+				<string>org.7-zip.isz-archive</string>
+				<string>org.7-zip.ecm-archive</string>
+				<string>org.7-zip.gcm-archive</string>
 			</array>
 		</dict>
 		<dict>

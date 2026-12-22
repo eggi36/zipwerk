@@ -14,17 +14,6 @@ final class SplitCombineTests: XCTestCase {
         return path
     }
 
-    private func offMain<T>(_ body: @escaping () -> T) -> T {
-        var result: T!
-        let done = DispatchSemaphore(value: 0)
-        DispatchQueue.global(qos: .userInitiated).async {
-            result = body()
-            done.signal()
-        }
-        XCTAssertEqual(done.wait(timeout: .now() + 120), .success, "operation timed out")
-        return result
-    }
-
     // MARK: ParseVolumeSizes (SplitUtils.cpp:9-58)
 
     func testParseVolumeSizes() {
@@ -157,7 +146,7 @@ final class SplitCombineTests: XCTestCase {
         XCTAssertEqual(names, ["orig.bin.aa", "orig.bin.ab", "orig.bin.ac", "orig.bin.ad", "orig.bin.ae"])
         XCTAssertEqual(SZSplitFile.combinedName(forFirstVolume: "orig.bin.aa"), "orig.bin")
         let joined = (dir as NSString).appendingPathComponent("joined.bin")
-        let ok = offMain { (try? SZSplitFile.combine(names, in: dir, to: joined, progress: nil)) != nil }
+        let ok = try offMain { (try? SZSplitFile.combine(names, in: dir, to: joined, progress: nil)) != nil }
         XCTAssertTrue(ok)
         XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: joined)), original)
     }
@@ -181,7 +170,7 @@ final class SplitCombineTests: XCTestCase {
         let volumeBase = (dir as NSString).appendingPathComponent("data.bin")
         let volumeSize: UInt64 = 200 * 1024
         let recorder = SplitProgressRecorder()
-        let ok = offMain {
+        let ok = try offMain {
             (try? SZSplitFile.split(at: source, volumeBasePath: volumeBase,
                                     volumeSizes: [NSNumber(value: volumeSize)],
                                     progress: recorder)) != nil
@@ -205,7 +194,7 @@ final class SplitCombineTests: XCTestCase {
         let names = SZSplitFile.volumeNames(forFirstVolume: "data.bin.001", in: dir)
         XCTAssertEqual(names, ["data.bin.001", "data.bin.002", "data.bin.003", "data.bin.004"])
         let joined = (dir as NSString).appendingPathComponent("joined.bin")
-        let combined = offMain {
+        let combined = try offMain {
             (try? SZSplitFile.combine(names, in: dir, to: joined, progress: recorder)) != nil
         }
         XCTAssertTrue(combined)
@@ -220,7 +209,7 @@ final class SplitCombineTests: XCTestCase {
         let source = (dir as NSString).appendingPathComponent("v.bin")
         let original = Data(repeating: 0x5A, count: 1000)
         try original.write(to: URL(fileURLWithPath: source))
-        let ok = offMain {
+        let ok = try offMain {
             (try? SZSplitFile.split(at: source, volumeBasePath: source,
                                     volumeSizes: [NSNumber(value: 100), NSNumber(value: 300)],
                                     progress: nil)) != nil

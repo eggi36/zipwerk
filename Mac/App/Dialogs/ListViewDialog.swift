@@ -223,8 +223,7 @@ private final class ListViewDialogController: NSObject, NSTableViewDataSource, N
 
     /// A view-based row: an `NSTableCellView` with a real text field, so each row is an
     /// accessibility cell with a static text that VoiceOver reads and XCUITest resolves -- the
-    /// cell-based list exposed no row text at all (requests.md, `opsgaps` -> `panel`; the same fix
-    /// `mac/opsgaps` made in `HashListDialogView`).
+    /// cell-based list exposed no row text at all (requests.md, `opsgaps` -> `panel`).
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         let identifier = NSUserInterfaceItemIdentifier("ListViewCell." + (tableColumn?.identifier.rawValue ?? "strings"))
         let cell: NSTableCellView

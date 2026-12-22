@@ -2,8 +2,9 @@
 // shown in the same list dialog the File > CRC command uses
 // (03-shell-integration-inventory.md §2.6, GUI/ExtractGUI.cpp:81-98 and :129-136).
 //
-// The option is off by default, so the first test pins that. The digests are cross-checked against
-// the console `7zz x -scrcSHA256` / `7zz t -scrcSHA256` output, which is the reference.
+// The option is off by default, so the first test pins that. The digest of test.7z is
+// the one the console `7zz t -scrcSHA256` reports, which is the reference; where a console 7zz is
+// built it is asked again.
 
 import XCTest
 import SevenZipKit
@@ -19,7 +20,7 @@ final class ExtractHashTests: UpdaterTestCase {
 
     private func extract(_ options: SZExtractOptions, _ archives: [String],
                          test: Bool = false) throws -> SZExtractResult {
-        let outcome: Result<SZExtractResult, Error> = offMain {
+        let outcome: Result<SZExtractResult, Error> = try offMain {
             do {
                 let r = test
                     ? try SZArchiveExtractor.testArchives(at: archives, options: options, progress: nil)
@@ -40,6 +41,9 @@ final class ExtractHashTests: UpdaterTestCase {
         XCTFail("no \"\(label)\" line in:\n\(run.output)")
         return ""
     }
+
+    /// "SHA256 for data" of test.7z: the sum of its four files' digests (AddDigests).
+    private static let sha256OfTestData = "22f094a22972a416833d86ef346befecd1de14b6d10bc2c9509b99b137cf1b15-00000001"
 
     // MARK: - off by default
 
@@ -65,7 +69,6 @@ final class ExtractHashTests: UpdaterTestCase {
     // MARK: - extracting with -scrc
 
     func testExtractWithHashMethodMatchesTheConsole() throws {
-        guard Self.consoleTool != nil else { throw XCTSkip("console 7zz is not built") }
         let out = try tempDir("scrc-x")
         let options = SZExtractOptions()
         options.outputDirectory = out + "/"
@@ -87,12 +90,12 @@ final class ExtractHashTests: UpdaterTestCase {
         XCTAssertEqual(hashes.numErrors, 0)
         XCTAssertEqual(hashes.methodNames, ["SHA256"])
 
-        let consoleOut = try tempDir("scrc-x-console")
-        let expected = try consoleDigest(["x", "-scrcSHA256", "-y", "-o" + consoleOut,
-                                          fixture("test.7z")],
-                                         label: "SHA256 for data:")
-        XCTAssertEqual(hashes.dataDigests["SHA256"], expected)
-        XCTAssertFalse(expected.isEmpty)
+        XCTAssertEqual(hashes.dataDigests["SHA256"], Self.sha256OfTestData)
+        if Self.consoleTool != nil {
+            let consoleOut = try tempDir("scrc-x-console")
+            XCTAssertEqual(try consoleDigest(["x", "-scrcSHA256", "-y", "-o" + consoleOut, fixture("test.7z")],
+                                             label: "SHA256 for data:"), Self.sha256OfTestData)
+        }
     }
 
     /// The exact rows ExtractGUI builds: "Archives:" and "Packed Size" in front of
@@ -129,7 +132,6 @@ final class ExtractHashTests: UpdaterTestCase {
     /// With a hash bundle the results dialog *replaces* the test statistics box, which is the
     /// `if (HashBundle) ... else if (Options->TestMode)` of ExtractGUI.cpp:131-152.
     func testTestModeWithHashMethodReplacesTheSummary() throws {
-        guard Self.consoleTool != nil else { throw XCTSkip("console 7zz is not built") }
         let options = SZExtractOptions()
         options.hashMethods = ["SHA256"]
         let result = try extract(options, [fixture("test.7z")], test: true)
@@ -138,9 +140,11 @@ final class ExtractHashTests: UpdaterTestCase {
         let hashes = try XCTUnwrap(result.hashResults)
         XCTAssertEqual(hashes.numFiles, 4)
 
-        let expected = try consoleDigest(["t", "-scrcSHA256", fixture("test.7z")],
-                                         label: "SHA256 for data:")
-        XCTAssertEqual(hashes.dataDigests["SHA256"], expected)
+        XCTAssertEqual(hashes.dataDigests["SHA256"], Self.sha256OfTestData)
+        if Self.consoleTool != nil {
+            XCTAssertEqual(try consoleDigest(["t", "-scrcSHA256", fixture("test.7z")], label: "SHA256 for data:"),
+                           Self.sha256OfTestData)
+        }
     }
 
     /// `@"*"` is every hasher the codecs expose, as for the CRC submenu's "*" item.

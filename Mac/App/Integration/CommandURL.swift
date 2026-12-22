@@ -71,7 +71,7 @@ enum CommandURL {
     /// error box; `message` is the English reference for it (MacTermsLanguageTests checks they
     /// match), kept here because the appexes compile this file without SevenZipKit.
     enum ExtensionFailure: String, Equatable, CaseIterable {
-        /// Finder handed over no file the extension could resolve to a path.
+        /// Finder handed over no file, or one the extension could not resolve to a path.
         case noItems = "noitems"
         /// The clicked menu item no longer matches any command for the selection.
         case unknownCommand = "command"
@@ -260,24 +260,28 @@ enum CommandURL {
     static func selectionArguments(paths: [String], kind: SelectionKind,
                                    listFileDirectory: String = CommandURL.temporaryRoot)
         -> (arguments: [String], temporaryFiles: [String]) {
-        var arguments: [String] = []
-        if kind.needsNoArchiveName { arguments.append("-an") }
-
         let byteCount = paths.reduce(0) { $0 + $1.utf8.count + 1 }
         let inline = paths.count <= maximumInlinePathCount && byteCount <= maximumInlinePathBytes
 
-        if inline {
-            for path in paths { arguments.append(kind.switchPrefix + "w-!" + path) }
-            return (arguments, [])
-        }
+        if inline { return (inlineSelectionArguments(paths: paths, kind: kind), []) }
 
         guard let listPath = writeListFile(paths: paths, in: listFileDirectory) else {
             // Writing failed: fall back to the inline form rather than losing the command.
-            for path in paths { arguments.append(kind.switchPrefix + "w-!" + path) }
-            return (arguments, [])
+            return (inlineSelectionArguments(paths: paths, kind: kind), [])
         }
-        arguments.append(kind.switchPrefix + "w-@" + listPath)
-        return (arguments, [listPath])
+        return ((kind.needsNoArchiveName ? ["-an"] : []) + [kind.switchPrefix + "w-@" + listPath], [listPath])
+    }
+
+    /// The inline form whatever the length, for a command run in this process: nothing limits it
+    /// there, and a list file loses a space at the end of a name and splits a name at a line break.
+    static func inlineSelectionArguments(paths: [String], kind: SelectionKind) -> [String] {
+        (kind.needsNoArchiveName ? ["-an"] : []) + paths.map { kind.switchPrefix + "w-!" + $0 }
+    }
+
+    /// `t -thash` for these checksum files: they are all archives. Positional names after the first
+    /// would select items in it.
+    static func checksumTestArguments(paths: [String]) -> [String] {
+        ["t", "-thash"] + inlineSelectionArguments(paths: paths, kind: .archives)
     }
 
     /// One UTF-8 path per line, LF-separated, in a uniquely named file (`7zL-<uuid>.txt`).

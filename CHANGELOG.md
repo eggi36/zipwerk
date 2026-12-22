@@ -91,6 +91,75 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
   damaged images are reported instead of being filled with zeros, one damaged part of a CHD no
   longer stops the other tracks, and crafted images no longer hang the app.
 - Command line: more switches take effect, and unsupported ones report an error.
+- Link: clearing "Link to" removes a link to a file too, instead of reporting "Incorrect link type".
+- Add to Archive: the memory-limit error says what each number is.
+- Options: a page with an invalid value stays open until it is corrected, and its error appears
+  once.
+- Options > System: clicking several types quickly no longer asks for the same type twice, the last
+  click counts, and extensions of one type (gz and gzip) change together.
+- Options: switching the Finder menu or Quick Look on and off quickly ends at the last click.
+- Esc closes the progress window after an operation has ended with messages.
+- Delete Temporary Files: double-clicking a column header no longer opens the selected item, "Open
+  Outside : Zipwerk" does not follow links, and Properties shows the same time zone as the list.
+- Memory usage request: the arrows continue from the typed value.
+- Copy: the folder name field stays reachable with Tab after switching "Into new folder" off and on.
+- Benchmark: restarting just as a run ends no longer freezes the window.
+- Options > Editor: quoted arguments with spaces work.
+- A window that was zoomed at quit is zoomed again at the next start.
+- Finder's Services for extracting and testing are offered for disc images too (cue, ccd, gdi, mds,
+  mdf, nrg, cdi, chd, cso, ciso, zso, isz, ecm, gcm).
+- Dropping more than 16 items on the Dock icon works with names that end in a space or contain a
+  line break.
+- A Finder Quick Action that cannot read one of the selected items says so instead of leaving the
+  item out.
+- Command line: `@listfile` works as a plain argument for every command, and is an ordinary name
+  after `--`.
+- Back and Forward keep their order when pressed quickly or when a folder cannot be opened.
+- When a folder or archive can no longer be read, the panel stays at its place with its columns and
+  shows no items.
+- The columns are right when going directly from one archive to another of the same type, and their
+  widths, order and visibility are kept.
+- In the icon views, a right click on a selected item makes it the item that Rename, Comment, View
+  and Edit act on.
+- Paste after Cut: what was not moved stays on the clipboard for another Paste, and something copied
+  meanwhile is not lost.
+- Opening the focused folder in the other panel works in the flat view of an archive.
+- While an item is dragged out of an archive, other operations on that archive wait or are refused,
+  and its window does not close.
+- Fixed a possible hang when a window is closed right after leaving a changed nested archive.
+- Version control: committing an unchanged file no longer fails with "different timestamps".
+- Quick Look: folder sizes are no longer partial sums when an archive is damaged, cut off, one
+  volume of a RAR or CAB set, or has more items than are listed.
+- The Finder extension no longer writes the names of selected files readably into the system log.
+- Disc images: a cue sheet with an unsupported track type no longer damages the tracks next to it; a
+  damaged descriptor is reported; GameCube and dual-layer Wii CISO images have the right size;
+  padded ZSO and CSO v2 images open without a data error; Test checks the checksums in CHD (v3/v4)
+  and ECM files; CD-audio files of an XA disc no longer appear as files full of zeros.
+- Copying or moving a folder with a named pipe, socket or device no longer hangs: the item is
+  reported and stays where it is, and everything else is copied or moved.
+- Write errors that a network volume reports only when a file is closed are no longer ignored when
+  copying, splitting and combining.
+- Renaming only the case of a name works on exFAT and FAT volumes, also for letters such as ü.
+- An archive opened through a symbolic link passes its quarantine on to the files opened from it.
+- "Repeat selected action for current operation" in the memory dialog now works across several
+  archives.
+- File names in old archives: a single unreadable byte no longer garbles the whole name; English
+  regions such as the UK, Australia and Canada use code page 850.
+- Checksum files: names with leading spaces or "*" and method names in any case are read correctly;
+  "data and names" sums in flat view include the sub-folder; an incomplete checksum file ends with a
+  warning.
+- Archives whose name has no known extension can be changed (command line); one that contains
+  another archive, such as a .deb, is refused.
+- Command line: `x`, `e` and `t` honour item names, `-i` and `-x`; before, everything was extracted
+  or tested.
+- View > Refresh opens an archive again that could not be opened after an update, also when it is
+  the archive around the one shown.
+- Testing a checksum file that contains no checksums reports an error instead of success.
+- Test on several checksum files verifies all of them; before, only the first was checked.
+- Creating a checksum file for a folder that contains no files reports an error, and no empty
+  checksum file is written any more.
+- Adding a file to an open archive that holds its name twice ended the app. It is now an error that
+  names the item.
 
 ## [2.1.2] — 2026-12-20
 

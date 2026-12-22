@@ -11,6 +11,11 @@ final class SymlinkExtractTests: XCTestCase {
 
     private let fm = FileManager.default
 
+    override func setUp() {
+        super.setUp()
+        useIsolatedSettings()          // the updater's working folder is a setting: never the user's own
+    }
+
     private func tempDir(_ name: String) throws -> String {
         let path = (NSTemporaryDirectory() as NSString)
             .appendingPathComponent("sz-links-\(name)-\(UUID().uuidString)")
@@ -19,23 +24,12 @@ final class SymlinkExtractTests: XCTestCase {
         return path
     }
 
-    private func offMain<T>(_ body: @escaping () -> T) -> T {
-        var result: T!
-        let done = DispatchSemaphore(value: 0)
-        DispatchQueue.global(qos: .userInitiated).async {
-            result = body()
-            done.signal()
-        }
-        XCTAssertEqual(done.wait(timeout: .now() + 60), .success, "operation timed out")
-        return result
-    }
-
     /// Zips `items` (stored links kept as links) into `archive`.
     private func zip(_ items: [String], to archive: String) throws {
         let options = SZUpdateOptions(archivePath: archive)
         options.formatName = "zip"
         options.storeSymLinks = NSNumber(value: true)
-        let outcome: Result<SZUpdateResult, Error> = offMain {
+        let outcome: Result<SZUpdateResult, Error> = try offMain {
             do { return .success(try SZUpdater.update(with: options, sourcePaths: items, progress: nil)) }
             catch { return .failure(error) }
         }
@@ -48,7 +42,7 @@ final class SymlinkExtractTests: XCTestCase {
         options.outDirMode = .direct
         options.overwriteMode = .overwrite
         options.pathMode = .fullPaths
-        let outcome: Result<SZExtractResult?, Error> = offMain {
+        let outcome: Result<SZExtractResult?, Error> = try offMain {
             do { return .success(try SZArchiveExtractor.extractArchives(at: [archive], options: options, progress: nil)) }
             catch { return .failure(error) }
         }

@@ -202,7 +202,7 @@ The dialog writes, at OK: `Compression.Archiver`, `Compression.ShowPassword`,
 
 ```swift
 // `CPanel::AddToArchive`: the dialog over the active panel's selection.
-CompressCommands.addToArchive(showDialog: true, email: false, forcedFormatName: nil)
+CompressCommands.addToArchive(email: false)
 
 // The Explorer quick commands: <CreateArchiveName>.<ext> in the current folder, no dialog.
 CompressCommands.compressTo(formatName: "7z", email: false)
@@ -220,10 +220,8 @@ CompressCommands.purgeStaleEmailDirectories()    // EMailRemoveAfter, deferred
 CompressCommands.operatedFileSystemPaths(context)
 ```
 
-`@objc` entry points on `MainWindowController` (all declared in `MenuActions`, so a menu item
-or a toolbar item can target them): `toolbarAddToArchive` (already wired to the toolbar Add
-button), `compressToSevenZip`, `compressToZip`, `compressAndEmail`,
-`compressToSevenZipAndEmail`, `compressToZipAndEmail`, `compressAddToOpenArchive`.
+The `@objc` entry point on `MainWindowController` is `toolbarAddToArchive` (the toolbar Add
+button). The panel's context menu has its own (`sevenZipCompress…`, `PanelContextActions.swift`).
 
 Every command reads its selection through `ActiveContext.current()` and refreshes with
 `ActiveContext.refreshAll()`, so nothing reaches into panel internals.
@@ -238,13 +236,11 @@ compress-and-email; email + volumes is refused as on Windows.
 ## 6. Adding to an archive that is already open
 
 ```swift
-// The panel's drag-into-an-archive and the "add files" command both go through this.
-CompressCommands.addFiles(paths, to: context)    // context.isArchive == true
-CompressCommands.addFilesToOpenArchive()         // asks with an NSOpenPanel first
+// PanelViewController: drag-into-an-archive, Paste and Copy To all go through this.
+panel.copyItemsIn(paths: paths, move: false)
 ```
 
-At the archive **root** this is `SZUpdater.addPaths(_:toArchiveAt:)` — the engine's in-place
-update, which re-packs through a temp file and reports `MoveArc_*`. Inside a **sub-folder** it
+At the archive root as in a sub-folder it
 is the Agent's `IFolderOperations::CopyFrom` through the `opsinfra` API
 (`folder.copyItems(named:fromFolderPath:moveMode:progress:)`), which stores the items under
 the folder the panel shows — what 7zFM's drag-into-an-archive does (01 section 3.10).

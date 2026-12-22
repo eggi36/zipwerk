@@ -117,9 +117,6 @@ public:
   Int32 FirstBadOpRes;            ///< first non-kOK per-item result (for the final NSError)
   /// Name the Overwrite dialog suggested for the last "Auto Rename" answer (may be empty).
   UString SuggestedName;
-  /// The memory-use answer the user asked to repeat for the rest of the operation.
-  bool MemoryUseRemembered;
-  SZMemoryUseAnswer MemoryUseRememberedAnswer;
 
   CSZExtractCallbackAdapter():
       OverwriteMode(NExtract::NOverwriteMode::kAsk),
@@ -127,8 +124,6 @@ public:
       NumFilesProcessed(0),
       NumErrors(0),
       FirstBadOpRes(NArchive::NExtract::NOperationResult::kOK),
-      MemoryUseRemembered(false),
-      MemoryUseRememberedAnswer(SZMemoryUseAnswerAllow),
       _isFolder(false)
   {}
 
@@ -189,6 +184,9 @@ public:
   /// Set when the operation may encrypt (ICryptoGetTextPassword2). When
   /// PasswordIsDefined is already true the stored password is used without asking.
   bool AskPasswordForEncryption;
+  /// The reason the engine gave for a failure (UpdateErrorMessage, or damaged data it had
+  /// to repack), not a warning about one file.
+  __strong NSString *ErrorReason = nil;
   /// The new archive and the place it goes to, once the engine has begun to move it.
   FString MoveTempPath;
   FString MoveFinalPath;

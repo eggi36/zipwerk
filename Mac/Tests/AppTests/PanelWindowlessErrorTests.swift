@@ -24,6 +24,14 @@ final class PanelWindowlessErrorTests: AppHostTestCase {
 
     private var controllers: [MainWindowController] = []
     private var scratchDirectories: [String] = []
+    private var savedNumPanels = 1
+    private var savedPanelPaths: [String?] = []
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        savedNumPanels = Settings.numPanels
+        savedPanelPaths = [Settings.panelPath(0), Settings.panelPath(1)]
+    }
 
     override func tearDown() {
         for controller in controllers {
@@ -36,6 +44,9 @@ final class PanelWindowlessErrorTests: AppHostTestCase {
         controllers = []
         for path in scratchDirectories { try? FileManager.default.removeItem(atPath: path) }
         scratchDirectories = []
+        // The closing windows saved two panels on the folders deleted just above.
+        for (i, path) in savedPanelPaths.enumerated() { Settings.setPanelPath(path, i) }
+        Settings.numPanels = savedNumPanels
         super.tearDown()
     }
 

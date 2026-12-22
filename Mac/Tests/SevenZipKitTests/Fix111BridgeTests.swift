@@ -23,6 +23,7 @@ final class Fix111BridgeTests: XCTestCase {
 
     override func setUpWithError() throws {
         try super.setUpWithError()
+        useIsolatedSettings()          // the updater's working folder is a setting: never the user's own
         root = (NSTemporaryDirectory() as NSString).appendingPathComponent("sz-fix111-\(getpid())-\(UUID().uuidString)")
         try FileManager.default.createDirectory(atPath: root, withIntermediateDirectories: true)
     }

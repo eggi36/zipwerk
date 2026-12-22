@@ -420,7 +420,7 @@ final class FinderCommandTests: XCTestCase {
             paths: ["/tmp/data/data.7z", "/tmp/data/data_2.7z"], isHash: false), "data_3")
         XCTAssertEqual(ArchiveNaming.createArchiveName(
             paths: ["/tmp/data/data.7z", "/tmp/data/data_3.7z"], isHash: false), "data_2")
-        // Case-insensitive, because g_CaseSensitive is false on macOS (Wildcard.cpp:9-20).
+        // Without case, as on Windows and as most volumes here.
         XCTAssertEqual(ArchiveNaming.createArchiveName(paths: ["/tmp/Data.ZIP"], isHash: false),
                        "Data_2")
         // isHash keeps the file extension (keepName) and uses .sha256 as the collision extension,
@@ -511,6 +511,16 @@ final class FinderCommandTests: XCTestCase {
     func testItemSelectionHasNoArchiveNameSwitch() {
         let result = CommandURL.selectionArguments(paths: ["/tmp/a.txt"], kind: .items)
         XCTAssertEqual(result.arguments, ["-iw-!/tmp/a.txt"])
+    }
+
+    /// A Dock drop runs in the app itself: no list file, which would trim and split the names.
+    func testInlineArgvKeepsEveryNameOfALongSelection() throws {
+        let paths = (1...20).map { "/tmp/file\($0)" } + ["/tmp/notes ", "/tmp/two\nlines"]
+        let selection = FinderSelection(paths: paths, directoryFlags: paths.map { _ in false })
+        let command = try XCTUnwrap(FinderMenuModel.command(verb: "SevenZipCompress", selection: selection))
+        let parsed = try SevenZipArguments.parse(command.inlineArgv(for: paths))
+        XCTAssertEqual(parsed.resolvedItemPaths, paths)
+        XCTAssertEqual(parsed.consumedListFiles, [])
     }
 
     func testRemoveTemporaryFilesRefusesForeignNames() throws {
@@ -703,22 +713,23 @@ final class FinderCommandTests: XCTestCase {
         XCTAssertEqual(command?.prefixArguments, ["x", "-o/tmp/target/"])
     }
 
-    func testQuickAddItemsHideWhenTheNameEqualsTheSelection() {
-        // B7 / B9: hidden when `<name>.7z` is the first item's own name (ContextMenu.cpp:941).
-        let items = titles(children(of: FinderMenuModel.build(selection: selection(["data.7z"]),
-                                                             settings: IntegrationSettings()),
-                                   titled: SevenZipBundle.productName))
-        // `data.7z` -> CreateArchiveName keeps "data.7z" (two dots? no: one dot, so "data"), and
-        // the selection contains data.7z, so the name becomes data_2 and the item stays.
-        XCTAssertTrue(items.contains("Add to \"data_2.7z\""))
-
-        // A name that is already exactly `<name>.7z` for the *computed* name hides the item: a
-        // folder keeps its name, so a folder called "data.7z" produces "data.7z" + ".7z".
-        let folder = FinderSelection(paths: ["/tmp/work/data"], directoryFlags: [true])
-        let folderItems = titles(children(of: FinderMenuModel.build(selection: folder,
-                                                                   settings: IntegrationSettings()),
-                                          titled: SevenZipBundle.productName))
-        XCTAssertTrue(folderItems.contains("Add to \"data.7z\""))
+    /// B7 / B9 are hidden when `<name>.7z` is the first item's own name (ContextMenu.cpp:941). With
+    /// the port's names that cannot happen: CreateArchiveName adds `_<N>` for a selected archive of
+    /// that name. So the items stay, and never offer to write over the first item.
+    func testQuickAddItemsNeverNameTheFirstItem() {
+        func quickAdds(_ names: [String], directories: [Bool]? = nil) -> [String] {
+            titles(children(of: FinderMenuModel.build(selection: selection(names, directories: directories),
+                                                      settings: IntegrationSettings()),
+                            titled: SevenZipBundle.productName))
+                .filter { $0.hasPrefix("Add to \"") }
+        }
+        XCTAssertEqual(quickAdds(["data.7z"]), ["Add to \"data_2.7z\"", "Add to \"data_2.zip\""])
+        XCTAssertEqual(quickAdds(["data.ZIP"]), ["Add to \"data_2.7z\"", "Add to \"data_2.zip\""])
+        // A folder keeps its whole name; several items take their parent folder's ("work").
+        XCTAssertEqual(quickAdds(["data"], directories: [true]), ["Add to \"data.7z\"", "Add to \"data.zip\""])
+        XCTAssertEqual(quickAdds(["data.7z"], directories: [true]),
+                       ["Add to \"data.7z.7z\"", "Add to \"data.7z.zip\""])
+        XCTAssertEqual(quickAdds(["work.7z", "work_2.7z"]), ["Add to \"work_3.7z\"", "Add to \"work_3.zip\""])
     }
 
     // MARK: - 11. The generated command line of every menu item
@@ -944,6 +955,19 @@ final class FinderCommandTests: XCTestCase {
             XCTAssertFalse((service["NSSendFileTypes"] as? [String] ?? []).isEmpty)
             let item = service["NSMenuItem"] as? [String: String]
             XCTAssertTrue((item?["default"] ?? "").hasPrefix(SevenZipBundle.productName + ": "))
+        }
+
+        // Extract and Test are offered for every type the app associates, each listed once.
+        let documentTypes = try XCTUnwrap(plist["CFBundleDocumentTypes"] as? [[String: Any]])
+        let associated = Set(FileTypes.all.map(\.ext))
+        let expected = Set(documentTypes.flatMap { type -> [String] in
+            let extensions = type["CFBundleTypeExtensions"] as? [String] ?? []
+            return associated.isDisjoint(with: extensions) ? [] : type["LSItemContentTypes"] as? [String] ?? []
+        })
+        for service in services.prefix(3) {
+            let types = service["NSSendFileTypes"] as? [String] ?? []
+            XCTAssertEqual(types.count, Set(types).count, "a type is listed twice")
+            XCTAssertEqual(Set(types), expected)
         }
     }
 

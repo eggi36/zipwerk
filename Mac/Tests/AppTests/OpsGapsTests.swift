@@ -97,12 +97,8 @@ final class OpsGapsTests: AppHostTestCase {
             help.performClick(nil)
             let url = try XCTUnwrap(opened.last, "page \(index): Help opened nothing (it used to beep)")
             XCTAssertTrue(url.isFileURL, "page \(index): \(url)")
-            if expected[index].isEmpty {
-                XCTAssertTrue(url.path.hasSuffix("fm/plugins/index.htm"), url.path)
-            } else {
-                XCTAssertTrue(url.path.hasSuffix("fm/options.htm"), url.path)
-                XCTAssertEqual("#" + (url.fragment ?? ""), expected[index])
-            }
+            XCTAssertTrue(url.path.hasSuffix("fm/options.htm"), url.path)
+            XCTAssertEqual("#" + (url.fragment ?? ""), expected[index])
         }
     }
 
@@ -242,30 +238,11 @@ final class OpsGapsTests: AppHostTestCase {
         XCTAssertEqual(OperationRunner.failureMessage(for: wrongPassword), Lang.text(3729, "Wrong password"))
     }
 
-    /// The per-item texts are the lang-file strings SetExtractErrorMessage builds; a CRC failure in
-    /// a checksum file run through the panel's Test path shows "CRC Failed" (3723-family).
+    /// The Test button checks the files a checksum file lists only when every selected file is one.
     func testChecksumFilesAreRecognisedForTheTestButton() throws {
         XCTAssertTrue(ExtractCommands.areChecksumFiles(["/x/a.sha256", "/x/B.MD5"]))
         XCTAssertFalse(ExtractCommands.areChecksumFiles(["/x/a.sha256", "/x/a.7z"]))
         XCTAssertFalse(ExtractCommands.areChecksumFiles([]))
-    }
-
-    // MARK: - checksum list accessibility
-
-    func testHashListRowsAreRealTextCells() throws {
-        let list = HashListDialogView(strings: ["CRC32  for data", "SHA256 for data"],
-                                      values: ["AABBCCDD", "0123abcd"], selectFirst: false)
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 500, height: 200),
-                              styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.contentView = list
-        list.frame = window.contentView?.bounds ?? .zero
-        window.contentView?.layoutSubtreeIfNeeded()
-        defer { window.close() }
-        XCTAssertEqual(list.displayedRows, [["CRC32  for data", "AABBCCDD"], ["SHA256 for data", "0123abcd"]])
-        let table = try XCTUnwrap(firstView(of: NSTableView.self, in: list))
-        let cell = try XCTUnwrap(table.view(atColumn: 1, row: 0, makeIfNecessary: true) as? NSTableCellView)
-        XCTAssertEqual(cell.textField?.accessibilityValue() as? String, "AABBCCDD")
     }
 
     // MARK: - the `test` URL host

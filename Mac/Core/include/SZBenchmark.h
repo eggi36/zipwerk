@@ -89,7 +89,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) SZBenchmarkResult *totalRating;
 /// Up to kRatingVector_NumBundlesMax (20) passes; older ones are dropped.
 @property (nonatomic, readonly) NSArray<SZBenchmarkPass *> *passes;
-/// YES when older passes were dropped, so the log prints "..." before the kept ones.
+/// The index in `passes` where older passes were dropped (the log prints "..." there), or -1.
 @property (nonatomic, readonly) NSInteger droppedPassIndex;
 /// The frequency lines collected by IBenchFreqCallback, joined with newlines.
 @property (nonatomic, readonly) NSString *frequencyText;

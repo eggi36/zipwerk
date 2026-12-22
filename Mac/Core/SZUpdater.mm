@@ -9,6 +9,7 @@
 
 #import "Internal/SZBridgeUtils.h"
 #import "Internal/SZCallbackAdapters.h"
+#import "Internal/SZPathSpecCensor.h"
 #import "SZCodecs.h"
 #import "SZError.h"
 #import "SZLang.h"
@@ -18,6 +19,8 @@
 #pragma push_macro("BOOL")
 #undef BOOL
 #define BOOL SZ_ENGINE_BOOL
+#include <sys/stat.h>
+
 #include "../../CPP/Common/Wildcard.h"
 #include "../../CPP/Windows/ErrorMsg.h"
 #include "../../CPP/7zip/UI/Common/ArchiveName.h"
@@ -357,8 +360,6 @@ public:
 
 private:
   // MoveArc_* status line (CUpdateCallbackGUI2::MoveArc_UpdateStatus).
-  UInt64 _moveTotal = 0;
-  UInt64 _moveCurrent = 0;
   UInt64 _movePercents = 0;
   bool _moveReplacesArchive = false;
 
@@ -601,8 +602,6 @@ HRESULT CSZUpdateUICallback::MoveArc_Start(const wchar_t *srcTempPath, const wch
 {
   _moveReplacesArchive = updateMode != 0;
   _movePercents = 0;
-  _moveTotal = totalSize;
-  _moveCurrent = 0;
   if (Delegate && [Delegate respondsToSelector:@selector(progressMoveArchiveFrom:toPath:size:)])
     [Delegate progressMoveArchiveFrom:SZStringFromWChars(srcTempPath, srcTempPath ? (unsigned)MyStringLen(srcTempPath) : 0)
                               toPath:SZStringFromWChars(destFinalPath, destFinalPath ? (unsigned)MyStringLen(destFinalPath) : 0)
@@ -615,8 +614,6 @@ HRESULT CSZUpdateUICallback::MoveArc_Start(const wchar_t *srcTempPath, const wch
 
 HRESULT CSZUpdateUICallback::MoveArc_Progress(UInt64 totalSize, UInt64 currentSize)
 {
-  _moveTotal = totalSize;
-  _moveCurrent = currentSize;
   UInt64 percents = 0;
   if (totalSize != 0)
     percents = (totalSize < ((UInt64)1 << 57)) ? currentSize * 100 / totalSize
@@ -721,8 +718,6 @@ static void SZSetBoolPair(CBoolPair &pair, NSNumber *value)
   pair.Val = value.boolValue ? true : false;
 }
 
-/// The format index to compress with: explicit index, then the name, then the path
-/// (`CCodecs::FindFormatForArchiveName`, what `7z a x.zip` does). -1 when nothing matches.
 /// `AddNameToCensor` (ArchiveCommandLine.cpp:474-495): the `r` modifier decides `Recursive`, and
 /// for `-r0` it does so per name, from whether that name contains a wildcard.
 static bool SZSpecIsRecursive(SZPathSpec *spec, const UString &name)
@@ -735,7 +730,7 @@ static bool SZSpecIsRecursive(SZPathSpec *spec, const UString &name)
   }
 }
 
-static void SZAddSpecToCensor(NWildcard::CCensor &censor, SZPathSpec *spec)
+void SZAddSpecToCensor(NWildcard::CCensor &censor, SZPathSpec *spec)
 {
   const UString name = SZUStringFromNSString(spec.path);
   NWildcard::CCensorPathProps props;
@@ -756,6 +751,8 @@ static NSError *SZUpdaterError(HRESULT hr, NSString *engineMessage)
   return [SZErrors errorWithHRESULT:(uint32_t)hr message:engineMessage];
 }
 
+/// The format index to compress with: explicit index, then the name, then the path
+/// (`CCodecs::FindFormatForArchiveName`, what `7z a x.zip` does). -1 when nothing matches.
 static int SZResolveFormatIndex(CCodecs *codecs, SZUpdateOptions *options)
 {
   if (options.formatIndex >= 0 && options.formatIndex < (NSInteger)codecs->Formats.Size())
@@ -971,6 +968,39 @@ static BOOL SZLooksLikeSFXStub(NSString *path)
   return result;
 }
 
+/// The format of an existing archive by its signature. UpdateArchive could find it itself (FormatIndex
+/// < 0), but it then descends to the innermost archive (the data.tar.gz of a .deb) and puts that in
+/// place of the whole file: an archive inside another one is refused with E_NOTIMPL.
+static HRESULT SZFindFormatOfArchive(CCodecs *codecs, SZUpdateOptions *options,
+                                     CSZUpdateUICallback &callback, int &formatIndex)
+{
+  const UString path = SZUStringFromNSString(options.archivePath);
+  CObjectVector<COpenType> types;
+  CIntVector excluded;
+  CObjectVector<CProperty> props;
+  COpenOptions op;
+  op.props = &props;              // its constructor leaves this pointer unset
+  op.codecs = codecs;
+  op.types = &types;
+  op.excludedFormats = &excluded;
+  op.stdInMode = false;
+  op.stream = NULL;
+  op.filePath = path;
+  CArchiveLink link;
+  // Not strict: a file inside that only looks like an archive leaves one level.
+  const HRESULT res = link.Open3(op, &callback);
+  if (res != S_OK)
+  {
+    if (res != E_ABORT)
+      RINOK(static_cast<IUpdateCallbackUI2 &>(callback).OpenResult(codecs, link, path, res))
+    return res;
+  }
+  if (link.Arcs.Size() != 1)
+    return E_NOTIMPL;
+  formatIndex = link.Arcs[0].FormatIndex;
+  return formatIndex >= 0 && codecs->Formats[(unsigned)formatIndex].UpdateEnabled ? S_OK : E_NOTIMPL;
+}
+
 /// The one implementation behind `updateWithOptions:sourcePaths:`,
 /// `updateWithOptions:pathSpecs:` and `renameItemsWithPairs:...`. `renamePairs` non-empty puts
 /// `UpdateArchive` into rename mode (Update.cpp:1140-1145, :477-520).
@@ -998,21 +1028,27 @@ static BOOL SZLooksLikeSFXStub(NSString *path)
   }
 
   CCodecs *codecs = g_CodecsObj;
-  const int formatIndex = SZResolveFormatIndex(codecs, options);
-  if (formatIndex < 0 || !codecs->Formats[(unsigned)formatIndex].UpdateEnabled)
+  int formatIndex = SZResolveFormatIndex(codecs, options);
+  // A change of an archive whose name tells no format ("backup.dat"): its signature does, below.
+  BOOL isDirectory = NO;
+  const bool formatFromArchive = formatIndex < 0 && !options.sfxMode
+      && options.formatName.length == 0 && options.nameMode == SZArchiveNameModeExact
+      && [[NSFileManager defaultManager] fileExistsAtPath:options.archivePath isDirectory:&isDirectory]
+      && !isDirectory;
+  if (!formatFromArchive && (formatIndex < 0 || !codecs->Formats[(unsigned)formatIndex].UpdateEnabled))
   {
     if (error)
       *error = [SZErrors errorWithCode:SZErrorCodeUnsupported
                               message:@"Update operations are not supported for this archive."];
     return nil;
   }
-  const CArcInfoEx &arcInfo = codecs->Formats[(unsigned)formatIndex];
 
   NSString *sfxModule = nil;
   if (options.sfxMode)
   {
     // Update.cpp:1167-1191, but up front: a missing or non-executable module is an error before
     // any byte is written, never a quietly plain archive.
+    const CArcInfoEx &arcInfo = codecs->Formats[(unsigned)formatIndex];
     if (![SZUpdater formatSupportsSFX:SZStringFromUString(arcInfo.Name)])
     {
       if (error)
@@ -1033,6 +1069,24 @@ static BOOL SZLooksLikeSFXStub(NSString *path)
 
   NSError *failure = SZRunCatchingPathException(&engineMessage, [&]() -> HRESULT {
     CUpdateOptions uo;
+
+    CSZUpdateUICallback callback;
+    callback.Delegate = progress;
+    callback.ArchivePath = options.archivePath;
+    callback.AskPasswordForEncryption = options.asksPassword ? true : false;
+    if (options.password.length != 0)
+    {
+      callback.Password = SZUStringFromNSString(options.password);
+      callback.PasswordIsDefined = true;
+    }
+
+    if (formatFromArchive)
+    {
+      const HRESULT res = SZFindFormatOfArchive(codecs, options, callback, formatIndex);
+      if (res == E_NOTIMPL)
+        engineMessage = @"Update operations are not supported for this archive.";
+      RINOK(res)
+    }
 
     // ---- the action set (the "Update mode:" combo) ----
     uo.Commands.Clear();
@@ -1056,7 +1110,7 @@ static BOOL SZLooksLikeSFXStub(NSString *path)
 
     // ---- archive path (UpdateGUI.cpp:519-525) ----
     uo.ArcNameMode = SZEngineArcNameMode(options.nameMode);
-    uo.ArchivePath.VolExtension = arcInfo.GetMainExt();
+    uo.ArchivePath.VolExtension = codecs->Formats[(unsigned)formatIndex].GetMainExt();
     // kSFXExtension is "" in Update.cpp on non-Windows; the port keeps the Windows stubs and
     // therefore the Windows ".exe" name (00-orchestration "Windows-only").
     uo.ArchivePath.BaseExtension = options.sfxMode ? UString("exe") : uo.ArchivePath.VolExtension;
@@ -1128,17 +1182,6 @@ static BOOL SZLooksLikeSFXStub(NSString *path)
     if (!thereIsInclude)
       censor.AddPreItem_Wildcard();
 
-    // ---- the callback ----
-    CSZUpdateUICallback callback;
-    callback.Delegate = progress;
-    callback.ArchivePath = options.archivePath;
-    callback.AskPasswordForEncryption = options.asksPassword ? true : false;
-    if (options.password.length != 0)
-    {
-      callback.Password = SZUStringFromNSString(options.password);
-      callback.PasswordIsDefined = true;
-    }
-
     CObjectVector<COpenType> types;
     types.Add(uo.MethodMode.Type);
 
@@ -1175,7 +1218,16 @@ static BOOL SZLooksLikeSFXStub(NSString *path)
     result.filesProcessed = callback.NumFiles;
     result.errorCount = callback.NumErrors;
     result.failedPaths = callback.FailedFiles;
-    result.deletedPaths = callback.DeletedFiles;
+    // DeletingAfterArchiving comes before the attempt, whose result the engine ignores: a folder that
+    // is not empty, or a file that could not be deleted, is still there.
+    NSMutableArray<NSString *> *deleted = [NSMutableArray array];
+    for (NSString *path in callback.DeletedFiles)
+    {
+      struct stat st;
+      if (lstat(path.fileSystemRepresentation, &st) != 0 && errno == ENOENT)
+        [deleted addObject:path];
+    }
+    result.deletedPaths = deleted;
     result.passwordWasAsked = callback.PasswordWasAsked ? YES : NO;
     result.password = callback.PasswordIsDefined ? SZStringFromUString(callback.Password) : nil;
     result.scannedFileCount = callback.ScannedFiles;
@@ -1341,15 +1393,11 @@ static BOOL SZLooksLikeSFXStub(NSString *path)
                                      progress:(nullable id<SZProgressDelegate>)progress
                                         error:(NSError **)error
 {
-  SZUpdateOptions *o = [(options ?: [SZUpdateOptions optionsWithArchivePath:archivePath]) copy];
-  o.archivePath = archivePath;
-  o.formatIndex = -1;
-  o.formatName = nil;
-  o.nameMode = SZArchiveNameModeExact;
-  o.updateMode = SZUpdateModeDelete;
-  o.deleteAfterCompressing = NO;
-  o.volumeSizes = @[];
-  return [self updateWithOptions:o sourcePaths:itemNames progress:progress error:error];
+  NSMutableArray<SZPathSpec *> *specs = [NSMutableArray arrayWithCapacity:itemNames.count];
+  for (NSString *name in itemNames)
+    [specs addObject:[SZPathSpec literalSpecWithPath:name]];
+  return [self deleteItemsWithSpecs:specs fromArchiveAtPath:archivePath options:options
+                           progress:progress error:error];
 }
 
 @end

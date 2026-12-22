@@ -97,7 +97,7 @@ final class GModeTests: AppHostTestCase {
         // to be active used to decide the owner check below (reports/gmode.md section 9).
         NSApp.activate(ignoringOtherApps: true)
         spin(0.3)
-        var inspected = false
+        var inspected = false, checkedFocus = false
         XCTAssertTrue(ModalProbe.present({ delegate.application(NSApp, open: [url]) }) { window in
             inspected = true
             XCTAssertTrue(GMode.isActive, "the URL command did not run in 7zG mode")
@@ -107,6 +107,7 @@ final class GModeTests: AppHostTestCase {
             XCTAssertNil(window.parent, "the Compress dialog must not be a child of a file-manager window")
             self.assertCentredOnWorkArea(window)
             if NSApp.isActive {
+                checkedFocus = true
                 XCTAssertTrue(NSApp.keyWindow === window, "the Compress dialog does not have the focus")
                 XCTAssertTrue(NSApp.mainWindow === window, "a file-manager window is still main")
             }
@@ -134,6 +135,8 @@ final class GModeTests: AppHostTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: scratch + "/one.7z"), "Cancel created an archive")
         spin(0.2)
         XCTAssertEqual(quitRequests, 0, "a running file manager must not quit after a shell command")
+        // Everything else is checked by now; say so when the focus was not.
+        try XCTSkipUnless(checkedFocus, "macOS did not activate the test app: the dialog's focus was not checked")
     }
 
     /// An extension's error report is 7zG's MessageBox with no owner: centred on the screen, owned

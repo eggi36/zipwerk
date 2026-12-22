@@ -53,7 +53,7 @@ final class QuarantineExtractTests: UpdaterTestCase {
         options.outDirMode = .direct
         options.overwriteMode = .overwrite
         options.zoneIDMode = mode
-        let outcome: Result<SZExtractResult, Error> = offMain {
+        let outcome: Result<SZExtractResult, Error> = try offMain {
             do { return .success(try SZArchiveExtractor.extractArchives(at: [archive], options: options, progress: nil)) }
             catch { return .failure(error) }
         }
@@ -102,13 +102,13 @@ final class QuarantineExtractTests: UpdaterTestCase {
         let indices = (0..<root.itemCount).map { NSNumber(value: $0) }
 
         let marked = try tempDir("qcopy-all")
-        offMain { try? root.copyItems(at: indices, toPath: marked, zoneMode: .all, zoneSourcePath: nil, progress: nil) }
+        try offMain { try? root.copyItems(at: indices, toPath: marked, zoneMode: .all, zoneSourcePath: nil, progress: nil) }
         XCTAssertEqual(quarantine(of: path(marked, "readme.txt")), Self.value)
         XCTAssertEqual(quarantine(of: path(marked, "sub/inner.txt")), Self.value)
 
         // The next call's policy replaces the previous one (PanelCopy.cpp sets it every time).
         let plain = try tempDir("qcopy-none")
-        offMain { try? root.copyItems(at: indices, toPath: plain, zoneMode: .none, zoneSourcePath: nil, progress: nil) }
+        try offMain { try? root.copyItems(at: indices, toPath: plain, zoneMode: .none, zoneSourcePath: nil, progress: nil) }
         XCTAssertTrue(FileManager.default.fileExists(atPath: path(plain, "readme.txt")))
         XCTAssertNil(quarantine(of: path(plain, "readme.txt")))
     }
@@ -120,7 +120,7 @@ final class QuarantineExtractTests: UpdaterTestCase {
         let root = try XCTUnwrap(SZFolder.folder(forPath: archive, passwordDelegate: nil))
         let indices = (0..<root.itemCount).map { NSNumber(value: $0) }
         let out = try tempDir("qcopy-outer")
-        offMain { try? root.copyItems(at: indices, toPath: out, zoneMode: .office, zoneSourcePath: outer, progress: nil) }
+        try offMain { try? root.copyItems(at: indices, toPath: out, zoneMode: .office, zoneSourcePath: outer, progress: nil) }
         XCTAssertEqual(quarantine(of: path(out, "report.docx")), Self.value)
         XCTAssertNil(quarantine(of: path(out, "readme.txt")))
     }

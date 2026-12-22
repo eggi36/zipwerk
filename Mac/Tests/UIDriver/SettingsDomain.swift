@@ -67,11 +67,6 @@ public extension SettingsSeed {
         }
     }
 
-    /// `-key value` pairs for `XCUIApplication.launchArguments`. Empty now that the seed is a
-    /// typed plist: a launch argument can only carry a string and would shadow the typed value.
-    /// `SevenZipApp.launch(arguments:)` still passes caller-supplied arguments through.
-    var launchArguments: [String] { [] }
-
     /// The values `.clean` sets, with the types the app reads them as (`Settings.swift`).
     static var cleanValues: [String: Any] {
         let home = TestPaths.realHome
@@ -193,25 +188,6 @@ public struct SettingsDomain {
         return (values as? [String: Any]) ?? [:]
     }
 
-    /// Remove every key of the domain.
-    public func clear() {
-        let keys = CFPreferencesCopyKeyList(id, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
-        CFPreferencesSetMultiple(nil, keys, id, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
-        synchronize()
-    }
-
-    /// Merge `values` into the domain (a nil value removes the key).
-    public func write(_ values: [String: Any?]) {
-        var toSet: [String: Any] = [:]
-        var toRemove: [String] = []
-        for (key, value) in values {
-            if let value { toSet[key] = value } else { toRemove.append(key) }
-        }
-        CFPreferencesSetMultiple(toSet as CFDictionary, toRemove as CFArray,
-                                 id, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
-        synchronize()
-    }
-
     /// Make the domain contain exactly `values` (anything else is removed).
     public func replace(with values: [String: Any]) {
         let existing = CFPreferencesCopyKeyList(id, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? [String] ?? []
@@ -224,10 +200,6 @@ public struct SettingsDomain {
     /// Put a `snapshot()` back, dropping anything that was added meanwhile.
     public func restore(_ snapshot: [String: Any]) {
         replace(with: snapshot)
-    }
-
-    public func value(forKey key: String) -> Any? {
-        CFPreferencesCopyValue(key as CFString, id, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
     }
 
     @discardableResult

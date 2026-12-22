@@ -150,8 +150,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Writes a GNU-coreutils-style checksum file (`<hex>  <name>` per line, LF), which is
 /// exactly what the hash pseudo-format writes for a plain `-thash` update. A file that is there
 /// already is updated, as that format's Add does: lines for other names stay. One that cannot be
-/// read as text is an error and stays as it is.
-+ (BOOL)writeChecksumFileAtPath:(NSString *)destinationPath
+/// read as text is an error and stays as it is. Returns the calculation's results: with `numErrors`
+/// not 0, files that could not be read are missing from the list.
++ (nullable SZHashResults *)writeChecksumFileAtPath:(NSString *)destinationPath
                        forPaths:(NSArray<NSString *> *)paths
                  relativeToPath:(nullable NSString *)basePath
                          method:(NSString *)method

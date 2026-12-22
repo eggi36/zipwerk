@@ -76,14 +76,11 @@ final class MenuAndToolbarTests: AppHostTestCase {
     // MARK: - 01 section 2: the menu bar
 
     /// The 7zFM menus with the expected items. `SmokeTests.testMenuBarStructure`, minus the launch.
-    func testMenuBarStructure() throws {
+    func testMenuBarStructure() {
         continueAfterFailure = true
-        let bar = menuBar
-        // Titles come from the lang file; `AppHostTestCase.setUp` loads built-in English ("-"), so
-        // the resource texts are what must be there. If that failed, everything below is moot.
-        try XCTSkipUnless(itemTitles(bar, ["Tools"]).contains("Benchmark"),
-                          "the app is not running with English strings")
-
+        // A bar of its own, built in the English `setUp` has loaded: the one on screen has the
+        // language the app was launched in, the Mac's when nothing seeded "Lang" (a run from Xcode).
+        let bar = MainMenu.build()
         XCTAssertEqual(topLevelTitles(bar),
                        [SevenZipBundle.productName, "File", "Edit", "View", "Go", "Favorites", "Tools", "Window", "Help"],
                        "top level menus: \(topLevelTitles(bar))")
@@ -131,9 +128,6 @@ final class MenuAndToolbarTests: AppHostTestCase {
         let about = items.filter { $0.accessibilityIdentifier() == "helpAbout:" }
         XCTAssertEqual(about.count, 1,
                        "IDM_ABOUT 961 sits in the 7-Zip menu (HIG); found \(about.count)")
-        for item in about { XCTAssertEqual(item.title, "About \(SevenZipBundle.productName)...") }
-        XCTAssertEqual(items.filter { $0.accessibilityIdentifier() == "toolsShowAbout:" }.count, 0,
-                       "the runtime retarget is gone, so no item reports that selector")
 
         // Every item that sends an action declares it as its accessibility identity -- the rule
         // that makes `menuItem(selector:)` language independent (MainMenu.item).

@@ -47,7 +47,7 @@ settings:
       ONLY_ACTIVE_ARCH: NO
 # -----------------------------------------------------------------------------
 # fastui scope: a test-only copy of the app. Same sources and resources as the
-# 7-Zip target, minus the three app extensions (a test never loads them, and
+# 7-Zip target, minus the app extensions (a test never loads them, and
 # every build registers another copy with pluginkit), and with a bundle
 # identifier of its own.
 #
@@ -921,6 +921,8 @@ targets:
       # extract scope: the watcher of an opened item, and a file promise's last step.
       - path: App/Support/EditedItemWatcher.swift
       - path: App/Support/PromisedFile.swift
+      # the command line of a configured viewer / editor / diff tool.
+      - path: App/Support/ToolCommandLine.swift
       # compress scope: the Compress dialog's format/level/method model.
       - path: App/Dialogs/CompressModel.swift
       - path: App/Dialogs/LinkMaker.swift
@@ -1093,10 +1095,9 @@ schemes:
     test:
       config: Debug
       # The app-hosted tests run inside a real 7-Zip process, which reads and writes its settings
-      # domain -- so it is pointed at a throwaway plist, exactly as every UI test is. The test
-      # bundle also calls setenv() before its first case (`AppHostTestCase.isolatedFromRealSettings`)
-      # because `NMacPrefs::ApplicationID()` re-reads the variable on every access; this makes the
-      # isolation hold from the app's very first read instead of from the first test.
+      # domain -- so it is pointed at a throwaway plist, exactly as every UI test is. Should
+      # the variable not arrive, the first test fails and sets it itself
+      # (`AppHostTestCase.isolatedFromRealSettings`), so the ones after it stay off the real settings.
       environmentVariables:
         SEVENZIP_DEFAULTS_SUITE: $(SRCROOT)/build/hostapp-defaults.plist
       targets:

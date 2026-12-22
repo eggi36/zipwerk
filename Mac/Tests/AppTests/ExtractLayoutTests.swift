@@ -29,7 +29,6 @@ final class ExtractLayoutTests: AppHostTestCase {
             XCTAssertTrue(titles.contains("Into new folder"), "\(titles)")
             XCTAssertTrue(titles.contains("Eliminate duplication of root folder"), "\(titles)")
             XCTAssertTrue(buttons.contains { $0.bezelStyle == .helpButton }, "Help is the round ?")
-            XCTAssertFalse(all.contains { $0 is WinGroupBox }, "no box round the password")
             let labels = all.compactMap { $0 as? NSTextField }.filter { !$0.isEditable && !$0.isHiddenOrHasHiddenAncestor }.map(\.stringValue)
             for text in ["Destination:", "Paths:", "Existing files:", "Password:"] {
                 XCTAssertTrue(labels.contains(text), "\(text) in \(labels)")

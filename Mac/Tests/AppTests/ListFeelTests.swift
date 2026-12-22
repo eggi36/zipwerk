@@ -1,10 +1,8 @@
 // ListFeelTests.swift -- the main list's look and feel against fresh-default 7zFM 26.03 on
 // Windows 11 at 96 dpi (ai/reports/listfeel.md; the Windows numbers come from
 // listfeel-data/win1/*.geom.txt, dlg-prop-*.txt and pixel measurements of the captures):
-// row pitch, header height, icon and text placement, the selection fill's padding, default column
-// widths, tabular digits, no sort arrow, the column menu's order, the rubber-band hit zones, the
-// address drop-down, Properties routing (Finder Get Info outside an archive) and its rows, the
-// toolbar's pressed offset, and the fresh one-panel default.
+// default column widths, the column menu's order, the address drop-down, Properties routing (Finder
+// Get Info outside an archive) and its rows, and the fresh one-panel default.
 //
 // Also writes the Mac half of the paired captures `screenshots/wincompare-listfeel-*-mac.png`.
 
@@ -47,6 +45,8 @@ final class ListFeelTests: AppHostTestCase {
         for (i, path) in savedPanelPaths.enumerated() { Settings.setPanelPath(path, i) }
         for (i, mode) in savedListModes.enumerated() { Settings.setListMode(mode, i) }
         Settings.numPanels = savedNumPanels
+        // After the windows: a closing one saves its panels' column layouts.
+        for type in ["FSFolder", "7-Zip.7z", "7-Zip.zip"] { Settings.removeKey("FM.Columns." + type) }
         Settings.fullRow = savedFullRow
         NSApp.appearance = savedAppearance
         if let savedSender { FinderInfo.sender = savedSender }
@@ -70,7 +70,7 @@ final class ListFeelTests: AppHostTestCase {
         }
         var c = DateComponents()
         (c.year, c.month, c.day, c.hour, c.minute) = (2024, 1, 15, 10, 30)
-        if let date = Calendar.current.date(from: c) {
+        if let date = Calendar(identifier: .gregorian).date(from: c) {
             for name in (try? fm.contentsOfDirectory(atPath: path + "/cmp")) ?? [] {
                 try? fm.setAttributes([.modificationDate: date, .creationDate: date], ofItemAtPath: path + "/cmp/" + name)
             }
@@ -151,11 +151,7 @@ final class ListFeelTests: AppHostTestCase {
 
     private static func isInk(_ p: RGB) -> Bool { (p.r + p.g + p.b) / 3 < 140 }
 
-    // MARK: - 1. rows, header, cells
-
-    // MARK: - 2. the selection fill
-
-    // MARK: - 3. columns
+    // MARK: - columns
 
     /// GetColumnWidth: Name 160, every other column 100, in a folder and inside archives.
     func testDefaultColumnWidthsAreTheWindowsOnes() {
@@ -203,12 +199,10 @@ final class ListFeelTests: AppHostTestCase {
         XCTAssertEqual(archiveMenu, panel.columnsModel.menuColumns.map { $0.title })
     }
 
-    // MARK: - 4. rubber band
-
-    // MARK: - 5. address bar
+    // MARK: - address bar
 
     /// CBN_DROPDOWN's list: the path's components by name, indented, then Documents, Computer and
-    /// the volumes; a mouse pick binds at once (CBN_SELENDOK), the arrow keys do not.
+    /// the volumes; a picked entry is bound (CBN_SELENDOK).
     func testAddressDropdownEntriesAndCommit() throws {
         let entries = AddressDropdown.entries(currentPath: "/Users/me/arc.7z/sub/", documents: "/Users/me/Documents/",
                                               volumes: ["/", "/Volumes/Data"])
@@ -216,13 +210,6 @@ final class ListFeelTests: AppHostTestCase {
                                                   "Documents", "Computer", "   /", "   /Volumes/Data"])
         XCTAssertEqual(entries.map { $0.path }, ["/", "/Users/", "/Users/me/", "/Users/me/arc.7z/", "/Users/me/arc.7z/sub/",
                                                  "/Users/me/Documents/", "", "/", "/Volumes/Data/"])
-        let mouse = NSEvent.mouseEvent(with: .leftMouseUp, location: .zero, modifierFlags: [], timestamp: 0,
-                                       windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 0)
-        let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
-                                   context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 125)
-        XCTAssertTrue(AddressDropdown.isCommitEvent(mouse))
-        XCTAssertFalse(AddressDropdown.isCommitEvent(key))
-        XCTAssertFalse(AddressDropdown.isCommitEvent(nil))
 
         let scratch = makeScratch()
         let controller = makeWindow()
@@ -355,14 +342,7 @@ final class ListFeelTests: AppHostTestCase {
         return nil
     }
 
-    private static func find<T: NSView>(_ type: T.Type, in view: NSView?) -> T? {
-        guard let view else { return nil }
-        if let match = view as? T { return match }
-        for sub in view.subviews { if let found = find(type, in: sub) { return found } }
-        return nil
-    }
-
-    // MARK: - 8. fresh defaults
+    // MARK: - fresh defaults
 
     /// kNumDefaultPanels = 1 (FM.cpp:127): with no stored value the window starts with one panel,
     /// as 7zFM does with HKCU\Software\7-Zip deleted (listfeel-data/win1/log.txt "fresh lists=1").

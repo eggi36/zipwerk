@@ -159,8 +159,8 @@ enum ArchiveNaming {
         let exts = isHash ? collisionHashExtensions : collisionArchiveExtensions
         for path in paths {
             let itemName = lastComponent(path)
-            // IsPath1PrefixedByPath2 -> IsString1PrefixedByString2_NoCase, because
-            // `g_CaseSensitive` is false on macOS (Wildcard.cpp:9-20).
+            // IsPath1PrefixedByPath2 -> IsString1PrefixedByString2_NoCase, as on Windows: on most
+            // volumes "Data.7z" and "data.7z" are one file.
             guard itemName.count >= name.count,
                   itemName.prefix(name.count).lowercased() == name.lowercased() else { continue }
             let tail = String(itemName.dropFirst(name.count))

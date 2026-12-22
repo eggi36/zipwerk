@@ -1,5 +1,5 @@
-// FinderMenus.swift -- reading Finder's open menus through accessibility, shared by
-// `FinderContextMenuTests` (choosing 7-Zip commands) and `ShowcaseUITests` (the README image).
+// FinderMenus.swift -- reading Finder's open menus through accessibility, for
+// `FinderContextMenuTests` (choosing 7-Zip commands).
 
 import XCTest
 

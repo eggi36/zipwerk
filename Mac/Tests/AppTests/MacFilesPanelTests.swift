@@ -1,8 +1,8 @@
 // MacFilesPanelTests.swift -- Options > Settings "Leave out Mac files when compressing /
 // extracting" on the panel's own paths (MacMetadataFiles.swift), asserted in the app's process:
 //
-//   * adding files to an archive open in a panel (a drop or paste: copyItemsIn; File > Add:
-//     CompressCommands.addFiles), at the archive root and in a sub-folder, honours "compressing"
+//   * adding files to an archive open in a panel (a drop or paste: copyItemsIn), at
+//     the archive root and in a sub-folder, honours "compressing"
 //     for what is inside the added items; an item added by name (`._a.txt`, `__MACOSX`) is kept;
 //   * copying out of an archive folder (F5, Extract inside an archive, a drop on a folder:
 //     copyItemsOut) honours "extracting", except for items picked on their own, a folder inside
@@ -163,10 +163,6 @@ final class MacFilesPanelTests: AppHostTestCase {
         XCTAssertTrue(panel.snapshot?.isArchive ?? false)
         XCTAssertTrue(panel.copyItemsIn(paths: [try folderWithMacFiles()], move: false))
 
-        // File > Add at the root (the updater with the censor's excludes).
-        let context = try XCTUnwrap(panel.operationContext(rowIndices: []))
-        CompressCommands.addFiles([try folderWithMacFiles("Bar")], to: context)
-
         // A drop into a sub-folder of the archive (CopyFrom with a path prefix).
         navigate(panel, to: archive + "/Sub/")
         XCTAssertEqual(panel.snapshot?.isArchive, true)
@@ -174,7 +170,7 @@ final class MacFilesPanelTests: AppHostTestCase {
         XCTAssertTrue(panel.copyItemsIn(paths: [try folderWithMacFiles()], move: false))
 
         let out = try contents(of: archive)
-        for folder in ["Foo", "Bar", "Sub/Foo"] {
+        for folder in ["Foo", "Sub/Foo"] {
             XCTAssertTrue(fm.fileExists(atPath: "\(out)/\(folder)/a.txt"), folder)
             XCTAssertEqual(macFiles(in: out, under: folder), [], folder)
         }
@@ -187,15 +183,12 @@ final class MacFilesPanelTests: AppHostTestCase {
         let panel = makeWindow().focusedPanel
         navigate(panel, to: archive)
         XCTAssertTrue(panel.copyItemsIn(paths: [try folderWithMacFiles()], move: false))
-        let context = try XCTUnwrap(panel.operationContext(rowIndices: []))
-        CompressCommands.addFiles([try folderWithMacFiles("Bar")], to: context)
         let out = try contents(of: archive)
         XCTAssertEqual(macFiles(in: out), [".DS_Store", "._a.txt", "__MACOSX"])
-        XCTAssertEqual(macFiles(in: out, under: "Bar"), [".DS_Store", "._a.txt", "__MACOSX"])
     }
 
     /// The user's own picks are never left out: a lone `._a.txt` or `__MACOSX` dropped on an
-    /// open archive or added with File > Add is stored whole; only the Mac files inside another
+    /// open archive is stored whole; only the Mac files inside another
     /// picked folder are left out.
     func testAddingPickedMacItemsKeepsThem() throws {
         Settings.compressExcludeMacResourceForks = true
@@ -204,8 +197,7 @@ final class MacFilesPanelTests: AppHostTestCase {
         navigate(panel, to: archive)
         let foo = try folderWithMacFiles()
         XCTAssertTrue(panel.copyItemsIn(paths: [foo + "/._a.txt"], move: false))
-        let context = try XCTUnwrap(panel.operationContext(rowIndices: []))
-        CompressCommands.addFiles([try folderWithMacFiles("Bar") + "/__MACOSX"], to: context)
+        XCTAssertTrue(panel.copyItemsIn(paths: [try folderWithMacFiles("Bar") + "/__MACOSX"], move: false))
         navigate(panel, to: archive + "/Sub/")
         XCTAssertTrue(panel.copyItemsIn(paths: [foo + "/__MACOSX"], move: false))
 
@@ -265,8 +257,8 @@ final class MacFilesPanelTests: AppHostTestCase {
     }
 
     /// Every row stays in a drag (an archive-to-archive drop takes all of them across); only the
-    /// promise written for Finder leaves the Mac files out: `__MACOSX` next to Foo writes nothing,
-    /// Foo comes without its .DS_Store, and `__MACOSX` dragged alone is written.
+    /// promise written for Finder leaves the Mac files out, and only those inside a promised item: Foo
+    /// comes without its .DS_Store, the promised `__MACOSX` next to it is written whole.
     func testDragOutLeavesMacFilesOutOnlyInThePromise() throws {
         Settings.extractExcludeMacMetadata = true
         let archive = try finderZip()

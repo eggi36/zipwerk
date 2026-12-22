@@ -40,10 +40,24 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
 
     // MARK: engine side (panel queue only)
     let queue: DispatchQueue
-    /// Only ever assigned and used on `queue` (the engine's COM refcounts are not atomic).
+    /// Only ever assigned and used on `queue` (the engine's COM refcounts are not atomic). The main
+    /// thread takes a reference to hand on (`currentFolderForContext`, `runFolderOperation`); the
+    /// lock keeps an assignment on the queue from freeing the object between its load and its retain.
     var folder: SZFolder? {
-        didSet { archiveLevel.set(folder?.archive) }
+        get {
+            folderLock.lock(); defer { folderLock.unlock() }
+            return lockedFolder
+        }
+        set {
+            folderLock.lock()
+            let old = lockedFolder
+            lockedFolder = newValue
+            folderLock.unlock()
+            withExtendedLifetime(old) { archiveLevel.set(newValue?.archive) }   // freed outside the lock
+        }
     }
+    private let folderLock = NSLock()
+    private var lockedFolder: SZFolder?
     /// The innermost archive level of `folder`, readable from any thread (PanelArchiveOpen.swift).
     let archiveLevel = PanelArchiveLevel()
     /// The file promises of this panel's drags (PanelDragDrop.swift).
@@ -73,6 +87,8 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     /// Set once the nested archives of the chain were closed for good (window close / quit), so
     /// the write-back question is asked only once (PanelNestedArchives.swift).
     var nestedArchivesClosedForShutdown = false
+    /// How many panels are in `closeNestedArchivesForShutdown` (PanelNestedArchives.swift).
+    static var closingNestedArchives = 0
 
     // MARK: main-thread state
     private(set) var snapshot: PanelSnapshot?
@@ -85,7 +101,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     private(set) var listViewMode = 3                       // _listViewMode, 3 = details
     private(set) var flatModeForDisk = false                // _flatModeForDisk
     private(set) var flatModeForArc = false                 // _flatModeForArc
-    var isActive = false { didSet { updateActiveHighlight() } }
+    var isActive = false
     /// AlternativeSelection mode keeps its own vector (_selectedStatusVector, 01 §3.6).
     private var mySelected = Set<Int>()
     private var alternativeSelection = Settings.alternativeSelection
@@ -105,9 +121,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     /// True while `setSelectedIndexes` changes the selection (the focus is not moved then).
     var isSettingSelection = false
     /// Per-panel navigation stack (macOS addition; 7zFM has no Back/Forward, 01 §9).
-    private var backStack: [String] = []
-    private var forwardStack: [String] = []
-    private var suppressHistory = false
+    private var history = PanelHistory()
     private var fsIconCache: [String: NSImage] = [:]
     /// Row whose name cell is being edited in place (OnBeginLabelEdit / OnEndLabelEdit).
     var renamingRow: Int?
@@ -386,14 +400,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         NSLayoutConstraint.activate(statusConstraints)
         view = root
         applyListViewMode()
-        updateActiveHighlight()
         observeSettings()
-    }
-
-    private func updateActiveHighlight() {
-        pathBar.isActive = isActive
-        guard isViewLoaded else { return }
-        pathBar.needsDisplay = true
     }
 
     /// SetListSettings (App.cpp) -- the Options > Settings booleans and the View menu's timestamp
@@ -634,6 +641,12 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
             }
         }
 
+        /// Worker side, for a file promise (`parkForPromise`): waits however long that takes. The
+        /// main thread must be free meanwhile.
+        fileprivate func waitUntilParkedWithoutLimit() {
+            for _ in panels { parked.wait() }
+        }
+
         /// Gives the queues back, and with them the panels' timer refresh (`isOperating`). Any
         /// thread; only the first call does anything.
         func release() {
@@ -668,6 +681,23 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
             return nil
         }
         return FolderParking(panels: panels)
+    }
+
+    /// For a file promise, off the main thread: parks this panel, whose queue the promised folder
+    /// belongs to. A drop cannot be refused any more, so while another operation has the panel
+    /// this waits for its end instead of giving up as `parkPanels` does.
+    func parkForPromise() -> FolderParking {
+        while true {
+            var parking: FolderParking?
+            Self.performOnMainRunLoop {
+                if !self.isOperating { parking = FolderParking(panels: [self]) }
+            }
+            if let parking {
+                parking.waitUntilParkedWithoutLimit()
+                return parking
+            }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
     }
 
     /// The check of `parkPanels` without parking anything, for a command to make before it shows
@@ -811,7 +841,8 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         apply(snap, selectNames: name.map { [$0] } ?? [], focusName: name)
     }
 
-    func apply(_ snap: PanelSnapshot, selectNames: [String], focusName: String? = nil, keepScroll: Bool = false) {
+    func apply(_ snap: PanelSnapshot, selectNames: [String], focusName: String? = nil, keepScroll: Bool = false,
+               history move: PanelHistory.Move = .visit) {
         cancelRenameEditing()                               // its row number is about to name another item
         let previousPath = snapshot?.fullPath
         // File > Open Recent: the outermost archive file, when the panel has just entered it.
@@ -841,12 +872,14 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
             rebuildColumns()
             sortState.set(PanelSortParams(sortID: columnsModel.sortID, ascending: columnsModel.ascending,
                                           flatMode: flatMode))
-        } else if columnsModel.columns.count != snap.columns.filter({ $0.propID != .isDir }).count {
-            // flat mode adds/removes kpidPrefix (fsfolder api §2)
+        } else if !columnsModel.hasColumns(of: snap.columns) {
+            // flat mode adds/removes kpidPrefix (fsfolder api §2); two archives of one type can
+            // have different properties
             columnsModel = PanelColumnsModel(properties: snap.columns, folderType: snap.folderType,
                                              isFileSystem: snap.isFileSystem,
                                              hiddenByDefault: snap.hiddenByDefault,
-                                             layout: columnsModel.layout())
+                                             layout: columnsModel.layout(
+                                                keeping: Settings.columnLayout(forFolderType: snap.folderType)))
             rebuildColumns()
         }
         followTimeColumnDefault()
@@ -876,7 +909,13 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
             scrollView.reflectScrolledClipView(scrollView.contentView)
         }
         updateAddressBar(snap)
-        if previousPath != snap.fullPath { noteFolderVisited(snap.fullPath, previous: previousPath) }
+        history.show(snap.fullPath, by: move)
+        if previousPath != snap.fullPath {
+            // CFolderHistory (01 §3.5). The drop-down holds only what CBN_DROPDOWN builds (the path's
+            // components, Documents, Computer, the volumes), never the history: 7zFM keeps that in
+            // the Folders History dialog (Alt+F12) and the port did too, besides (listfeel.md §9).
+            Settings.addToFolderHistory(snap.fullPath)
+        }
         // A new folder, or a panel that has none yet (a window restored on the folder it shows).
         // Another folder: read its volume's space. The same folder reloaded (files were added,
         // the Trash emptied): read it again, at most every two seconds, keeping the old value on
@@ -942,7 +981,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
             model.reorder(to: full)
         }
         columnsModel = model
-        Settings.setColumnLayout(model.layout(), forFolderType: folderTypeOfColumns)
+        model.save(forFolderType: folderTypeOfColumns)
     }
 
     static func propID(of column: NSTableColumn) -> SZPropID? {
@@ -972,7 +1011,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         let params = currentSortParams()
         sortState.set(params)
         updateSortIndicator()
-        Settings.setColumnLayout(columnsModel.layout(), forFolderType: folderTypeOfColumns)
+        columnsModel.save(forFolderType: folderTypeOfColumns)
         if snapshot?.supportsCompare == true {
             let unsorted = rows                       // a value copy: the queue never sees `rows`
             let generation = loadGeneration
@@ -1062,14 +1101,28 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         runOnQueue { [self] in
             guard let folder = self.folder, folder.supportsFlatMode else { return }
             folder.flatMode = flat
-            do {
-                try folder.loadItems()
-                let snap = self.makeSnapshot(folder)
-                DispatchQueue.main.async { self.apply(snap, selectNames: []) }
-            } catch {
-                DispatchQueue.main.async { self.showError(error) }
+            let failure = self.loadInPlace(folder)
+            let snap = self.makeSnapshot(folder)
+            DispatchQueue.main.async {
+                self.apply(self.listing(snap, after: failure), selectNames: [])
+                if let failure { self.showError(failure) }
             }
         }
+    }
+
+    /// Loads the folder the panel shows again, on the queue. The caller applies a listing after a
+    /// failure too (`listing(_:after:)`): the old items are gone from the folder, and the rows on
+    /// screen must not carry indexes it no longer has.
+    func loadInPlace(_ folder: SZFolder) -> Error? {
+        do { try folder.loadItems(); return nil } catch { return error }
+    }
+
+    /// Main thread: what to show after `loadInPlace`. When it failed, that is the place the panel
+    /// showed, without its items: the folder may know neither its path nor its columns any more
+    /// (an archive that could not be opened again).
+    func listing(_ loaded: PanelSnapshot, after failure: Error?) -> PanelSnapshot {
+        guard failure != nil, let snapshot else { return loaded }
+        return snapshot.withoutItems()
     }
 
     // MARK: - Test support: rebuild this panel in place (ai/api/resetcmd.md)
@@ -1094,8 +1147,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         selectionAnchor = -1
         focusedIndex = -1
         setPendingFocus(name: nil)
-        backStack.removeAll()
-        forwardStack.removeAll()
+        history = PanelHistory()
         flatModeForDisk = false                           // _flatModeForDisk is not persisted
         flatModeForArc = Settings.flatView(panelIndex)     // FlatViewArc<N> (01 section 3.4)
         let mode = max(0, min(3, viewMode ?? Settings.listMode(panelIndex)))
@@ -1145,21 +1197,66 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     /// deleted used to report the error with nowhere to put it. Every route that reloads *every*
     /// panel rather than the visible ones (the View menu's timestamp items, an Options apply, a
     /// language switch, `ActiveContext.refreshAll()`) goes through here.
-    func reload(keepScroll: Bool = false) {
+    func reload(keepScroll: Bool = false, reopeningLostArchives: Bool = false) {
         guard isPanelVisible else { needsReloadWhenShown = true; return }
         let names = selectedNames()
         let focus = focusedRow()?.relativePath
         runOnQueue { [self] in
             guard let folder = self.folder else { return }
-            do {
-                folder.flatMode = self.flatModeValueForQueue(folder)
-                try folder.loadItems()
-                let snap = self.makeSnapshot(folder)
-                DispatchQueue.main.async { self.apply(snap, selectNames: names, focusName: focus, keepScroll: keepScroll) }
-            } catch {
-                DispatchQueue.main.async { self.showError(error) }
+            if reopeningLostArchives, !Self.lostArchives(of: folder).isEmpty {
+                // Not the main queue: it must stay free for a question of the operation's worker.
+                RunLoop.main.perform(inModes: [.common]) { self.reopenLostArchives() }
+                CFRunLoopWakeUp(CFRunLoopGetMain())
+                return
+            }
+            folder.flatMode = self.flatModeValueForQueue(folder)
+            let failure = self.loadInPlace(folder)
+            let snap = self.makeSnapshot(folder)
+            DispatchQueue.main.async {
+                self.apply(self.listing(snap, after: failure), selectNames: names, focusName: focus,
+                           keepScroll: keepScroll)
+                if let failure { self.showError(failure) }
             }
         }
+    }
+
+    /// View > Refresh: a reload that also opens archives again that could not be opened after an update.
+    func refreshByUser() { reload(keepScroll: true, reopeningLostArchives: true) }
+
+    /// Tries the lost archives of the folder's chain once more, from the outside in, at the place the
+    /// panel shows. A failure shows its error; the list is empty then, if its own archive is lost.
+    private func reopenLostArchives() {
+        guard isPanelVisible, let snapshot else { return }
+        var options = OperationRunner.Options(title: Lang.text(3303, "Opening"))   // IDS_OPENNING
+        options.initialStatus = .opening
+        options.titleFileName = snapshot.archivePath
+        options.isStartedByUser = false                     // opening is not a new operation
+        var isGone = false
+        let result = runFolderOperation(options) { folder, runner -> Bool in
+            defer { isGone = folder.isGone }
+            var failure: Error?
+            for archive in Self.lostArchives(of: folder).reversed() {
+                do { try archive.reopen(progress: runner) } catch {
+                    failure = failure ?? error
+                    if (error as NSError).code == SZError.Code.cancelled.rawValue { break }
+                }
+            }
+            if let failure { throw failure }
+            return true
+        }
+        switch result {
+        case .failure where isGone: apply(snapshot.withoutItems(), selectNames: [])
+        case .failure(let error as NSError) where error.code == SZError.Code.cancelled.rawValue: break
+        case .success, .failure: reload(keepScroll: true)
+        case nil: break
+        }
+    }
+
+    /// Innermost first. Where the folder is used: on its queue, or with the queue parked.
+    private static func lostArchives(of folder: SZFolder) -> [SZArchive] {
+        let chain = archiveChain(of: folder)
+        let folders = [folder] + chain.compactMap { $0.outerFolder }
+        return zip(chain, folders).filter { $0.1.isGone }.map { $0.0 }
     }
 
     private func flatModeValueForQueue(_ folder: SZFolder) -> Bool {
@@ -1478,37 +1575,16 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
 
     // MARK: - Navigation history (per panel; macOS addition)
 
-    private func noteFolderVisited(_ path: String, previous: String?) {
-        Settings.addToFolderHistory(path)                    // CFolderHistory (01 §3.5)
-        // The drop-down holds only what CBN_DROPDOWN builds (the path's components, Documents,
-        // Computer, the volumes), never the history: 7zFM keeps that in the Folders History
-        // dialog (Alt+F12) and the port did too, besides (listfeel.md §9).
-        guard !suppressHistory, let previous, previous != path else { return }
-        backStack.append(previous)
-        if backStack.count > 100 { backStack.removeFirst() }
-        forwardStack.removeAll()
-    }
+    var canGoBack: Bool { history.canGoBack }
+    var canGoForward: Bool { history.canGoForward }
 
-    var canGoBack: Bool { !backStack.isEmpty }
-    var canGoForward: Bool { !forwardStack.isEmpty }
+    func goBack() { go(history.goBack()) }
+    func goForward() { go(history.goForward()) }
 
-    func goBack() {
-        guard let path = backStack.popLast() else { return }
-        let current = currentPath
-        suppressHistory = true
-        navigate(to: path, fallbackToRoot: false) { [weak self] ok in
-            self?.suppressHistory = false
-            if ok { self?.forwardStack.append(current) } else { self?.backStack.append(path) }
-        }
-    }
-
-    func goForward() {
-        guard let path = forwardStack.popLast() else { return }
-        let current = currentPath
-        suppressHistory = true
-        navigate(to: path, fallbackToRoot: false) { [weak self] ok in
-            self?.suppressHistory = false
-            if ok { self?.backStack.append(current) } else { self?.forwardStack.append(path) }
+    private func go(_ target: (path: String, move: PanelHistory.Move)?) {
+        guard let target else { return }
+        navigate(to: target.path, fallbackToRoot: false, history: target.move) { [weak self] ok in
+            if !ok { self?.history.failed(target.move) }
         }
     }
 
@@ -1518,13 +1594,11 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     }
 }
 
-// MARK: - Address bar background (active-panel highlight)
+// MARK: - Address bar background
 
 /// The address band (ReBarWindow32): white, with the RBS_BANDBORDERS edge after the Up button
 /// (recheck §2). 7zFM draws nothing here for the active panel; only the keyboard focus tells.
 final class PathBarView: NSView {
-    var isActive = false
-
     override var isFlipped: Bool { true }
 
     override func draw(_ dirtyRect: NSRect) {

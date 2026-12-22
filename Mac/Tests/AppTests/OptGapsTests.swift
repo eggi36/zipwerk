@@ -265,7 +265,7 @@ final class OptGapsTests: AppHostTestCase {
         defer { parent.close() }
 
         var withParent: NSRect?
-        XCTAssertTrue(ModalProbe.present({ _ = CommentDialog.run(value: "x", parent: parent) }) { window in
+        XCTAssertTrue(ModalProbe.present({ _ = ComboDialog.run(title: "Comment", label: "Comment:", value: "x", parent: parent) }) { window in
             withParent = window.frame
         })
         let a = try XCTUnwrap(withParent)
@@ -279,7 +279,7 @@ final class OptGapsTests: AppHostTestCase {
         // opens archives activates the app, and the activation outlives that case).
         let owner = DialogKit.owner(for: nil, parent: nil)
         var withoutParent: NSRect?
-        XCTAssertTrue(ModalProbe.present({ _ = CommentDialog.run(value: "x", parent: nil) }) { window in
+        XCTAssertTrue(ModalProbe.present({ _ = ComboDialog.run(title: "Comment", label: "Comment:", value: "x", parent: nil) }) { window in
             withoutParent = window.frame
         })
         let b = try XCTUnwrap(withoutParent)

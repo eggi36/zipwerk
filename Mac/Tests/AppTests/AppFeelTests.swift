@@ -142,10 +142,10 @@ final class AppFeelTests: AppHostTestCase {
         XCTAssertEqual(added.count, 0)
     }
 
-    /// A Dock click with every window minimized brings the most recent one back instead of opening
-    /// one, as every Mac app does.
-    func testReopenFromTheDockRestoresAMinimizedWindow() throws {
-        let window = try XCTUnwrap(MainWindows.open().window)
+    /// A Dock click with every window minimized brings one back instead of opening one, as every Mac
+    /// app does. (Which one is not checked here.)
+    func testReopenFromTheDockRestoresAMinimizedWindow() {
+        MainWindows.open()
         let count = MainWindows.controllers.count
         for controller in MainWindows.controllers { controller.window?.miniaturize(nil) }
         XCTAssertTrue(wait(for: "every window minimized") {
@@ -156,7 +156,6 @@ final class AppFeelTests: AppHostTestCase {
             MainWindows.controllers.contains { $0.window?.isMiniaturized == false && $0.window?.isVisible == true }
         }, "the Dock click restored nothing")
         XCTAssertEqual(MainWindows.controllers.count, count, "restored, not opened")
-        _ = window
     }
 
     // MARK: - 2. the Finder extension
@@ -301,6 +300,24 @@ final class AppFeelTests: AppHostTestCase {
         XCTAssertTrue(wait(for: "Apply") { done })
         XCTAssertEqual(page.finderExtensionState, .disabled)
         XCTAssertEqual(fake.election, "-")
+        XCTAssertEqual(box.state, .off)
+    }
+
+    /// Two quick clicks: the elections run one after the other, and the last click decides.
+    func testTheLastOfTwoQuickClicksDecides() throws {
+        let mine = try makeAppex("Mine")
+        let fake = FakePluginKit(copies: [mine], election: "-")
+        FinderExtensionControl.runner = fake.run
+        let (page, box) = try loadedPage(embedded: mine)
+        XCTAssertEqual(box.state, .off)
+        var answers = 0
+        for _ in 0..<2 {
+            box.performClick(nil)
+            page.applyIntegrationForTesting { answers += 1 }
+        }
+        XCTAssertTrue(wait(for: "both answers") { answers == 2 })
+        XCTAssertEqual(fake.calls.filter { $0.first == "-e" }.map { $0[1] }, ["use", "ignore"])
+        XCTAssertEqual(page.finderExtensionState, .disabled)
         XCTAssertEqual(box.state, .off)
     }
 }

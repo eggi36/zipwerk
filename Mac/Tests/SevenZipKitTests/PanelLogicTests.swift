@@ -197,6 +197,176 @@ final class PanelLogicTests: XCTestCase {
         XCTAssertTrue(model.visibleColumns.contains { $0.propID == .name })
     }
 
+    /// Two archives of one type can have equally many, but different properties.
+    func testColumnsAreComparedByPropertyNotByCount() throws {
+        let properties = try fsProperties().filter { $0.propID != .isDir }
+        let model = PanelColumnsModel(properties: Array(properties.dropLast()), folderType: "7-Zip.7z",
+                                      isFileSystem: false, hiddenByDefault: [], layout: nil)
+        XCTAssertTrue(model.hasColumns(of: Array(properties.dropLast())))
+        XCTAssertFalse(model.hasColumns(of: properties))
+        let other = Array(properties.dropLast(2)) + [try XCTUnwrap(properties.last)]
+        XCTAssertEqual(other.count, model.columns.count)
+        XCTAssertFalse(model.hasColumns(of: other))
+    }
+
+    // MARK: - Back / Forward
+
+    /// A panel that went from A to B and C.
+    private func historyABC() -> PanelHistory {
+        var history = PanelHistory()
+        for path in ["A", "B", "C"] { history.show(path, by: .visit) }
+        return history
+    }
+
+    func testHistoryRecordsVisits() throws {
+        var history = historyABC()
+        XCTAssertEqual(history.back, ["A", "B"])
+        let b = try XCTUnwrap(history.goBack())
+        XCTAssertEqual(b.path, "B")
+        history.show("B", by: b.move)
+        XCTAssertEqual(history.back, ["A"])
+        XCTAssertEqual(history.forward, ["C"])
+        history.show("B", by: .visit)                              // a reload is no visit
+        XCTAssertEqual(history.forward, ["C"])
+        history.show("D", by: .visit)                              // a new folder ends the way forward
+        XCTAssertEqual(history.back, ["A", "B"])
+        XCTAssertEqual(history.forward, [])
+        XCTAssertFalse(history.canGoForward)
+        XCTAssertNil(history.goForward())
+    }
+
+    /// Two Back commands before the first folder is shown.
+    func testTwoQuickBacksKeepTheHistoryWhole() throws {
+        var history = historyABC()
+        let b = try XCTUnwrap(history.goBack()), a = try XCTUnwrap(history.goBack())
+        XCTAssertEqual([b.path, a.path], ["B", "A"])
+        XCTAssertNil(history.goBack())
+        history.show("B", by: b.move)
+        XCTAssertFalse(history.canGoBack, "A is on its way")
+        history.show("A", by: a.move)
+        XCTAssertEqual(history.back, [])
+        XCTAssertEqual(history.forward, ["B", "C"])
+        XCTAssertEqual(history.goForward()?.path, "B")
+        XCTAssertEqual(history.goForward()?.path, "C")
+    }
+
+    func testTwoFailedBacksChangeNothing() throws {
+        var history = historyABC()
+        let b = try XCTUnwrap(history.goBack()), a = try XCTUnwrap(history.goBack())
+        history.failed(b.move)
+        history.failed(a.move)
+        XCTAssertEqual(history.back, ["A", "B"])
+        XCTAssertEqual(history.forward, [])
+        XCTAssertEqual(history.goBack()?.path, "B")
+    }
+
+    func testAFailedBackBeforeOneThatWorksKeepsItsPlace() throws {
+        var history = historyABC()
+        let b = try XCTUnwrap(history.goBack()), a = try XCTUnwrap(history.goBack())
+        history.failed(b.move)
+        history.show("A", by: a.move)
+        XCTAssertEqual(history.back, [])
+        XCTAssertEqual(history.forward, ["B", "C"])
+    }
+
+    func testTwoQuickForwardsWhenOneOrBothFail() throws {
+        var history = historyABC()
+        _ = history.goBack()
+        let a = try XCTUnwrap(history.goBack())
+        history.show("A", by: a.move)
+        var other = history
+        for bothFail in [true, false] {
+            let b = try XCTUnwrap(other.goForward()), c = try XCTUnwrap(other.goForward())
+            XCTAssertEqual([b.path, c.path], ["B", "C"])
+            other.failed(b.move)
+            if bothFail { other.failed(c.move) } else { other.show("C", by: c.move) }
+            XCTAssertEqual(other.back, bothFail ? [] : ["A", "B"])
+            XCTAssertEqual(other.forward, bothFail ? ["B", "C"] : [])
+        }
+    }
+
+    func testHistoryKeepsAHundredFolders() {
+        var history = PanelHistory()
+        for i in 0..<150 { history.show("\(i)", by: .visit) }
+        XCTAssertEqual(history.back.count, PanelHistory.limit)
+        XCTAssertEqual(history.back.last, "148")
+        XCTAssertEqual(history.goBack()?.path, "148")
+    }
+
+    /// Archives A (with a column B lacks), B and A again: the column keeps its place and width.
+    func testALayoutKeepsTheColumnsOfOtherArchivesOfItsType() throws {
+        let properties = try fsProperties().filter { $0.propID != .isDir }
+        func model(_ properties: [SZPropertyInfo], _ layout: Settings.ColumnLayout?) -> PanelColumnsModel {
+            PanelColumnsModel(properties: properties, folderType: "7-Zip.7z", isFileSystem: false,
+                              hiddenByDefault: [], layout: layout)
+        }
+        var a = model(properties, nil)
+        a.setWidth(333, propID: .mtime)
+        a.reorder(to: [.name, .mtime, .size])
+        let stored = a.layout()
+        var b = model(properties.filter { $0.propID != .mtime }, stored)
+        b.setWidth(222, propID: .size)
+        let merged = b.layout(keeping: stored)
+        let back = model(properties, merged)
+        XCTAssertEqual(back.columns.map(\.propID), a.columns.map(\.propID))
+        XCTAssertEqual(back.columns.first { $0.propID == .mtime }?.width, 333)
+        XCTAssertEqual(back.columns.first { $0.propID == .size }?.width, 222)
+        XCTAssertEqual(model([], stored).layout(keeping: stored), stored, "no columns: the stored layout as it is")
+    }
+
+    /// Sorting or hiding a column in one archive leaves the stored columns of the others alone.
+    func testSavingALayoutKeepsTheColumnsOfOtherArchives() throws {
+        let suite = "io.github.eggi36.zipwerk.tests.columns.\(ProcessInfo.processInfo.processIdentifier)"
+        setenv(SZSettingsSuiteEnvironmentVariable, suite, 1)
+        let type = "7-Zip.columntest"
+        defer {
+            Settings.setColumnLayout(nil, forFolderType: type)
+            CFPreferencesAppSynchronize(suite as CFString)
+            unsetenv(SZSettingsSuiteEnvironmentVariable)
+        }
+        let properties = try fsProperties().filter { $0.propID != .isDir }
+        func model(_ properties: [SZPropertyInfo]) -> PanelColumnsModel {
+            PanelColumnsModel(properties: properties, folderType: type, isFileSystem: false, hiddenByDefault: [],
+                              layout: Settings.columnLayout(forFolderType: type))
+        }
+        var a = model(properties)
+        a.setWidth(333, propID: .mtime)
+        a.save(forFolderType: type)
+        var b = model(properties.filter { $0.propID != .mtime })
+        b.sort(by: .size)
+        b.setVisible(false, propID: .ctime)
+        b.save(forFolderType: type)
+        let back = model(properties)
+        XCTAssertEqual(back.columns.first { $0.propID == .mtime }?.width, 333)
+        XCTAssertEqual(back.columns.first { $0.propID == .ctime }?.visible, false)
+        XCTAssertEqual(back.sortID, .size)
+        XCTAssertEqual(back.columns.map(\.propID), a.columns.map(\.propID))
+    }
+
+    /// Paste after Cut: a move that skips an item succeeds all the same, but not everything moved.
+    func testCutItemsKnowWhatIsStillToBeMoved() throws {
+        let dir = (NSTemporaryDirectory() as NSString).appendingPathComponent("sz-cut-\(UUID().uuidString)")
+        let target = dir + "/target"
+        try FileManager.default.createDirectory(atPath: target, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: dir) }
+        for path in ["/a.txt", "/b.txt", "/target/a.txt"] {
+            try path.write(toFile: dir + path, atomically: true, encoding: .utf8)
+        }
+        let recorder = RecordingProgress()
+        recorder.overwriteAnswer = .no
+        func move(_ names: [String]) throws -> [String] {
+            let items = CutItems(paths: names.map { dir + "/" + $0 })
+            try SZFileSystemFolder.copy(paths: items.paths, toDirectory: target, move: true, delegate: recorder)
+            return items.remaining.map { ($0 as NSString).lastPathComponent }
+        }
+        XCTAssertEqual(try move(["a.txt", "b.txt"]), ["a.txt"], "a.txt was not replaced")
+        XCTAssertEqual(recorder.overwriteQuestions.count, 1)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: dir + "/b.txt"))
+        XCTAssertEqual(CutItems(paths: [dir + "/b.txt"]).remaining, [dir + "/b.txt"], "it was gone before")
+        recorder.overwriteAnswer = .yes
+        XCTAssertEqual(try move(["a.txt"]), [], "the second Paste empties the clipboard")
+    }
+
     func testRootFolderStartsUnsorted() {
         let model = PanelColumnsModel(properties: [], folderType: "RootFolder", isFileSystem: false,
                                       hiddenByDefault: [], layout: nil)
@@ -271,14 +441,7 @@ final class PanelLogicTests: XCTestCase {
 
     /// The same value the panel writes and reads through the settings facade (01b §5.3).
     func testColumnLayoutPersistence() throws {
-        let suite = "io.github.eggi36.zipwerk.tests.panel"
-        setenv(SZSettingsSuiteEnvironmentVariable, suite, 1)
-        defer {
-            Settings.setColumnLayout(nil, forFolderType: "7-Zip.7z")
-            CFPreferencesAppSynchronize(suite as CFString)
-            unsetenv(SZSettingsSuiteEnvironmentVariable)
-        }
-        Settings.setColumnLayout(nil, forFolderType: "7-Zip.7z")
+        useIsolatedSettings()
         XCTAssertNil(Settings.columnLayout(forFolderType: "7-Zip.7z"))
         let layout = Settings.ColumnLayout(sortID: Int(SZPropID.packSize.rawValue), ascending: false,
                                            columns: [.init(propID: Int(SZPropID.name.rawValue), visible: true, width: 160),

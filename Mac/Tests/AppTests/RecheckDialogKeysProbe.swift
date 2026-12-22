@@ -95,7 +95,7 @@ final class RecheckDialogKeysProbe: AppHostTestCase {
             _ = ComboDialog.run(title: Lang.text(6300, "Create Folder"), label: Lang.text(6302, "Folder name:"),
                                 value: Lang.text(6304, "New Folder"), parent: nil)
         }
-        probe("comment") { _ = CommentDialog.run(value: "", parent: nil) }
+        probe("comment") { _ = ComboDialog.run(title: "Comment", label: "Comment:", value: "", parent: nil) }
         probe("select") {
             _ = ComboDialog.run(title: Lang.text(6402, "Select"), label: Lang.text(6404, "Mask:"), value: "*", strings: ["*"], parent: nil)
         }
@@ -138,7 +138,8 @@ final class RecheckDialogKeysProbe: AppHostTestCase {
             }
             ModalProbe.close(window)
         }
-        let path = (TestPaths.repoRoot ?? "/tmp") + "/Mac/build/recheck/out/dialog-keys.txt"
-        try out.write(toFile: path, atomically: true, encoding: .utf8)
+        let directory = (TestPaths.repoRoot ?? "/tmp") + "/Mac/build/recheck/out"
+        try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+        try out.write(toFile: directory + "/dialog-keys.txt", atomically: true, encoding: .utf8)
     }
 }

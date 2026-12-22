@@ -16,7 +16,8 @@
 #                          (the target that declares the class is looked up in Mac/Tests when
 #                          --target is not given; an unknown class or test function exits 2, and a
 #                          run that executes no test at all exits 4 instead of reading as a pass)
-#   -c, --config <CFG>     Debug (default) or Release
+#   -c, --config <CFG>     Debug (default) or Release. Release is refused (exit 2) for the app-hosted
+#                          tests, and so for --shards: they need ENABLE_TESTABILITY, a Debug setting
 #   -k, --keep-prefs       do not clear io.github.eggi36.zipwerk before an input-shard run
 #   -A, --arch <ARCH>      run on this architecture (default: the host's, `uname -m`). `-A x86_64`
 #                          on Apple Silicon runs the tests under Rosetta 2, with a DerivedData of its
@@ -31,8 +32,8 @@
 # real preferences domain -- everything else has a settings plist and an SZ_STATE_DIR of its own.
 #
 # The app-launch lock (<worktrees>/.app-lock, override with SEVENZIP_APP_LOCK) is held while the
-# input shard runs: it waits up to 15 minutes, breaks a lock older than 30 minutes, and releases it
-# on any exit. The app saves its own settings when it quits, so io.github.eggi36.zipwerk is exported to
+# input shard runs: it waits up to 15 minutes, breaks a lock older than 30 minutes whose process is
+# gone, and releases it on any exit. The app saves its own settings when it quits, so io.github.eggi36.zipwerk is exported to
 # zipwerk-prefs-backup.plist in the repository's .git folder (one for all worktrees, and no clean
 # build deletes it), cleared (Lang forced to English) and put back exactly afterwards. A backup that
 # is still there at the start is from a run that was killed: the input shard then refuses to run
@@ -144,6 +145,14 @@ if [ -n "$ONLY" ]; then
   esac
 fi
 
+# The app-hosted tests `@testable import` the app, and --shards builds them whatever it runs.
+if [ "$CONFIG" != Debug ]; then
+  if [ "$SHARDED" = 1 ] || printf '%s\n' $TARGETS | grep -qx "$HOST_TARGET"; then
+    echo "test.sh: the app-hosted tests ($HOST_TARGET) build in Debug only (ENABLE_TESTABILITY); drop --config $CONFIG." >&2
+    exit 2
+  fi
+fi
+
 mkdir -p "$MAC/build"
 # The host's architecture builds into the shared DerivedData (build.sh's); another one (Rosetta)
 # gets its own, so switching does not throw the native build away.
@@ -197,6 +206,13 @@ ui_token_end() { rm -f "$UITEST_TOKEN_FILE"; }
 PREFS_SAVED=0
 
 lock_owner() { cat "$APP_LOCK/owner" 2>/dev/null || echo "unknown"; }
+# True while the run that wrote `owner` is alive. The command is checked too: the pid may have gone
+# to another process since.
+lock_owner_alive() {
+  local pid
+  pid="$(sed -n 's/.*pid \([0-9][0-9]*\).*/\1/p' "$APP_LOCK/owner" 2>/dev/null | head -1)"
+  [ -n "$pid" ] && ps -p "$pid" -o command= 2>/dev/null | grep -qE '(^|[ /])(test|verify)\.sh( |$)'
+}
 
 acquire_app_lock() {
   if [ -n "${SEVENZIP_APP_LOCK_HELD:-}" ]; then return 0; fi     # already held by verify.sh
@@ -209,7 +225,7 @@ acquire_app_lock() {
       return 0
     fi
     age=$(( $(date +%s) - $(stat -f %m "$APP_LOCK" 2>/dev/null || date +%s) ))
-    if [ "$age" -gt 1800 ]; then
+    if [ "$age" -gt 1800 ] && ! lock_owner_alive; then
       echo "== app lock $APP_LOCK is $((age / 60)) min old (owner: $(lock_owner)) -- stale, breaking it"
       rm -rf "$APP_LOCK"
       continue
@@ -225,6 +241,8 @@ acquire_app_lock() {
 release_app_lock() {
   if [ "$APP_LOCK_HELD" = 1 ]; then
     APP_LOCK_HELD=0
+    # Only this process's own lock: another run may have taken it over.
+    grep -q "pid $$," "$APP_LOCK/owner" 2>/dev/null || return 0
     rm -rf "$APP_LOCK"
     echo "== app lock released"
   fi
@@ -459,7 +477,12 @@ tally() {
     grep -E "error:|XCTAssert|failed -" "$log" | grep -v CoreSimulator | head -10 || true
   else
     SUMMARY="$SUMMARY
-  ok    $target: $passed passed, ${elapsed}s"
+  ok    $target: $passed passed, $skipped skipped, ${elapsed}s"
+  fi
+  # A check that silently did not run would read as one that passed (UpdaterTestCase.consoleTool).
+  if grep -q "note: no console 7zz is built" "$log"; then
+    SUMMARY="$SUMMARY
+  note  $target: no console 7zz is built, its cross-checks did not run (docs/testing.md)"
   fi
 }
 

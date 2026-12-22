@@ -182,10 +182,11 @@ extension OptionsSettingsPage {
         let embedded = quickLookAppexPath
         quickLookBox.isEnabled = embedded != nil
         if !quickLookChanged { quickLookBox.state = embedded == nil ? .off : .on }
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+        let request = quickLookRequests
+        FinderExtensionControl.launchQueue.async(qos: .userInitiated, flags: .enforceQoS) { [weak self] in
             let state = QuickLookExtensionControl.currentState(embeddedPath: embedded)
             DispatchQueue.main.async {
-                self?.showQuickLook(state)
+                if let self, self.quickLookRequests == request { self.showQuickLook(state) }
                 completion?()
             }
         }
@@ -220,10 +221,12 @@ extension OptionsSettingsPage {
         guard quickLookChanged, let embedded = quickLookAppexPath else { completion?(); return }
         quickLookChanged = false
         let wanted = quickLookBox.state == .on
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+        quickLookRequests += 1
+        let request = quickLookRequests
+        FinderExtensionControl.launchQueue.async(qos: .userInitiated, flags: .enforceQoS) { [weak self] in
             let state = QuickLookExtensionControl.setEnabled(wanted, embeddedPath: embedded)
             DispatchQueue.main.async {
-                self?.showQuickLook(state)
+                if let self, self.quickLookRequests == request { self.showQuickLook(state) }
                 completion?()
             }
         }

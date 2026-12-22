@@ -42,11 +42,8 @@ final class SettingsTests: XCTestCase {
         "Options.WriteZoneIdExtract", "Options.ContextMenu",
     ]
 
-    private var saved: [String: CFPropertyList?] = [:]
-
-    private func rawValue(_ key: String) -> CFPropertyList? {
-        CFPreferencesCopyAppValue(key as CFString, Self.appID)
-    }
+    /// The suite this run was started with, put back in tearDown.
+    private var previousSuite: String?
 
     private func setRawValue(_ value: CFPropertyList?, _ key: String) {
         CFPreferencesSetAppValue(key as CFString, value, Self.appID)
@@ -54,20 +51,20 @@ final class SettingsTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
+        previousSuite = getenv(SZSettingsSuiteEnvironmentVariable).map { String(cString: $0) }
         setenv(SZSettingsSuiteEnvironmentVariable, Self.testSuite, 1)
-        saved = [:]
-        for key in Self.touchedKeys {
-            saved[key] = rawValue(key)
-            setRawValue(nil, key)
-        }
+        for key in Self.touchedKeys { setRawValue(nil, key) }
         CFPreferencesAppSynchronize(Self.appID)
     }
 
     override func tearDown() {
         for key in Self.touchedKeys { setRawValue(nil, key) }
         CFPreferencesAppSynchronize(Self.appID)
-        saved = [:]
-        unsetenv(SZSettingsSuiteEnvironmentVariable)
+        if let previousSuite {
+            setenv(SZSettingsSuiteEnvironmentVariable, previousSuite, 1)
+        } else {
+            unsetenv(SZSettingsSuiteEnvironmentVariable)
+        }
         super.tearDown()
     }
 
@@ -451,9 +448,9 @@ final class SettingsTests: XCTestCase {
 
     // MARK: FileTypes (03 section 3.1)
 
-    func testFileTypesTable() {
+    func testFileTypesTable() throws {
         // 7z.dll STRINGTABLE 100 has 40 "ext:index" pairs in 26.03 (the inventory prose says 39);
-        // the 12 disc-image extensions follow (Mac/Core/Handlers), with ISO's icon.
+        // the 14 disc-image extensions follow (Mac/Core/Handlers), with ISO's icon.
         XCTAssertEqual(FileTypes.all.count, 54)
         XCTAssertEqual(Set(FileTypes.extensions).count, 54)
         XCTAssertEqual(FileTypes.extensions.first, "7z")
@@ -482,10 +479,9 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(FileTypes.type(forExtension: "001")?.iconFileName, "split")
 
         // Every listed format name must exist in the engine's format table.
-        if SZCodecs.isLoaded {
-            for type in FileTypes.all {
-                XCTAssertNotNil(SZCodecs.format(named: type.format), "format \(type.format) for .\(type.ext)")
-            }
+        try SZCodecs.loadCodecs()
+        for type in FileTypes.all {
+            XCTAssertNotNil(SZCodecs.format(named: type.format), "format \(type.format) for .\(type.ext)")
         }
     }
 }

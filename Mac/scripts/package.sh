@@ -2,7 +2,7 @@
 # package.sh -- build a distributable disk image of Zipwerk.app. Works from any directory.
 #
 # Produces a read-only compressed (UDZO) .dmg holding the universal (arm64 + x86_64) Release app,
-# named after Mac/VERSION (Zipwerk-2.0.0.dmg, volume "Zipwerk 2.0.0"), with both Finder
+# named after Mac/VERSION (Zipwerk-2.0.0.dmg, volume "Zipwerk 2.0.0"), with the four app
 # extensions and the SevenZipKit framework embedded and signed, plus a symlink to /Applications
 # so the user can drag one onto the other. Prints the SHA-256 of the image at the end.
 #
@@ -70,6 +70,16 @@ done
 say()  { [ "$QUIET" = 1 ] || echo "$@"; }
 step() { [ "$QUIET" = 1 ] || echo "== $*"; }
 die()  { echo "package.sh: $*" >&2; exit 1; }
+
+# Unmount, and wait out a volume that something (Spotlight, spctl) still reads; force it at the end.
+detach_image() {
+  local i
+  for i in 1 2 3 4 5; do
+    hdiutil detach "$1" -quiet && return 0
+    sleep 2
+  done
+  hdiutil detach "$1" -quiet -force
+}
 
 CONFIG=Release
 PRODUCTS="$MAC/build/DerivedData/Build/Products/$CONFIG"
@@ -173,7 +183,7 @@ NLANG="$(ls "$LANGDIR" | grep -cE '\.(txt|ttt)$' || true)"
 [ "$NLANG" = 93 ] || die "expected 93 language files in the framework, found $NLANG"
 NICNS="$(ls "$APP/Contents/Resources" | grep -c '^doc-.*\.icns$' || true)"
 [ "$NICNS" -ge 27 ] || die "expected at least 27 document icons, found $NICNS"
-# Universal: every Mach-O in the bundle carries both slices (the app, the framework, the three
+# Universal: every Mach-O in the bundle carries both slices (the app, the framework, the four
 # extensions), or an Intel Mac would refuse part of it.
 ARCH_REPORT=""
 while IFS= read -r -d '' f; do
@@ -274,7 +284,7 @@ hdiutil attach "$RW" -mountpoint "$MNT" -nobrowse -quiet || die "could not mount
 # (CLAUDE.md, ai/reports/vmcheck.md section 7). Deliberately left out; see
 # ai/reports/packaging.md.
 SetFile -a C "$MNT" 2>/dev/null || say "   (SetFile unavailable: no custom volume icon)"
-hdiutil detach "$MNT" -quiet || die "could not unmount the staging image"
+detach_image "$MNT" || die "could not unmount the staging image"
 rm -rf "$MNT"
 
 hdiutil convert "$RW" -quiet -format UDZO -imagekey zlib-level=9 -o "$OUT" \
@@ -323,7 +333,8 @@ if [ "$VERIFY" = 1 ]; then
   codesign --verify --deep --strict "$MNT/Zipwerk.app" 2>/dev/null \
     || die "the app on the image fails codesign --verify --deep --strict"
   SPCTL="$(spctl --assess --type execute -vv "$MNT/Zipwerk.app" 2>&1 || true)"
-  hdiutil detach "$MNT" -quiet; rm -rf "$MNT"
+  detach_image "$MNT" || die "could not unmount the finished image after checking it; the image itself is at $OUT"
+  rm -rf "$MNT"
   say "   mounts, holds Zipwerk.app, the Applications symlink and the licence, signature intact"
   if echo "$SPCTL" | grep -q accepted; then
     say "   spctl --assess: accepted"

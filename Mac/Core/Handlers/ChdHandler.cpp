@@ -10,6 +10,7 @@
 #include "DiscImage.h"
 #include "CompressedImages.h"
 
+#include "../../../C/7zCrc.h"
 #include "../../../C/CpuArch.h"
 
 #include "../../../CPP/Common/MyBuffer.h"
@@ -31,7 +32,9 @@ struct CMapEntry
 {
   UInt64 Offset;
   UInt32 Length;
+  UInt32 Crc;       // CRC-32 of the unpacked hunk
   Byte Type;        // 1 compressed, 2 uncompressed, 3 mini, 4 self, 5 parent
+  bool HasCrc;
 };
 
 // The logical bytes of the CHD, decompressed hunk by hunk.
@@ -43,6 +46,8 @@ Z7_CLASS_IMP_IInStream(
   CByteBuffer _packed;
   UInt32 _cached;
   HRESULT LoadHunk(UInt32 index, Byte *out, unsigned depth);
+  HRESULT CheckCrc(const CMapEntry &e, const Byte *hunk) const
+    { return !e.HasCrc || CrcCalc(hunk, HunkBytes) == e.Crc ? S_OK : S_FALSE; }
 public:
   CMyComPtr<IInStream> Stream;
   CRecordVector<CMapEntry> Map;
@@ -73,13 +78,14 @@ HRESULT CChdStream::LoadHunk(UInt32 index, Byte *out, unsigned depth)
       const HRESULT res = NBlockImage::Inflate(_packed, e.Length, out, HunkBytes, false, produced);
       if (produced != HunkBytes)
         return res != S_OK ? res : S_FALSE;
-      return S_OK;
+      return CheckCrc(e, out);
     }
     case 2:
       if ((Int64)e.Offset < 0)          // a damaged map entry, as an offset behind the end
         return S_FALSE;
       RINOK(InStream_SeekSet(Stream, e.Offset))
-      return ReadStream_FALSE(Stream, out, HunkBytes);
+      RINOK(ReadStream_FALSE(Stream, out, HunkBytes))
+      return CheckCrc(e, out);
     case 3:
     {
       // the 8-byte value (big-endian, in the offset field) repeated over the hunk
@@ -278,6 +284,8 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback * /* callba
       e.Offset = GetBe64(m);
       e.Length = GetBe16(m + 12) | ((UInt32)m[14] << 16);
       e.Type = (Byte)(m[15] & 0x0F);
+      e.Crc = GetBe32(m + 8);
+      e.HasCrc = (m[15] & 0x10) == 0;
       chd->Map.Add(e);
     }
   }

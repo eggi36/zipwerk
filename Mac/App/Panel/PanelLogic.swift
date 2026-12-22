@@ -304,6 +304,18 @@ struct PanelColumn {
 
 struct PanelColumnsModel {
 
+    /// The folder's properties as `propertyOrder` keeps them: kpidIsDir skipped, Name first and the
+    /// rest in the folder's order (ItemProperty_Compare_NameFirst, PanelItems.cpp:90).
+    private static func ordered(_ properties: [SZPropertyInfo]) -> [SZPropertyInfo] {
+        let infos = properties.filter { $0.propID != .isDir }
+        return infos.filter { $0.propID == .name } + infos.filter { $0.propID != .name }
+    }
+
+    /// Whether this model was built for a folder with these properties.
+    func hasColumns(of properties: [SZPropertyInfo]) -> Bool {
+        propertyOrder == Self.ordered(properties).map { $0.propID }
+    }
+
     static let nameWidth = 160        // GetColumnWidth (PanelItems.cpp:44-51), 96 dpi px == pt here
     static let otherWidth = 100
 
@@ -352,12 +364,7 @@ struct PanelColumnsModel {
     /// the persisted layout of this folder type.
     init(properties: [SZPropertyInfo], folderType: String, isFileSystem: Bool,
          hiddenByDefault: Set<UInt32>, layout: Settings.ColumnLayout?) {
-        var infos = properties.filter { $0.propID != .isDir }
-        // ItemProperty_Compare_NameFirst (PanelItems.cpp:90): stable, Name first.
-        if let nameIndex = infos.firstIndex(where: { $0.propID == .name }), nameIndex != 0 {
-            let name = infos.remove(at: nameIndex)
-            infos.insert(name, at: 0)
-        }
+        let infos = Self.ordered(properties)
         propertyOrder = infos.map { $0.propID }
         var built: [PanelColumn] = infos.map { info in
             PanelColumn(propID: info.propID, varType: info.varType, title: info.localizedName,
@@ -420,6 +427,30 @@ struct PanelColumnsModel {
                               })
     }
 
+    /// The same, with the columns of `stored` this folder does not have at their places: two archives
+    /// of one type can have different properties, and share one stored layout.
+    func layout(keeping stored: Settings.ColumnLayout?) -> Settings.ColumnLayout {
+        var merged = layout()
+        guard let stored else { return merged }
+        if columns.isEmpty { return stored }
+        let own = Set(merged.columns.map { $0.propID })
+        var previous: Int?
+        for column in stored.columns {
+            if !own.contains(column.propID) {
+                let before = previous.flatMap { id in merged.columns.firstIndex { $0.propID == id } }
+                merged.columns.insert(column, at: before.map { $0 + 1 } ?? 0)
+            }
+            previous = column.propID
+        }
+        return merged
+    }
+
+    /// Every write of FM.Columns.<FolderTypeID> goes through here.
+    func save(forFolderType type: String) {
+        guard !type.isEmpty else { return }
+        Settings.setColumnLayout(layout(keeping: Settings.columnLayout(forFolderType: type)), forFolderType: type)
+    }
+
     var visibleColumns: [PanelColumn] { columns.filter { $0.visible } }
 
     /// The columns in the folder's property order, for the header's column menu.
@@ -458,5 +489,95 @@ struct PanelColumnsModel {
         let next = PanelSorting.nextSort(current: sortID, ascending: ascending, tapped: propID)
         sortID = next.0
         ascending = next.1
+    }
+}
+
+// MARK: - Paste after Cut
+
+/// The files of a move, made before it runs: which of them are still to be moved. The engine
+/// reports success for a skipped item too ("No" to a replace question) and for one that is missing.
+struct CutItems {
+    let paths: [String]
+    private let existed: Set<String>
+
+    init(paths: [String]) {
+        self.paths = paths
+        existed = Set(paths.filter(Self.exists))
+    }
+
+    /// Those that did not go. One that was not there before (an ejected disk) did not go either.
+    var remaining: [String] { paths.filter { !existed.contains($0) || Self.exists($0) } }
+
+    /// Without following a link: a link itself is what moves.
+    private static func exists(_ path: String) -> Bool {
+        (try? FileManager.default.attributesOfItem(atPath: path)) != nil
+    }
+}
+
+// MARK: - Back / Forward
+
+/// The folders a panel showed, for Back and Forward (macOS addition; 7zFM has neither, 01 §9).
+/// Each navigation carries its own `Move` to the moment its folder is shown, so several can be
+/// under way at once: the list changes only then, and one that fails leaves it as it was.
+struct PanelHistory {
+
+    enum Move: Equatable {
+        case visit
+        /// Back or Forward to the entry with this ID.
+        case entry(Int)
+    }
+
+    private struct Entry {
+        let id: Int
+        var path: String
+    }
+
+    static let limit = 100
+
+    private var entries: [Entry] = []
+    private var nextID = 0
+    /// The entry on screen.
+    private var shown = 0
+    /// Where the last Back or Forward goes while it is under way: the next one starts there.
+    private var aim: Int?
+
+    private var start: Int { aim.flatMap(index(of:)) ?? shown }
+    private func index(of id: Int) -> Int? { entries.firstIndex { $0.id == id } }
+
+    var canGoBack: Bool { start > 0 }
+    var canGoForward: Bool { start + 1 < entries.count }
+
+    /// The folders before and after the one on screen, in the order they were visited.
+    var back: [String] { entries.prefix(shown).map(\.path) }
+    var forward: [String] { entries.dropFirst(shown + 1).map(\.path) }
+
+    mutating func goBack() -> (path: String, move: Move)? { go(to: start - 1) }
+    mutating func goForward() -> (path: String, move: Move)? { go(to: start + 1) }
+
+    private mutating func go(to index: Int) -> (path: String, move: Move)? {
+        guard entries.indices.contains(index) else { return nil }
+        aim = entries[index].id
+        return (entries[index].path, .entry(entries[index].id))
+    }
+
+    /// The folder of `move` could not be opened.
+    mutating func failed(_ move: Move) {
+        if case .entry(let id) = move, aim == id { aim = nil }
+    }
+
+    /// `path` is on screen now.
+    mutating func show(_ path: String, by move: Move) {
+        failed(move)                                        // under way no longer
+        if case .entry(let id) = move, let index = index(of: id) {
+            shown = index
+            entries[index].path = path
+            return
+        }
+        guard entries.isEmpty || entries[shown].path != path else { return }
+        if !entries.isEmpty { entries.removeSubrange((shown + 1)...) }
+        entries.append(Entry(id: nextID, path: path))
+        nextID += 1
+        if entries.count > Self.limit + 1 { entries.removeFirst() }
+        shown = entries.count - 1
     }
 }

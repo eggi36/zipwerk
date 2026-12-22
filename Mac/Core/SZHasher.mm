@@ -798,7 +798,9 @@ static NSArray<SZHashMethod *> *SZEnumerateHashMethods(void)
 @property (nonatomic, copy, nullable) NSString *digest;
 @property (nonatomic, copy, nullable) NSString *name;
 @property (nonatomic, copy, nullable) NSString *method;
-/// nil for a comment, a folder and an entry without a name or digest.
+/// A folder ("0000...  sub/"), which has nothing to verify; no other property is set then.
+@property (nonatomic) BOOL isFolder;
+/// nil for a comment and an entry without a name or digest.
 + (nullable instancetype)parse:(NSString *)line;
 @end
 
@@ -846,14 +848,22 @@ static NSString *SZUnescapeChecksumName(NSString *name)
         if (space.location == NSNotFound)
             return item;
         item.digest = [line substringToIndex:space.location];
-        name = [line substringFromIndex:space.location];
-        while ([name hasPrefix:@" "])
-            name = [name substringFromIndex:1];
-        if ([name hasPrefix:@"*"])
+        // The separator is a space and one more character (space: text, "*": binary); any further
+        // one belongs to the name.
+        name = [line substringFromIndex:space.location + 1];
+        if ([name hasPrefix:@" "] || [name hasPrefix:@"*"])
             name = [name substringFromIndex:1];
     }
     if (escaped)
         name = SZUnescapeChecksumName(name);
+    // CHashPair::IsDir: only zeros, or no digest.
+    if ([name hasSuffix:@"/"]
+        && [item.digest stringByReplacingOccurrencesOfString:@"0" withString:@""].length == 0)
+    {
+        SZChecksumLine *folder = [[SZChecksumLine alloc] init];
+        folder.isFolder = YES;
+        return folder;
+    }
     if (name.length == 0 || item.digest.length == 0 || [name hasSuffix:@"/"])
         return nil;
     item.name = name;
@@ -894,6 +904,17 @@ static NSString *SZUnescapeChecksumName(NSString *name)
 }
 
 @end
+
+/// An empty, "." or ".." part: such a path is left to the censor's own prefix rules.
+static bool SZHasDotComponent(const UString &path)
+{
+    UStringVector parts;
+    SplitPathToParts(path, parts);
+    for (unsigned i = 1; i < parts.Size(); i++)
+        if (parts[i].IsEmpty() || parts[i] == L"." || parts[i] == L"..")
+            return true;
+    return false;
+}
 
 @implementation SZHasher
 
@@ -938,10 +959,16 @@ static NSString *SZUnescapeChecksumName(NSString *name)
 {
     if ([method isEqualToString:@"*"])
         return self.availableMethods.count != 0;
+    return [self engineNameOfMethod:method] != nil;
+}
+
+/// The engine's spelling of a method name, which the digests are listed under.
++ (nullable NSString *)engineNameOfMethod:(NSString *)method
+{
     for (SZHashMethod *m in self.availableMethods)
         if ([m.name caseInsensitiveCompare:method] == NSOrderedSame)
-            return YES;
-    return NO;
+            return m.name;
+    return nil;
 }
 
 // MARK: - file-system hashing
@@ -1007,10 +1034,29 @@ static NSString *SZUnescapeChecksumName(NSString *name)
         if (mainName)
             callback.MainName = SZUStringFromNSString(mainName);
 
+        // The engine reports and sums each name relative to its censor prefix. An item below
+        // `basePath` goes under that prefix with its path from there ("sub/deep/inner.txt", as
+        // GetItemRelPath gives it in a flat view), any other one under its own folder.
         NWildcard::CCensor censor;
+        NWildcard::CCensorPathProps props;
+        props.WildcardMatching = false;
+        UString prefix = SZUStringFromNSString(basePath ?: @"");
+        if (!prefix.IsEmpty() && prefix.Back() != L'/')
+            prefix.Add_PathSepar();
+        UStringVector others;
         for (NSString *full in fullPaths)
-            censor.AddPreItem_NoWildcard(SZUStringFromNSString(full));
-        censor.AddPathsToCensor(NWildcard::k_RelatPath);
+        {
+            const UString path = SZUStringFromNSString(full);
+            if (prefix.IsEmpty() || path.Len() <= prefix.Len() || !path.IsPrefixedBy(prefix)
+                || SZHasDotComponent(path))
+                others.Add(path);
+            else
+                censor.AddItem(NWildcard::k_AbsPath, true, UString(path.Ptr(prefix.Len())), props);
+        }
+        if (!censor.Pairs.IsEmpty())
+            censor.Pairs[0].Prefix = prefix;
+        FOR_VECTOR (i, others)
+            censor.AddItem(NWildcard::k_RelatPath, true, others[i], props);
 
         CHashOptions options;
         for (NSString *m in methods)
@@ -1145,7 +1191,7 @@ static NSString *SZUnescapeChecksumName(NSString *name)
     return [name stringByAppendingFormat:@".%@", extension];
 }
 
-+ (BOOL)writeChecksumFileAtPath:(NSString *)destinationPath
++ (nullable SZHashResults *)writeChecksumFileAtPath:(NSString *)destinationPath
                        forPaths:(NSArray<NSString *> *)paths
                  relativeToPath:(nullable NSString *)basePath
                          method:(NSString *)method
@@ -1156,7 +1202,7 @@ static NSString *SZUnescapeChecksumName(NSString *name)
     SZHashResults *results = [self hashPaths:paths relativeToPath:basePath methods:@[method]
                                    recursive:recursive progress:progress error:error];
     if (!results)
-        return NO;
+        return nil;
 
     // NHash::CHandler::UpdateItems -> WriteLine (HashCalc.cpp:364-431) in the default
     // (no tag, no zero) mode: "<hex>  <name>\n", i.e. GNU coreutils text format.
@@ -1191,7 +1237,7 @@ static NSString *SZUnescapeChecksumName(NSString *name)
     {
         NSString *old = [NSString stringWithContentsOfFile:destinationPath encoding:NSUTF8StringEncoding error:error];
         if (!old)
-            return NO;
+            return nil;
         NSMutableSet<NSString *> *placed = [NSMutableSet set];
         for (NSString *raw in [old componentsSeparatedByString:@"\n"])
         {
@@ -1213,14 +1259,21 @@ static NSString *SZUnescapeChecksumName(NSString *name)
     for (NSString *key in newNames)
         [text appendString:newLines[key]];
 
+    // Never an empty file, which is not a checksum file. A file that could not be read has been
+    // reported already; a selection of folders without files has not.
+    if (text.length == 0 && results.numErrors != 0)
+        return results;
     NSError *writeError = nil;
-    if (![text writeToFile:destinationPath atomically:YES encoding:NSUTF8StringEncoding error:&writeError])
+    if (text.length == 0)      // IDS_SELECT_FILES 3015
+        writeError = [SZErrors errorWithCode:SZErrorCodeInvalidArgument
+                                     message:SZLangText(3015, @"You must select one or more files")];
+    if (writeError || ![text writeToFile:destinationPath atomically:YES encoding:NSUTF8StringEncoding error:&writeError])
     {
         if (error)
             *error = writeError ?: [SZErrors errorWithCode:SZErrorCodeEngine message:@"Cannot write the checksum file"];
-        return NO;
+        return nil;
     }
-    return YES;
+    return results;
 }
 
 + (nullable SZChecksumVerification *)verifyChecksumFileAtPath:(NSString *)path
@@ -1261,6 +1314,7 @@ static NSString *SZUnescapeChecksumName(NSString *name)
     if (progress)
         [progress progressSetTotal:totalLines];
     uint64_t done = 0;
+    BOOL hasEntries = NO;
     SZVerifyFileProgress *fileProgress = [SZVerifyFileProgress new];
     fileProgress.target = progress;
 
@@ -1282,6 +1336,9 @@ static NSString *SZUnescapeChecksumName(NSString *name)
         SZChecksumLine *item = [SZChecksumLine parse:line];
         if (!item)
             continue;
+        hasEntries = YES;
+        if (item.isFolder)
+            continue;
         if (!item.name)
         {
             numUnsupported++;
@@ -1298,6 +1355,7 @@ static NSString *SZUnescapeChecksumName(NSString *name)
             [messages addObject:[NSString stringWithFormat:@"%@ : Unsupported hash method", name]];
             continue;
         }
+        method = [self engineNameOfMethod:method] ?: method;
         [methodsUsed addObject:method];
 
         NSString *full = [name hasPrefix:@"/"] ? name : [directory stringByAppendingPathComponent:name];
@@ -1332,6 +1390,16 @@ static NSString *SZUnescapeChecksumName(NSString *name)
                                  // IDS_EXTRACT_MSG_CRC_ERROR 3723
                                  [SZLang.shared stringForID:3723 fallback:@"CRC failed"]]];
         }
+    }
+
+    if (!hasEntries)
+    {
+        // Not a checksum file: nothing was verified. IDS_CANT_OPEN_ARCHIVE 3005.
+        if (error)
+            *error = [SZErrors errorWithCode:SZErrorCodeNotArchive
+                                     message:[SZLangText(3005, @"Cannot open file '{0}' as archive")
+                                              stringByReplacingOccurrencesOfString:@"{0}" withString:path]];
+        return nil;
     }
 
     SZChecksumVerification *v = [SZChecksumVerification new];

@@ -1125,11 +1125,16 @@ final class CompressDialogController: NSObject, NSTextFieldDelegate, NSComboBoxD
             let limit = model.memUseLimitBytes
             if usage > limit {
                 let blocked = Lang.text(7810, "The operation was blocked by 7-Zip.")
-                let requires = Lang.text(7811, "The operation can require big amount of RAM (memory):")
+                let requires = Lang.text(7811, "The operation requires big amount of memory (RAM).")
+                // SetErrorMessage_MemUsage (CompressDialog.cpp:1046-1063): "<size> : <what it is>".
+                func line(_ size: UInt64, _ id: UInt32, _ fallback: String) -> String {
+                    "\n\(CompressModel.memUsageText(size)) : \(Lang.text(id, fallback))"
+                }
                 showError("\(blocked)\n\(requires)\n"
-                          + "\(CompressModel.memUsageText(usage))\n"
-                          + "\(CompressModel.memUsageText(limit))\n"
-                          + "\(CompressModel.memUsageText(model.ramSize))")
+                          + line(usage, 7812, "required memory usage size")              // IDS_MEM_REQUIRED_MEM_SIZE
+                          + line(model.ramSize, 7815, "RAM size")                        // IDS_MEM_RAM_SIZE
+                          + line(limit, 7814, "memory usage limit set by 7-Zip")         // IDS_MEM_USAGE_LIMIT_SET_BY_7ZIP
+                          + "\n\n" + Lang.text(3000, "The system cannot allocate the required amount of memory"))  // IDS_MEM_ERROR
                 return
             }
         }

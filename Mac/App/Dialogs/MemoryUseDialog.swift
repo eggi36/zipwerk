@@ -11,7 +11,7 @@
 import AppKit
 import SevenZipKit
 
-final class MemoryUseDialog: NSObject {
+final class MemoryUseDialog: NSObject, NSTextFieldDelegate {
 
     struct Options {
         /// Required_GB (in/out in CMemDialog): the size the decoder asked for.
@@ -75,6 +75,7 @@ final class MemoryUseDialog: NSObject {
         limitStepper.target = self
         limitStepper.action = #selector(stepperChanged)
         limitField.integerValue = limitStepper.integerValue
+        limitField.delegate = self
         limitField.alignment = .center                                    // ES_CENTER
         unitLabel.stringValue = options.ramGB == 0 ? "GB" : "GB / \(options.ramGB) GB (RAM)"
 
@@ -155,6 +156,11 @@ final class MemoryUseDialog: NSObject {
 
     @objc private func toggleSaveLimit() { setSpinEnabled(saveLimitBox.state == .on) }
     @objc private func stepperChanged() { limitField.integerValue = limitStepper.integerValue }
+
+    /// The spin control is the edit's buddy: it steps from the typed value.
+    func controlTextDidChange(_ notification: Notification) {
+        if let value = Int(limitField.stringValue), value >= 1 { limitStepper.integerValue = value }
+    }
 
     @objc private func continueClicked() {
         // OnContinue (:189-218): validate the limit, then end with IDCONTINUE.

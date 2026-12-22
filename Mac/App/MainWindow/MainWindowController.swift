@@ -77,13 +77,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSSplitV
         super.init(window: window)
         // Quit without closing the window (Cmd+Q): the nested-archive write-back of
         // windowWillClose runs here instead (PanelNestedArchives.swift, 01 §3.8).
-        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification,
-                                               object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, !self.isClosed else { return }   // a closed window already did
-                for panel in self.panels { panel.closeNestedArchivesForShutdown() }
-            }
-        }
+        NotificationCenter.default.addObserver(self, selector: #selector(appWillTerminate(_:)),
+                                               name: NSApplication.willTerminateNotification, object: nil)
         window.delegate = self
         TestAnimations.apply(to: window)
         InactiveWindowAnimations.adopt(window)
@@ -106,6 +101,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSSplitV
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     deinit { NotificationCenter.default.removeObserver(self) }
+
+    @objc private func appWillTerminate(_ note: Notification) {
+        guard !isClosed else { return }                     // a closed window already did
+        for panel in panels { panel.closeNestedArchivesForShutdown() }
+    }
 
     /// A change on the Options pages takes effect immediately (SetListSettings, 01b §4.19): the
     /// timestamp level and the auto-refresh flag live in the window, the seven list booleans in
@@ -173,7 +173,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSSplitV
         panels[0].isActive = focusedPanelIndex == 0
         if panels.count > 1 { panels[1].isActive = focusedPanelIndex == 1 }
         // `zoom(_:)` goes through setFrame(_:display:animate:), whose duration is NSWindowResizeTime.
-        if Settings.maximized { TestAnimations.withoutAnimation { window.zoom(nil) } }
+        // It is a toggle, and the frame saved with a zoomed window is the zoomed one.
+        if Settings.maximized, !window.isZoomed { TestAnimations.withoutAnimation { window.zoom(nil) } }
         startRefreshTimer()
     }
 
@@ -240,9 +241,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSSplitV
     /// progress dialog); its progress window comes forward instead.
     ///
     /// Nor does a window one of whose panels another window's operation has parked (it shows the
-    /// same archive, `PanelViewController.parkPanels`): closing runs the nested-archive write-back,
-    /// which waits for the panel queue with `queue.sync`, while that operation's worker may be
-    /// waiting for the main thread (a question) -- a deadlock.
+    /// same archive, `PanelViewController.parkPanels`), or from which an item is being dragged out
+    /// (`parkForPromise`): closing runs the nested-archive write-back, which waits for the panel
+    /// queue, and that is held until the operation ends.
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         if OperationRunner.isBlocked(sender) {
             NSSound.beep()
@@ -257,7 +258,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSSplitV
         return true
     }
 
-    /// After every event: the toolbar's view switcher shows the focused panel's mode (MacToolbar.swift).
     func windowWillClose(_ notification: Notification) {
         guard !isClosed else { return }
         refreshTimer?.invalidate()
@@ -567,12 +567,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSSplitV
         Settings.toolbarsMask = toolbarsMask
     }
 
-    /// Tests: take the Toolbars mask from the settings again and rebuild the strip.
-    func resetToolbarsForTest() {
-        toolbarsMask = Settings.toolbarsMask
-        reloadToolbars()
-    }
-
     // MARK: - Menu commands on the window (OnMenuCommand, MyLoadMenu.cpp:805-964)
 
     @objc func viewTwoPanels(_ sender: Any?) { switchOnOffOnePanel() }                     // IDM_VIEW_TWO_PANELS 732 / F9
@@ -622,10 +616,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSSplitV
         window?.performClose(sender)
     }
 
-    /// IDM_ABOUT 961 -> CAboutDialog (IDD_ABOUT 2900). The Wave 1 placeholder here was the
-    /// standard macOS About panel, and `ToolsCommands.install()` retargeted both menu items at
-    /// the real dialog once the app had launched -- which renamed them in the accessibility tree
-    /// (ai/requests.md, `tools` -> `panel`). The item now points straight at the dialog.
+    /// IDM_ABOUT 961 -> CAboutDialog (IDD_ABOUT 2900).
     @objc func helpAbout(_ sender: Any?) {
         AboutDialog.show(parent: window)
     }

@@ -11,7 +11,6 @@
 // (IDC_BROWSE_FILTER 103).
 
 import AppKit
-import UniformTypeIdentifiers
 
 /// Thin NSOpenPanel / NSSavePanel wrappers with 7-Zip's calling conventions. Main thread only.
 enum BrowseDialog {
@@ -30,45 +29,7 @@ enum BrowseDialog {
         return directoryPrefix(url.path)                            // FolderMode normalizes to a dir prefix
     }
 
-    /// CBrowseInfo::BrowseForFile. `allowedExtensions` empty = any file.
-    static func forFile(title: String, initialPath: String, allowedExtensions: [String],
-                        save: Bool, parent: NSWindow?) -> String? {
-        let panel: NSSavePanel
-        if save {                                                   // SaveMode: GetSaveFileName
-            let savePanel = NSSavePanel()
-            savePanel.canCreateDirectories = true
-            savePanel.nameFieldStringValue = (initialPath as NSString).lastPathComponent
-            panel = savePanel
-        } else {                                                    // GetOpenFileName
-            let openPanel = NSOpenPanel()
-            openPanel.canChooseFiles = true
-            openPanel.canChooseDirectories = false
-            openPanel.allowsMultipleSelection = false
-            panel = openPanel
-        }
-        panel.message = title
-        panel.directoryURL = URL(fileURLWithPath: deepestExistingDirectory(initialPath), isDirectory: true)
-        let types = contentTypes(for: allowedExtensions)            // Filters -> IDC_BROWSE_FILTER 103
-        if !types.isEmpty {
-            panel.allowedContentTypes = types
-            panel.allowsOtherFileTypes = save                       // a typed name may use another extension
-        }
-        guard present(panel, parent: parent) == .OK, let url = panel.url else { return nil }
-        return url.path
-    }
-
     // MARK: helpers
-
-    /// UTTypes for the filter masks; extensions with no UTType (and "*" / "" = any file) are skipped.
-    private static func contentTypes(for extensions: [String]) -> [UTType] {
-        var types: [UTType] = []
-        for raw in extensions {
-            let ext = raw.trimmingCharacters(in: CharacterSet(charactersIn: "*. "))
-            if ext.isEmpty { return [] }                            // "*.*" means every file
-            if let type = UTType(filenameExtension: ext) { types.append(type) }
-        }
-        return types
-    }
 
     /// The deepest existing directory of `path` (CBrowseDialog::OnInit walks up the parents until
     /// a Reload succeeds, BrowseDialog.cpp:240-275); the home folder when nothing of it exists.

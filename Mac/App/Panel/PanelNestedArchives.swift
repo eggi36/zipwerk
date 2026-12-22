@@ -36,8 +36,7 @@ extension PanelViewController {
     /// CloseOneLevel for every archive of `old`'s chain that `new` is not inside, innermost first.
     /// Runs on the panel queue (the folders belong to it); the questions and the progress dialog
     /// are put on the main thread while the queue waits, so no other block touches the folders.
-    /// Also callable on the main thread from inside `queue.sync` (shutdown). Returns true when a
-    /// parent archive was rewritten.
+    /// Returns true when a parent archive was rewritten.
     @discardableResult
     func leaveNestedArchives(from old: SZFolder?, to new: SZFolder?) -> Bool {
         let staying = Self.archiveChain(of: new)
@@ -51,6 +50,10 @@ extension PanelViewController {
         return wroteBack
     }
 
+    /// Main thread: true while a closed window's panel writes its archives back. Between two levels no
+    /// operation is active, but a quit there would lose the outer ones.
+    static var isClosingNestedArchives: Bool { closingNestedArchives > 0 }
+
     /// Main thread, at window close / quit: the panel's whole chain closes (CPanel's destructor
     /// runs CloseOpenFolders). Asked once.
     func closeNestedArchivesForShutdown() {
@@ -62,9 +65,18 @@ extension PanelViewController {
         let chain = Self.archiveChain(of: folder).filter { $0.tempFilePath != nil }
         guard chain.contains(where: { $0.tempFileWasChanged }) || TempOpenManager.shared.openCount > 0,
               !chain.isEmpty else { return }
-        queueHeldForMain += 1
-        queue.sync { _ = self.leaveNestedArchives(from: self.folder, to: nil) }
-        queueHeldForMain -= 1
+        // Not `queue.sync`: a block queued before this one (Up, an archive being opened) may be
+        // about to wait for the main run loop, and so is `leaveNestedArchives` for its question.
+        Self.closingNestedArchives += 1
+        defer { Self.closingNestedArchives -= 1 }
+        let done = DispatchSemaphore(value: 0)
+        runOnQueue {
+            self.leaveNestedArchives(from: self.folder, to: nil)
+            done.signal()
+        }
+        while done.wait(timeout: .now()) == .timedOut {
+            RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.02))
+        }
     }
 
     /// OpenParentArchiveFolder for one level. True when the parent was updated.

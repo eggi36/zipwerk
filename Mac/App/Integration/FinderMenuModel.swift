@@ -92,6 +92,12 @@ struct FinderMenuCommand: Equatable {
                                                       listFileDirectory: listFileDirectory)
         return (prefixArguments + selection.arguments + suffixArguments, selection.temporaryFiles)
     }
+
+    /// The same with every path inline (`CommandURL.inlineSelectionArguments`).
+    func inlineArgv(for paths: [String]) -> [String] {
+        let selection = selectionKind.map { CommandURL.inlineSelectionArguments(paths: paths, kind: $0) } ?? []
+        return prefixArguments + selection + suffixArguments
+    }
 }
 
 indirect enum FinderMenuNode: Equatable {

@@ -35,6 +35,8 @@ final class OptionsSettingsPage: OptionsPageBase {
     /// The appex this copy carries; nil disables the box. Tests inject a path.
     var quickLookAppexPath: String? = QuickLookExtensionControl.embeddedAppexPath
     var quickLookChanged = false
+    /// Counts the elections asked for; an answer from before the newest one is out of date.
+    var quickLookRequests = 0
     var themeChanged = false
 
     /// The seven CFmSettings checkboxes, in SettingsPage2.rc order.

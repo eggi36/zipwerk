@@ -40,6 +40,7 @@
 #pragma pop_macro("BOOL")
 
 #import "Internal/SZHashBundleBridge.h"
+#import "Internal/SZPathSpecCensor.h"
 
 using namespace NWindows;
 using namespace NWindows::NFile;
@@ -107,6 +108,7 @@ static NSString *SZLangText(UInt32 id, NSString *fallback)
   _memoryLimit = UINT64_MAX;
   _hashMethods = @[];                    // -scrc off (CHashOptions::Methods empty)
   _excludedFormats = @[];
+  _itemSpecs = @[];
   return self;
 }
 
@@ -124,6 +126,7 @@ static NSString *SZLangText(UInt32 id, NSString *fallback)
   copy.testMode = self.testMode;
   copy.excludeDirectoryItems = self.excludeDirectoryItems;
   copy.excludeFileItems = self.excludeFileItems;
+  copy.itemSpecs = self.itemSpecs;
   copy.excludeMacMetadata = self.excludeMacMetadata;
   copy.password = self.password;
   copy.formatHint = self.formatHint;
@@ -889,13 +892,17 @@ HRESULT CSZExtractUICallback::Open_CryptoGetTextPassword(BSTR *password)
       excludedFormats.AddToUniqueSorted(indices[0]);
     }
 
+    // The item censor (ArchiveCommandLine.cpp:574-591, :1663). Without entries it is
     // "everything inside the archive": one include item "*", which makes
     // CCensorNode::AreAllAllowed() true so DecompressArchive skips per-item filtering.
     NWildcard::CCensor censor;
-    censor.AddPreItem_Wildcard();
+    for (SZPathSpec *spec in options.itemSpecs)
+      SZAddSpecToCensor(censor, spec);
+    if (options.itemSpecs.count == 0)
+      censor.AddPreItem_Wildcard();
     if (options.excludeMacMetadata)
       MacMetadata_AddExcludes(censor);   // -xr!__MACOSX -xr!._* -xr!.DS_Store (MacMetadataFiles.h)
-    censor.AddPathsToCensor(NWildcard::k_RelatPath);
+    censor.AddPathsToCensor(NWildcard::k_AbsPath);   // one pair, whatever the names are
     censor.ExtendExclude();
 
     UStringVector arcPaths, arcPathsFull;

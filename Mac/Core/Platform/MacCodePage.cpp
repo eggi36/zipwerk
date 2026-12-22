@@ -104,6 +104,15 @@ UInt32 MacCodePage_ForLanguage(const char *lang)
       return 950;
     return 936;
   }
+  if (strcmp(primary, "en") == 0)
+  {
+    // 437 in the United States and a few more; British, Australian, Canadian ... Windows use 850.
+    static const char * const k437[] = { "", "us", "in", "my", "ph", "sg", "za", "zw" };
+    for (size_t i = 0; i < sizeof(k437) / sizeof(k437[0]); i++)
+      if (strcmp(region, k437[i]) == 0)
+        return 437;
+    return 850;
+  }
   // Languages written in two scripts: the script subtag wins over the language's usual one.
   // Windows' LOCALE_IDEFAULTCODEPAGE: sr-Latn / bs-Latn 852, sr-Cyrl / bs-Cyrl 855 (the South
   // Slavic Cyrillic OEM page), az-Cyrl / uz-Cyrl 866, az-Latn / uz-Latn 857.
@@ -144,7 +153,7 @@ UInt32 MacCodePage_ForLanguage(const char *lang)
   for (size_t i = 0; i < sizeof(kTable) / sizeof(kTable[0]); i++)
     if (strcmp(primary, kTable[i].lang) == 0)
       return kTable[i].cp;
-  return 437;   // en and every language without an OEM code page of its own
+  return 437;   // every language without an OEM code page of its own
 }
 
 static UInt32 ComputeSystemOEM()
@@ -215,12 +224,47 @@ void MacCodePage_Invalidate()
   NMacPrefs::NoteExternalChange();
 }
 
+// CFString takes all bytes or none. As Windows, only what the code page lacks is replaced (U+FFFD),
+// so the rest of the name stays readable.
+static CFStringRef DecodeInPieces(const UInt8 *bytes, unsigned len, CFStringEncoding enc)
+{
+  CFMutableStringRef out = CFStringCreateMutable(kCFAllocatorDefault, 0);
+  if (!out)
+    return NULL;
+  for (unsigned pos = 0; pos < len;)
+  {
+    CFStringRef piece = NULL;
+    unsigned size = 1;
+    for (; size <= 4 && size <= len - pos; size++)     // the longest character (GB 18030) has 4 bytes
+    {
+      piece = CFStringCreateWithBytes(kCFAllocatorDefault, bytes + pos, (CFIndex)size, enc, false);
+      if (piece)
+        break;
+    }
+    if (piece)
+    {
+      CFStringAppend(out, piece);
+      CFRelease(piece);
+      pos += size;
+    }
+    else
+    {
+      static const UniChar kReplacement = 0xFFFD;
+      CFStringAppendCharacters(out, &kReplacement, 1);
+      pos++;
+    }
+  }
+  return out;
+}
+
 bool MacCodePage_Decode(UString &dest, const char *bytes, unsigned len, UInt32 codePage)
 {
   const CFStringEncoding enc = EncodingFor(codePage);
   if (enc == kCFStringEncodingInvalidId)
     return false;
   CFStringRef s = CFStringCreateWithBytes(kCFAllocatorDefault, (const UInt8 *)bytes, (CFIndex)len, enc, false);
+  if (!s)
+    s = DecodeInPieces((const UInt8 *)bytes, len, enc);
   if (!s)
     return false;
   const CFIndex count = CFStringGetLength(s);

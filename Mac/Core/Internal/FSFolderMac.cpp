@@ -16,6 +16,8 @@
 #include <sys/stdio.h>
 #include <unistd.h>
 
+#include <CoreFoundation/CoreFoundation.h>
+
 #include "../../../CPP/Common/ComTry.h"
 #include "../../../CPP/Common/Defs.h"
 #include "../../../CPP/Common/MyBuffer.h"
@@ -315,8 +317,9 @@ struct CCopyStateMac
   UInt64 StartPos;     // bytes already reported as completed
   IFolderOperationsExtractCallback *Callback;
   bool MoveMode;
+  unsigned NumNotCopyable;   // pipes, sockets and devices reported and left out
 
-  CCopyStateMac(): TotalSize(0), StartPos(0), Callback(NULL), MoveMode(false) {}
+  CCopyStateMac(): TotalSize(0), StartPos(0), Callback(NULL), MoveMode(false), NumNotCopyable(0) {}
   HRESULT CallProgress() { return Callback->SetCompleted(&StartPos); }
 };
 
@@ -358,6 +361,18 @@ static HRESULT CopySymLink(CCopyStateMac &state, const FString &srcPath, const F
   return S_OK;
 }
 
+// close(2) is where a network volume can report a write that failed (disk full, quota). One attempt
+// only: the descriptor is gone afterwards, and ~CFileBase would close that number again.
+struct COutFileMac: public NIO::COutFile
+{
+  bool CloseOnce()
+  {
+    const int fd = _handle;
+    _handle = -1;
+    return close(fd) == 0;
+  }
+};
+
 static HRESULT CopyFileData(CCopyStateMac &state, const FString &srcPath, const FString &destPath,
     const struct stat &st)
 {
@@ -371,7 +386,7 @@ static HRESULT CopyFileData(CCopyStateMac &state, const FString &srcPath, const 
       RINOK(SendLastErrorMessage(state.Callback, srcPath))
       return E_ABORT;
     }
-    NIO::COutFile outFile;
+    COutFileMac outFile;
     outFile.mode_for_Create = (mode_t)(st.st_mode & 07777);
     if (!outFile.Create_ALWAYS(destPath))
     {
@@ -410,6 +425,11 @@ static HRESULT CopyFileData(CCopyStateMac &state, const FString &srcPath, const 
         break;
       }
     }
+    if (failure == S_OK && !outFile.CloseOnce())
+    {
+      failure = E_ABORT;
+      errorPath = destPath;
+    }
   }
   if (failure != S_OK)
   {
@@ -427,7 +447,7 @@ static HRESULT CopyFileData(CCopyStateMac &state, const FString &srcPath, const 
 }
 
 // CompareFileNames for two paths on the volume of `onVolume` (01 §9 #24): Windows compares paths
-// without case (g_CaseSensitive is false, and on macOS too); a case-sensitive volume holds "a" and
+// without case, and so do most volumes here; a case-sensitive volume holds "a" and
 // "A" as two files, so copying one onto the other is not a copy onto itself there.
 static bool VolumeIsCaseSensitive(const FString &onVolume)
 {
@@ -495,12 +515,33 @@ static HRESULT RefuseFileOntoItself(CCopyStateMac &state, const FString &destPat
   return E_ABORT;
 }
 
+// A pipe, socket or device has no data to copy (opening a pipe waits for a writer): it is reported
+// and left out, and the rest is copied. A rename still moves it.
+static bool IsCopyable(const struct stat &st)
+{
+  return S_ISREG(st.st_mode) || S_ISLNK(st.st_mode);
+}
+
+static HRESULT ReportNotCopyable(CCopyStateMac &state, const FString &srcPath)
+{
+  state.NumNotCopyable++;
+  RINOK(SendMessageError(state.Callback, "Cannot copy a pipe, socket or device", srcPath))
+  return state.CallProgress();
+}
+
 static HRESULT CopyFile_Ask(CCopyStateMac &state, const FString &srcPath, const struct stat &st,
     const FString &destPath)
 {
   // Before AskWrite, which deletes the file to replace.
   if (IsSameFile(srcPath, st, destPath))
     return RefuseFileOntoItself(state, destPath);
+  // Before AskWrite as well. A move within the volume only renames.
+  if (!IsCopyable(st))
+  {
+    struct stat destDir;
+    if (!state.MoveMode || !StatParent(destPath, destDir) || destDir.st_dev != st.st_dev)
+      return ReportNotCopyable(state, srcPath);
+  }
 
   const UInt64 srcSize = (UInt64)st.st_size;
   FILETIME srcTime;
@@ -549,6 +590,8 @@ static HRESULT CopyFile_Ask(CCopyStateMac &state, const FString &srcPath, const 
       return E_ABORT;
     }
     // different volume: copy + delete, like MOVEFILE_COPY_ALLOWED
+    if (!IsCopyable(st))
+      return ReportNotCopyable(state, srcPath);
   }
 
   if (S_ISLNK(st.st_mode))
@@ -631,6 +674,7 @@ static HRESULT CopyFolder(CCopyStateMac &state,
       return S_OK;
   }
 
+  const unsigned numNotCopyable = state.NumNotCopyable;
   if (!NDir::CreateComplexDir(destPath))
   {
     RINOK(SendMessageError(state.Callback, "Cannot create folder", destPath))
@@ -668,7 +712,8 @@ static HRESULT CopyFolder(CCopyStateMac &state,
 
   CopyAttributes(srcPath, destPath, srcStat);
 
-  if (state.MoveMode)
+  // A folder that still holds a reported pipe, socket or device stays; the message was given.
+  if (state.MoveMode && state.NumNotCopyable == numNotCopyable)
   {
     if (!RemoveDirForced(srcPath))
     {
@@ -1372,6 +1417,19 @@ Z7_COM7F_IMF(CFSFolderMac::CreateFile(const wchar_t *name, IProgress *progress))
   COM_TRY_END
 }
 
+// "über" and "Über", and one name in two Unicode normalizations; the engine's own comparison folds
+// the case of ASCII letters only.
+static bool IsSameName_NoCase(const FString &a, const FString &b)
+{
+  CFStringRef s1 = CFStringCreateWithCString(kCFAllocatorDefault, a.Ptr(), kCFStringEncodingUTF8);
+  CFStringRef s2 = CFStringCreateWithCString(kCFAllocatorDefault, b.Ptr(), kCFStringEncodingUTF8);
+  const bool same = s1 && s2
+      && CFStringCompare(s1, s2, kCFCompareCaseInsensitive | kCFCompareNonliteral) == kCFCompareEqualTo;
+  if (s1) CFRelease(s1);
+  if (s2) CFRelease(s2);
+  return same;
+}
+
 Z7_COM7F_IMF(CFSFolderMac::Rename(UInt32 index, const wchar_t *newName, IProgress *progress))
 {
   COM_TRY_BEGIN
@@ -1388,10 +1446,14 @@ Z7_COM7F_IMF(CFSFolderMac::Rename(UInt32 index, const wchar_t *newName, IProgres
   // ERROR_ALREADY_EXISTS, so renamex_np(RENAME_EXCL) keeps the Windows behaviour.
   if (renamex_np((const char *)oldPath, (const char *)newPath, RENAME_EXCL) == 0)
     return S_OK;
-  if (errno == ENOTSUP)
+  if (errno == ENOTSUP)         // exFAT, FAT
   {
-    struct stat st;
-    if (LStat(newPath, st))
+    struct stat st, oldStat;
+    // "readme" -> "README": on a volume that ignores case the new name finds the item itself.
+    const bool caseOnly = oldPath != newPath && LStat(newPath, st) && LStat(oldPath, oldStat)
+        && IsSameItem(oldStat, st) && !VolumeIsCaseSensitive(newPath)
+        && IsSameName_NoCase(oldPath, newPath);
+    if (!caseOnly && LStat(newPath, st))
     {
       errno = EEXIST;
       return HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS);

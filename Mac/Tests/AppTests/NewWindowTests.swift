@@ -6,7 +6,8 @@
 // `applicationShouldHandleReopen(_:hasVisibleWindows:)`, a Finder open in `application(_:open:)`,
 // File > New Window is the menu item's own action sent down the responder chain. The real input
 // paths (an aimed reopen / odoc from another process, the key equivalent) are covered by
-// `Mac/Tests/UITests/NewWindowUITests.swift`.
+// `Mac/Tests/UITests/NewWindowUITests.swift`, and so is a launch with every window minimized
+// (`testReopenWithNoVisibleWindowOpensOne`), which takes the same path here as one with windows open.
 
 import AppKit
 import SevenZipKit
@@ -106,13 +107,24 @@ final class NewWindowTests: AppHostTestCase {
         XCTAssertEqual(added.count, 2)
     }
 
-    /// A launch with no visible window (every window minimized; with none at all the app has
-    /// already quit, as 7zFM's process ends with its window): a window appears.
-    func testReopenWithNoVisibleWindowOpensOne() throws {
-        let handled = delegate.handleReopen(from: .launcher("com.apple.finder"))
-        XCTAssertFalse(handled)
-        XCTAssertEqual(added.count, 1)
-        XCTAssertTrue(added.first?.window?.isVisible ?? false, "the new window is on screen")
+    /// The frame saved with a zoomed window is the zoomed one, and `zoom(_:)` is a toggle: a new
+    /// window has that frame, not the one before zooming.
+    func testAWindowSavedZoomedOpensZoomed() throws {
+        let first = delegate.openNewWindow()
+        let window = try XCTUnwrap(first.window)
+        let screen = try XCTUnwrap(window.screen).visibleFrame
+        window.setFrame(NSRect(x: screen.minX + 60, y: screen.minY + 60, width: 700, height: 450), display: false)
+        window.zoom(nil)
+        XCTAssertTrue(wait(for: "zoomed") { window.isZoomed && window.frame.width > 700 })
+        let zoomed = window.frame
+        window.close()                                             // saves frame and state
+        XCTAssertTrue(Settings.maximized)
+
+        let second = MainWindowController()
+        defer { second.window?.close() }
+        second.showWindow(nil)
+        XCTAssertEqual(second.window?.frame, zoomed)
+        XCTAssertTrue(second.window?.isZoomed ?? false)
     }
 
     // MARK: - File > New Window (macOS addition)

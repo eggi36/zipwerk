@@ -22,6 +22,7 @@ final class Fix111Tests: AppHostTestCase {
     private var savedNumPanels = 1
     private var savedPanelPaths: [String?] = []
     private var savedListModes: [Int] = []
+    private var savedLayouts: [(type: String, layout: Settings.ColumnLayout?)] = []
     private var savedAppearance: NSAppearance?
 
     override func setUpWithError() throws {
@@ -29,6 +30,7 @@ final class Fix111Tests: AppHostTestCase {
         savedNumPanels = Settings.numPanels
         savedPanelPaths = [Settings.panelPath(0), Settings.panelPath(1)]
         savedListModes = [Settings.listMode(0), Settings.listMode(1)]
+        savedLayouts = ["FSFolder", "7-Zip.tar"].map { ($0, Settings.columnLayout(forFolderType: $0)) }
         savedAppearance = NSApp.appearance
         NSApp.appearance = NSAppearance(named: .aqua)
     }
@@ -46,6 +48,8 @@ final class Fix111Tests: AppHostTestCase {
         scratchDirectories = []
         for (i, path) in savedPanelPaths.enumerated() { Settings.setPanelPath(path, i) }
         for (i, mode) in savedListModes.enumerated() { Settings.setListMode(mode, i) }
+        // After the windows: a closing one saves its panels' column layouts.
+        for (type, layout) in savedLayouts { Settings.setColumnLayout(layout, forFolderType: type) }
         Settings.numPanels = savedNumPanels
         NSApp.appearance = savedAppearance
         super.tearDown()
@@ -170,7 +174,9 @@ final class Fix111Tests: AppHostTestCase {
         XCTAssertTrue(recordedBoxes.isEmpty, "message boxes: \(recordedBoxes.map(\.text))")
         // the list draws every row (icons, cells) without trouble
         panel.tableView.layoutSubtreeIfNeeded()
-        _ = panel.tableView.bitmapImageRepForCachingDisplay(in: panel.tableView.visibleRect)
+        let visible = panel.tableView.visibleRect
+        let rep = try XCTUnwrap(panel.tableView.bitmapImageRepForCachingDisplay(in: visible))
+        panel.tableView.cacheDisplay(in: visible, to: rep)
     }
 
     // MARK: - 2. one baseline for every row
@@ -282,9 +288,7 @@ final class Fix111Tests: AppHostTestCase {
     /// Arrange By checks the sort's item, Name for a column without one; the sort is kept per folder
     /// type (the file system and each archive format apart).
     func testHeaderClickSortsReversesAndPersistsPerFolderType() throws {
-        let saved = ["FSFolder", "7-Zip.tar"].map { ($0, Settings.columnLayout(forFolderType: $0)) }
-        defer { for (type, layout) in saved { Settings.setColumnLayout(layout, forFolderType: type) } }
-        for (type, _) in saved { Settings.setColumnLayout(nil, forFolderType: type) }
+        for (type, _) in savedLayouts { Settings.setColumnLayout(nil, forFolderType: type) }
 
         let dir = makeScratch("sort")
         try FileManager.default.createDirectory(atPath: dir + "/sub", withIntermediateDirectories: true)

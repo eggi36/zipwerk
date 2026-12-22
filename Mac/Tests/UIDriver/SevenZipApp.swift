@@ -350,10 +350,6 @@ public final class SevenZipApp {
         return true
     }
 
-    public func isMenuItemEnabled(_ path: String...) -> Bool {
-        menuItem(path: path).isEnabled
-    }
-
     /// Escape out of any menu left open by a failed `selectMenuItem`.
     public func closeOpenMenus() {
         app.typeKey(.escape, modifierFlags: [])
@@ -586,6 +582,17 @@ public struct SevenZipPanel {
     /// The item names of the icon view in reading order (top to bottom, then left to right), from
     /// one snapshot. Empty in Details mode.
     public var iconNames: [String] {
+        iconCells.sorted {
+            abs($0.frame.minY - $1.frame.minY) > 4 ? $0.frame.minY < $1.frame.minY : $0.frame.minX < $1.frame.minX
+        }.map { $0.label }
+    }
+
+    /// The frame of every item of the icon view by name, from one snapshot. Empty in Details mode.
+    public var iconFrames: [String: CGRect] {
+        Dictionary(iconCells.map { ($0.label, $0.frame) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private var iconCells: [XCUIElementSnapshot] {
         let view = iconView
         guard view.exists, let snap = try? view.snapshot() else { return [] }
         // Each item is a Cell labelled with its name (`PanelCollectionItem`'s root view).
@@ -595,9 +602,7 @@ public struct SevenZipPanel {
             node.children.forEach(walk)
         }
         walk(snap)
-        return cells.sorted {
-            abs($0.frame.minY - $1.frame.minY) > 4 ? $0.frame.minY < $1.frame.minY : $0.frame.minX < $1.frame.minX
-        }.map { $0.label }
+        return cells
     }
 
     /// The icon item (Cell) called `name` -- the thing to click, right-click or drag.
