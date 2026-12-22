@@ -6,7 +6,8 @@
 // `applicationShouldHandleReopen(_:hasVisibleWindows:)`, a Finder open in `application(_:open:)`,
 // File > New Window is the menu item's own action sent down the responder chain. The real input
 // paths (an aimed reopen / odoc from another process, the key equivalent) are covered by
-// `Mac/Tests/UITests/NewWindowUITests.swift`.
+// `Mac/Tests/UITests/NewWindowUITests.swift`, and so is a launch with every window minimized
+// (`testReopenWithNoVisibleWindowOpensOne`), which takes the same path here as one with windows open.
 
 import AppKit
 import SevenZipKit
@@ -104,15 +105,6 @@ final class NewWindowTests: AppHostTestCase {
         // Two reopens, two more windows.
         _ = delegate.handleReopen(from: .launcher("com.apple.finder"))
         XCTAssertEqual(added.count, 2)
-    }
-
-    /// A launch with no visible window (every window minimized; with none at all the app has
-    /// already quit, as 7zFM's process ends with its window): a window appears.
-    func testReopenWithNoVisibleWindowOpensOne() throws {
-        let handled = delegate.handleReopen(from: .launcher("com.apple.finder"))
-        XCTAssertFalse(handled)
-        XCTAssertEqual(added.count, 1)
-        XCTAssertTrue(added.first?.window?.isVisible ?? false, "the new window is on screen")
     }
 
     // MARK: - File > New Window (macOS addition)

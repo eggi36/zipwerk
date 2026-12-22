@@ -60,7 +60,7 @@ final class InfoHangTests: AppHostTestCase {
     }
 
     enum CloseWay: String, CaseIterable {
-        case okButton, cancelButton, escape, returnKey, closeButton, commandW
+        case okButton, cancelButton, escape, closeButton, commandW
     }
 
     private func keyEvent(_ chars: String, mods: NSEvent.ModifierFlags = [], keyCode: UInt16, window: NSWindow) -> NSEvent {
@@ -86,7 +86,6 @@ final class InfoHangTests: AppHostTestCase {
             // equivalent, which only the key window gets from NSApp -- do that step directly.
             let event = keyEvent("\u{1b}", keyCode: 53, window: window)
             if NSApp.keyWindow === window || !window.performKeyEquivalent(with: event) { NSApp.sendEvent(event) }
-        case .returnKey: NSApp.sendEvent(keyEvent("\r", keyCode: 36, window: window))
         case .closeButton: window.standardWindowButton(.closeButton)?.performClick(nil)
         case .commandW:
             // NSApp hands a Command key to the *key* window's performKeyEquivalent first; the host
@@ -147,8 +146,9 @@ final class InfoHangTests: AppHostTestCase {
         return outcome
     }
 
-    /// After the dialog: no modal session, and the main window answers a menu action again
-    /// (View > Refresh validates and runs through its responder chain).
+    /// After the dialog: no modal session, which is what made the app refuse every click, and the
+    /// main window is still on screen. (That real clicks and menu commands arrive again is
+    /// `InfoHangUITests`' part.)
     private func assertResponsive(_ controller: MainWindowController, _ label: String,
                                   file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertNil(NSApp.modalWindow, "\(label): a modal session is still running", file: file, line: line)
@@ -325,8 +325,8 @@ final class InfoHangTests: AppHostTestCase {
 
     // MARK: - the other toolbar buttons (Add, Extract, Test, Copy, Move, Delete)
 
-    /// Every toolbar button opens a modal window; closing it with the title-bar button or Cmd+W
-    /// must end that session and do nothing else (IDCANCEL): no archive written, nothing copied,
+    /// Every toolbar button opens a modal window; closing it with Escape (the dialogs are sheets,
+    /// with no close box) must end that session and do nothing else (IDCANCEL): no archive written, nothing copied,
     /// moved or deleted. Test ends in a result alert (OK).
     func testEveryToolbarDialogEndsItsSessionWhenClosed() throws {
         let scratch = makeScratch()

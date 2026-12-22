@@ -76,14 +76,11 @@ final class MenuAndToolbarTests: AppHostTestCase {
     // MARK: - 01 section 2: the menu bar
 
     /// The 7zFM menus with the expected items. `SmokeTests.testMenuBarStructure`, minus the launch.
-    func testMenuBarStructure() throws {
+    func testMenuBarStructure() {
         continueAfterFailure = true
         let bar = menuBar
-        // Titles come from the lang file; `AppHostTestCase.setUp` loads built-in English ("-"), so
-        // the resource texts are what must be there. If that failed, everything below is moot.
-        try XCTSkipUnless(itemTitles(bar, ["Tools"]).contains("Benchmark"),
-                          "the app is not running with English strings")
-
+        // The bar is the one the app built at launch, with the settings test.sh seeds: Lang "-",
+        // built-in English, so the resource texts are what must be there.
         XCTAssertEqual(topLevelTitles(bar),
                        [SevenZipBundle.productName, "File", "Edit", "View", "Go", "Favorites", "Tools", "Window", "Help"],
                        "top level menus: \(topLevelTitles(bar))")

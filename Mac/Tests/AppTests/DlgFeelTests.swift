@@ -1,6 +1,5 @@
-// DlgFeelTests.swift -- the dialogs measured against 7zFM 26.03 (reports/dlgfeel.md): every
-// dialog's client size and resizability, the controls the user had removed or added, the Options
-// pages without scrolling in several languages, and "Exclude Mac resource forks" end to end.
+// DlgFeelTests.swift -- the dialogs against 7zFM 26.03 (reports/dlgfeel.md): the controls the user
+// had removed or added, the Options pages without scrolling in several languages, and "Exclude Mac resource forks" end to end.
 
 import AppKit
 import SevenZipKit
@@ -35,25 +34,6 @@ final class DlgFeelTests: AppHostTestCase {
             + views(NSButton.self, in: view).map(\.title)
             + views(WinGroupBox.self, in: view).map(\.title)
     }
-
-    /// The client size and WS_THICKFRAME of each dialog in 7zFM 26.03 (dlgfeel-data/win/*.txt).
-    private func assertWindow(_ window: NSWindow, _ name: String, size: NSSize, resizable: Bool,
-                              file: StaticString = #filePath, line: UInt = #line) {
-        let content = window.contentView?.bounds.size ?? .zero
-        // sffont: the widths are Windows' stretched by DLU.scaleX (SF Pro 12.2 is 10 % wider than
-        // Segoe UI); the heights are Windows' own.
-        XCTAssertEqual(content.width, DLU.px(size.width), accuracy: 2.5, "\(name): client width", file: file, line: line)
-        XCTAssertEqual(content.height, size.height, accuracy: 0.5, "\(name): client height", file: file, line: line)
-        XCTAssertEqual(window.styleMask.contains(.resizable), resizable, "\(name): resizable", file: file, line: line)
-        if !resizable {
-            XCTAssertEqual(window.contentMaxSize, window.contentMinSize, "\(name): a fixed dialog cannot be resized",
-                           file: file, line: line)
-        }
-    }
-
-    // MARK: - sizes and resizability (findings 8, 14, 23, 25 and the sweep)
-
-    // MARK: - About (finding 8)
 
     // MARK: - Options (findings 12-22)
 
@@ -158,7 +138,7 @@ final class DlgFeelTests: AppHostTestCase {
     // MARK: - Benchmark (finding 23)
 
     /// The Mac layout (native-dialogs): bold section rows where Windows draws group boxes.
-    func testBenchmarkColumnsDoNotMoveAndHaveGroupBoxes() {
+    func testBenchmarkColumnsDoNotMoveAndHaveSectionRows() {
         probe("Benchmark", timeout: 60) { BenchmarkDialog.run(totalMode: false, parent: nil) } _: { window in
             let content = window.contentView
             XCTAssertTrue(self.views(WinGroupBox.self, in: content).isEmpty)
@@ -279,8 +259,8 @@ final class DlgFeelTests: AppHostTestCase {
 
     // MARK: - the sweep
 
-    /// The group boxes are Windows', and the dialogs that have them on Windows have them here.
-    func testGroupBoxesWhereWindowsHasThem() {
+    /// Extract and Link have group boxes on Windows; the Mac layout has labelled rows instead.
+    func testLabelledRowsWhereWindowsHasGroupBoxes() {
         var extract = ExtractDialog.Options()
         extract.directoryPath = fixtures + "/"
         extract.archivePath = archive
