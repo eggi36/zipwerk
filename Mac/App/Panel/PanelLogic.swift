@@ -50,11 +50,11 @@ enum PanelItemLookup {
 
 extension PanelItemLookup {
 
-    /// The paths of `picked` that more than one row of `all` has.
-    static func repeatedPaths(of picked: [PanelRow], among all: [PanelRow]) -> Set<String> {
-        var left = Dictionary(picked.map { ($0.relativePath, 0) }, uniquingKeysWith: { first, _ in first })
-        for row in all where left[row.relativePath] != nil { left[row.relativePath]! += 1 }
-        return Set(left.filter { $0.value > 1 }.keys)
+    /// The paths that more than one of `rows` has.
+    static func repeatedPaths(in rows: [PanelRow]) -> Set<String> {
+        var seen = Set<String>(minimumCapacity: rows.count), repeated = Set<String>()
+        for row in rows where !seen.insert(row.relativePath).inserted { repeated.insert(row.relativePath) }
+        return repeated
     }
 
     /// For `rows` that `engineIndices` did not find all: the first whose path is in `ambiguous` and

@@ -197,6 +197,17 @@ final class OpenedItemTests: XCTestCase {
         XCTAssertNil(taken.folder)
     }
 
+    func testQuitWaitsForAFolderBeingReleasedButNotForEver() throws {
+        let queue = DispatchQueue(label: "panel")
+        let held = HeldFolder(try SZFolder.folder(forPath: directory, passwordDelegate: nil))
+        queue.suspend()
+        held.release(on: queue)
+        XCTAssertFalse(HeldFolder.waitForReleases(timeout: 0.05))
+        queue.resume()
+        XCTAssertTrue(HeldFolder.waitForReleases(timeout: 10))
+        XCTAssertNil(held.folder)
+    }
+
     private func promise(_ index: Int, _ prefix: String, of folder: SZFolder, to name: String) throws {
         let url = URL(fileURLWithPath: path(name))
         let staging = try PromisedFile.stagingDirectory(for: url)

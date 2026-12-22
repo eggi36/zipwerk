@@ -100,7 +100,16 @@ final class HeldFolder {
 
     /// The block carries this object, not the folder: a reference of the caller's could be the last.
     func release(on queue: DispatchQueue) {
-        queue.async { self.folder = nil }
+        queue.async(group: Self.pending) { self.folder = nil }
+    }
+
+    private static let pending = DispatchGroup()
+
+    /// At quit: waits for the releases under way, because a nested archive deletes its temp copy
+    /// with its last reference. Bounded: a queue can be waiting for the main thread.
+    @discardableResult
+    static func waitForReleases(timeout: TimeInterval = 2) -> Bool {
+        pending.wait(timeout: .now() + timeout) == .success
     }
 }
 

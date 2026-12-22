@@ -167,8 +167,9 @@ final class SharedArchiveTests: UpdaterTestCase {
         // One is left, and nothing says which.
         XCTAssertEqual(names(folder), ["a.txt"])
         XCTAssertEqual(try XCTUnwrap(folder.archive).updateCount, 1)
-        let ambiguous = PanelItemLookup.repeatedPaths(of: [rows[0]], among: rows)
+        let ambiguous = PanelItemLookup.repeatedPaths(in: rows)
         XCTAssertEqual(ambiguous, ["a.txt"])
+        XCTAssertEqual(PanelItemLookup.repeatedPaths(in: [rows[0]]), [])
         XCTAssertEqual(PanelItemLookup.engineIndices(of: [rows[0]], in: folder, ambiguous: ambiguous), [])
         XCTAssertEqual(PanelItemLookup.undecided([rows[0]], in: folder, ambiguous: ambiguous)?.name, "a.txt")
         XCTAssertNil(PanelItemLookup.undecided([rows[0]], in: folder, ambiguous: []))

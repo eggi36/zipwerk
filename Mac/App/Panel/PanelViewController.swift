@@ -530,7 +530,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         return PickedItems(rows: picked, firstRow: rowIndices.min() ?? 0,
                            folderPath: snapshot?.fullPath ?? "", archiveUpdateCount: snapshot?.archiveUpdateCount ?? 0,
                            ambiguous: snapshot?.isArchive == true
-                               ? PanelItemLookup.repeatedPaths(of: picked, among: rows) : [])
+                               ? (snapshot?.repeatedPaths ?? []).intersection(picked.map { $0.relativePath }) : [])
     }
 
     /// The same for an operation on `items`: `work` gets their engine indexes in the folder as it is
@@ -568,6 +568,11 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
                           userInfo: [NSLocalizedDescriptionKey: String(cString: strerror(ENOENT))])
         }
         return indices
+    }
+
+    /// The same for a command's context; one that does not come from a panel's list has only the indexes.
+    static func engineIndices(of context: OperationContext, in folder: SZFolder) throws -> [Int] {
+        try context.items.map { try engineIndices(of: $0, in: folder) } ?? context.indices
     }
 
     // MARK: - Parking for the command scopes

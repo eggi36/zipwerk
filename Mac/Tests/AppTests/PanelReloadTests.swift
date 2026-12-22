@@ -200,6 +200,42 @@ final class PanelReloadTests: AppHostTestCase {
         XCTAssertTrue(target.rows.contains { $0.name == "good.txt" })
     }
 
+    /// Quick Look, Open Outside, View and Edit take the item that was picked, not the one that has its
+    /// index by the time they extract it.
+    func testAnItemPickedBeforeTheArchiveChangedIsTheOneExtracted() throws {
+        let panel = panel(at: try zip(["a.txt", "b.txt", "c.txt"]))
+        let context = try XCTUnwrap(panel.operationContext(rowIndices: [try row("b.txt", panel)]))
+        panel.deleteItems(rowIndices: [try row("a.txt", panel)], toTrash: false, confirm: false)
+        settle(panel)
+        let file = try XCTUnwrap(ItemOpenCommands.extractForPreview(context: context))
+        defer { SZTempOpen.removeTemporaryDirectory(atPath: file.directoryPath) }
+        XCTAssertEqual(try String(contentsOfFile: file.filePath, encoding: .utf8), "contents of b.txt")
+        // Test and Extract look their items up through this one.
+        let folder = context.folder
+        XCTAssertEqual(try PanelViewController.engineIndices(of: context, in: folder).map { folder.nameOfItem(at: $0) },
+                       ["b.txt"])
+
+        // Picked again, b.txt has the index that c.txt takes over.
+        let second = try XCTUnwrap(panel.operationContext(rowIndices: [try row("b.txt", panel)]))
+        panel.deleteItems(rowIndices: [try row("b.txt", panel)], toTrash: false, confirm: false)
+        settle(panel)
+        XCTAssertThrowsError(try PanelViewController.engineIndices(of: second, in: second.folder))
+        let clicker = Timer(timeInterval: 0.05, repeats: true) { _ in Self.confirmWhateverIsUp() }
+        for mode in [RunLoop.Mode.modalPanel, .default] { RunLoop.main.add(clicker, forMode: mode) }
+        defer { clicker.invalidate() }
+        XCTAssertNil(ItemOpenCommands.extractForPreview(context: second), "c.txt is not taken for it")
+    }
+
+    /// FileManager's listing of the temp folder in between leaves such a name out.
+    func testAnItemNamedLikeACompanionGoesFromArchiveToArchive() throws {
+        let source = panel(at: try zip(["._a.txt", "a.txt", "b.txt"]))
+        let target = panel(at: try zip(["other.txt"]))
+        let picked = source.pick([try row("._a.txt", source), try row("a.txt", source)])
+        XCTAssertTrue(source.transferItems(picked, to: target, move: false))
+        settle(target)
+        XCTAssertEqual(target.rows.filter { !$0.isParentRow }.map(\.name).sorted(), ["._a.txt", "a.txt", "other.txt"])
+    }
+
     /// Presses Close / OK of the progress window or message that is up.
     private static func confirmWhateverIsUp() {
         func buttons(_ view: NSView) -> [NSButton] { [view as? NSButton].compactMap { $0 } + view.subviews.flatMap(buttons) }
