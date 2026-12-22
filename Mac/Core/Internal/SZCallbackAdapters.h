@@ -198,9 +198,12 @@ public:
   IProgress *AsProgress() { return static_cast<IFolderArchiveUpdateCallback *>(this); }
 };
 
-/// Hands the archive's known password (`SZArchive.password`) to an update of `folder`, so that what
-/// is written into an encrypted archive is encrypted too. Nothing happens without one.
-void SZSeedUpdatePassword(CSZUpdateCallbackAdapter *cb, SZFolder *folder);
+/// Runs `update`, one call of an updating IFolderOperations method of `folder` with `cb` as its
+/// callback. In an archive, the callback first gets the archive's known password
+/// (`SZArchive.password`), so that what is written into an encrypted archive is encrypted too, and
+/// afterwards every folder object of the archive is current again (`-[SZArchive performUpdate:]`).
+HRESULT SZRunFolderUpdate(SZFolder *folder, CSZUpdateCallbackAdapter *cb,
+    HRESULT (NS_NOESCAPE ^update)(void));
 
 // ---------------------------------------------------------------------------
 /// The bare `IProgress` for operations that report nothing else

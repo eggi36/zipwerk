@@ -14,6 +14,12 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
   item could not be read with is no longer remembered.
 - Add to Archive: changing the format after typing a password cleared it; with *Show Password* on
   the archive was then created without encryption.
+- An edited item goes back into the item it was opened from. After another change to the archive its
+  old position was used, which could overwrite a different file. If the item is gone, the edited
+  file is kept and the message says where.
+- Editing an item and then moving to another folder of the same archive could crash the app when the
+  edit was written back.
+- Files in sub-folders can be opened from the flat view of an archive; it said "was not extracted".
 
 ## [2.1.2] — 2026-12-20
 

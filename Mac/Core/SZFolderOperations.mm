@@ -110,13 +110,19 @@ static BOOL SZFinishOperation(HRESULT hr, NSString *message, NSString *operation
 /// PanelCopy.cpp:405-411, PanelItemOpen.cpp:1055-1056): what is added to an archive whose password
 /// is known is encrypted with it. The callback is never told to ask, which would prompt for plain
 /// archives too.
-void SZSeedUpdatePassword(CSZUpdateCallbackAdapter *cb, SZFolder *folder)
+HRESULT SZRunFolderUpdate(SZFolder *folder, CSZUpdateCallbackAdapter *cb,
+    HRESULT (NS_NOESCAPE ^update)(void))
 {
-    NSString *password = folder.archive.password;
-    if (password.length == 0)
-        return;
-    cb->Password = SZUStringFromNSString(password);
-    cb->PasswordIsDefined = true;
+    SZArchive *archive = folder.archive;
+    if (!archive)
+        return update();
+    NSString *password = archive.password;
+    if (password.length != 0)
+    {
+        cb->Password = SZUStringFromNSString(password);
+        cb->PasswordIsDefined = true;
+    }
+    return [archive performUpdate:update];
 }
 
 @implementation SZFolder (SZFolderOperations)
@@ -285,7 +291,6 @@ void SZSeedUpdatePassword(CSZUpdateCallbackAdapter *cb, SZFolder *folder)
         cb.Create_if_Empty();
         cb->Delegate = progress;
         cb->ArchivePath = self.fullPath;
-        SZSeedUpdatePassword(cb.ClsPtr(), self);
         // The engine wants an array of wchar_t* that outlives the call.
         UStringVector names;
         for (NSString *name in itemNames)
@@ -296,9 +301,13 @@ void SZSeedUpdatePassword(CSZUpdateCallbackAdapter *cb, SZFolder *folder)
         // CAgent::DoOperation asks g_Apple_Agent_FilterDirItems on this thread; a file-system
         // folder's CopyFrom is a plain copy and never asks.
         CMacMetadataExcludeScope excludeScope(excludeMacMetadata != NO);
-        return ops->CopyFrom(BoolToInt(moveMode != NO),
-            SZUStringFromNSString(SZDirPathWithSeparator(folderPath)).Ptr(),
-            pointers.ConstData(), pointers.Size(), cb.Interface());
+        const UString source = SZUStringFromNSString(SZDirPathWithSeparator(folderPath));
+        IProgress *callback = cb.Interface();
+        const wchar_t * const *items = pointers.ConstData();
+        const UInt32 numItems = pointers.Size();
+        return SZRunFolderUpdate(self, cb.ClsPtr(), ^HRESULT {
+            return ops->CopyFrom(BoolToInt(moveMode != NO), source.Ptr(), items, numItems, callback);
+        });
     });
     return SZFinishOperation(hr, message, @"CopyFrom", self, error);
 }
@@ -326,10 +335,11 @@ void SZSeedUpdatePassword(CSZUpdateCallbackAdapter *cb, SZFolder *folder)
         cb.Create_if_Empty();
         cb->Delegate = progress;
         cb->ArchivePath = self.fullPath;
-        SZSeedUpdatePassword(cb.ClsPtr(), self);
         if (status != SZProgressStatusNone && [progress respondsToSelector:@selector(progressSetStatus:)])
             [progress progressSetStatus:status];
-        return block(ops, cb.Interface());
+        IFolderOperations *operations = ops;
+        IProgress *callback = cb.Interface();
+        return SZRunFolderUpdate(self, cb.ClsPtr(), ^HRESULT { return block(operations, callback); });
     });
     return SZFinishOperation(hr, message, name, self, error);
 }

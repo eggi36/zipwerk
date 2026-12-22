@@ -568,7 +568,7 @@ final class TempOpenSession: NSObject {
         runnerOptions.titleFileName = displayPath
         runnerOptions.isStartedByUser = false               // the write-back of an edited item
         let folder = self.folder
-        let index = tempFile.itemIndex
+        let tempFile = self.tempFile
         let path = tempFile.filePath
         // The panels inside this archive chain are parked: the folder captured when the item was
         // opened belongs to the same archive objects the panel may be using right now.
@@ -587,7 +587,7 @@ final class TempOpenSession: NSObject {
             parking.waitUntilParked()
             defer { parking.release() }       // the work is over: the queues are free
             hook?(self)
-            try SZTempOpen.updateItem(at: index, of: folder, fromFilePath: path, progress: runner)
+            try SZTempOpen.updateItem(of: tempFile, in: folder, progress: runner)
         }
         parking.release()
         guard !finished else { return }

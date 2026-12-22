@@ -424,6 +424,69 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
   uint64_t _tempFileSize;
   struct timespec _tempFileMTime;
   BOOL _keepTempDirectory;
+  /// The live SZFolder objects of this archive, weak. Guarded by @synchronized (self).
+  NSHashTable<SZFolder *> *_folders;
+  /// `outerFolder.path` when this archive was opened: an update of the parent archive can leave
+  /// `outerFolder` on another folder (`rebindFromRoot:names:`).
+  NSString *_outerFolderPath;
+}
+
+- (void)registerFolder:(SZFolder *)folder
+{
+  @synchronized (self)
+  {
+    if (!_folders)
+      _folders = [NSHashTable weakObjectsHashTable];
+    [_folders addObject:folder];
+  }
+}
+
+- (HRESULT)performUpdate:(HRESULT (NS_NOESCAPE ^)(void))update
+{
+  NSArray<SZFolder *> *folders;
+  @synchronized (self)
+  {
+    folders = _folders.allObjects;
+  }
+  NSMutableArray<NSArray<NSString *> *> *names = [NSMutableArray arrayWithCapacity:folders.count];
+  for (SZFolder *folder in folders)
+  {
+    (void)folder.folderType;      // cached: a folder that is gone cannot answer it any more
+    [names addObject:[folder namesFromArchiveRoot]];
+  }
+  HRESULT result;
+  try
+  {
+    result = update();
+  }
+  catch (...)
+  {
+    [self rebindFolders:folders names:names];
+    throw;
+  }
+  [self rebindFolders:folders names:names];
+  return result;
+}
+
+- (void)rebindFolders:(NSArray<SZFolder *> *)folders names:(NSArray<NSArray<NSString *> *> *)names
+{
+  NSString *message = nil;
+  const HRESULT hr = SZRunCatching(&message, [&]() -> HRESULT {
+    // An update that failed, or was cancelled, after closing the archive leaves it closed.
+    if (_agentSpec->_archiveLink.IsOpen && (_agentSpec->_proxy || _agentSpec->_proxy2))
+      return S_OK;
+    return _agent->ReOpen(_openCallback);
+  });
+  if (hr != S_OK)
+    NSLog(@"7-Zip: %@ could not be opened again after an update: 0x%08x %@", _path, (unsigned)hr, message ?: @"");
+  for (NSUInteger i = 0; i < folders.count; i++)
+  {
+    // A root of its own for each: the flat view is a state of the engine's folder object.
+    CMyComPtr<IFolderFolder> root;
+    if (hr == S_OK && SZRunCatching(NULL, [&]() { return _agent->BindToRootFolder(&root); }) != S_OK)
+      root.Release();
+    [folders[i] rebindFromRoot:root names:names[i]];
+  }
 }
 
 - (instancetype)initWithAgent:(IInFolderArchive *)agent
@@ -447,6 +510,7 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
   _type = [type copy];
   _outerFolder = outerFolder;
   _outerItemIndex = outerItemIndex;
+  _outerFolderPath = [outerFolder.path copy];
   _tempDirectory = [tempDirectory copy];
   return self;
 }
@@ -512,6 +576,13 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
     if (error)
       *error = [SZErrors errorWithCode:SZErrorCodeNotImplemented
                               message:[NSString stringWithFormat:@"The archive that holds %@ cannot be updated", name]];
+    return NO;
+  }
+  if (![outer.path isEqualToString:_outerFolderPath])
+  {
+    // The folder this archive was in is gone: a file of the same name elsewhere is not it.
+    if (error)
+      *error = [SZErrors errorWithCode:SZErrorCodeFileNotFound message:[NSString stringWithFormat:@"%@ is no longer in its archive", name]];
     return NO;
   }
   // CFolderLink::FileIndex; looked up again by name if the parent listing moved meanwhile.
