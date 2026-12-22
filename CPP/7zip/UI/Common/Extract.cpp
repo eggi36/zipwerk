@@ -222,6 +222,24 @@ static HRESULT DecompressArchive(
     return res;
   }
 
+#if defined(__APPLE__) && !defined(Z7_SFX) // com.apple.quarantine (Mac/docs/upstream-patches.md)
+  // "Eliminate duplication of root folder": the output folder stands for the archive's root folder
+  // (Foo.app.zip -> Foo.app), so it is marked as a folder that the run made. One that already
+  // holds something is the user's own and stays as it is.
+  if (elimIsPossible
+      && !options.TestMode && !options.StdOutMode
+      && ecs->ZoneBuf.Size() != 0
+      && ecs->ZoneMode != NExtract::NZoneIdMode::kOffice)
+  {
+    NFind::CEnumerator enumerator;
+    enumerator.SetDirPrefix(outDir);
+    NFind::CDirEntry entry;
+    bool found = true;
+    if (enumerator.Next(entry, found) && !found)
+      WriteZoneFile_To_BaseFile(outDir, ecs->ZoneBuf);
+  }
+#endif
+
   ecs->Init(
       options.NtOptions,
       options.StdInMode ? &wildcardCensor : NULL,
