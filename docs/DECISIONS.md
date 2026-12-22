@@ -25,6 +25,14 @@ apps, no `screencapture`) and the spec corrections in [`ai/requests.md`](../ai/r
 - **Recovered Edits** stay in `~/Library/Application Support/Zipwerk/Recovered Edits`. Could move
   somewhere more visible if the maintainer asks; not planned.
 
+## Icons
+
+- **The document icons are drawn by us: variant B** (2026-12-22). They used to be macOS's own
+  archive icon with a label added, which is Apple's artwork and not ours to redistribute. Of two
+  drafts the maintainer chose the one with a coloured band per format group and the extension in
+  white on it, over the plain sheet with a grey label. `Mac/scripts/make-mac-icons.sh` draws them;
+  never build an icon from a system icon or an SF Symbol.
+
 ## Formats
 
 - **No RawSplitter pack filter** (Iso7z's) (2026-11-13): not needed.

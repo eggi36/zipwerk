@@ -7,6 +7,14 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
 ## [Unreleased]
 
+### Changed
+
+- **New document icons.** Archives in Finder show a sheet with a zipper and a band in the colour of
+  their kind (7z blue, ZIP amber, RAR purple, tar and compressors green, disc and disk images teal,
+  packages and older archivers brown, everything else grey) with the type in white, from 64 pixels
+  up; the icon the remaining types share has no text. They are drawn for Zipwerk; the old ones were
+  based on macOS's own archive icon.
+
 ### Fixed
 
 - A file edited in, or added to, an open archive whose password is known was stored unencrypted
