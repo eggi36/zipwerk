@@ -40,6 +40,7 @@ enum SevenZipCommandLineEntry {
 
         GMode.markLaunchForCommand()
         let code = GMode.run { CommandExecutor.run(argv: arguments, parentWindow: nil) }
+        MailHandoff.waitUntilDone()             // `-seml`: the composer still needs the archive
         // `exit` rather than `NSApp.terminate`: 7zG returns a real exit code, and the file
         // manager's `applicationWillTerminate` must not save the window/panel state of a window
         // the user never saw.

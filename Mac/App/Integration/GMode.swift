@@ -124,15 +124,17 @@ enum GMode {
 
     /// Called once `applicationDidFinishLaunching` is done (the notification observer installed by
     /// `FinderIntegration`). Starts the queued commands from the main run loop, so the launch event
-    /// is answered first and the modal sessions run at the top level.
+    /// is answered first and the modal sessions run at the top level. A run-loop block, not
+    /// `DispatchQueue.main.async`: the main queue is serial, so nothing else sent to it would run
+    /// until the command ends, and its dialogs would wait in vain for their lookups.
     static func launchDidFinish() {
-        DispatchQueue.main.async {
+        RunLoop.main.perform(inModes: [.common]) {
             while !queued.isEmpty {
                 let command = queued.removeFirst()
                 command()
             }
             launchDrained = true
-            if launchedForCommand { scheduleQuitIfDone() }
+            if launchedForCommand { quitIfDone() }
         }
     }
 
@@ -162,7 +164,7 @@ enum GMode {
             }
         }
         if launchedForCommand {
-            scheduleQuitIfDone()
+            quitIfDone()
         } else if changesActivation, !wasActive, windowsAfter == windowsBefore, let previousApp,
                   previousApp.processIdentifier != ProcessInfo.processInfo.processIdentifier,
                   !previousApp.isTerminated {
@@ -193,9 +195,9 @@ enum GMode {
     }
 
     /// Quits a command-only launch once nothing is left: no command running or queued, no
-    /// file-manager window (the command may have opened one, as "Open archive" does), and no other
-    /// window on screen. Checked from the run loop, so an event already waiting gets in first.
-    private static func scheduleQuitIfDone() {
+    /// file-manager window (the command may have opened one, as "Open archive" does), no other
+    /// window on screen, and no archive on its way to the mail composer (`MailHandoff`). Checked from the run loop, so an event already waiting gets in first.
+    static func quitIfDone() {
         DispatchQueue.main.async {
             guard shouldQuit else { return }
             log.log("command-only launch is done: quitting")
@@ -203,20 +205,22 @@ enum GMode {
         }
     }
 
-    /// Whether a command-only launch has nothing left to show (see `scheduleQuitIfDone`).
+    /// Whether a command-only launch has nothing left to show (see `quitIfDone`).
     static var shouldQuit: Bool {
         shouldQuit(launchedForCommand: launchedForCommand, running: depth, queued: queued.count,
                    launchDrained: launchDrained, fileManagerWindows: MainWindows.controllers.count,
                    modal: NSApp.modalWindow != nil,
-                   visibleWindows: NSApp.windows.filter { $0.isVisible && $0.styleMask.contains(.titled) }.count)
+                   visibleWindows: NSApp.windows.filter { $0.isVisible && $0.styleMask.contains(.titled) }.count,
+                   mailPending: MailHandoff.isPending)
     }
 
     /// The decision itself, unit-tested: 7zG exits when its command is done; a launch that only
     /// ran commands does the same unless something of the file manager is still on screen.
     static func shouldQuit(launchedForCommand: Bool, running: Int, queued: Int, launchDrained: Bool,
-                           fileManagerWindows: Int, modal: Bool, visibleWindows: Int) -> Bool {
+                           fileManagerWindows: Int, modal: Bool, visibleWindows: Int,
+                           mailPending: Bool) -> Bool {
         launchedForCommand && running == 0 && queued == 0 && launchDrained
-            && fileManagerWindows == 0 && !modal && visibleWindows == 0
+            && fileManagerWindows == 0 && !modal && visibleWindows == 0 && !mailPending
     }
 
     /// Whether a window may own a dialog right now: in this mode, never a file-manager window.
@@ -227,10 +231,10 @@ enum GMode {
     // MARK: - Tests
 
     /// Puts the state back (app-hosted tests only).
-    static func resetForTesting(launchedForCommand launched: Bool = false) {
+    static func resetForTesting(launchedForCommand launched: Bool = false, queued commands: [() -> Void] = []) {
         depth = 0
-        queued = []
-        launchDrained = true
+        queued = commands
+        launchDrained = commands.isEmpty
         launchedForCommand = launched
         completedCommands = 0
         pendingLaunchWindow?.cancel()

@@ -312,6 +312,66 @@ final class HasherTests: XCTestCase {
         XCTAssertEqual(missing.numMissing, 1)
     }
 
+    /// Writing over a checksum file is the hash handler's Add: entries for other files stay, the
+    /// selected ones are replaced where they are, new ones follow.
+    func testWritingAChecksumFileKeepsTheOtherEntries() throws {
+        let tree = try makeReferenceTree()
+        let destination = (tree as NSString).appendingPathComponent("tree.sha256")
+        let other = String(repeating: "ab", count: 32)
+        let stale = String(repeating: "00", count: 32)
+        try "# mine\n\(other)  gone.txt\r\n\(stale) *readme.txt\nSHA256 (tagged.txt) = \(other)\n"
+            .write(toFile: destination, atomically: true, encoding: .utf8)
+        func write(_ names: [String]) -> Bool {
+            offMain {
+                (try? SZHasher.writeChecksumFile(at: destination,
+                                                 forPaths: names.map { (tree as NSString).appendingPathComponent($0) },
+                                                 relativeTo: tree, method: "SHA256", recursive: true,
+                                                 progress: nil)) != nil
+            }
+        }
+        XCTAssertTrue(write(["readme.txt", "notes.md"]))
+        XCTAssertEqual(try String(contentsOfFile: destination, encoding: .utf8), """
+            # mine
+            \(other)  gone.txt
+            \(Self.treeSHA256["readme.txt"]!)  readme.txt
+            SHA256 (tagged.txt) = \(other)
+            \(Self.treeSHA256["notes.md"]!)  notes.md
+
+            """)
+
+        // Not a text file: an error, and it stays.
+        let bytes = Data([0xff, 0xfe, 0x00, 0xd8])
+        try bytes.write(to: URL(fileURLWithPath: destination))
+        XCTAssertFalse(write(["readme.txt"]))
+        XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: destination)), bytes)
+    }
+
+    /// Names with a backslash and a line feed are written escaped and found again, and `-shd` names
+    /// the folder of the listed files.
+    func testEscapedNamesAndTheFilesDirectory() throws {
+        let tree = try makeReferenceTree()
+        let elsewhere = (tree as NSString).appendingPathComponent("sums")
+        try FileManager.default.createDirectory(atPath: elsewhere, withIntermediateDirectories: true)
+        let destination = (elsewhere as NSString).appendingPathComponent("odd.sha256")
+        let paths = ["a\\nb.txt", "c\nd.txt"].map { (tree as NSString).appendingPathComponent($0) }
+        for path in paths { try "x".write(toFile: path, atomically: true, encoding: .utf8) }
+        for _ in 0..<2 {
+            let ok = offMain {
+                (try? SZHasher.writeChecksumFile(at: destination, forPaths: paths, relativeTo: tree,
+                                                 method: "SHA256", recursive: true, progress: nil)) != nil
+            }
+            XCTAssertTrue(ok)
+        }
+        XCTAssertEqual(try String(contentsOfFile: destination, encoding: .utf8).split(separator: "\n").count, 2,
+                       "the second run replaced both lines")
+        let there = try XCTUnwrap(offMain {
+            try? SZHasher.verifyChecksumFile(at: destination, filesDirectory: tree, progress: nil)
+        })
+        XCTAssertEqual(there.numOK, 2, there.text)
+        let beside = try XCTUnwrap(offMain { try? SZHasher.verifyChecksumFile(at: destination, progress: nil) })
+        XCTAssertEqual(beside.numMissing, 2)
+    }
+
     func testChecksumFileNaming() {
         XCTAssertEqual(SZHasher.checksumFileName(forPaths: ["/tmp/a/readme.txt"], relativeToPath: "/tmp/a",
                                                  method: "SHA256"), "readme.txt.sha256")

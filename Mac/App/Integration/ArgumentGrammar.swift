@@ -317,7 +317,8 @@ struct SevenZipRenamePair: Equatable {
 }
 
 /// Everything 7zG takes from its argv. One field per switch the GUI honours; the rest are in
-/// `ignoredSwitches` (accepted for parity, no effect — 03 section 2.2).
+/// `ignoredSwitches` (accepted for parity, no effect — 03 section 2.2). What the app reads but
+/// cannot carry out is refused, never dropped (`unsupportedSwitch`).
 struct SevenZipCommandLine: Equatable {
 
     var command: SevenZipCommandType = .add
@@ -368,10 +369,10 @@ struct SevenZipCommandLine: Equatable {
     var password: String?                         // -p<pwd>
     var passwordEnabled = false                   // -p with or without a value
     var workingDirectory: String?                 // -w[dir]
-    var volumeSizes: [String] = []                // -v
+    var volumeSizes: [UInt64] = []                // -v
     var updateActions: [String] = []              // -u
     var sfxModule: String?                        // -sfx[module]
-    var memoryLimitSpec: String?                  // -smemx
+    var memoryLimit: UInt64?                      // -smemx
     var hashDirectory: String?                    // -shd
     var deleteAfterCompressing = false            // -sdel
     var setArchiveMTime = false                   // -stl
@@ -605,13 +606,31 @@ enum SevenZipArguments {
         if parser["t"].thereIs { out.formatHint = parser["t"].postStrings.first }
         out.excludedFormats = parser["stx"].postStrings
         out.methodProperties = parser["m"].postStrings
-        out.volumeSizes = parser["v"].postStrings
+        if [.add, .update, .delete, .rename].contains(command) {
+            // SetAddCommandOptions (:990-1002)
+            let volumes = parser["v"].postStrings
+            for (i, text) in volumes.enumerated() {
+                guard let size = sizeValue(text) else {
+                    throw SevenZipArgumentError("Incorrect volume size:", text)
+                }
+                if i == volumes.count - 1, size == 0 {
+                    throw SevenZipArgumentError("zero size last volume is not allowed")
+                }
+                out.volumeSizes.append(size)
+            }
+        }
         out.updateActions = parser["u"].postStrings
         // `options.HashMethods = parser[kHash].PostStrings` verbatim (:1431): a bare `-scrc`
         // contributes an empty name, which `CHashBundle::SetMethods` treats as "the default".
         out.hashMethods = parser["scrc"].postStrings
         if parser["shd"].thereIs { out.hashDirectory = parser["shd"].postStrings.first }
-        if parser["smemx"].thereIs { out.memoryLimitSpec = parser["smemx"].postStrings.first }
+        if parser["smemx"].thereIs {
+            let text = parser["smemx"].postStrings.first ?? ""
+            guard let limit = sizeValue(text) else {
+                throw SevenZipArgumentError("Unsupported -smemx:", text)
+            }
+            out.memoryLimit = limit
+        }
         if parser["sfx"].thereIs { out.sfxModule = parser["sfx"].postStrings.first ?? "" }
         if parser["si"].thereIs { out.stdInName = parser["si"].postStrings.first ?? "" }
         if parser["w"].thereIs { out.workingDirectory = parser["w"].postStrings.first ?? "" }
@@ -741,6 +760,23 @@ enum SevenZipArguments {
         }
 
         return out
+    }
+
+    /// `ParseComplexSize` (OpenArchive.cpp:3514) and `ParseSizeString` (:1388): a number and at
+    /// most one unit letter. nil = not a size.
+    static func sizeValue(_ text: String) -> UInt64? {
+        let digits = text.prefix { $0.isASCII && $0.isNumber }
+        guard let number = UInt64(digits) else { return nil }
+        let shift: UInt64
+        switch text.dropFirst(digits.count).lowercased() {
+        case "", "b": return number
+        case "k": shift = 10
+        case "m": shift = 20
+        case "g": shift = 30
+        case "t": shift = 40
+        default: return nil
+        }
+        return number < UInt64(1) << (64 - shift) ? number << shift : nil
     }
 
     /// `AddSwitchWildcardsToCensor` (:707-850): the `r`/`w`/`m` modifiers, then one of the three
@@ -1012,6 +1048,35 @@ enum SevenZipDialogUpdateMode: Int {
 }
 
 extension SevenZipCommandLine {
+
+    /// The first switch that asks for something the app does not do, nil when there is none.
+    /// Running the command without it would do something else than was asked for: `-u-` with a
+    /// `!new.7z` keeps the named archive and writes the new one, `-so` writes no file.
+    var unsupportedSwitch: SevenZipArgumentError? {
+        func refuse(_ token: String) -> SevenZipArgumentError {
+            SevenZipArgumentError("This switch is not supported:", token)
+        }
+        if stdOut { return refuse("-so") }
+        if let stdInName { return refuse("-si" + stdInName) }
+        if command == .delete || command == .rename {
+            if let text = updateActions.first { return refuse("-u" + text) }
+            if !volumeSizes.isEmpty { return refuse("-v") }
+        }
+        if command == .add || command == .update, !updateActions.isEmpty {
+            guard updateActionSet != nil else {
+                return SevenZipArgumentError("incorrect update switch command",
+                                             updateActions.map { "-u" + $0 }.joined(separator: " "))
+            }
+            if let text = updateActions.first(where: { $0 == "-" || $0.contains("!") }) {
+                return refuse("-u" + text)
+            }
+            // One of the dialog's four action sets is all the update core is given.
+            if dialogUpdateMode == nil {
+                return refuse(updateActions.map { "-u" + $0 }.joined(separator: " "))
+            }
+        }
+        return nil
+    }
 
     /// `NUpdateArchive::NPairAction`: 0 ignore, 1 copy, 2 compress, 3 compress as anti.
     private static let actionSets: [(SevenZipDialogUpdateMode, [Int])] = [

@@ -106,6 +106,7 @@ static NSString *SZLangText(UInt32 id, NSString *fallback)
   _extractSymbolicLinks = @YES;          // CExtractNtOptions: SymLinks.Val = true
   _memoryLimit = UINT64_MAX;
   _hashMethods = @[];                    // -scrc off (CHashOptions::Methods empty)
+  _excludedFormats = @[];
   return self;
 }
 
@@ -126,6 +127,8 @@ static NSString *SZLangText(UInt32 id, NSString *fallback)
   copy.excludeMacMetadata = self.excludeMacMetadata;
   copy.password = self.password;
   copy.formatHint = self.formatHint;
+  copy.excludedFormats = self.excludedFormats;
+  copy.hashDirectory = self.hashDirectory;
   copy.restoreFileSecurity = self.restoreFileSecurity;
   copy.extractSymbolicLinks = self.extractSymbolicLinks;
   copy.extractHardLinks = self.extractHardLinks;
@@ -839,6 +842,7 @@ HRESULT CSZExtractUICallback::Open_CryptoGetTextPassword(BSTR *password)
     eo.NtOptions.PreAllocateOutFile = options.preAllocateOutputFile != NO;
     eo.NtOptions.PreserveATime = options.preserveAccessTime != NO;
     eo.NtOptions.MemLimit = options.memoryLimit;
+    eo.HashDir = SZUStringFromNSString(options.hashDirectory);
 
     if (!options.testMode)
     {
@@ -874,7 +878,15 @@ HRESULT CSZExtractUICallback::Open_CryptoGetTextPassword(BSTR *password)
       if (allXbox && !ParseOpenTypes(*g_CodecsObj, UString(L"XDVDFS"), types))
         return E_INVALIDARG;
     }
+    // -stx<type> (GUI.cpp:213-225)
     CIntVector excludedFormats;
+    for (NSString *name in options.excludedFormats)
+    {
+      CIntVector indices;
+      if (!g_CodecsObj->FindFormatForArchiveType(SZUStringFromNSString(name), indices) || indices.Size() != 1)
+        return E_INVALIDARG;
+      excludedFormats.AddToUniqueSorted(indices[0]);
+    }
 
     // "everything inside the archive": one include item "*", which makes
     // CCensorNode::AreAllAllowed() true so DecompressArchive skips per-item filtering.
