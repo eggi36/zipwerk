@@ -438,7 +438,7 @@ final class HasherTests: XCTestCase {
         // A list of folders is one, with no file in it.
         for text in ["00000000  sub/\n", "CRC32 (sub/) = 00000000\n"] {
             try text.write(toFile: path, atomically: true, encoding: .utf8)
-            let result = offMain { Result { try SZHasher.verifyChecksumFile(at: path, progress: nil) } }
+            let result = try offMain { Result { try SZHasher.verifyChecksumFile(at: path, progress: nil) } }
             XCTAssertTrue(try result.get().succeeded, text)
         }
     }
@@ -449,7 +449,7 @@ final class HasherTests: XCTestCase {
         let folder = (dir as NSString).appendingPathComponent("empty")
         try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
         let path = (dir as NSString).appendingPathComponent("empty.sha256")
-        let result = offMain {
+        let result = try offMain {
             Result { try SZHasher.writeChecksumFile(at: path, forPaths: [folder], relativeTo: dir,
                                                     method: "SHA256", recursive: true, progress: nil) }
         }
