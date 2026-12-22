@@ -1237,6 +1237,12 @@ final class DiscImageTests: XCTestCase {
         let second = first + after
         try write(cdChd([("AUDIO", 0, zeros(200 * 2352)), ("MODE2_RAW", 150, second)]), "audio-first.chd")
         XCTAssertEqual(data(try extract(path("audio-first.chd")), "audio-first/A.DAT").dropFirst(44), after)
+        // Addresses that agree with the count confirm it: a file that is cut there is reported.
+        let start = xaTrack(sectors: 20, files: [("A.DAT", 220, 3, 0x1555)], start: 200, header: { $0 + 200 })
+        for stored in [3, 2] {
+            try write(cdChd([("AUDIO", 0, zeros(200 * 2352)), ("MODE2_RAW", 0, start + movie(220, stored, 0x40))]), "agree.chd")
+            XCTAssertEqual(try tryExtract(path("agree.chd")).result.firstFailure, stored == 3 ? .OK : .unexpectedEnd)
+        }
         // no file system at sector 16
         let plain = (0..<200).reduce(into: Data()) { $0 += xaSector($1 - 150, form2: false, Data(repeating: UInt8($1), count: 2048)) }
         try write(cdChd([("MODE2_RAW", 0, plain)]), "plain.chd")

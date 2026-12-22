@@ -339,9 +339,9 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback * /* callba
         else
         {
           RINOK(ReadTrackLba(chd, t, lba, found))
-          if (useAddresses && found && lba >= (Int64)nextLba)
+          if (useAddresses && found && lba > (Int64)nextLba)
             t.Lba = (UInt64)lba;
-          else
+          else if (!found || lba != (Int64)nextLba)       // equal: the address confirms the count
             t.LbaCounted = true;
         }
         nextLba = t.Lba + t.NumSectors;
