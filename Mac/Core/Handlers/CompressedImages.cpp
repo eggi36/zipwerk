@@ -331,7 +331,7 @@ HRESULT CHandler::Open2(IInStream *stream, IArchiveOpenCallback * /* openCallbac
   _method = "CISO (Wii)";
   _imgExt = "iso";
   // A Wii disc is 4 699 979 776 or 8 511 160 320 bytes, a GameCube disc (its magic is at 0x1C)
-  // 1 459 978 240; unused tail blocks read as zeros.
+  // 1 459 978 240; unused tail blocks read as zeros. Data behind the first layer: two layers.
   UInt64 discSize = 4699979776ull;
   if (map[0])
   {
@@ -341,6 +341,8 @@ HRESULT CHandler::Open2(IInStream *stream, IArchiveOpenCallback * /* openCallbac
       discSize = 1459978240;
   }
   _size = (UInt64)last * _blockSize;
+  if (discSize == 4699979776ull && _size >= discSize + _blockSize)
+    discSize = 8511160320ull;
   // The disc can end inside its last block.
   if (_size < discSize + _blockSize && (UInt64)sizeof(map) * _blockSize >= discSize)
     _size = discSize;

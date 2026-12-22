@@ -394,7 +394,8 @@ Z7_COM7F_IMF(CDiscHandler::Open(IInStream *stream, const UInt64 * /* maxCheckSta
       Close();
       return res;
     }
-    Incomplete = true;
+    // An unsupported track also ends the parse of a CDI; its descriptor is intact.
+    Incomplete = !Unsupported;
   }
   if (Tracks.Size() > kMaxTracks)
   {

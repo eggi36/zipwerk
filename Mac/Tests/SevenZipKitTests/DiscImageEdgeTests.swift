@@ -89,14 +89,41 @@ final class DiscImageEdgeTests: XCTestCase {
         XCTAssertEqual(data(dir, "Track03.wav").dropFirst(44), audio)
     }
 
+    /// An unsupported track counts on the disc like a supported one: first in a session, or alone in it.
+    func testUnsupportedCueTracksKeepTheDiscAddresses() throws {
+        func lastSession(_ type: String, _ stride: Int, count: Int, alone: Bool) throws -> UInt64? {
+            let frames = String(format: "00:%02d:%02d", (20 + count) / 75, (20 + count) % 75)
+            try write(rawMode1(pattern(20 * 2048, 1)) + Data(count: count * stride) + rawMode1(pattern(10 * 2048, 2)), "game.bin")
+            try write(Data("""
+                REM SESSION 01
+                FILE "game.bin" BINARY
+                  TRACK 01 MODE1/2352
+                    INDEX 01 00:00:00
+                REM SESSION 02
+                  TRACK 02 \(type)
+                    INDEX 01 00:00:20
+                \(alone ? "REM SESSION 03" : "")
+                  TRACK 03 MODE1/2352
+                    INDEX 01 \(frames)
+                """.utf8), "game.cue")
+            return try names("game.cue").filter { $0.key.contains(alone ? "ession3" : "ession2") || $0.key.contains(alone ? "ession03" : "ession02") }.values.first
+        }
+        for count in [100, 200] {
+            for alone in [false, true] {
+                let expected = try XCTUnwrap(try lastSession("MODE2/2336", 2336, count: count, alone: alone))
+                XCTAssertEqual(try lastSession("MODE2/2324", 2324, count: count, alone: alone), expected, "\(count) \(alone)")
+            }
+        }
+    }
+
     /// A CDI whose second track lies behind the data: the first one opens, with an error.
     func testADescriptorThatBreaksOffIsReported() throws {
         let first = rawMode1(pattern(4 * 2048, 1))
         let mark = Data([0, 0, 1, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF])
-        func track(_ sectors: Int, mode: Int, lba: Int) -> Data {
+        func track(_ sectors: Int, mode: Int, lba: Int, sectorType: Int = 2) -> Data {
             var t = le32(0) + mark + mark + Data(count: 4) + Data([4]) + Data("t.wv".utf8)
             t += Data(count: 19) + le32(0) + Data(count: 2) + le32(0) + le32(sectors) + Data(count: 6)
-            t += le32(mode) + Data(count: 12) + le32(lba) + le32(sectors) + Data(count: 16) + le32(2)
+            t += le32(mode) + Data(count: 12) + le32(lba) + le32(sectors) + Data(count: 16) + le32(sectorType)
             return t + Data(count: 34) + le32(0)
         }
         for (second, whole) in [(2, true), (3, false)] {
@@ -104,16 +131,25 @@ final class DiscImageEdgeTests: XCTestCase {
             let desc = le16(1) + le16(2) + track(4, mode: 1, lba: 0) + track(second, mode: 0, lba: 4) + Data(count: 13)
             try write(body + desc + le32(0x8000_0006) + le32(desc.count + 8), "disc.cdi")
             XCTAssertEqual(try names("disc.cdi").count, whole ? 2 : 1)
-            XCTAssertEqual(try extract("disc.cdi").result.isOK, whole, "second track of \(second) sectors")
+            let result = try extract("disc.cdi").result
+            XCTAssertEqual(result.isOK, whole, "second track of \(second) sectors")
+            XCTAssertEqual(result.messages.contains { $0.contains("Headers Error") }, !whole, "\(result.messages)")
         }
+        // an intact descriptor with a sector type that is not supported (4)
+        let desc = le16(1) + le16(2) + track(4, mode: 1, lba: 0) + track(2, mode: 2, lba: 4, sectorType: 4) + Data(count: 13)
+        try write(first + pattern(2 * 2352, 5) + desc + le32(0x8000_0006) + le32(desc.count + 8), "disc.cdi")
+        let messages = try extract("disc.cdi").result.messages
+        XCTAssertTrue(messages.contains { $0.contains("Unsupported compression method") }, "\(messages)")
+        XCTAssertFalse(messages.contains { $0.contains("Headers Error") }, "\(messages)")
     }
 
     // MARK: - compressed images
 
-    /// A CISO has the size of its disc: GameCube (the magic at 0x1C) or Wii.
+    /// A CISO has the size of its disc: GameCube (the magic at 0x1C) or Wii, with one or two layers.
     func testCisoHasTheSizeOfItsDisc() throws {
         let blockSize = 1 << 21
-        for (magic, last, size) in [(0xC233_9F3D, 0, 1_459_978_240), (0xC233_9F3D, 696, 1_459_978_240), (0, 0, 4_699_979_776)] {
+        for (magic, last, size) in [(0xC233_9F3D, 0, 1_459_978_240), (0xC233_9F3D, 696, 1_459_978_240), (0, 0, 4_699_979_776),
+                                    (0, 2241, 4_699_979_776), (0, 3000, 8_511_160_320), (0, 4058, 8_511_160_320)] {
             var map = Data(count: 0x8000 - 8), block = Data(count: blockSize)
             map[0] = 1
             map[last] = 1

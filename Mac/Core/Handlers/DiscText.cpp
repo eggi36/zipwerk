@@ -301,7 +301,10 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
   // Offsets and lengths, per data file: a track runs to the next track's INDEX 01 in the same
   // file, the last one to the end of the file. (At a new session to its INDEX 00: the gap between
   // the sessions counts that pregap.)
-  UInt64 skipped = 0;          // the sectors of skipped tracks since the last listed one
+  // The skipped tracks take part up to the disc addresses, which count their sectors and sessions.
+  HRESULT res = S_OK;
+  bool anySkipped = false;
+  CBoolVector skipped;         // parallel to Tracks
   for (unsigned i = 0; i < entries.Size(); i++)
   {
     CEntry &e = entries[i];
@@ -323,7 +326,10 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
       const bool newSession = n.Track.Session != e.Track.Session && n.HasIndex0 && n.Index0 <= n.StartFrame;
       const UInt32 endFrame = newSession ? n.Index0 : n.StartFrame;
       if (n.StartFrame < e.StartFrame || endFrame < e.StartFrame)
-        return S_FALSE;
+      {
+        res = S_FALSE;
+        break;
+      }
       end = offset + (UInt64)(endFrame - e.StartFrame) * e.Track.Stride;
     }
     else
@@ -345,16 +351,24 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
       e.Track.Pregap += e.StartFrame;
     else if (e.Track.Session != entries[i - 1].Track.Session && e.HasIndex0 && e.Index0 <= e.StartFrame)
       e.Track.Pregap += e.StartFrame - e.Index0;
-    e.Track.Pregap += skipped;
-    if (e.Skipped)
-    {
-      skipped = e.Track.Pregap + e.Track.NumSectors;
-      continue;
-    }
-    skipped = 0;
     Tracks.Add(e.Track);
+    skipped.Add(e.Skipped);
+    if (e.Skipped)
+      anySkipped = true;
   }
-  return S_OK;
+  if (anySkipped)
+  {
+    AssignLbas();
+    for (unsigned i = Tracks.Size(); i != 0;)
+    {
+      i--;
+      if (skipped[i])
+        Tracks.Delete(i);
+      else
+        Tracks[i].LbaKnown = true;
+    }
+  }
+  return res;
 }
 
 REGISTER_ARC_I_CLS_NO_SIG(
