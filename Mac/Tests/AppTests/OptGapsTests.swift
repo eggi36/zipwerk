@@ -113,6 +113,13 @@ final class OptGapsTests: AppHostTestCase {
         page.toggleRow(row, column: userColumn)
         XCTAssertEqual(cellText(table, column: "user", row: row), before)
 
+        page.clearChanged()
+        table.deselectAll(nil)
+        for key in ["+", " ", "\r", "-"] {
+            _ = table.onKey?(key)
+            XCTAssertFalse(page.pageIsChanged, "\(key) with nothing selected changes nothing")
+        }
+
         table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
         XCTAssertEqual(table.onKey?("\r"), true, "Return is NM_RETURN")
         XCTAssertEqual(cellText(table, column: "user", row: row), SevenZipBundle.productName)

@@ -77,7 +77,8 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 - Checksum files keep their entries when more files are added. Checksum results count an unreadable
   file once, and Cancel works while a checksum file is verified.
 - Options: a file type can be given back to the app that opened it before, and *Reset All Settings*
-  is refused while an operation runs.
+  is refused while an operation runs. On the System page, `+`, `-`, Space and Return change nothing
+  when nothing is selected; they changed every file type.
 - Delete Temporary Files: the context menu works on the item you right-clicked.
 - Elapsed time, speed and remaining time leave pauses out.
 - Ending a rename without a change no longer strips spaces from the name, and Option with a digit

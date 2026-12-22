@@ -82,7 +82,7 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
         table.onKey = { [weak self] chars in
             guard let self else { return false }
             switch chars {
-            // NM_RETURN (SystemPage.cpp:369-373): ChangeState(0) on the selection, else every row.
+            // NM_RETURN (SystemPage.cpp:369-373): ChangeState(0) on the selection.
             case "\r", "\u{3}": self.toggleSelectedRows(nil)
             case " ": self.toggleSelectedRows(nil)
             case "+", "=": self.setSelected(nil)
@@ -233,10 +233,9 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
         }
     }
 
-    private var targetRowIndices: [Int] {
-        let selected = table.selectedRowIndexes
-        return selected.isEmpty ? Array(rows.indices) : Array(selected)
-    }
+    /// Windows takes every row when none is selected; here that is none (docs/DECISIONS.md), as `*`
+    /// selects them all.
+    private var targetRowIndices: [Int] { Array(table.selectedRowIndexes) }
 
     /// NM_CLICK (SystemPage.cpp:375-396): with no modifier key (`uKeyFlags == 0`), a click on a
     /// state column (`iSubItem` 1-2; here the one "user" column) toggles that row alone.
