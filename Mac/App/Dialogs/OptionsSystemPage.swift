@@ -44,10 +44,9 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
     }
 
     private var rows: [Row] = []
-    /// kExtState_7Zip or not per type: read, wanted and requested. Rows of one type share it.
+    /// The owner and kExtState_7Zip or not per type: read, wanted and requested. Rows of one type
+    /// share it.
     private var associations = AssociationStates()
-    /// The application that opens each type, as last read.
-    private var owners: [String: URL] = [:]
     private let table = OptionsAssociationTableView()                               // IDL_SYSTEM_ASSOCIATE 100
     private let associateLabel = OptionsUI.label(2201, "Associate 7-Zip with:")     // IDT_SYSTEM_ASSOCIATE 2201
     private var typeColumn: NSTableColumn?
@@ -112,20 +111,23 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
     // MARK: OnInit (CExtDatabase::Read + CShellExtInfo::ReadFromRegistry)
 
     override func pageDidLoad() {
-        associations.load(readOwners())
+        if let window = owner?.window, window.isVisible || window.isMiniaturized {
+            // Options chosen again while it is open: open requests and the clicks waiting for them stay.
+            for (type, reading) in readOwners() { associations.refresh(type, reading: reading) }
+        } else {
+            associations.load(readOwners())
+        }
         relabelPage()
     }
 
-    /// Reads who opens each type into `owners`; returns for each type whether that is this app.
-    private func readOwners() -> [String: Bool] {
-        owners = [:]
-        var isOurs: [String: Bool] = [:]
+    /// Who opens each type right now.
+    private func readOwners() -> [String: AssociationStates.Reading] {
+        var readings: [String: AssociationStates.Reading] = [:]
         for type in Set(rows.compactMap(\.utType)) {
             let owner = NSWorkspace.shared.urlForApplication(toOpen: type)
-            owners[type.identifier] = owner
-            isOurs[type.identifier] = Self.isOurs(owner, ourURL: Bundle.main.bundleURL)
+            readings[type.identifier] = .init(owner: owner, isOurs: Self.isOurs(owner, ourURL: Bundle.main.bundleURL))
         }
-        return isOurs
+        return readings
     }
 
     override func relabelPage() {
@@ -199,7 +201,7 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
     /// Who would own the type after Apply.
     private func pendingOwner(_ row: Row) -> URL? {
         if associations.wantsOurs(row.typeID) { return Bundle.main.bundleURL }
-        return associations.isOurs(row.typeID) ? releaseOwner(row) : owners[row.typeID]
+        return associations.isOurs(row.typeID) ? releaseOwner(row) : associations.owner(row.typeID)
     }
 
     // MARK: Table
@@ -322,10 +324,10 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
         var firstError: Error?
         let lock = NSLock()
 
-        // Remembered before the first request: the page is loaded again after every apply.
+        // Remembered before the first request: its answer replaces the owner that was read.
         var previousOwners = Settings.previousTypeOwners
         for row in changedRows where associations.wantsOurs(row.typeID) {
-            guard let owner = owners[row.typeID], !Self.isAnyCopyOfUs(owner),
+            guard let owner = associations.owner(row.typeID), !Self.isAnyCopyOfUs(owner),
                   let id = Bundle(url: owner)?.bundleIdentifier else { continue }
             previousOwners[row.type.ext] = id
         }
@@ -354,11 +356,11 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
             Self.associationsDidChange()
             guard let self else { return }
             // Every type is read again; one with a click made meanwhile is applied once more.
-            for (type, isOurs) in self.readOwners() {
+            for (type, reading) in self.readOwners() {
                 if let request = requests[type] {
-                    self.associations.finishRequest(request, for: type, isOurs: isOurs)
+                    self.associations.finishRequest(request, for: type, reading: reading)
                 }
-                self.associations.refresh(type, isOurs: isOurs)
+                self.associations.refresh(type, reading: reading)
             }
             self.table.reloadData()
             if requests.keys.contains(where: self.associations.typesToRequest.contains) { _ = self.applyPage() }
