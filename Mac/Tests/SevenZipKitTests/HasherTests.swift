@@ -429,7 +429,7 @@ final class HasherTests: XCTestCase {
         let path = (dir as NSString).appendingPathComponent("empty.sha256")
         for text in ["", "\n\n", "# a note\n", "; a note\n"] {
             try text.write(toFile: path, atomically: true, encoding: .utf8)
-            let result = offMain { Result { try SZHasher.verifyChecksumFile(at: path, progress: nil) } }
+            let result = try offMain { Result { try SZHasher.verifyChecksumFile(at: path, progress: nil) } }
             XCTAssertThrowsError(try result.get(), text) { error in
                 XCTAssertEqual((error as? SZError)?.code, .notArchive)
                 XCTAssertTrue(error.localizedDescription.contains(path), error.localizedDescription)

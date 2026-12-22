@@ -115,6 +115,7 @@ Z7_COM7F_IMF(CDelegateCopyCallback::AskWrite(
   *writeAnswer = BoolToInt(false);
   UString destPathResultTemp = destPath;
   FString destPathSys = us2fs(destPathResultTemp);
+  bool suggestedIsFree = false;   // the delegate's name for "Auto Rename" can be used as it is
 
   NWindows::NFile::NFind::CFileInfo destInfo;
   if (destInfo.Find(destPathSys))
@@ -177,7 +178,14 @@ Z7_COM7F_IMF(CDelegateCopyCallback::AskWrite(
         case SZOverwriteAnswerAutoRename:
           _mode = kRename;
           if (suggested.length)
-            destPathSys = SZFStringFromNSString(suggested);
+          {
+            // As CSZExtractCallbackAdapter::AskWrite: a bare name lies beside the destination.
+            UString s = SZUStringFromNSString(suggested);
+            if (s.ReverseFind_PathSepar() < 0)
+              s.Insert(0, destPathResultTemp.Left((unsigned)(destPathResultTemp.ReverseFind_PathSepar() + 1)));
+            destPathSys = us2fs(s);
+            suggestedIsFree = !NWindows::NFile::NFind::DoesFileOrDirExist(destPathSys);
+          }
           break;
         default: return E_FAIL;
       }
@@ -185,7 +193,7 @@ Z7_COM7F_IMF(CDelegateCopyCallback::AskWrite(
 
     if (_mode == kRename)
     {
-      if (!AutoRenamePath(destPathSys))
+      if (!suggestedIsFree && !AutoRenamePath(destPathSys))
       {
         RINOK(ShowMessage(L"Cannot create name for file"))
         return E_ABORT;

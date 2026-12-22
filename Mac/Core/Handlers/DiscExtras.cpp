@@ -288,6 +288,10 @@ HRESULT CDiscHandler::ParseXa(IArchiveOpenCallback *callback)
           memset(f.Record, 0, sizeof(f.Record));
           if (xa)
             memcpy(f.Record, r + su, 14);
+          // CD audio (a PlayStation .DA) names an audio track, which TrackNN.wav holds: it has no
+          // 2048-byte sectors to show as a plain file.
+          if (!f.Raw && f.IsCdda())
+            continue;
           if (f.Raw)
             anyRaw = true;
           files.Add(f);

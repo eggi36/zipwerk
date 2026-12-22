@@ -43,8 +43,7 @@ NS_ASSUME_NONNULL_BEGIN
 #pragma mark Capabilities
 
 /// IFolderOperations (copy/move/delete/rename/create/comment) is implemented.
-/// The *file-system* folder declares it but its methods are being implemented by the
-/// `fsfolder` scope; until then they fail with SZErrorCodeNotImplemented.
+/// Archive folders and the file-system folder (SZFileSystemFolder.h) both have it.
 @property (nonatomic, readonly) BOOL supportsOperations;
 /// IArchiveFolder: this folder is inside an archive and can extract/test its items.
 @property (nonatomic, readonly) BOOL supportsArchiveExtract;

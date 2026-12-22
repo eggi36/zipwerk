@@ -57,12 +57,12 @@ void SZApplyQuarantine(const FString &source, const FString &destination, int zo
   // Windows copies the archive's :Zone.Identifier stream onto every extracted file
   // (ReadZoneFile / WriteZoneFile_To_FS). The xattr is the macOS equivalent, so the archive's
   // own quarantine flag is what gets propagated -- nothing is invented when the archive is
-  // not quarantined.
-  const ssize_t size = getxattr(source.Ptr(), kQuarantineAttribute, NULL, 0, 0, XATTR_NOFOLLOW);
+  // not quarantined. An archive opened through a symbolic link has it on the file, not the link.
+  const ssize_t size = getxattr(source.Ptr(), kQuarantineAttribute, NULL, 0, 0, 0);
   if (size <= 0)
     return;
   CByteBuffer buf((size_t)size);
-  if (getxattr(source.Ptr(), kQuarantineAttribute, buf, (size_t)size, 0, XATTR_NOFOLLOW) != size)
+  if (getxattr(source.Ptr(), kQuarantineAttribute, buf, (size_t)size, 0, 0) != size)
     return;
   WriteZoneFile_To_BaseFile(destination, buf);   // also onto a file without write permission
 }
@@ -579,7 +579,9 @@ static NSError *SZBadItemError(Int32 opRes, NSString *message, NSString *name)
 
   SZTempFile *result = [[SZTempFile alloc] init];
   result->_directoryPath = [directory copy];
-  result->_filePath = [[directory stringByAppendingPathComponent:name] copy];
+  // The name it was written under: an item called ".." is "_" on disk.
+  result->_filePath = [[directory stringByAppendingPathComponent:
+      SZStringFromUString(Get_Correct_FsFile_Name(SZUStringFromNSString(name)))] copy];
   result->_itemName = [name copy];
   result->_relativePath = [[folder prefixOfItemAtIndex:index] stringByAppendingString:name];
   result->_archivePath = [folder sz_archivePathOfItemAtIndex:index];

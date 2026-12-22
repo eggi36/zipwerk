@@ -144,6 +144,9 @@ All of them are synchronous and must run off the main thread. Each takes an opti
   upstream wording: `"Cannot copy file onto itself"`, `"Cannot move file onto itself"`,
   `"Cannot copy folder onto itself"`, `"Cannot move folder onto itself"`, `"Cannot create folder"`,
   `"Cannot remove folder"`, `"Cannot find the file"`; anything else is the `errno` text.
+* **A pipe, socket or device** has no data to copy: `"Cannot copy a pipe, socket or device : <path>"`
+  is sent before anything is asked or deleted, and the operation goes on with the next item. A move
+  within the volume renames it; a move to another volume leaves it, and the folder it is in, behind.
 * A cancelled or failed file copy removes the truncated destination.
 
 ### 5.2 Copy from outside — `copy(paths:move:delegate:)` and `SZFileSystemFolder.copy(paths:toDirectory:move:delegate:)`

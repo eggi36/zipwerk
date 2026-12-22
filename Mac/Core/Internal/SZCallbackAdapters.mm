@@ -328,7 +328,9 @@ Z7_COM7F_IMF(CSZExtractCallbackAdapter::AskWrite(
     if (OverwriteMode == NExtract::NOverwriteMode::kRename)
     {
       // The Overwrite dialog may hand back the name it showed for "Auto Rename"; a bare
-      // name replaces the last path component, a full path is taken as is.
+      // name replaces the last path component, a full path is taken as is. A name that is
+      // taken by now is numbered like any other.
+      bool isFree = false;
       if (!SuggestedName.IsEmpty())
       {
         UString s = SuggestedName;
@@ -340,8 +342,9 @@ Z7_COM7F_IMF(CSZExtractCallbackAdapter::AskWrite(
         }
         destPathSys = us2fs(s);
         SuggestedName.Empty();
+        isFree = !NFind::DoesFileOrDirExist(destPathSys);
       }
-      else if (!AutoRenamePath(destPathSys))
+      if (!isFree && !AutoRenamePath(destPathSys))
       {
         ShowMessageWithName(@"Cannot create name for file", destPath);
         return E_ABORT;
@@ -445,21 +448,17 @@ Z7_COM7F_IMF(CSZExtractCallbackAdapter::RequestMemoryUse(
   if (!isReport && Delegate
       && [Delegate respondsToSelector:@selector(progressRequestMemoryUseForPath:requiredSize:allowedSize:testMode:allowSkipArchive:)])
   {
-    SZMemoryUseAnswer answer;
-    if (MemoryUseRemembered)
-      answer = MemoryUseRememberedAnswer;
-    else
-    {
-      uint64_t allowed = (uint64_t)limit_GB << 30;
-      answer = [Delegate progressRequestMemoryUseForPath:(path ? SZStringFromUString(UString(path)) : ArchivePath)
-                                           requiredSize:requiredSize
-                                            allowedSize:&allowed
-                                               testMode:TestMode ? YES : NO
-                                       allowSkipArchive:((flags & NRequestMemoryUseFlags::k_SkipArc_IsExpected) != 0
-                                                          || indexType != NArchive::NEventIndexType::kNoIndex
-                                                          || path != NULL) ? YES : NO];
-      *allowedSize = allowed;
-    }
+    // "Repeat selected action for current operation" is the delegate's: it outlives one archive.
+    uint64_t allowed = (uint64_t)limit_GB << 30;
+    const SZMemoryUseAnswer answer =
+        [Delegate progressRequestMemoryUseForPath:(path ? SZStringFromUString(UString(path)) : ArchivePath)
+                                     requiredSize:requiredSize
+                                      allowedSize:&allowed
+                                         testMode:TestMode ? YES : NO
+                                 allowSkipArchive:((flags & NRequestMemoryUseFlags::k_SkipArc_IsExpected) != 0
+                                                    || indexType != NArchive::NEventIndexType::kNoIndex
+                                                    || path != NULL) ? YES : NO];
+    *allowedSize = allowed;
     if (answer == SZMemoryUseAnswerStop)
     {
       *answerFlags = NRequestMemoryAnswerFlags::k_Stop;

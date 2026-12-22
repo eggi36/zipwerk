@@ -22,8 +22,8 @@ UInt32 MacCodePage_Selected();
 void MacCodePage_Invalidate();
 // Whether macOS can decode this Windows code page.
 bool MacCodePage_IsSupported(UInt32 codePage);
-// Decodes bytes with a Windows code page; false when the code page is unknown or the bytes do
-// not convert.
+// Decodes bytes with a Windows code page, U+FFFD for each byte it does not have; false when the
+// code page is unknown.
 bool MacCodePage_Decode(UString &dest, const char *bytes, unsigned len, UInt32 codePage);
 
 #endif

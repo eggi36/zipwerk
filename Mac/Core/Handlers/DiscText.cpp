@@ -126,6 +126,7 @@ class CHandler: public CDiscHandler
     bool HasIndex0;
     UInt32 Pregap;       // PREGAP / POSTGAP: sectors on the disc that no file holds
     UInt32 Postgap;
+    bool Skipped;        // an unsupported track type: only bounds its neighbours
   };
 
   HRESULT ParseImage(IInStream *stream, IArchiveOpenCallback *callback) Z7_override;
@@ -150,6 +151,16 @@ static bool TrackType(const AString &type, CTrack &t)
   if (t.Stride == 0)
     t.Stride = t.SectorSize;
   return true;
+}
+
+// The sector size an unsupported type names ("MODE2/2324"), or a whole CD frame.
+static UInt32 UnsupportedStride(const AString &type)
+{
+  const int slash = type.Find('/');
+  UInt32 size = 0;
+  if (slash >= 0 && ParseUInt(AString(type.Ptr((unsigned)slash + 1)), size) && size != 0 && size <= kRawSize + kSubSize)
+    return size;
+  return kRawSize;
 }
 
 HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
@@ -218,10 +229,11 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
         return S_FALSE;
       e.Track.Number = number;
       e.Track.Session = session;
-      if (!TrackType(w[2], e.Track))
+      e.Skipped = !TrackType(w[2], e.Track);
+      if (e.Skipped)
       {
         Unsupported = true;
-        continue;
+        e.Track.Stride = UnsupportedStride(w[2]);
       }
       e.Track.SourceIndex = file < 0 ? (unsigned)0xFFFF : (unsigned)file;
       e.StartFrame = 0;
@@ -289,6 +301,10 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
   // Offsets and lengths, per data file: a track runs to the next track's INDEX 01 in the same
   // file, the last one to the end of the file. (At a new session to its INDEX 00: the gap between
   // the sessions counts that pregap.)
+  // The skipped tracks take part up to the disc addresses, which count their sectors and sessions.
+  HRESULT res = S_OK;
+  bool anySkipped = false;
+  CBoolVector skipped;         // parallel to Tracks
   for (unsigned i = 0; i < entries.Size(); i++)
   {
     CEntry &e = entries[i];
@@ -310,7 +326,10 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
       const bool newSession = n.Track.Session != e.Track.Session && n.HasIndex0 && n.Index0 <= n.StartFrame;
       const UInt32 endFrame = newSession ? n.Index0 : n.StartFrame;
       if (n.StartFrame < e.StartFrame || endFrame < e.StartFrame)
-        return S_FALSE;
+      {
+        res = S_FALSE;
+        break;
+      }
       end = offset + (UInt64)(endFrame - e.StartFrame) * e.Track.Stride;
     }
     else
@@ -333,8 +352,23 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
     else if (e.Track.Session != entries[i - 1].Track.Session && e.HasIndex0 && e.Index0 <= e.StartFrame)
       e.Track.Pregap += e.StartFrame - e.Index0;
     Tracks.Add(e.Track);
+    skipped.Add(e.Skipped);
+    if (e.Skipped)
+      anySkipped = true;
   }
-  return S_OK;
+  if (anySkipped)
+  {
+    AssignLbas();
+    for (unsigned i = Tracks.Size(); i != 0;)
+    {
+      i--;
+      if (skipped[i])
+        Tracks.Delete(i);
+      else
+        Tracks[i].LbaKnown = true;
+    }
+  }
+  return res;
 }
 
 REGISTER_ARC_I_CLS_NO_SIG(

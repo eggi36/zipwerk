@@ -438,8 +438,14 @@ static inline void SZSetChar(NSMutableString *s, NSUInteger i, unichar c)
         if (written == volSize)
         {
             (void)ftruncate(out, (off_t)written);
-            close(out);
+            const int closed = close(out);      // a network volume can report a failed write here
             out = -1;
+            if (closed != 0)
+            {
+                failure = SZPosixError(errno, outPath);
+                ok = NO;
+                break;
+            }
             written = 0;
             numFiles++;
             if (progress)
@@ -459,7 +465,11 @@ static inline void SZSetChar(NSMutableString *s, NSUInteger i, unichar c)
     if (out >= 0)
     {
         (void)ftruncate(out, (off_t)written);
-        close(out);
+        if (close(out) != 0 && ok)
+        {
+            failure = SZPosixError(errno, outPath);
+            ok = NO;
+        }
         if (ok && written != 0)
         {
             numFiles++;
@@ -636,7 +646,8 @@ static inline void SZSetChar(NSMutableString *s, NSUInteger i, unichar c)
     }
 
     free(buffer);
-    close(out);
+    if (close(out) != 0 && !failure)       // a network volume can report a failed write here
+        failure = SZPosixError(errno, destinationPath);
     if (failure)
     {
         if (error)

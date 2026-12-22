@@ -394,6 +394,8 @@ Z7_COM7F_IMF(CDiscHandler::Open(IInStream *stream, const UInt64 * /* maxCheckSta
       Close();
       return res;
     }
+    // An unsupported track also ends the parse of a CDI; its descriptor is intact.
+    Incomplete = !Unsupported;
   }
   if (Tracks.Size() > kMaxTracks)
   {
@@ -443,6 +445,7 @@ Z7_COM7F_IMF(CDiscHandler::Close())
   PhySize = 0;
   IsArc = false;
   Unsupported = false;
+  Incomplete = false;
   MissingFile.Empty();
   return S_OK;
 }
@@ -623,6 +626,7 @@ Z7_COM7F_IMF(CDiscHandler::GetArchiveProperty(PROPID propID, PROPVARIANT *value)
       UInt32 v = 0;
       if (!IsArc) v |= kpv_ErrorFlags_IsNotArc;
       if (Unsupported) v |= kpv_ErrorFlags_UnsupportedMethod;
+      if (Incomplete) v |= kpv_ErrorFlags_HeadersError;
       if (!MissingFile.IsEmpty()) v |= kpv_ErrorFlags_UnexpectedEnd;
       for (unsigned i = 0; i < Tracks.Size(); i++)
         if (Tracks[i].IsCut())
