@@ -72,7 +72,9 @@ final class LinkMakerTests: XCTestCase {
     func testANewLinkThatClosesACircleIsRefused() throws {
         try fm.createSymbolicLink(atPath: path("waiting"), withDestinationPath: "new")
         for target in ["waiting", "waiting/sub"] {
-            XCTAssertThrowsError(try create("new", to: target, hard: false), target)
+            XCTAssertThrowsError(try create("new", to: target, hard: false), target) {
+                XCTAssertEqual(($0 as NSError).code, Int(ELOOP), "nothing is there that could exist already")
+            }
         }
         try create("new", to: "elsewhere", hard: false)
         XCTAssertEqual(try names(), ["new", "waiting"])

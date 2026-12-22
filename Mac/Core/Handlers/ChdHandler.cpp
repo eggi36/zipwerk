@@ -65,6 +65,8 @@ HRESULT CChdStream::LoadHunk(UInt32 index, Byte *out, unsigned depth)
         return S_FALSE;
       if (_packed.Size() < e.Length)
         _packed.Alloc(e.Length);
+      if ((Int64)e.Offset < 0)          // a damaged map entry, as an offset behind the end
+        return S_FALSE;
       RINOK(InStream_SeekSet(Stream, e.Offset))
       RINOK(ReadStream_FALSE(Stream, _packed, e.Length))
       size_t produced = 0;
@@ -74,6 +76,8 @@ HRESULT CChdStream::LoadHunk(UInt32 index, Byte *out, unsigned depth)
       return S_OK;
     }
     case 2:
+      if ((Int64)e.Offset < 0)          // a damaged map entry, as an offset behind the end
+        return S_FALSE;
       RINOK(InStream_SeekSet(Stream, e.Offset))
       return ReadStream_FALSE(Stream, out, HunkBytes);
     case 3:
@@ -183,13 +187,11 @@ static HRESULT ReadSectorLba(IInStream *stream, const CTrack &t, UInt64 index, I
   if (t.Audio || t.SectorSize != kRawSize || index >= t.NumSectors)
     return S_OK;
   Byte h[16];
-  RINOK(InStream_SeekSet(stream, t.Offset + index * kFrameSize))
-  size_t size = sizeof(h);
-  const HRESULT res = ReadStream(stream, h, &size);
-  if (res == S_FALSE)                    // a damaged hunk
+  // A sector that cannot be read has no address; extraction reports it, the other tracks still open.
+  if (InStream_SeekSet(stream, t.Offset + index * kFrameSize) != S_OK)
     return S_OK;
-  RINOK(res)
-  if (size != sizeof(h) || h[0] != 0 || h[11] != 0)
+  size_t size = sizeof(h);
+  if (ReadStream(stream, h, &size) != S_OK || size != sizeof(h) || h[0] != 0 || h[11] != 0)
     return S_OK;
   for (unsigned i = 1; i < 11; i++)
     if (h[i] != 0xFF)
@@ -321,7 +323,9 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback * /* callba
         // Where the track lies on the disc: behind the previous one's frames. PREGAP does not tell
         // whether a pregap is missing from the image (chdman wrote "PREGAP:150 PGTYPE:MODE1" either
         // way; the "V" that marks a stored one came with the v5 files), but the addresses in a raw
-        // data track's sectors do, unless track 1 shows that the image does not count from LBA 0.
+        // data track's sectors do, if track 1 shows in the same way that the image counts from LBA 0
+        // (or is audio, which has no addresses).
+        // An image whose track 2 has too high addresses looks just like one with a missing pregap.
         // Behind a missing pregap, a MODE2/2336 track (a Video CD's movie) is at a wrong address.
         t.Lba = nextLba;
         t.LbaKnown = true;
@@ -329,8 +333,8 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback * /* callba
         bool found;
         if (Tracks.IsEmpty())
         {
-          RINOK(ReadSectorLba(chd, t, 0, lba, found))
-          useAddresses = !found || lba == 0;
+          RINOK(ReadTrackLba(chd, t, lba, found))
+          useAddresses = t.Audio || (found && lba == 0);
         }
         else
         {

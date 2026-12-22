@@ -18,9 +18,11 @@ enum LinkMaker {
         // `lstat("link/")` and `rmdir("link/")` follow the link.
         var path = linkPath
         while path.count > 1, path.hasSuffix("/") { path.removeLast() }
-        guard !isSameItem(path, resolvedTarget, hard: hard) else { throw failure(EEXIST, path) }
-
         var old = stat()
+        guard !isSameItem(path, resolvedTarget, hard: hard) else {
+            throw failure(lstat(path, &old) == 0 ? EEXIST : ELOOP, path)
+        }
+
         guard lstat(path, &old) == 0 else {
             try make(at: path, hard: hard, target: target, resolvedTarget: resolvedTarget)
             return

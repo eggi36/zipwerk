@@ -1219,6 +1219,18 @@ final class DiscImageTests: XCTestCase {
             XCTAssertEqual(data(out, "Track01.iso").count, 350 * 2048, name)
             XCTAssertEqual(data(out, "Track01/A.DAT").dropFirst(44), two, name)
         }
+        // Track 1 proves nothing: no headers, one address for all, an empty first sector. The addresses
+        // of track 2 are 150 too high.
+        let two = movie(500, 3, 0x40)
+        let shifted = xaTrack(sectors: 200, files: [("A.DAT", 350, 3, 0x1555)], header: { $0 + 150 })
+        let same = xaTrack(sectors: 200, files: [("A.DAT", 350, 3, 0x1555)], header: { _ in 0 })
+        for (name, type, one) in [("no-headers", "MODE2", shifted), ("same", "MODE2_RAW", same),
+                                  ("empty-first", "MODE2_RAW", zeros(2352) + shifted.dropFirst(2352))] {
+            try write(cdChd([(type, 0, Data(one) + gap), ("MODE2_RAW", 150, two)]), "\(name).chd")
+            let (result, dir) = try tryExtract(path("\(name).chd"))
+            XCTAssertEqual(result.firstFailure, .OK, name)
+            XCTAssertEqual(data(dir, "Track01/A.DAT").dropFirst(44), two, name)
+        }
         // no file system at sector 16
         let plain = (0..<200).reduce(into: Data()) { $0 += xaSector($1 - 150, form2: false, Data(repeating: UInt8($1), count: 2048)) }
         try write(cdChd([("MODE2_RAW", 0, plain)]), "plain.chd")
@@ -1378,6 +1390,13 @@ final class DiscImageTests: XCTestCase {
         XCTAssertEqual(result.errorCount, 1, "\(result.messages)")
         XCTAssertEqual(result.firstFailure, .dataError)
         XCTAssertEqual(data(dir, "Track02.wav").count, 44 + audio.count)
+
+        // The map puts the first hunk of track 1 at an impossible offset.
+        file[108] = 0x80
+        try write(file, "bad-map.chd")
+        let second = try tryExtract(path("bad-map.chd"))
+        XCTAssertFalse(second.result.isOK)
+        XCTAssertEqual(data(second.dir, "Track02.wav").count, 44 + audio.count)
     }
 
     // MARK: - Quick Look
