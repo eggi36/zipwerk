@@ -184,9 +184,10 @@ public:
   /// Set when the operation may encrypt (ICryptoGetTextPassword2). When
   /// PasswordIsDefined is already true the stored password is used without asking.
   bool AskPasswordForEncryption;
-  /// The new archive and the place it goes to, once the engine has begun to move it.
-  /// The reason the engine gave for a failure (UpdateErrorMessage), not a warning about one file.
+  /// The reason the engine gave for a failure (UpdateErrorMessage, or damaged data it had
+  /// to repack), not a warning about one file.
   __strong NSString *ErrorReason = nil;
+  /// The new archive and the place it goes to, once the engine has begun to move it.
   FString MoveTempPath;
   FString MoveFinalPath;
   /// The archive that is updated. MoveArc_Start stops, with ArchiveWasChanged set, when its file was

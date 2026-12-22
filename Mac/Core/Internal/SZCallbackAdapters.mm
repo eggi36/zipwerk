@@ -606,7 +606,14 @@ Z7_COM7F_IMF(CSZUpdateCallbackAdapter::ReportExtractResult(Int32 opRes, Int32 is
     if (FirstBadOpRes == NArchive::NExtract::NOperationResult::kOK)
       FirstBadOpRes = opRes;
   }
+  NSString *first = FirstMessage;
+  FirstMessage = nil;
   ReportOperationResult(opRes, isEncrypted, path);
+  // Data after the end does not make an update fail.
+  if (FirstMessage && opRes != NArchive::NExtract::NOperationResult::kDataAfterEnd)
+    ErrorReason = FirstMessage;
+  if (first)
+    FirstMessage = first;
   return CheckBreak();
 }
 
