@@ -308,10 +308,68 @@ final class SharedArchiveTests: UpdaterTestCase {
         answers.password = "secret"
         try archive.reopen()
         XCTAssertEqual(answers.questions, 2)
+        XCTAssertEqual(archive.password, "secret", "for what is added later")
         XCTAssertGreaterThan(folder.itemCount, 0)
         archive.close()
         try archive.reopen()
         XCTAssertEqual(answers.questions, 2, "the right one is kept")
+    }
+
+    /// The file has another password now: the known one is forgotten after it failed, even if the
+    /// delegate answers with the archive's own first, as the panel's does.
+    func testAKnownPasswordThatIsWrongNowIsAskedAgain() throws {
+        final class Answers: NSObject, SZPasswordDelegate {
+            weak var archive: SZArchive?
+            var password = "secret"
+            var questions = 0
+            func passwordForArchive(atPath path: String) -> String? {
+                if let known = archive?.password { return known }
+                questions += 1
+                return password
+            }
+        }
+        let locked = try XCTUnwrap(Bundle(for: Self.self).resourceURL).appendingPathComponent("Fixtures/secret.7z").path
+        let path = (try tempDir("locked") as NSString).appendingPathComponent("a.7z")
+        try FileManager.default.copyItem(atPath: locked, toPath: path)
+        let answers = Answers()
+        let archive = try XCTUnwrap(try SZFolder.folder(forPath: path, passwordDelegate: answers).archive)
+        answers.archive = archive
+        XCTAssertEqual(answers.questions, 1)
+
+        // Any other failure keeps it.
+        archive.close()
+        try FileManager.default.removeItem(atPath: path)
+        XCTAssertThrowsError(try archive.reopen())
+        XCTAssertEqual(archive.password, "secret")
+
+        let source = (try tempDir("other-src") as NSString).appendingPathComponent("other.txt")
+        try "other".write(toFile: source, atomically: true, encoding: .utf8)
+        let options = SZUpdateOptions(archivePath: path)
+        options.formatName = "7z"
+        options.password = "other"
+        options.properties = [SZUpdateProperty(name: "he", value: "on")]
+        _ = try update(options, [source])
+        answers.password = "other"
+        XCTAssertThrowsError(try archive.reopen())
+        XCTAssertEqual(answers.questions, 1)
+        try archive.reopen()
+        XCTAssertEqual(answers.questions, 2)
+        XCTAssertEqual(archive.password, "other")
+
+        // Known to the archive only: it was opened without one.
+        let plain = try makeArchive("7z")
+        let second = Answers()
+        second.password = "secret"
+        let opened = try XCTUnwrap(try SZFolder.folder(forPath: plain, passwordDelegate: second).archive)
+        second.archive = opened
+        opened.password = "old"
+        opened.close()
+        try FileManager.default.removeItem(atPath: plain)
+        try FileManager.default.copyItem(atPath: locked, toPath: plain)
+        XCTAssertThrowsError(try opened.reopen())
+        XCTAssertEqual(second.questions, 0)
+        try opened.reopen()
+        XCTAssertEqual(second.questions, 1)
     }
 
     func testAReopenCanBeCancelled() throws {

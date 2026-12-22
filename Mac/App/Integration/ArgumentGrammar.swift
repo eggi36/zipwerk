@@ -1170,7 +1170,8 @@ struct ChecksumTest {
                 texts.append(result.text)
                 if !result.succeeded { succeeded = false }
             } catch where paths.count > 1 && SevenZipFailureLadder.exitCode(for: error) != .userBreak {
-                texts.append(path + "\n" + error.localizedDescription)
+                let text = error.localizedDescription
+                texts.append(text.contains(path) ? text : path + "\n" + text)
                 succeeded = false
             }
         }

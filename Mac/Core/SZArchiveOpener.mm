@@ -506,19 +506,28 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
   [self rebindFolders:folders names:names];
 }
 
-/// CAgent::ReOpen. A password typed for an open that failed is forgotten, so the next one asks again.
+/// CAgent::ReOpen. A password given for it is kept as the first open keeps it, or forgotten if it
+/// failed. One known before is forgotten only when it did not open the archive, `self.password` too
+/// (the delegate may answer with it), so the next attempt asks.
 - (HRESULT)reopenAgent
 {
   CSZOpenCallbackUI *ui = _openCallbackUI;
   const bool hadPassword = ui->PasswordIsDefined;
   HRESULT hr = E_FAIL;
+  ui->PasswordWasAsked = false;
   @try
   {
     hr = _agent->ReOpen(_openCallback);
   }
   @finally
   {
-    if (hr != S_OK && !hadPassword)
+    const bool isWrong = hr == S_FALSE && ui->PasswordWasAsked && ui->PasswordIsDefined;
+    NSString *used = ui->PasswordIsDefined ? SZStringFromUString(ui->Password) : nil;
+    if (hr == S_OK && used && !hadPassword)
+      self.password = used;
+    if (isWrong && [self.password isEqualToString:used])
+      self.password = nil;
+    if (hr != S_OK && (!hadPassword || isWrong))
     {
       ui->PasswordIsDefined = false;
       ui->Password.Wipe_and_Empty();

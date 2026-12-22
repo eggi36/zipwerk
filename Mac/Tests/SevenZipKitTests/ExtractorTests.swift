@@ -226,6 +226,10 @@ final class ExtractorTests: XCTestCase {
         XCTAssertEqual(withMissing.texts.count, 2)
         XCTAssertFalse(withMissing.succeeded)
         XCTAssertThrowsError(try test([missing]))
+        let empty = dir + "/empty.sha256"
+        try "".write(toFile: empty, atomically: true, encoding: .utf8)
+        let named = try test([empty, files[0]]).texts[0]
+        XCTAssertEqual(named.components(separatedBy: empty).count, 2, named)       // once
         XCTAssertThrowsError(try ChecksumTest(paths: files) { _ in
             throw NSError(domain: SZErrorDomain, code: SZError.Code.cancelled.rawValue)
         })
