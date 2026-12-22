@@ -15,7 +15,8 @@
 //     blue pull, and a band at the foot in the colour of the format's group (7z blue, ZIP amber,
 //     RAR purple, tar and compressors green, disc and disk images teal, packages and old archivers
 //     brown, the rest grey) with the extension in white. No label under 64 px, where it could not
-//     be read.
+//     be read, and none on `fm`, the icon the remaining types share. The 16 px icon has whole-pixel
+//     shapes of its own.
 //
 // Writes Mac/Resources/AppIcon.icon (icon.json and Assets/zipper.png), Mac/Resources/Icons/
 // doc-<name>.icns (through `iconutil`) and the contact sheet Mac/build/screenshots/icons-mac-sheet.png
@@ -158,12 +159,32 @@ let docIcons: [DocIcon] = [
     DocIcon(name: "fm", label: "", color: 0x59606B),
 ]
 
-/// The sheet on the 1024-unit canvas, and the size of its folded corner.
-let page = NSRect(x: 172, y: 52, width: 680, height: 920)
-let pageFold: CGFloat = 190, pageRadius: CGFloat = 44
+/// The shapes on the 1024-unit canvas for one range of sizes.
+struct PageShape {
+    var page = NSRect(x: 172, y: 52, width: 680, height: 920)
+    /// Side of the folded corner.
+    var fold: CGFloat = 190
+    var radius: CGFloat = 44
+    var bandTop: CGFloat = 290
+    var tooth = NSSize(width: 118, height: 38)
+    var firstTooth: CGFloat = 34, toothStep: CGFloat = 58
+    /// How far a tooth reaches to its own side of the middle, as a part of its width.
+    var toothShift: CGFloat = 0.72
+    var pull = NSRect(x: 434, y: 365, width: 156, height: 300)
+    var pullHasHole = true
 
-func pageOutline() -> NSBezierPath {
-    let r = pageRadius
+    static let large = PageShape()
+    /// 32 px: fewer, thicker teeth and a bigger pull.
+    static let small = PageShape(bandTop: 260, tooth: NSSize(width: 150, height: 62), firstTooth: 40, toothStep: 104,
+                                 pull: NSRect(x: 407, y: 330, width: 210, height: 300))
+    /// 16 px: everything in whole pixels of 64 units.
+    static let tiny = PageShape(page: NSRect(x: 192, y: 64, width: 640, height: 896), fold: 192, radius: 64,
+                                bandTop: 256, tooth: NSSize(width: 128, height: 64), firstTooth: 64, toothStep: 128,
+                                toothShift: 1, pull: NSRect(x: 448, y: 320, width: 128, height: 320), pullHasHole: false)
+}
+
+func pageOutline(_ shape: PageShape) -> NSBezierPath {
+    let page = shape.page, pageFold = shape.fold, r = shape.radius
     let path = NSBezierPath()
     path.move(to: NSPoint(x: page.minX + r, y: page.minY))
     path.line(to: NSPoint(x: page.maxX - r, y: page.minY))
@@ -176,34 +197,34 @@ func pageOutline() -> NSBezierPath {
     return path
 }
 
-/// Teeth from the sheet's top edge down to the pull, whose lower end is at `bottom`; fewer and
-/// thicker ones when `small`.
-func drawPageZipper(bottom: CGFloat, small: Bool) {
-    let cx = page.midX, pullHeight: CGFloat = 300
-    let tooth = small ? NSSize(width: 150, height: 62) : NSSize(width: 118, height: 38)
-    let step: CGFloat = small ? 104 : 58
+/// Teeth from the sheet's top edge down to the pull.
+func drawPageZipper(_ shape: PageShape) {
+    let cx = shape.page.midX, tooth = shape.tooth, pull = shape.pull
     rgb(0x9C9FA6).setFill()
-    var y = page.maxY - (small ? 40 : 34)
+    var y = shape.page.maxY - shape.firstTooth
     var isLeft = true
-    while y - tooth.height > bottom + pullHeight + 14 {
-        let x = cx - tooth.width * (isLeft ? 0.72 : 0.28)
-        NSBezierPath(roundedRect: NSRect(origin: NSPoint(x: x, y: y - tooth.height), size: tooth),
-                     xRadius: tooth.height / 2, yRadius: tooth.height / 2).fill()
-        y -= step
+    while y - tooth.height > pull.maxY + 14 {
+        let x = cx - tooth.width * (isLeft ? shape.toothShift : 1 - shape.toothShift)
+        let rect = NSRect(origin: NSPoint(x: x, y: y - tooth.height), size: tooth)
+        let r = shape.pullHasHole ? tooth.height / 2 : 0        // one pixel has no round ends
+        NSBezierPath(roundedRect: rect, xRadius: r, yRadius: r).fill()
+        y -= shape.toothStep
         isLeft.toggle()
     }
-    let width: CGFloat = small ? 210 : 156, hole = width * 0.42
-    let pull = NSBezierPath(roundedRect: NSRect(x: cx - width / 2, y: bottom, width: width, height: pullHeight),
-                            xRadius: width / 2, yRadius: width / 2)
-    pull.append(NSBezierPath(ovalIn: NSRect(x: cx - hole / 2, y: bottom + width * 0.3, width: hole, height: hole)))
-    pull.windingRule = .evenOdd
+    let path = NSBezierPath(roundedRect: pull, xRadius: pull.width / 2, yRadius: pull.width / 2)
+    if shape.pullHasHole {
+        let hole = pull.width * 0.42
+        path.append(NSBezierPath(ovalIn: NSRect(x: cx - hole / 2, y: pull.minY + pull.width * 0.3, width: hole, height: hole)))
+        path.windingRule = .evenOdd
+    }
     rgb(0x2A63E6).setFill()
-    pull.fill()
+    path.fill()
 }
 
 func drawDocIcon(_ doc: DocIcon, _ pixels: CGFloat) {
-    let small = pixels < 64
-    let outline = pageOutline()
+    let shape: PageShape = pixels < 32 ? .tiny : pixels < 64 ? .small : .large
+    let page = shape.page, pageFold = shape.fold, pageRadius = shape.radius
+    let outline = pageOutline(shape)
     NSGraphicsContext.saveGraphicsState()
     let shadow = NSShadow()                                 // measured in pixels, not in the 1024 units
     shadow.shadowColor = rgb(0, 0.28)
@@ -217,9 +238,9 @@ func drawDocIcon(_ doc: DocIcon, _ pixels: CGFloat) {
     NSGradient(starting: rgb(0xFFFFFF), ending: rgb(0xF1F3F6))!.draw(in: outline, angle: -90)
     NSGraphicsContext.saveGraphicsState()
     outline.addClip()
-    drawPageZipper(bottom: small ? 330 : 365, small: small)
+    drawPageZipper(shape)
     rgb(doc.color).setFill()
-    NSRect(x: 0, y: 0, width: 1024, height: small ? 260 : 290).fill()
+    NSRect(x: 0, y: 0, width: 1024, height: shape.bandTop).fill()
     NSGraphicsContext.restoreGraphicsState()
 
     // The folded corner.
@@ -233,9 +254,13 @@ func drawDocIcon(_ doc: DocIcon, _ pixels: CGFloat) {
     NSGradient(starting: rgb(0xD5D9E0), ending: rgb(0xF4F5F8))!.draw(in: fold, angle: 45)
     rgb(0x000000, 0.14).setStroke()
     outline.lineWidth = max(5, 1024 / pixels * 0.6)
+    if pixels < 32 {
+        outline.addClip()                                   // the inner half: one whole pixel
+        outline.lineWidth = 128
+    }
     outline.stroke()
 
-    if !small, !doc.label.isEmpty { drawBandLabel(doc.label) }
+    if pixels >= 64, !doc.label.isEmpty { drawBandLabel(doc.label) }
 }
 
 /// The extension in white on the band, capitals 118 units high; a long one shrinks to fit.
@@ -249,7 +274,7 @@ func drawBandLabel(_ text: String) {
         if width <= maxWidth {
             // draw(at:) takes the line's bottom: the baseline sits -descender above it.
             let y = baseline + (capHeight - font.capHeight) / 2 + font.descender
-            (text as NSString).draw(at: NSPoint(x: page.midX - width / 2, y: y), withAttributes: attributes)
+            (text as NSString).draw(at: NSPoint(x: PageShape.large.page.midX - width / 2, y: y), withAttributes: attributes)
             return
         }
         size *= 0.95
