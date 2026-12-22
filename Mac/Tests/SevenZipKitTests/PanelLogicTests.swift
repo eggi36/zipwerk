@@ -197,6 +197,60 @@ final class PanelLogicTests: XCTestCase {
         XCTAssertTrue(model.visibleColumns.contains { $0.propID == .name })
     }
 
+    /// Two archives of one type can have equally many, but different properties.
+    func testColumnsAreComparedByPropertyNotByCount() throws {
+        let properties = try fsProperties().filter { $0.propID != .isDir }
+        let model = PanelColumnsModel(properties: Array(properties.dropLast()), folderType: "7-Zip.7z",
+                                      isFileSystem: false, hiddenByDefault: [], layout: nil)
+        XCTAssertTrue(model.hasColumns(of: Array(properties.dropLast())))
+        XCTAssertFalse(model.hasColumns(of: properties))
+        let other = Array(properties.dropLast(2)) + [try XCTUnwrap(properties.last)]
+        XCTAssertEqual(other.count, model.columns.count)
+        XCTAssertFalse(model.hasColumns(of: other))
+    }
+
+    // MARK: - Back / Forward
+
+    func testHistoryRecordsVisits() {
+        var history = PanelHistory()
+        history.left("A", by: .visit)
+        history.left("B", by: .visit)                              // now in C
+        XCTAssertEqual(history.take(.back), "B")
+        history.left("C", by: .back)
+        XCTAssertEqual(history.back, ["A"])
+        XCTAssertEqual(history.forward, ["C"])
+        history.left("B", by: .visit)                              // a new folder ends the way forward
+        XCTAssertEqual(history.back, ["A", "B"])
+        XCTAssertEqual(history.forward, [])
+        XCTAssertNil(history.take(.forward))
+    }
+
+    /// Two Back commands before the first folder is shown.
+    func testTwoQuickBacksKeepTheHistoryWhole() {
+        var history = PanelHistory()
+        history.left("A", by: .visit)
+        history.left("B", by: .visit)                              // now in C
+        XCTAssertEqual(history.take(.back), "B")
+        XCTAssertEqual(history.take(.back), "A")
+        history.left("C", by: .back)                               // B is shown
+        history.left("B", by: .back)                               // A is shown
+        XCTAssertEqual(history.back, [])
+        XCTAssertEqual(history.forward, ["C", "B"])
+        XCTAssertEqual(history.take(.forward), "B")
+        history.left("A", by: .forward)
+        XCTAssertEqual(history.back, ["A"])
+        XCTAssertEqual(history.forward, ["C"])
+    }
+
+    func testAFailedBackKeepsItsFolder() {
+        var history = PanelHistory()
+        history.left("A", by: .visit)
+        let path = history.take(.back)
+        history.putBack(path ?? "", .back)
+        XCTAssertEqual(history.back, ["A"])
+        XCTAssertEqual(history.forward, [])
+    }
+
     func testRootFolderStartsUnsorted() {
         let model = PanelColumnsModel(properties: [], folderType: "RootFolder", isFileSystem: false,
                                       hiddenByDefault: [], layout: nil)

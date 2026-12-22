@@ -921,6 +921,17 @@ final class FSFolderTests: XCTestCase {
         XCTAssertFalse(f.wasChanged, "a sub-directory change must not mark the folder as changed")
     }
 
+    /// The engine drops the old items before it reads the new ones, so after a failure the old
+    /// count would lead to items that are not there.
+    func testAFailedLoadLeavesNoItems() throws {
+        try write("one", to: "a.txt")
+        let f = try folder()
+        XCTAssertGreaterThan(f.itemCount, 0)
+        try FileManager.default.removeItem(atPath: root)
+        XCTAssertThrowsError(try f.loadItems())
+        XCTAssertEqual(f.itemCount, 0)
+    }
+
     func testWatchedDirectoryDisappears() throws {
         let f = try folder()
         XCTAssertFalse(f.wasChanged)          // arms the watcher

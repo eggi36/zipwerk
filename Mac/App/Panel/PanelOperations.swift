@@ -474,20 +474,17 @@ extension PanelViewController {
         let fallbackRow = focusRow
         runOnQueue { [self] in
             guard let folder = self.folder else { return }
-            do {
-                try folder.loadItems()
-                let snap = self.makeSnapshot(folder)
-                DispatchQueue.main.async {
-                    self.apply(snap, selectNames: names, focusName: names.first)
-                    if names.isEmpty, let row = fallbackRow {
-                        // After Delete 7zFM focuses the item now at the deleted one's place
-                        // without selecting it: "0 / 15 object(s) selected" (recheck §4).
-                        self.setFocus(min(max(0, row), max(0, self.rows.count - 1)), extendingSelection: true)
-                        self.refreshSelectionAppearance()
-                    }
+            let failure = self.loadInPlace(folder)
+            let snap = self.makeSnapshot(folder)
+            DispatchQueue.main.async {
+                self.apply(snap, selectNames: names, focusName: names.first)
+                if names.isEmpty, let row = fallbackRow {
+                    // After Delete 7zFM focuses the item now at the deleted one's place
+                    // without selecting it: "0 / 15 object(s) selected" (recheck §4).
+                    self.setFocus(min(max(0, row), max(0, self.rows.count - 1)), extendingSelection: true)
+                    self.refreshSelectionAppearance()
                 }
-            } catch {
-                DispatchQueue.main.async { self.showError(error) }
+                if let failure { self.showError(failure) }
             }
         }
     }

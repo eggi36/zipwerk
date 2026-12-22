@@ -13,9 +13,6 @@ import Cocoa
 import SevenZipKit
 
 protocol PanelTableViewKeyHandler: AnyObject {
-    func tableViewOpenSelection(_ tableView: PanelTableView, outside: Bool)
-    func tableViewGoUp(_ tableView: PanelTableView)
-    func tableViewGoRoot(_ tableView: PanelTableView)
     func tableViewDidBecomeFirstResponder(_ tableView: PanelTableView)
 }
 
@@ -330,10 +327,6 @@ final class PanelTableView: NSTableView {
             let selection = toggle ? initial.symmetricDifference(hit) : (extend ? initial.union(hit) : hit)
             if selection != selectedRowIndexes { selectRowIndexes(selection, byExtendingSelection: false) }
         }
-    }
-
-    override func makeView(withIdentifier identifier: NSUserInterfaceItemIdentifier, owner: Any?) -> NSView? {
-        super.makeView(withIdentifier: identifier, owner: owner)
     }
 }
 

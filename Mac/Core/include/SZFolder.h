@@ -68,6 +68,7 @@ NS_ASSUME_NONNULL_BEGIN
 #pragma mark Items
 
 /// IFolderFolder::LoadItems. Must be called before reading items (folderForPath does it).
+/// After a failure the folder has no items.
 - (BOOL)loadItems:(NSError **)error;
 @property (nonatomic, readonly) NSInteger itemCount;
 

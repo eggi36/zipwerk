@@ -338,26 +338,24 @@ extension PanelViewController: NSFilePromiseProviderDelegate {
             completionHandler(SZErrors.error(with: .invalidArgument, message: "no item"))
             return
         }
-        // This runs on `promiseQueue`, off the main thread. Park the panel queue from *here*
-        // (never from the main thread, which the extraction itself needs) so exactly one thread
+        // This runs on `promiseQueue`, off the main thread. Wait for the panel queue's park *here*
+        // (never on the main thread, which the extraction itself needs) so exactly one thread
         // touches the folder while ArchiveDragOut runs -- the ownership rule of
-        // runFolderOperation / opsinfra api §1.
+        // runFolderOperation / opsinfra api §1. A registered park (`isOperating`): another
+        // operation on the archive is refused meanwhile, or waits.
         var ok = false
         if Thread.isMainThread {
             ok = extractForPromise(item, to: url)            // cannot park
         } else {
-            let parked = DispatchSemaphore(value: 0)
-            let release = DispatchSemaphore(value: 0)
-            runOnQueue { parked.signal(); release.wait() }
-            parked.wait()
+            let parking = parkForPromise()
             // Not `DispatchQueue.main.sync`: the extraction runs a modal session (the Progress
             // dialog, maybe a password question from its worker), and a main-queue block is not
             // re-entered by the nested run loop, so a worker question would wait for ever
             // (requests.md, navgaps -> every scope).
             Self.performOnMainRunLoop {
                 ok = self.extractForPromise(item, to: url)
+                parking.release()
             }
-            release.signal()
         }
         item.close()                                         // kept, or it failed: not asked for again
         completionHandler(ok ? nil : SZErrors.error(with: .engine, message: "extraction failed"))
@@ -495,12 +493,14 @@ extension PanelViewController {
         let paths = urls.map { $0.path }
         guard !paths.isEmpty else { return }
         let move = NSPasteboard.general.string(forType: PanelDragDrop.cutMarkerType) == "1"
+        let done: Bool
         if snap.isArchive {
             guard confirmCopyToArchive(move: move) else { return }
-            _ = copyItemsIn(paths: paths, move: move)
+            done = copyItemsIn(paths: paths, move: move)
         } else {
-            _ = copyFileSystemItems(paths: paths, toDirectory: snap.fullPath, move: move)
+            done = copyFileSystemItems(paths: paths, toDirectory: snap.fullPath, move: move)
         }
-        if move { NSPasteboard.general.clearContents() }
+        // Cancelled or failed: the cut items stay on the clipboard for another try.
+        if move, done { NSPasteboard.general.clearContents() }
     }
 }

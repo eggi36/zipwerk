@@ -25,7 +25,7 @@ extension PanelViewController {
     ///   `resetForTest`, which must not leave a sheet up after the reset has closed everything.
     func navigate(to path: String, formatHint: String? = nil, fallbackToRoot: Bool = true,
                   select name: String? = nil, focusListOnSuccess: Bool = false,
-                  reportErrors: Bool = true,
+                  reportErrors: Bool = true, history: PanelHistory.Move = .visit,
                   completion: ((Bool) -> Void)? = nil) {
         var target = path
         let mask = PanelMask.selectionMask(inPath: path)
@@ -111,7 +111,7 @@ extension PanelViewController {
                     self.setPendingFocus(name: nil)      // a failed bind must not arm the next apply
                 }
                 if let snap {
-                    self.apply(snap, selectNames: name.map { [$0] } ?? [])
+                    self.apply(snap, selectNames: name.map { [$0] } ?? [], history: history)
                     if focusListOnSuccess && failure == nil { self.focusList() }
                 }
                 if let levelErrors, reportErrors { self.showError(message: levelErrors) }
@@ -149,15 +149,20 @@ extension PanelViewController {
                 // a modified copy back into the parent, which is reloaded in place.
                 self.leaveNestedArchives(from: folder, to: parent)
                 self.folder = parent
+                // Only now: a write-back finds its item by its index in the listing as it was.
+                var failure: Error?
                 if parent.supportsFlatMode {
                     let flat = parent.isArchive ? self.flatModeForArc : self.flatModeForDisk
                     if parent.flatMode != flat {
                         parent.flatMode = flat
-                        try parent.loadItems()
+                        failure = self.loadInPlace(parent)
                     }
                 }
                 let snapshot = self.makeSnapshot(parent)
-                DispatchQueue.main.async { self.apply(snapshot, select: leaving) }
+                DispatchQueue.main.async {
+                    self.apply(snapshot, select: leaving)
+                    if let failure { self.showError(failure) }
+                }
             } catch {
                 DispatchQueue.main.async { self.showError(error) }
             }
@@ -274,11 +279,11 @@ extension PanelViewController {
                 // an archive failed with E_FAIL (fix111). Open Outside (Shift+Enter) launches it.
                 if row.isDirectory {
                     let sub = try folder.bindToFolder(at: engineIndex)
-                    self.folder = sub
                     if sub.supportsFlatMode {
                         let flat = sub.isArchive ? self.flatModeForArc : self.flatModeForDisk
                         if flat { sub.flatMode = true; try sub.loadItems() }
                     }
+                    self.folder = sub                       // loaded: the rows will describe it
                     let snap = self.makeSnapshot(sub)
                     DispatchQueue.main.async { self.apply(snap, selectNames: []) }
                     return
@@ -441,7 +446,7 @@ extension PanelViewController {
     func setOtherPanelToFocusedSubFolder() {
         guard let focused = focusedRow(), !focused.isParentRow else { return }
         let base = currentPath
-        let path = focused.fullPath.isEmpty ? base + focused.name : focused.fullPath
+        let path = focused.fullPath.isEmpty ? base + focused.relativePath : focused.fullPath
         delegate?.panel(self, setOtherPanelPath: focused.isDirectory ? path + "/" : path)
     }
 }

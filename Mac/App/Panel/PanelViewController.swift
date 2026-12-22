@@ -40,10 +40,24 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
 
     // MARK: engine side (panel queue only)
     let queue: DispatchQueue
-    /// Only ever assigned and used on `queue` (the engine's COM refcounts are not atomic).
+    /// Only ever assigned and used on `queue` (the engine's COM refcounts are not atomic). The main
+    /// thread takes a reference to hand on (`currentFolderForContext`, `runFolderOperation`); the
+    /// lock keeps an assignment on the queue from freeing the object between its load and its retain.
     var folder: SZFolder? {
-        didSet { archiveLevel.set(folder?.archive) }
+        get {
+            folderLock.lock(); defer { folderLock.unlock() }
+            return lockedFolder
+        }
+        set {
+            folderLock.lock()
+            let old = lockedFolder
+            lockedFolder = newValue
+            folderLock.unlock()
+            withExtendedLifetime(old) { archiveLevel.set(newValue?.archive) }   // freed outside the lock
+        }
     }
+    private let folderLock = NSLock()
+    private var lockedFolder: SZFolder?
     /// The innermost archive level of `folder`, readable from any thread (PanelArchiveOpen.swift).
     let archiveLevel = PanelArchiveLevel()
     /// The file promises of this panel's drags (PanelDragDrop.swift).
@@ -85,7 +99,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     private(set) var listViewMode = 3                       // _listViewMode, 3 = details
     private(set) var flatModeForDisk = false                // _flatModeForDisk
     private(set) var flatModeForArc = false                 // _flatModeForArc
-    var isActive = false { didSet { updateActiveHighlight() } }
+    var isActive = false
     /// AlternativeSelection mode keeps its own vector (_selectedStatusVector, 01 §3.6).
     private var mySelected = Set<Int>()
     private var alternativeSelection = Settings.alternativeSelection
@@ -105,9 +119,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     /// True while `setSelectedIndexes` changes the selection (the focus is not moved then).
     var isSettingSelection = false
     /// Per-panel navigation stack (macOS addition; 7zFM has no Back/Forward, 01 §9).
-    private var backStack: [String] = []
-    private var forwardStack: [String] = []
-    private var suppressHistory = false
+    private var history = PanelHistory()
     private var fsIconCache: [String: NSImage] = [:]
     /// Row whose name cell is being edited in place (OnBeginLabelEdit / OnEndLabelEdit).
     var renamingRow: Int?
@@ -386,14 +398,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         NSLayoutConstraint.activate(statusConstraints)
         view = root
         applyListViewMode()
-        updateActiveHighlight()
         observeSettings()
-    }
-
-    private func updateActiveHighlight() {
-        pathBar.isActive = isActive
-        guard isViewLoaded else { return }
-        pathBar.needsDisplay = true
     }
 
     /// SetListSettings (App.cpp) -- the Options > Settings booleans and the View menu's timestamp
@@ -634,6 +639,12 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
             }
         }
 
+        /// Worker side, for a file promise (`parkForPromise`): waits however long that takes. The
+        /// main thread must be free meanwhile.
+        fileprivate func waitUntilParkedWithoutLimit() {
+            for _ in panels { parked.wait() }
+        }
+
         /// Gives the queues back, and with them the panels' timer refresh (`isOperating`). Any
         /// thread; only the first call does anything.
         func release() {
@@ -668,6 +679,23 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
             return nil
         }
         return FolderParking(panels: panels)
+    }
+
+    /// For a file promise, off the main thread: parks this panel, whose queue the promised folder
+    /// belongs to. A drop cannot be refused any more, so while another operation has the panel
+    /// this waits for its end instead of giving up as `parkPanels` does.
+    func parkForPromise() -> FolderParking {
+        while true {
+            var parking: FolderParking?
+            Self.performOnMainRunLoop {
+                if !self.isOperating { parking = FolderParking(panels: [self]) }
+            }
+            if let parking {
+                parking.waitUntilParkedWithoutLimit()
+                return parking
+            }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
     }
 
     /// The check of `parkPanels` without parking anything, for a command to make before it shows
@@ -811,7 +839,8 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         apply(snap, selectNames: name.map { [$0] } ?? [], focusName: name)
     }
 
-    func apply(_ snap: PanelSnapshot, selectNames: [String], focusName: String? = nil, keepScroll: Bool = false) {
+    func apply(_ snap: PanelSnapshot, selectNames: [String], focusName: String? = nil, keepScroll: Bool = false,
+               history move: PanelHistory.Move = .visit) {
         cancelRenameEditing()                               // its row number is about to name another item
         let previousPath = snapshot?.fullPath
         // File > Open Recent: the outermost archive file, when the panel has just entered it.
@@ -841,8 +870,9 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
             rebuildColumns()
             sortState.set(PanelSortParams(sortID: columnsModel.sortID, ascending: columnsModel.ascending,
                                           flatMode: flatMode))
-        } else if columnsModel.columns.count != snap.columns.filter({ $0.propID != .isDir }).count {
-            // flat mode adds/removes kpidPrefix (fsfolder api §2)
+        } else if !columnsModel.hasColumns(of: snap.columns) {
+            // flat mode adds/removes kpidPrefix (fsfolder api §2); two archives of one type can
+            // have different properties
             columnsModel = PanelColumnsModel(properties: snap.columns, folderType: snap.folderType,
                                              isFileSystem: snap.isFileSystem,
                                              hiddenByDefault: snap.hiddenByDefault,
@@ -876,7 +906,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
             scrollView.reflectScrolledClipView(scrollView.contentView)
         }
         updateAddressBar(snap)
-        if previousPath != snap.fullPath { noteFolderVisited(snap.fullPath, previous: previousPath) }
+        if previousPath != snap.fullPath { noteFolderVisited(snap.fullPath, previous: previousPath, move: move) }
         // A new folder, or a panel that has none yet (a window restored on the folder it shows).
         // Another folder: read its volume's space. The same folder reloaded (files were added,
         // the Trash emptied): read it again, at most every two seconds, keeping the old value on
@@ -1062,14 +1092,20 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         runOnQueue { [self] in
             guard let folder = self.folder, folder.supportsFlatMode else { return }
             folder.flatMode = flat
-            do {
-                try folder.loadItems()
-                let snap = self.makeSnapshot(folder)
-                DispatchQueue.main.async { self.apply(snap, selectNames: []) }
-            } catch {
-                DispatchQueue.main.async { self.showError(error) }
+            let failure = self.loadInPlace(folder)
+            let snap = self.makeSnapshot(folder)
+            DispatchQueue.main.async {
+                self.apply(snap, selectNames: [])
+                if let failure { self.showError(failure) }
             }
         }
+    }
+
+    /// Loads the folder the panel shows again, on the queue. The caller applies a snapshot of it
+    /// after a failure too -- an empty one, because the old items are gone from the folder -- so
+    /// the rows on screen never carry indexes the folder no longer has.
+    func loadInPlace(_ folder: SZFolder) -> Error? {
+        do { try folder.loadItems(); return nil } catch { return error }
     }
 
     // MARK: - Test support: rebuild this panel in place (ai/api/resetcmd.md)
@@ -1094,8 +1130,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         selectionAnchor = -1
         focusedIndex = -1
         setPendingFocus(name: nil)
-        backStack.removeAll()
-        forwardStack.removeAll()
+        history = PanelHistory()
         flatModeForDisk = false                           // _flatModeForDisk is not persisted
         flatModeForArc = Settings.flatView(panelIndex)     // FlatViewArc<N> (01 section 3.4)
         let mode = max(0, min(3, viewMode ?? Settings.listMode(panelIndex)))
@@ -1151,13 +1186,12 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         let focus = focusedRow()?.relativePath
         runOnQueue { [self] in
             guard let folder = self.folder else { return }
-            do {
-                folder.flatMode = self.flatModeValueForQueue(folder)
-                try folder.loadItems()
-                let snap = self.makeSnapshot(folder)
-                DispatchQueue.main.async { self.apply(snap, selectNames: names, focusName: focus, keepScroll: keepScroll) }
-            } catch {
-                DispatchQueue.main.async { self.showError(error) }
+            folder.flatMode = self.flatModeValueForQueue(folder)
+            let failure = self.loadInPlace(folder)
+            let snap = self.makeSnapshot(folder)
+            DispatchQueue.main.async {
+                self.apply(snap, selectNames: names, focusName: focus, keepScroll: keepScroll)
+                if let failure { self.showError(failure) }
             }
         }
     }
@@ -1478,37 +1512,25 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
 
     // MARK: - Navigation history (per panel; macOS addition)
 
-    private func noteFolderVisited(_ path: String, previous: String?) {
+    private func noteFolderVisited(_ path: String, previous: String?, move: PanelHistory.Move) {
         Settings.addToFolderHistory(path)                    // CFolderHistory (01 §3.5)
         // The drop-down holds only what CBN_DROPDOWN builds (the path's components, Documents,
         // Computer, the volumes), never the history: 7zFM keeps that in the Folders History
         // dialog (Alt+F12) and the port did too, besides (listfeel.md §9).
-        guard !suppressHistory, let previous, previous != path else { return }
-        backStack.append(previous)
-        if backStack.count > 100 { backStack.removeFirst() }
-        forwardStack.removeAll()
+        guard let previous, previous != path else { return }
+        history.left(previous, by: move)
     }
 
-    var canGoBack: Bool { !backStack.isEmpty }
-    var canGoForward: Bool { !forwardStack.isEmpty }
+    var canGoBack: Bool { !history.back.isEmpty }
+    var canGoForward: Bool { !history.forward.isEmpty }
 
-    func goBack() {
-        guard let path = backStack.popLast() else { return }
-        let current = currentPath
-        suppressHistory = true
-        navigate(to: path, fallbackToRoot: false) { [weak self] ok in
-            self?.suppressHistory = false
-            if ok { self?.forwardStack.append(current) } else { self?.backStack.append(path) }
-        }
-    }
+    func goBack() { go(.back) }
+    func goForward() { go(.forward) }
 
-    func goForward() {
-        guard let path = forwardStack.popLast() else { return }
-        let current = currentPath
-        suppressHistory = true
-        navigate(to: path, fallbackToRoot: false) { [weak self] ok in
-            self?.suppressHistory = false
-            if ok { self?.backStack.append(current) } else { self?.forwardStack.append(path) }
+    private func go(_ move: PanelHistory.Move) {
+        guard let path = history.take(move) else { return }
+        navigate(to: path, fallbackToRoot: false, history: move) { [weak self] ok in
+            if !ok { self?.history.putBack(path, move) }
         }
     }
 
@@ -1518,13 +1540,11 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     }
 }
 
-// MARK: - Address bar background (active-panel highlight)
+// MARK: - Address bar background
 
 /// The address band (ReBarWindow32): white, with the RBS_BANDBORDERS edge after the Up button
 /// (recheck §2). 7zFM draws nothing here for the active panel; only the keyboard focus tells.
 final class PathBarView: NSView {
-    var isActive = false
-
     override var isFlipped: Bool { true }
 
     override func draw(_ dirtyRect: NSRect) {

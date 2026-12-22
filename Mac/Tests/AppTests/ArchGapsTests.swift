@@ -242,6 +242,19 @@ final class ArchGapsTests: AppHostTestCase {
         XCTAssertNotNil(panel.rows.first { $0.name == "readme.txt" && $0.size == 29 })
     }
 
+    /// Up out of a modified nested archive and the window closed at once: the queue asks its question
+    /// through the main run loop, while closing waits for the queue.
+    func testClosingTheWindowRightAfterUpStillWritesBack() throws {
+        let panel = makePanel()
+        answer { $0.contains(Self.modifiedQuestion) ? Lang.text(406, "Yes") : Lang.text(401, "OK") }
+        try enterNested(panel)
+        try editNested(panel, text: "closed on the way up\n")
+        panel.goUp()
+        controllers.last?.window?.close()
+        XCTAssertEqual(answerer?.seen.filter { $0.contains(Self.modifiedQuestion) }.count, 1, "\(answerer?.seen ?? [])")
+        XCTAssertEqual(try readmeOnDisk(), "closed on the way up\n")
+    }
+
     func testUnchangedNestedArchiveAsksNothing() throws {
         let panel = makePanel()
         answer { _ in Lang.text(406, "Yes") }

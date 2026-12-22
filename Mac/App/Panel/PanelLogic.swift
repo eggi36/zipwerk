@@ -304,6 +304,18 @@ struct PanelColumn {
 
 struct PanelColumnsModel {
 
+    /// The folder's properties as `propertyOrder` keeps them: kpidIsDir skipped, Name first and the
+    /// rest in the folder's order (ItemProperty_Compare_NameFirst, PanelItems.cpp:90).
+    private static func ordered(_ properties: [SZPropertyInfo]) -> [SZPropertyInfo] {
+        let infos = properties.filter { $0.propID != .isDir }
+        return infos.filter { $0.propID == .name } + infos.filter { $0.propID != .name }
+    }
+
+    /// Whether this model was built for a folder with these properties.
+    func hasColumns(of properties: [SZPropertyInfo]) -> Bool {
+        propertyOrder == Self.ordered(properties).map { $0.propID }
+    }
+
     static let nameWidth = 160        // GetColumnWidth (PanelItems.cpp:44-51), 96 dpi px == pt here
     static let otherWidth = 100
 
@@ -352,12 +364,7 @@ struct PanelColumnsModel {
     /// the persisted layout of this folder type.
     init(properties: [SZPropertyInfo], folderType: String, isFileSystem: Bool,
          hiddenByDefault: Set<UInt32>, layout: Settings.ColumnLayout?) {
-        var infos = properties.filter { $0.propID != .isDir }
-        // ItemProperty_Compare_NameFirst (PanelItems.cpp:90): stable, Name first.
-        if let nameIndex = infos.firstIndex(where: { $0.propID == .name }), nameIndex != 0 {
-            let name = infos.remove(at: nameIndex)
-            infos.insert(name, at: 0)
-        }
+        let infos = Self.ordered(properties)
         propertyOrder = infos.map { $0.propID }
         var built: [PanelColumn] = infos.map { info in
             PanelColumn(propID: info.propID, varType: info.varType, title: info.localizedName,
@@ -458,5 +465,50 @@ struct PanelColumnsModel {
         let next = PanelSorting.nextSort(current: sortID, ascending: ascending, tapped: propID)
         sortID = next.0
         ascending = next.1
+    }
+}
+
+// MARK: - Back / Forward
+
+/// A panel's Back and Forward stacks (macOS addition; 7zFM has neither, 01 §9). Each navigation
+/// carries its own `Move` to the moment its folder is shown, so several can be under way at once.
+struct PanelHistory {
+
+    enum Move { case visit, back, forward }
+
+    private(set) var back: [String] = []
+    private(set) var forward: [String] = []
+    static let limit = 100
+
+    /// The folder a Back or Forward goes to; it leaves its stack.
+    mutating func take(_ move: Move) -> String? {
+        switch move {
+        case .visit: return nil
+        case .back: return back.popLast()
+        case .forward: return forward.popLast()
+        }
+    }
+
+    /// The folder `take` gave could not be opened.
+    mutating func putBack(_ path: String, _ move: Move) {
+        switch move {
+        case .visit: break
+        case .back: back.append(path)
+        case .forward: forward.append(path)
+        }
+    }
+
+    /// Another folder is shown now instead of `path`.
+    mutating func left(_ path: String, by move: Move) {
+        switch move {
+        case .visit:
+            back.append(path)
+            forward.removeAll()
+        case .back:
+            forward.append(path)
+        case .forward:
+            back.append(path)
+        }
+        if back.count > Self.limit { back.removeFirst() }
     }
 }
