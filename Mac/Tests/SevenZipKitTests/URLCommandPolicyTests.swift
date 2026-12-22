@@ -38,8 +38,6 @@ final class URLCommandPolicyTests: XCTestCase {
         XCTAssertTrue(fm.createFile(atPath: launchAgents + "/planted.zip", contents: Data("x".utf8)))
         XCTAssertTrue(fm.createFile(atPath: home + "/Library/Mobile Documents/com~apple~CloudDocs/cloud.7z",
                                     contents: Data("x".utf8)))
-        // `evil/` next to `evil.7z` is a link into LaunchAgents: "Extract to evil/" would write there.
-        try fm.createSymbolicLink(atPath: downloads + "/evil", withDestinationPath: launchAgents)
         policy = URLCommandPolicy(homeDirectory: home, listFileDirectories: [extensionTemp])
     }
 
@@ -279,34 +277,62 @@ final class URLCommandPolicyTests: XCTestCase {
                       "a target with nothing protected below it takes any archive")
     }
 
-    /// The policy reads a `*` as the extraction does (`ExtractTarget`), and a folder per archive
-    /// that is a link to the home folder is above ~/Library like the home folder itself.
-    func testAsteriskFoldersAndLinksToTheHomeFolder() throws {
+    /// Creates the archives and returns the argv of the menu command for them.
+    private func argv(_ verb: String, _ paths: [String]) throws -> [String] {
         let fm = FileManager.default
-        func argv(_ verb: String, _ paths: [String]) throws -> [String] {
-            for path in paths {
-                try fm.createDirectory(atPath: (path as NSString).deletingLastPathComponent,
-                                       withIntermediateDirectories: true)
-                XCTAssertTrue(fm.createFile(atPath: path, contents: Data("x".utf8)))
+        for path in paths {
+            try fm.createDirectory(atPath: ArchiveNaming.directoryPrefix(path), withIntermediateDirectories: true)
+            XCTAssertTrue(fm.createFile(atPath: path, contents: Data("x".utf8)))
+        }
+        let sel = FinderSelection(paths: paths, directoryFlags: paths.map { _ in false })
+        return try XCTUnwrap(FinderMenuModel.command(verb: verb, selection: sel)).argv(for: sel.paths).argv
+    }
+
+    /// A folder in Downloads with one link in it.
+    private func folder(_ name: String, linking link: String, to target: String) throws -> String {
+        let path = downloads + "/" + name
+        try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: false)
+        try FileManager.default.createSymbolicLink(atPath: path + "/" + link, withDestinationPath: target)
+        return path
+    }
+
+    /// With a folder per archive, a link beside those folders is refused whatever the archives are
+    /// called: the engine may take the name from inside an archive.
+    func testALinkBesideTheFoldersOfSeveralArchives() throws {
+        let missing = home + "/Library/NotThereYet"
+        for (index, target) in [home, launchAgents, "/", missing, "../..", "chain"].enumerated() {
+            let dir = try folder("bad\(index)", linking: "foo", to: target)
+            if target == "chain" {
+                try FileManager.default.createSymbolicLink(atPath: dir + "/chain", withDestinationPath: missing + "/deeper")
             }
-            let sel = FinderSelection(paths: paths, directoryFlags: paths.map { _ in false })
-            return try XCTUnwrap(FinderMenuModel.command(verb: verb, selection: sel)).argv(for: sel.paths).argv
+            for names in [["foo.zip", "bar.zip"], ["baz.zip", "bar.zip"]] {
+                assertRefused(try argv("SevenZipExtractTo", names.map { dir + "/" + $0 }), "link to \(target)")
+            }
+            assertAllowed(try argv("SevenZipExtractTo", [dir + "/baz.zip"]), "one archive, its own new folder")
+            assertAllowed(try argv("SevenZipExtractHere", [dir + "/baz.zip", dir + "/bar.zip"]), "no folder per archive")
         }
-        func folder(_ name: String, linking link: String) throws -> String {
-            let path = downloads + "/" + name
-            try fm.createDirectory(atPath: path, withIntermediateDirectories: false)
-            try fm.createSymbolicLink(atPath: path + "/" + link, withDestinationPath: home)
-            return path
+        assertRefused(try argv("SevenZipExtractTo", [downloads + "/bad0/foo.zip"]), "foo/ is the home folder")
+
+        let good = [home + "/Documents", home + "/Library/Mobile Documents", "gone", "user@host.123", "../folder"]
+        for (index, target) in good.enumerated() {
+            let dir = try folder("good\(index)", linking: "foo", to: target)
+            assertAllowed(try argv("SevenZipExtractTo", [dir + "/a.zip", dir + "/b.zip"]), "ordinary link to \(target)")
         }
+    }
 
-        let one = try folder("one", linking: "foo")
-        assertRefused(try argv("SevenZipExtractTo", [one + "/foo.zip", one + "/bar.zip"]), "`*` becomes foo")
-        assertRefused(try argv("SevenZipExtractTo", [one + "/foo.zip"]), "foo/ is the home folder")
-        assertAllowed(try argv("SevenZipExtractTo", [one + "/baz.zip", one + "/bar.zip"]), "neither is foo")
-        assertRefused(try argv("SevenZipExtractTo", [one + "/foo.tar.001", one + "/bar.zip"]),
-                      "the engine opens two levels and takes both extensions off")
+    func testAFolderThatCannotBeListedIsRefused() throws {
+        try XCTSkipIf(geteuid() == 0, "root reads everything")
+        let dir = downloads + "/closed"
+        let command = try argv("SevenZipExtractTo", [dir + "/a.zip", dir + "/b.zip"])
+        assertAllowed(command)
+        XCTAssertEqual(chmod(dir, 0o311), 0)
+        defer { chmod(dir, 0o755) }
+        assertRefused(command, "what lies in it is unknown")
+    }
 
-        let two = try folder("two", linking: "*")
+    /// The policy reads a `*` as the extraction does (`ExtractTarget`).
+    func testAsteriskFolders() throws {
+        let two = try folder("two", linking: "*", to: home)
         let here = try argv("SevenZipExtractHere", [two + "/*/doc.zip", two + "/bar.zip"])
         XCTAssertEqual(here[1], "-o" + two + "/*/")
         assertRefused(here, "the folder `*` is the home folder")
@@ -315,19 +341,83 @@ final class URLCommandPolicyTests: XCTestCase {
 
         assertAllowed(try argv("SevenZipExtractHere", [home + "/*/a.zip"]), "a real folder `*` in the home folder")
         assertAllowed(try argv("SevenZipExtractTo", [home + "/*/a.zip", home + "/*/b.zip"]), "a folder per archive in it")
+        for verb in ["SevenZipExtractHere", "SevenZipExtractTo"] {
+            assertAllowed(try argv(verb, [downloads + "/A*B/a.zip"]))
+            assertAllowed(try argv(verb, [downloads + "/A*B/a.zip", downloads + "/A*B/b.zip"]))
+        }
+    }
+
+    /// `*.zip` twice is two archives, so `*` stands for a folder per archive, as in the executor.
+    func testTheSameArchiveTwice() throws {
+        let dir = try folder("twice", linking: "foo", to: launchAgents)
+        let command = try argv("SevenZipExtractTo", [dir + "/*.zip", dir + "/*.zip"])
+        XCTAssertEqual(command[1], "-o" + dir + "/*/")
+        assertRefused(command)
+        guard case .allow(let run, _) = policy.evaluate(
+            argv: try argv("SevenZipExtractTo", [downloads + "/b.zip", downloads + "/a.zip", downloads + "/b.zip"]),
+            temporaryFiles: []) else { return XCTFail("refused") }
+        let parsed = try SevenZipArguments.parse(run)
+        XCTAssertFalse(SevenZipCommandLine.needsCensorWalk(parsed.archiveSpecs))
+        XCTAssertEqual(parsed.resolvedArchivePaths.map(ArchiveNaming.lastComponent), ["b.zip", "a.zip", "b.zip"],
+                       "the executor's list: neither sorted nor without repeats")
+    }
+
+    func testNamesOfProtectedFoldersInTheHomeFolder() throws {
+        let other = home + "/other.zip"
+        for name in ["Library.zip", "LIBRARY.zip", "Library.tar.001", "Library .zip", "Lib\u{200D}rary.zip"] {
+            assertRefused(try argv("SevenZipExtractTo", [home + "/" + name, other]), name)
+        }
+        assertRefused(try argv("SevenZipExtractTo", [home + "/library.zip"]), "one archive, another case")
+        assertAllowed(try argv("SevenZipExtractTo", [home + "/Photos.zip", other]))
+        assertAllowed(try argv("SevenZipExtractTo", [home + "/Photos.zip"]))
+    }
+
+    /// "/", "." and "*" are found when a combining mark follows; Swift makes one Character of both.
+    func testCombiningMarks() throws {
+        let mark = "\u{308}"
+        XCTAssertFalse(URLCommandPolicy.isCleanAbsolutePath("/a/../" + mark + "b"))
+        XCTAssertFalse(URLCommandPolicy.isCleanAbsolutePath("/a//" + mark + "b"))
+        XCTAssertTrue(URLCommandPolicy.isCleanAbsolutePath("/a/" + mark + "b/.." + mark))
+        XCTAssertTrue(policy.isProtected(home + "/Library/" + mark + "x"))
+        XCTAssertEqual(ArchiveNaming.lastComponent("/a/" + mark + "b.zip").unicodeScalars.first, "\u{308}")
+        XCTAssertEqual(ArchiveNaming.directoryPrefix("/a/" + mark + "b.zip"), "/a/")
+        XCTAssertEqual(ArchiveNaming.subfolderNameForExtract("a." + mark + "zip"), "a")
+
+        assertRefused(try argv("SevenZipExtractHere", [launchAgents + "/" + mark + "x.zip"]))
+        assertRefused(try argv("SevenZipExtractTo", [home + "/Library." + mark + "zip"]), "extracts to Library")
+        assertAllowed(try argv("SevenZipExtractTo", [downloads + "/" + mark + "x.zip", downloads + "/b.zip"]))
+        // The engine would put the archive's name in the place of this "*".
+        let target = ExtractTarget.resolve("/d/*" + mark + "/*/", archives: ["/d/*" + mark + "/a.zip", "/d/*" + mark + "/b.zip"])
+        XCTAssertEqual(target, ExtractTarget(directory: "/d/*" + mark + "/", mode: .addArchiveName))
     }
 
     func testPossibleFolderNames() {
-        let names = URLCommandPolicy.possibleFolderNames("Library.tar.001")
-        XCTAssertTrue(names.isSuperset(of: ["Library.tar", "Library"]), "\(names)")
-        XCTAssertTrue(URLCommandPolicy.possibleFolderNames("a.tgz").isSuperset(of: ["a", "a.tar"]))
-        XCTAssertTrue(URLCommandPolicy.possibleFolderNames("a").contains("a~"))
-        XCTAssertTrue(URLCommandPolicy.possibleFolderNames("a .zip").contains("a"))
-        XCTAssertTrue(URLCommandPolicy.possibleFolderNames(".zip").contains(".zip~"))
-        XCTAssertFalse(URLCommandPolicy.possibleFolderNames("...zip").contains(".."))
+        func names(_ name: String) -> Set<String> { URLCommandPolicy.possibleFolderNames(name) }
+        XCTAssertTrue(names("Library.tar.001").isSuperset(of: ["Library.tar", "Library"]))
+        XCTAssertTrue(names("a.tgz").isSuperset(of: ["a", "a.tar"]))
+        XCTAssertTrue(names("a .tgz").isSuperset(of: ["a", "a .tar"]), "trimmed after the suffix")
+        XCTAssertTrue(names("a.swf").contains("a~.swf"))
+        XCTAssertTrue(names("a").contains("a~"))
+        XCTAssertTrue(names(".zip").contains(".zip~"))
+        XCTAssertFalse(names("...zip").contains(".."))
     }
 
-    func testSymbolicLinkEscapeIsRefused() {
+    /// The disk is asked per folder, not per archive and name.
+    func testManyArchives() throws {
+        let paths = (0..<1000).map { home + "/many\($0).tar.gz" }
+        _ = try argv("SevenZipExtractTo", paths)                    // creates them
+        let sel = FinderSelection(paths: paths, directoryFlags: paths.map { _ in false })
+        let command = try XCTUnwrap(FinderMenuModel.command(verb: "SevenZipExtractTo", selection: sel))
+        let built = command.argv(for: paths, listFileDirectory: extensionTemp)
+        let start = Date()
+        assertAllowed(built.argv, tmp: built.temporaryFiles)
+        let seconds = Date().timeIntervalSince(start)
+        XCTAssertLessThan(seconds, 5, "far above what it takes, for a busy Mac")
+    }
+
+    func testSymbolicLinkEscapeIsRefused() throws {
+        // `evil/` next to `evil.7z` is a link into LaunchAgents: "Extract to evil/" would write there.
+        try FileManager.default.createSymbolicLink(atPath: downloads + "/evil", withDestinationPath: launchAgents)
         // "Extract to evil/" is the menu's own shape for evil.7z, but evil/ links to LaunchAgents.
         let sel = selection(["evil.7z"])
         let command = FinderMenuModel.command(verb: "SevenZipExtractTo", selection: sel)!

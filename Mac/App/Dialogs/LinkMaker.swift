@@ -18,7 +18,7 @@ enum LinkMaker {
         // `lstat("link/")` and `rmdir("link/")` follow the link.
         var path = linkPath
         while path.count > 1, path.hasSuffix("/") { path.removeLast() }
-        guard !isSameItem(path, resolvedTarget) else { throw failure(EEXIST, path) }
+        guard !isSameItem(path, resolvedTarget, hard: hard) else { throw failure(EEXIST, path) }
 
         var old = stat()
         guard lstat(path, &old) == 0 else {
@@ -42,17 +42,31 @@ enum LinkMaker {
     }
 
     /// Whether the link would take the place of its own target or of a folder on the way to it: the
-    /// same item, also under another spelling, through a link or as another hard link.
-    static func isSameItem(_ path: String, _ target: String) -> Bool {
+    /// same item, also under another spelling, through a link or as another hard link. A symbolic
+    /// link also needs every link its target goes through; more than 32 of them count as a loop.
+    static func isSameItem(_ path: String, _ target: String, hard: Bool) -> Bool {
         var link = stat(), item = stat()
         guard lstat(path, &link) == 0 else {
             let place = (path as NSString).standardizingPath, goal = (target as NSString).standardizingPath
             return goal == place || goal.hasPrefix(place + "/")
         }
         var prefix = target.hasPrefix("/") ? "/" : ""
-        for component in target.split(separator: "/") {
+        var rest = Array(target.unicodeScalars.split(separator: "/").map(String.init).reversed())
+        var links = 0
+        while let component = rest.popLast() {
+            let folder = prefix
             prefix += component
-            if lstat(prefix, &item) == 0, item.st_dev == link.st_dev, item.st_ino == link.st_ino { return true }
+            if lstat(prefix, &item) == 0 {
+                if item.st_dev == link.st_dev, item.st_ino == link.st_ino { return true }
+                if !hard, item.st_mode & S_IFMT == S_IFLNK,
+                   let next = try? FileManager.default.destinationOfSymbolicLink(atPath: prefix) {
+                    links += 1
+                    guard links <= 32 else { return true }
+                    rest += next.unicodeScalars.split(separator: "/").map(String.init).reversed()
+                    prefix = next.hasPrefix("/") ? "/" : folder
+                    continue
+                }
+            }
             prefix += "/"
         }
         return stat(target, &item) == 0 && item.st_dev == link.st_dev && item.st_ino == link.st_ino

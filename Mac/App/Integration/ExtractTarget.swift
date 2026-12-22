@@ -23,28 +23,30 @@ struct ExtractTarget: Equatable {
     /// folder, in a folder that exists, or in the sub-folder named after the only archive; a
     /// component that is just "*" outside the archives' folder always stands for the archive.
     /// nil: both kinds are mixed in a way the engine has no mode for.
+    /// By code point, as the engine does: a "*" with a combining mark after it is one `Character`.
     static func resolve(_ path: String, archives: [String],
                         exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> ExtractTarget? {
         let path = path.isEmpty || path.hasSuffix("/") ? path : path + "/"
-        guard path.contains("*") else { return ExtractTarget(directory: path, mode: .direct) }
+        guard path.unicodeScalars.contains("*") else { return ExtractTarget(directory: path, mode: .direct) }
 
         var known = ""
         if let first = archives.first {
             let folder = (first as NSString).deletingLastPathComponent
             let prefix = folder.hasSuffix("/") ? folder : folder + "/"
-            if path.hasPrefix(prefix) { known = prefix }
+            if path.unicodeScalars.starts(with: prefix.unicodeScalars) { known = prefix }
         }
         let ownFolder = archives.count == 1
             ? ArchiveNaming.subfolderNameForExtract((archives[0] as NSString).lastPathComponent) : nil
 
-        let components = path.dropFirst(known.count).split(separator: "/", omittingEmptySubsequences: false)
+        let components = path.unicodeScalars.dropFirst(known.unicodeScalars.count)
+            .split(separator: "/", omittingEmptySubsequences: false)
             .dropLast().map(String.init)                       // the empty one after the last "/"
         var walked = known
-        var nameHasAsterisk = known.contains("*")
+        var nameHasAsterisk = known.unicodeScalars.contains("*")
         var patterns: [Int] = []
         for (index, component) in components.enumerated() {
             walked += component
-            if component.contains("*") {
+            if component.unicodeScalars.contains("*") {
                 if component == ownFolder || (component != "*" && exists(walked)) {
                     nameHasAsterisk = true
                 } else {

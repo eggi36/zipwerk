@@ -52,6 +52,22 @@ final class LinkMakerTests: XCTestCase {
         XCTAssertThrowsError(try create("new", to: "new/sub", hard: false), "nothing there yet")
     }
 
+    /// The target goes through another link that leads to this one, or round in circles.
+    func testATargetThatNeedsTheLinkIsRefused() throws {
+        try fm.createDirectory(atPath: path("v1/sub"), withIntermediateDirectories: true)
+        try fm.createSymbolicLink(atPath: path("current"), withDestinationPath: "v1")
+        try fm.createSymbolicLink(atPath: path("alias"), withDestinationPath: "current")
+        try fm.createSymbolicLink(atPath: path("far"), withDestinationPath: path("alias"))
+        try fm.createSymbolicLink(atPath: path("loop"), withDestinationPath: "loop")
+        try fm.createSymbolicLink(atPath: path("other"), withDestinationPath: "v1")
+        for target in ["alias/sub", "alias", "far/sub", "loop/sub"] {
+            XCTAssertThrowsError(try create("current", to: target, hard: false), target)
+            XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: path("current")), "v1")
+        }
+        try create("current", to: "other/sub", hard: false)
+        XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: path("current")), path("other/sub"))
+    }
+
     func testATargetBelowTheLinkInAnotherCaseIsRefused() throws {
         try fm.createDirectory(atPath: path("v1/sub"), withIntermediateDirectories: true)
         try fm.createSymbolicLink(atPath: path("current"), withDestinationPath: "v1")
