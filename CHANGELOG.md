@@ -5,6 +5,15 @@ All notable changes to Zipwerk (called 7-Zip for macOS up to 1.3.2) are recorded
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for its own version; the engine version
 is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
+## [Unreleased]
+
+### Changed
+
+- **New document icons.** Archives in Finder show a sheet with a zipper and a band in the colour of
+  their kind (7z blue, ZIP amber, RAR purple, tar and compressors green, disc and disk images teal,
+  packages and older archivers brown) with the type in white. They are drawn for Zipwerk; the old
+  ones were based on macOS's own archive icon.
+
 ## [2.1.2] — 2026-12-20
 
 Zipwerk 2.1.2, based on 7-Zip 26.06.

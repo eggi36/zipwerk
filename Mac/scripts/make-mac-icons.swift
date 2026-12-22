@@ -7,16 +7,15 @@
 // Draws everything with Core Graphics -- no SF Symbols (Apple's licence keeps them out of app
 // icons) and no third-party art:
 //
-//   * the app icon: the archive icons' grey zipper, its pull in the 7-Zip blue -- no lettering, as
+//   * the app icon: a grey zipper, its pull in the 7-Zip blue -- no lettering, as
 //     the HIG asks of app icons -- as an Icon Composer icon (Mac/Resources/AppIcon.icon): the
 //     zipper is a layer of its own on a light gradient fill, and a dark fill in Dark mode; macOS
 //     draws the tinted and clear looks itself, and Xcode makes the AppIcon.icns older systems use;
-//   * one document icon per format: macOS's own archive icon (`UTType.archive`, the grey sheet with
-//     the zipper that Finder shows for compressed files) with the extension under the zipper in
-//     the grey, size and place of the label on macOS's ZIP icon (measured: caps 84 of 1024 units,
-//     baseline 137 above the bottom, #B6B6B6). No label at 16 and 32 px, as on macOS's own icons.
-//     The archive icon is taken from the Mac the script runs on, so the result follows that
-//     macOS version; it is Apple's artwork -- fine for your own build, not for redistribution.
+//   * one document icon per format: a white sheet with a folded corner, the same zipper with its
+//     blue pull, and a band at the foot in the colour of the format's group (7z blue, ZIP amber,
+//     RAR purple, tar and compressors green, disc and disk images teal, packages and old archivers
+//     brown, the rest grey) with the extension in white. No label under 64 px, where it could not
+//     be read.
 //
 // Writes Mac/Resources/AppIcon.icon (icon.json and Assets/zipper.png), Mac/Resources/Icons/
 // doc-<name>.icns (through `iconutil`) and the contact sheet Mac/build/screenshots/icons-mac-sheet.png
@@ -54,7 +53,7 @@ func render(_ pixels: Int, _ draw: (CGFloat) -> Void) -> Data {
 
 // MARK: - app icon
 
-/// macOS-style zipper (as on the system's archive icon): a capsule pull with a round hole, then
+/// The app icon's zipper: a capsule pull with a round hole, then
 /// alternating rounded teeth under it. `k` scales the 1024-unit design.
 /// `hole` nil punches the pull's hole out (the app icon's layer shows its fill through it).
 func drawSystemZipper(cx: CGFloat, top: CGFloat, scale k: CGFloat, color: NSColor, hole: NSColor?, teeth: Int,
@@ -90,7 +89,7 @@ let appFillLight = (r: 0.93, g: 0.94, b: 0.95)
 let appFillDark = (r: 0.22, g: 0.23, b: 0.25)
 
 /// The app icon's one layer (the user's choice, variant A, without the "7-Zip" lettering the HIG
-/// advises against): the grey zipper of the archive icons, centred on the full 1024 canvas (Icon
+/// advises against): a grey zipper, centred on the full 1024 canvas (Icon
 /// Composer masks it to the squircle), with its pull in the 7-Zip blue so it is not mistaken for
 /// Archive Utility, and the pull's hole cut out.
 func drawZipperLayer(_ pixels: CGFloat) {
@@ -127,11 +126,10 @@ struct DocIcon {
     let color: UInt32
 }
 
-// The label each format's icon carries (the colours are unused since the icons follow macOS's
-// archive icon; kept for the contact sheet's grouping).
+// The label each format's icon carries, and its group's colour.
 let docIcons: [DocIcon] = [
     DocIcon(name: "7z", label: "7Z", color: 0x2A63E6),
-    DocIcon(name: "zip", label: "ZIP", color: 0xE69A00),
+    DocIcon(name: "zip", label: "ZIP", color: 0xD98A00),
     DocIcon(name: "rar", label: "RAR", color: 0x8E44C9),
     DocIcon(name: "tar", label: "TAR", color: 0x2E9E5B),
     DocIcon(name: "gz", label: "GZ", color: 0x2E9E5B),
@@ -160,36 +158,102 @@ let docIcons: [DocIcon] = [
     DocIcon(name: "fm", label: "", color: 0x59606B),
 ]
 
-/// macOS's archive document icon, drawn at the representation that suits `pixels`.
-let systemArchiveIcon = NSWorkspace.shared.icon(for: .archive)
+/// The sheet on the 1024-unit canvas, and the size of its folded corner.
+let page = NSRect(x: 172, y: 52, width: 680, height: 920)
+let pageFold: CGFloat = 190, pageRadius: CGFloat = 44
 
-func drawDocIcon(_ doc: DocIcon, _ pixels: CGFloat) {
-    let full = NSRect(x: 0, y: 0, width: 1024, height: 1024)
-    // `NSImage` picks the representation nearest the destination's pixel size.
-    systemArchiveIcon.draw(in: full, from: .zero, operation: .sourceOver, fraction: 1,
-                           respectFlipped: false, hints: [.ctm: NSAffineTransform(), .interpolation: NSImageInterpolation.high.rawValue])
-    guard pixels >= 64, !doc.label.isEmpty else { return }
-    drawSystemLabel(doc.label)
+func pageOutline() -> NSBezierPath {
+    let r = pageRadius
+    let path = NSBezierPath()
+    path.move(to: NSPoint(x: page.minX + r, y: page.minY))
+    path.line(to: NSPoint(x: page.maxX - r, y: page.minY))
+    path.appendArc(from: NSPoint(x: page.maxX, y: page.minY), to: NSPoint(x: page.maxX, y: page.minY + r), radius: r)
+    path.line(to: NSPoint(x: page.maxX, y: page.maxY - pageFold))
+    path.line(to: NSPoint(x: page.maxX - pageFold, y: page.maxY))
+    path.appendArc(from: NSPoint(x: page.minX, y: page.maxY), to: NSPoint(x: page.minX, y: page.maxY - r), radius: r)
+    path.appendArc(from: NSPoint(x: page.minX, y: page.minY), to: NSPoint(x: page.minX + r, y: page.minY), radius: r)
+    path.close()
+    return path
 }
 
-/// The extension as macOS writes it on its ZIP icon: SF Pro, caps 84 units high, centred, the
-/// baseline 137 units above the bottom, light grey; a long label shrinks to stay on the sheet.
-func drawSystemLabel(_ text: String) {
-    let color = rgb(0xB6B6B6)
-    let maxWidth: CGFloat = 440
-    var size: CGFloat = 84 / NSFont.systemFont(ofSize: 100).capHeight * 100
-    var attributes: [NSAttributedString.Key: Any] = [:]
-    var width: CGFloat = 0
+/// Teeth from the sheet's top edge down to the pull, whose lower end is at `bottom`; fewer and
+/// thicker ones when `small`.
+func drawPageZipper(bottom: CGFloat, small: Bool) {
+    let cx = page.midX, pullHeight: CGFloat = 300
+    let tooth = small ? NSSize(width: 150, height: 62) : NSSize(width: 118, height: 38)
+    let step: CGFloat = small ? 104 : 58
+    rgb(0x9C9FA6).setFill()
+    var y = page.maxY - (small ? 40 : 34)
+    var isLeft = true
+    while y - tooth.height > bottom + pullHeight + 14 {
+        let x = cx - tooth.width * (isLeft ? 0.72 : 0.28)
+        NSBezierPath(roundedRect: NSRect(origin: NSPoint(x: x, y: y - tooth.height), size: tooth),
+                     xRadius: tooth.height / 2, yRadius: tooth.height / 2).fill()
+        y -= step
+        isLeft.toggle()
+    }
+    let width: CGFloat = small ? 210 : 156, hole = width * 0.42
+    let pull = NSBezierPath(roundedRect: NSRect(x: cx - width / 2, y: bottom, width: width, height: pullHeight),
+                            xRadius: width / 2, yRadius: width / 2)
+    pull.append(NSBezierPath(ovalIn: NSRect(x: cx - hole / 2, y: bottom + width * 0.3, width: hole, height: hole)))
+    pull.windingRule = .evenOdd
+    rgb(0x2A63E6).setFill()
+    pull.fill()
+}
+
+func drawDocIcon(_ doc: DocIcon, _ pixels: CGFloat) {
+    let small = pixels < 64
+    let outline = pageOutline()
+    NSGraphicsContext.saveGraphicsState()
+    let shadow = NSShadow()                                 // measured in pixels, not in the 1024 units
+    shadow.shadowColor = rgb(0, 0.28)
+    shadow.shadowBlurRadius = 26 * pixels / 1024
+    shadow.shadowOffset = NSSize(width: 0, height: -10 * pixels / 1024)
+    shadow.set()
+    NSColor.white.setFill()
+    outline.fill()
+    NSGraphicsContext.restoreGraphicsState()
+
+    NSGradient(starting: rgb(0xFFFFFF), ending: rgb(0xF1F3F6))!.draw(in: outline, angle: -90)
+    NSGraphicsContext.saveGraphicsState()
+    outline.addClip()
+    drawPageZipper(bottom: small ? 330 : 365, small: small)
+    rgb(doc.color).setFill()
+    NSRect(x: 0, y: 0, width: 1024, height: small ? 260 : 290).fill()
+    NSGraphicsContext.restoreGraphicsState()
+
+    // The folded corner.
+    let corner = NSPoint(x: page.maxX - pageFold, y: page.maxY - pageFold)
+    let fold = NSBezierPath()
+    fold.move(to: NSPoint(x: corner.x, y: page.maxY))
+    fold.line(to: NSPoint(x: corner.x, y: corner.y + pageRadius))
+    fold.appendArc(from: corner, to: NSPoint(x: corner.x + pageRadius, y: corner.y), radius: pageRadius)
+    fold.line(to: NSPoint(x: page.maxX, y: corner.y))
+    fold.close()
+    NSGradient(starting: rgb(0xD5D9E0), ending: rgb(0xF4F5F8))!.draw(in: fold, angle: 45)
+    rgb(0x000000, 0.14).setStroke()
+    outline.lineWidth = max(5, 1024 / pixels * 0.6)
+    outline.stroke()
+
+    if !small, !doc.label.isEmpty { drawBandLabel(doc.label) }
+}
+
+/// The extension in white on the band, capitals 118 units high; a long one shrinks to fit.
+func drawBandLabel(_ text: String) {
+    let capHeight: CGFloat = 118, baseline: CGFloat = 125, maxWidth: CGFloat = 560
+    var size = capHeight / NSFont.systemFont(ofSize: 100).capHeight * 100
     while true {
-        attributes = [.font: NSFont.systemFont(ofSize: size, weight: .regular), .foregroundColor: color]
-        width = (text as NSString).size(withAttributes: attributes).width
-        if width <= maxWidth || size < 40 { break }
+        let font = NSFont.systemFont(ofSize: size, weight: .semibold)
+        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.white]
+        let width = (text as NSString).size(withAttributes: attributes).width
+        if width <= maxWidth {
+            // draw(at:) takes the line's bottom: the baseline sits -descender above it.
+            let y = baseline + (capHeight - font.capHeight) / 2 + font.descender
+            (text as NSString).draw(at: NSPoint(x: page.midX - width / 2, y: y), withAttributes: attributes)
+            return
+        }
         size *= 0.95
     }
-    let font = attributes[.font] as! NSFont
-    // draw(at:) takes the line's bottom: the baseline sits -descender above it.
-    let origin = NSPoint(x: 512 - width / 2, y: 137 + font.descender)
-    (text as NSString).draw(at: origin, withAttributes: attributes)
 }
 
 // MARK: - writing
