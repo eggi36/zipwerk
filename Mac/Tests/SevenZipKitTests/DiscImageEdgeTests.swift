@@ -89,6 +89,25 @@ final class DiscImageEdgeTests: XCTestCase {
         XCTAssertEqual(data(dir, "Track03.wav").dropFirst(44), audio)
     }
 
+    /// An unsupported track does not hide that the sheet is broken further on (an INDEX running backwards).
+    func testABrokenCueSheetWithAnUnsupportedTrackReportsBoth() throws {
+        try write(rawMode1(pattern(20 * 2048, 1)) + Data(count: 5 * 2324) + Data(count: 20 * 2352), "game.bin")
+        try write(Data("""
+            FILE "game.bin" BINARY
+              TRACK 01 MODE1/2352
+                INDEX 01 00:00:00
+              TRACK 02 MODE2/2324
+                INDEX 01 00:00:20
+              TRACK 03 AUDIO
+                INDEX 01 00:00:25
+              TRACK 04 AUDIO
+                INDEX 01 00:00:10
+            """.utf8), "game.cue")
+        let messages = try extract("game.cue").result.messages
+        XCTAssertTrue(messages.contains { $0.contains("Unsupported compression method") }, "\(messages)")
+        XCTAssertTrue(messages.contains { $0.contains("Headers Error") }, "\(messages)")
+    }
+
     /// An unsupported track counts on the disc like a supported one: first in a session, or alone in it.
     func testUnsupportedCueTracksKeepTheDiscAddresses() throws {
         func lastSession(_ type: String, _ stride: Int, count: Int, alone: Bool) throws -> UInt64? {

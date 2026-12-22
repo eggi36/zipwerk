@@ -440,11 +440,11 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback * /* callba
         case 0: sectorSize = kCookedSize; break;
         case 1: sectorSize = kMode2Size; break;
         case 2: sectorSize = kRawSize; break;
-        default: Unsupported = true; return S_FALSE;
+        default: Unsupported = StoppedAtUnsupported = true; return S_FALSE;
       }
       if (mode > 2)
       {
-        Unsupported = true;
+        Unsupported = StoppedAtUnsupported = true;
         return S_FALSE;
       }
       position += (UInt64)pregap * sectorSize;
