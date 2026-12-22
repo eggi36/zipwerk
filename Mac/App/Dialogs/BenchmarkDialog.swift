@@ -534,6 +534,10 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
 
     /// OnMessage / k_Msg_WPARM_Thread_Finished (:1177-1232)
     private func workerDidFinish(error: Error?) {
+        // A restart handled between a run's end and this call has started the next run already
+        // (`isRunning` is false from the end on): waiting for that one would block the main thread.
+        // Its own notification follows.
+        guard !bench.isRunning else { return }
         finishTime = Date()
         killTimer()
         bench.waitUntilFinished()

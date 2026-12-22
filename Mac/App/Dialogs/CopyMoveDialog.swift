@@ -149,6 +149,7 @@ private final class CopyMoveDialogController: NSObject {
     /// OnButtonClicked IDX_EXTRACT_NAME_ENABLE (ExtractDialog.cpp:263-264): show / hide the edit.
     @objc private func toggleName() {
         nameField.isHidden = nameEnableBox.state != .on
+        DialogKit.refreshKeyViewLoop(window)
     }
 
     @objc private func okClicked() {
