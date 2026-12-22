@@ -653,14 +653,13 @@ enum CommandExecutor {
         runnerOptions.parentWindow = parentWindow
         runnerOptions.waitMode = false
 
-        let outcome = OperationRunner.run(runnerOptions) { runner -> Bool in
+        let outcome = OperationRunner.run(runnerOptions) { runner -> SZHashResults in
             try SZHasher.writeChecksumFile(at: path, forPaths: sources, relativeTo: base,
                                            method: method, recursive: true, progress: runner)
-            return true
         }
         switch outcome {
-        case .success:
-            return .success
+        case .success(let results):
+            return results.numErrors == 0 ? .success : .warning     // a file that could not be read
         case .failure(let error):
             return failure(for: error).exitCode
         }
