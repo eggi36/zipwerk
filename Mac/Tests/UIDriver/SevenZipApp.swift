@@ -350,10 +350,6 @@ public final class SevenZipApp {
         return true
     }
 
-    public func isMenuItemEnabled(_ path: String...) -> Bool {
-        menuItem(path: path).isEnabled
-    }
-
     /// Escape out of any menu left open by a failed `selectMenuItem`.
     public func closeOpenMenus() {
         app.typeKey(.escape, modifierFlags: [])

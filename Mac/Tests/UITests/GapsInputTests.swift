@@ -75,9 +75,7 @@ final class GapsInputTests: SevenZipUITestCase {
         XCTAssertTrue(verbs.contains("Open archive"), "7-Zip submenu: \(verbs)")
         sub.menuItems.matching(NSPredicate(format: "title == %@", title)).firstMatch.click()
 
-        XCTAssertTrue(waitForFile(scratch + "/arc"), "Extract to \"arc/\" made no folder")
-        let extracted = (try? FileManager.default.contentsOfDirectory(atPath: scratch + "/arc")) ?? []
-        XCTAssertFalse(extracted.isEmpty, "the arc/ folder is empty")
+        XCTAssertTrue(waitForFile(scratch + "/arc/readme.txt"), "Extract to \"arc/\" extracted nothing into arc/")
         XCTAssertTrue(panel.waitForRow(named: "arc"), "the panel did not pick up the new folder: \(panel.names)")
     }
 
@@ -121,9 +119,12 @@ final class GapsInputTests: SevenZipUITestCase {
             return XCTFail("no password dialog; dialogs: \(app.dialogs.count), sheets: \(app.sheets.count)")
         }
         let titled = NSPredicate(format: "title CONTAINS 'Opening'")
-        let opening = app.windows.matching(titled).count + app.dialogs.matching(titled).count
-        if opening == 0 { _ = sevenZip.dumpTree("uiverify-opening") }
-        XCTAssertGreaterThan(opening, 0, "the Opening progress is not up behind the password dialog")
+        // It comes up 500 ms after the open started (WaitMode), which can be after the password dialog.
+        let opening = waitFor("the Opening progress", timeout: 5) {
+            app.windows.matching(titled).count + app.dialogs.matching(titled).count > 0
+        }
+        if !opening { _ = sevenZip.dumpTree("uiverify-opening") }
+        XCTAssertTrue(opening, "the Opening progress is not up behind the password dialog")
         screenshot("03-opening-and-password")
 
         XCTAssertTrue(sevenZip.dismissDialog(dialog, button: "Cancel"))

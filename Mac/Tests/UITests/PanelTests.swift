@@ -71,12 +71,16 @@ final class PanelTests: SevenZipUITestCase {
         launch(seed: .values([SettingsDomain.Key.panelPath0: fixtures]))
         let panel = sevenZip.panel(0)
         XCTAssertTrue(panel.waitForRow(named: "test.7z"))
-        for (title, selector, shot) in [("Large Icons", "viewLargeIcons:", "01-large-icons"),
-                                        ("Small Icons", "viewSmallIcons:", "02-small-icons"),
-                                        ("List", "viewList:", "03-list"),
-                                        ("Details", "viewDetails:", "04-details")] {
+        XCTAssertFalse(panel.iconView.exists, "the panel starts in Details")
+        for (title, shot) in [("Large Icons", "01-large-icons"), ("Small Icons", "02-small-icons"),
+                              ("List", "03-list"), ("Details", "04-details")] {
             XCTAssertTrue(sevenZip.selectMenuItem("View", title), "View > \(title) not clickable")
-            XCTAssertTrue(sevenZip.menuItem(selector: selector).exists)
+            // The three icon modes show the collection view, Details the table.
+            if title == "Details" {
+                XCTAssertTrue(waitFor("Details") { !panel.iconView.exists }, "the icon view is still shown")
+            } else {
+                XCTAssertTrue(panel.waitForIcon(named: "test.7z"), "\(title) shows \(panel.iconNames)")
+            }
             screenshot(shot)
         }
         XCTAssertTrue(panel.waitForRow(named: "test.7z"), "the details list is back with its items")

@@ -16,7 +16,8 @@ final class MacLookUITests: SevenZipUITestCase {
         var seed = values
         if seed[SettingsDomain.Key.panelPath0] == nil { seed[SettingsDomain.Key.panelPath0] = TestPaths.fixtures }
         launch(seed: .values(seed))
-        XCTAssertTrue(sevenZip.panel(0).waitForRow(named: "test.7z") || values[SettingsDomain.Key.panelPath0] != nil)
+        // A test with a folder of its own waits for its own rows.
+        XCTAssertTrue(values[SettingsDomain.Key.panelPath0] != nil || sevenZip.panel(0).waitForRow(named: "test.7z"))
     }
 
     /// A scratch folder with `names` as small text files, removed after the test.

@@ -14,14 +14,18 @@ final class OkCancelUITests: SevenZipUITestCase {
     override var screenshotPrefix: String { "okcancel" }
     override class var timeAllowance: TimeInterval { 900 }
 
-    /// A "7-Zip quit unexpectedly" box left over from an earlier crashed run sits over the main
-    /// window and takes clicks; answer it with Ignore.
+    /// A "Zipwerk quit unexpectedly" box left over from an earlier crashed run sits over the main
+    /// window and takes clicks; answer it with Ignore. A box about any other app is left alone.
     private func dismissCrashReporter() {
         for id in ["com.apple.UserNotificationCenter"] {
             let other = XCUIApplication(bundleIdentifier: id)
             guard other.state != .notRunning else { continue }
+            let ours = NSPredicate(format: "value CONTAINS %@ OR label CONTAINS %@",
+                                   SevenZipApp.productName, SevenZipApp.productName)
             for _ in 0..<10 {
-                let ignore = other.buttons.matching(identifier: "Ignore").firstMatch
+                let boxes = [other.windows, other.dialogs].map { $0.containing(ours).firstMatch }
+                guard let box = boxes.first(where: { $0.exists }) else { break }
+                let ignore = box.buttons.matching(identifier: "Ignore").firstMatch
                 guard ignore.exists else { break }
                 print("OKCANCEL | dismissing a crash report box of \(id)")
                 ignore.click()

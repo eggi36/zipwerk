@@ -40,8 +40,8 @@ final class LaunchStateTests: SevenZipUITestCase {
         launch(seed: .values([SettingsDomain.Key.panelPath0: TestPaths.fixtures]))
         let panel = sevenZip.panel(0)
         XCTAssertTrue(panel.waitForRow(named: "test.7z"), "fixtures listing: \(panel.names)")
-        let fixtureCount = (try? FileManager.default.contentsOfDirectory(atPath: TestPaths.fixtures))?
-            .filter { !$0.hasPrefix(".") }.count ?? 0
+        // Hidden files too: the panel lists them by default (FM.ShowHiddenFiles).
+        let fixtureCount = (try? FileManager.default.contentsOfDirectory(atPath: TestPaths.fixtures))?.count ?? 0
         XCTAssertGreaterThan(fixtureCount, 0, "no fixtures at \(TestPaths.fixtures)")
         XCTAssertEqual(panel.rowCount, fixtureCount, "listing: \(panel.names)")
         let columns = panel.columnTitles

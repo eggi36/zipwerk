@@ -321,7 +321,7 @@ test. Earlier runs of the same test measured 1.742 s / 6.038 s when the reset wa
 `NSWorkspace` rather than the request file; both ratios are about the same, the absolute numbers are
 better with the file.
 
-**Animations** (`testAnimationSuppressionRemovesTime`): the same dialog open-and-close cycle, six
+**Animations** (`testMeasureAnimationSuppression`): the same dialog open-and-close cycle, six
 times each, hashing the same file so the constant is identical — **1.322 s** with
 `SZ_DISABLE_ANIMATIONS=1`, **1.756 s** without. 0.43 s of pure animation per cycle, which is about the
 two 0.2 s window fades AppKit would otherwise run.

@@ -1,16 +1,17 @@
 // CommandModeUITests.swift -- the `cmdmode` scope's XCUITest coverage.
 //
-// **Command mode cannot be driven by XCUITest at all**, which was measured rather than assumed.
+// A command-mode launch is mostly out of XCUITest's reach, which was measured rather than assumed.
 // `argv[1] ∈ {a,u,d,rn,x,e,t,h,b}` puts the process into 7zG mode: every window is ordered out and
 // the process `exit()`s with the 7zG code (03-shell-integration-inventory.md section 6.4). Launching
-// that from XCUITest fails two different ways, and both were seen in a real run:
+// that from XCUITest failed two different ways, and both were seen in a real run:
 //
 //   * a command that finishes by itself (`t -y <archive>`) exits before the runner can attach, and
 //     `XCUIApplication.launch()` fails with "Application 'io.github.eggi36.zipwerk' has not loaded
 //     accessibility" after ~69 s;
 //   * a command that shows a dialog (`a … -ad`, or an error box) is inside `NSApp.runModal` while
 //     still handling `applicationDidFinishLaunching`, so the app never becomes idle and `launch()`
-//     fails the same way after ~69 s.
+//     failed the same way after ~69 s. (`x ... -ad` has since become drivable: see
+//     `FinderIntegrationTests.testCommandModeArgvShowsOnlyTheCommandDialog`.)
 //
 // Exit codes are therefore verified by running the built binary from a shell and reading `$?` --
 // 25 cases, listed in `ai/reports/cmdmode.md` section 4.2 -- and the two dialogs command mode

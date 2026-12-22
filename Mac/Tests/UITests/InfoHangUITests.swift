@@ -37,13 +37,10 @@ final class InfoHangUITests: SevenZipUITestCase {
     }
 
     private func propertiesIsGone(timeout: TimeInterval = 10) -> Bool {
-        let properties = app.windows.matching(NSPredicate(format: "title == %@", "Properties")).firstMatch
-        let deadline = Date().addingTimeInterval(timeout)
-        repeat {
-            if !properties.exists { return true }
-            usleep(200_000)
-        } while Date() < deadline
-        return !properties.exists
+        // Listed as a Dialog, a Sheet or a Window (`SevenZipApp.waitForDialog`).
+        let titled = NSPredicate(format: "title == %@", "Properties")
+        let queries = [app.dialogs, app.sheets, app.windows].map { $0.matching(titled).firstMatch }
+        return waitFor("Properties closed", timeout: timeout) { !queries.contains { $0.exists } }
     }
 
     func testToolbarInfoThenCloseEveryWayLeavesTheAppResponsive() throws {
