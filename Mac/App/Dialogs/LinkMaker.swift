@@ -20,7 +20,8 @@ enum LinkMaker {
         while path.count > 1, path.hasSuffix("/") { path.removeLast() }
         var old = stat()
         guard !isSameItem(path, resolvedTarget, hard: hard) else {
-            throw failure(lstat(path, &old) == 0 ? EEXIST : ELOOP, path)
+            guard lstat(path, &old) == 0 else { throw failure(hard ? ENOENT : ELOOP, path) }
+            throw failure(!hard && old.st_mode & S_IFMT == S_IFLNK ? ELOOP : EEXIST, path)
         }
 
         guard lstat(path, &old) == 0 else {

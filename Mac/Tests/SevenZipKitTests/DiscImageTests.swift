@@ -1134,12 +1134,12 @@ final class DiscImageTests: XCTestCase {
     /// Track 1 of a CD-ROM XA disc: `sectors` sectors whose file system lists `files`. The addresses
     /// in the sector headers are what `header` makes of the LBA.
     private func xaTrack(sectors: Int, files: [(name: String, lba: Int, sectors: Int, attr: UInt16)],
-                         header: (Int) -> Int = { $0 }) -> Data {
-        var root = record("\u{0}", lba: 18, size: 2048, dir: true, xa: 0x8D55)
-        root += record("\u{1}", lba: 18, size: 2048, dir: true, xa: 0x8D55)
+                         start: Int = 0, header: (Int) -> Int = { $0 }) -> Data {
+        var root = record("\u{0}", lba: start + 18, size: 2048, dir: true, xa: 0x8D55)
+        root += record("\u{1}", lba: start + 18, size: 2048, dir: true, xa: 0x8D55)
         for f in files { root += record(f.name + ";1", lba: f.lba, size: f.sectors * 2048, dir: false, xa: f.attr) }
         var pvd = Data([1]) + Data("CD001".utf8) + Data([1]) + zeros(149)
-        pvd += record("\u{0}", lba: 18, size: 2048, dir: true, xa: 0x8D55).prefix(34)
+        pvd += record("\u{0}", lba: start + 18, size: 2048, dir: true, xa: 0x8D55).prefix(34)
         var track = Data()
         for lba in 0..<sectors {
             track += xaSector(header(lba), form2: false, lba == 16 ? pvd : (lba == 18 ? root : Data()))
@@ -1231,6 +1231,12 @@ final class DiscImageTests: XCTestCase {
             XCTAssertEqual(result.firstFailure, .OK, name)
             XCTAssertEqual(data(dir, "Track01/A.DAT").dropFirst(44), two, name)
         }
+        // An audio track 1 proves nothing either.
+        let first = xaTrack(sectors: 20, files: [("A.DAT", 220, 3, 0x1555)], start: 200, header: { $0 + 350 })
+        let after = movie(370, 3, 0x40)
+        let second = first + after
+        try write(cdChd([("AUDIO", 0, zeros(200 * 2352)), ("MODE2_RAW", 150, second)]), "audio-first.chd")
+        XCTAssertEqual(data(try extract(path("audio-first.chd")), "audio-first/A.DAT").dropFirst(44), after)
         // no file system at sector 16
         let plain = (0..<200).reduce(into: Data()) { $0 += xaSector($1 - 150, form2: false, Data(repeating: UInt8($1), count: 2048)) }
         try write(cdChd([("MODE2_RAW", 0, plain)]), "plain.chd")

@@ -323,8 +323,8 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback * /* callba
         // Where the track lies on the disc: behind the previous one's frames. PREGAP does not tell
         // whether a pregap is missing from the image (chdman wrote "PREGAP:150 PGTYPE:MODE1" either
         // way; the "V" that marks a stored one came with the v5 files), but the addresses in a raw
-        // data track's sectors do, if track 1 shows in the same way that the image counts from LBA 0
-        // (or is audio, which has no addresses).
+        // data track's sectors do, if track 1 shows in the same way that the image counts from LBA 0.
+        // An audio track 1 has no addresses and shows nothing.
         // An image whose track 2 has too high addresses looks just like one with a missing pregap.
         // Behind a missing pregap, a MODE2/2336 track (a Video CD's movie) is at a wrong address.
         t.Lba = nextLba;
@@ -334,7 +334,7 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback * /* callba
         if (Tracks.IsEmpty())
         {
           RINOK(ReadTrackLba(chd, t, lba, found))
-          useAddresses = t.Audio || (found && lba == 0);
+          useAddresses = found && lba == 0;
         }
         else
         {

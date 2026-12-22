@@ -61,7 +61,9 @@ final class LinkMakerTests: XCTestCase {
         try fm.createSymbolicLink(atPath: path("loop"), withDestinationPath: "loop")
         try fm.createSymbolicLink(atPath: path("other"), withDestinationPath: "v1")
         for target in ["alias/sub", "alias", "far/sub", "loop/sub"] {
-            XCTAssertThrowsError(try create("current", to: target, hard: false), target)
+            XCTAssertThrowsError(try create("current", to: target, hard: false), target) {
+                XCTAssertEqual(($0 as NSError).code, Int(ELOOP), target)
+            }
             XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: path("current")), "v1")
         }
         try create("current", to: "other/sub", hard: false)
@@ -75,6 +77,9 @@ final class LinkMakerTests: XCTestCase {
             XCTAssertThrowsError(try create("new", to: target, hard: false), target) {
                 XCTAssertEqual(($0 as NSError).code, Int(ELOOP), "nothing is there that could exist already")
             }
+        }
+        XCTAssertThrowsError(try create("new", to: "new", hard: true)) {
+            XCTAssertEqual(($0 as NSError).code, Int(ENOENT))
         }
         try create("new", to: "elsewhere", hard: false)
         XCTAssertEqual(try names(), ["new", "waiting"])
