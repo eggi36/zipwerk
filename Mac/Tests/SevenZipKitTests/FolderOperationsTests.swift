@@ -100,18 +100,6 @@ final class FolderOperationsTests: XCTestCase {
         return path
     }
 
-    /// The bridge blocks, so operations run off the main thread exactly as documented.
-    private func offMain<T>(_ body: @escaping () -> T) -> T {
-        var result: T!
-        let done = DispatchSemaphore(value: 0)
-        DispatchQueue.global(qos: .userInitiated).async {
-            result = body()
-            done.signal()
-        }
-        XCTAssertEqual(done.wait(timeout: .now() + 60), .success, "operation timed out")
-        return result
-    }
-
     private func archiveRoot(_ name: String, password: String? = nil) throws -> SZFolder {
         let delegate = password.map { FixedPassword(password: $0) }
         let folder = try XCTUnwrap(SZFolder.folder(forPath: fixture(name), passwordDelegate: delegate))
@@ -135,7 +123,7 @@ final class FolderOperationsTests: XCTestCase {
 
         let fs = try XCTUnwrap(SZFileSystemFolder.folder(withPath: fixtures))
         XCTAssertFalse(fs.supportsArchiveExtract)
-        XCTAssertTrue(fs.supportsOperations)                // declared; methods land with `fsfolder`
+        XCTAssertTrue(fs.supportsOperations)                // CFSFolderMac implements IFolderOperations
     }
 
     // MARK: extract
@@ -145,7 +133,7 @@ final class FolderOperationsTests: XCTestCase {
         let out = try tempDir("extract")
         let delegate = RecordingProgressDelegate()
 
-        let summary = offMain {
+        let summary = try offMain {
             try? root.extractItems(at: nil, toPath: out, pathMode: .fullPaths,
                                    overwriteMode: .overwrite, testMode: false, progress: delegate)
         }
@@ -194,7 +182,7 @@ final class FolderOperationsTests: XCTestCase {
         let root = try archiveRoot("test.zip")
         let out = try tempDir("selected")
         let index = (0..<root.itemCount).first { root.nameOfItem(at: $0) == "sub" }
-        let summary = offMain {
+        let summary = try offMain {
             try? root.extractItems(at: [NSNumber(value: index!)], toPath: out, pathMode: .noPaths,
                                    overwriteMode: .overwrite, testMode: false, progress: nil)
         }
@@ -208,7 +196,7 @@ final class FolderOperationsTests: XCTestCase {
         let root = try archiveRoot("test.7z")
         let out = try tempDir("test-mode")
         let delegate = RecordingProgressDelegate()
-        let summary = offMain {
+        let summary = try offMain {
             try? root.extractItems(at: nil, toPath: out, pathMode: .fullPaths,
                                    overwriteMode: .overwrite, testMode: true, progress: delegate)
         }
@@ -223,7 +211,7 @@ final class FolderOperationsTests: XCTestCase {
         let delegate = RecordingProgressDelegate()
         delegate.cancelAfterCompletedCalls = 1       // stop as soon as data starts flowing
 
-        let error: NSError? = offMain {
+        let error: NSError? = try offMain {
             do {
                 _ = try root.extractItems(at: nil, toPath: out, pathMode: .fullPaths,
                                           overwriteMode: .overwrite, testMode: false, progress: delegate)
@@ -246,7 +234,7 @@ final class FolderOperationsTests: XCTestCase {
         let delegate = RecordingProgressDelegate()
         delegate.password = "secret"
 
-        let summary = offMain {
+        let summary = try offMain {
             try? root.extractItems(at: nil, toPath: out, pathMode: .fullPaths,
                                    overwriteMode: .overwrite, testMode: false, progress: delegate)
         }
@@ -264,7 +252,7 @@ final class FolderOperationsTests: XCTestCase {
         let out = try tempDir("secret-7z")
         let delegate = RecordingProgressDelegate()
         delegate.password = "secret"
-        let summary = offMain {
+        let summary = try offMain {
             try? root.extractItems(at: nil, toPath: out, pathMode: .fullPaths,
                                    overwriteMode: .overwrite, testMode: false, progress: delegate)
         }
@@ -278,7 +266,7 @@ final class FolderOperationsTests: XCTestCase {
         let delegate = RecordingProgressDelegate()
         delegate.password = "not-the-password"
 
-        let outcome: (SZOperationSummary?, NSError?) = offMain {
+        let outcome: (SZOperationSummary?, NSError?) = try offMain {
             do {
                 return (try root.extractItems(at: nil, toPath: out, pathMode: .fullPaths,
                                               overwriteMode: .overwrite, testMode: false,
@@ -327,7 +315,7 @@ final class FolderOperationsTests: XCTestCase {
         let delegate = RecordingProgressDelegate()
         delegate.password = nil                     // "Cancel" in the password dialog
 
-        let error: NSError? = offMain {
+        let error: NSError? = try offMain {
             do {
                 _ = try root.extractItems(at: nil, toPath: out, pathMode: .fullPaths,
                                           overwriteMode: .overwrite, testMode: false, progress: delegate)
@@ -346,13 +334,13 @@ final class FolderOperationsTests: XCTestCase {
         let root = try archiveRoot("test.7z")
         let out = try tempDir("overwrite")
         // extract once so the files exist
-        _ = offMain {
+        _ = try offMain {
             try? root.extractItems(at: nil, toPath: out, pathMode: .fullPaths,
                                    overwriteMode: .overwrite, testMode: false, progress: nil)
         }
         let delegate = RecordingProgressDelegate()
         delegate.overwriteAnswer = .noToAll
-        let summary = offMain {
+        let summary = try offMain {
             try? root.extractItems(at: nil, toPath: out, pathMode: .fullPaths,
                                    overwriteMode: .ask, testMode: false, progress: delegate)
         }
@@ -366,15 +354,15 @@ final class FolderOperationsTests: XCTestCase {
     func testCalcSizeMatchesFixtures() throws {
         let root = try archiveRoot("test.7z")
         let all = (0..<root.itemCount).map { NSNumber(value: $0) }
-        let total = offMain { try? root.calcSize(at: all, progress: nil) }
+        let total = try offMain { try? root.calcSize(at: all, progress: nil) }
         XCTAssertEqual(try XCTUnwrap(total).uint64Value, 3043)      // 12 + 21 + 3000 + 10
 
         let subIndex = try XCTUnwrap((0..<root.itemCount).first { root.nameOfItem(at: $0) == "sub" })
-        let sub = offMain { try? root.calcSize(at: [NSNumber(value: subIndex)], progress: nil) }
+        let sub = try offMain { try? root.calcSize(at: [NSNumber(value: subIndex)], progress: nil) }
         XCTAssertEqual(try XCTUnwrap(sub).uint64Value, 3010)        // 3000 + 10
 
         let readme = try XCTUnwrap((0..<root.itemCount).first { root.nameOfItem(at: $0) == "readme.txt" })
-        let one = offMain { try? root.calcSize(at: [NSNumber(value: readme)], progress: nil) }
+        let one = try offMain { try? root.calcSize(at: [NSNumber(value: readme)], progress: nil) }
         XCTAssertEqual(try XCTUnwrap(one).uint64Value, 12)
     }
 
@@ -389,26 +377,20 @@ final class FolderOperationsTests: XCTestCase {
 
         let folder = try XCTUnwrap(SZFileSystemFolder.folder(withPath: work))
         let all = (0..<folder.itemCount).map { NSNumber(value: $0) }
-        let total = offMain { try? folder.calcSize(at: all, progress: nil) }
+        let total = try offMain { try? folder.calcSize(at: all, progress: nil) }
         XCTAssertEqual(try XCTUnwrap(total).uint64Value, 350)
     }
 
-    // MARK: unimplemented file-system operations
+    // MARK: file-system operations
 
-    func testFileSystemOperationsReportClearError() throws {
-        // Until the `fsfolder` scope implements IFolderOperations, the file-system folder
-        // answers E_NOTIMPL and the bridge must say so clearly (lang 6008 text).
+    func testCreateFolderInAFileSystemFolder() throws {
         let work = try tempDir("fs-ops")
         let folder = try XCTUnwrap(SZFileSystemFolder.folder(withPath: work))
-        do {
-            try folder.createFolder(named: "new", progress: nil)
-            // If the operation is implemented (fsfolder landed), the folder must exist.
-            XCTAssertTrue(FileManager.default.fileExists(atPath: (work as NSString).appendingPathComponent("new")))
-        } catch let error as NSError {
-            XCTAssertEqual(error.domain, SZErrorDomain)
-            XCTAssertEqual(error.code, SZError.Code.notImplemented.rawValue)
-            XCTAssertTrue(error.localizedDescription.contains("not supported"), error.localizedDescription)
-        }
+        try folder.createFolder(named: "new", progress: nil)
+        var isDirectory: ObjCBool = false
+        XCTAssertTrue(FileManager.default.fileExists(atPath: (work as NSString).appendingPathComponent("new"),
+                                                     isDirectory: &isDirectory))
+        XCTAssertTrue(isDirectory.boolValue)
     }
 
     func testArchiveMoveIsNotImplemented() throws {
@@ -430,7 +412,7 @@ final class FolderOperationsTests: XCTestCase {
         let out = try tempDir("copy-to")
         let delegate = RecordingProgressDelegate()
         let readme = try XCTUnwrap((0..<root.itemCount).first { root.nameOfItem(at: $0) == "readme.txt" })
-        offMain { try? root.copyItems(at: [NSNumber(value: readme)], toPath: out, progress: delegate) }
+        try offMain { try? root.copyItems(at: [NSNumber(value: readme)], toPath: out, progress: delegate) }
         XCTAssertEqual(try String(contentsOfFile: (out as NSString).appendingPathComponent("readme.txt"),
                                   encoding: .utf8), "hello 7-zip\n")
         XCTAssertTrue(delegate.events.contains(.status(SZProgressStatus.copying.rawValue)))

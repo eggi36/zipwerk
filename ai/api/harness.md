@@ -117,8 +117,9 @@ on every exit path, including a failure or Ctrl-C:
 
 * acquire: `mkdir` in a loop, 180 tries five seconds apart (15 minutes), then the scope name and
   pid go into `$LOCK/owner`;
-* a lock whose directory is **older than 30 minutes** is reported and broken, so a killed run never
-  blocks the repository — and a lock taken by hand keeps no pid worth checking, so **if you take it
+* a lock whose directory is **older than 30 minutes** is reported and broken, unless the pid in its
+  `owner` is still a running `test.sh` or `verify.sh`, so a killed run never blocks the repository — a
+  lock taken by hand names no such pid and goes by its age alone, so **if you take it
   yourself, take it with the recipe below and release it**: a run that breaks a lock whose owner is
   still driving the app produces failures in both (measured: two agents on
   `io.github.eggi36.zipwerk` at once, four false failures in the input shard, every one of them a

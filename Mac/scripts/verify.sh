@@ -10,13 +10,14 @@
 #   -S, --shards           run the tests with test.sh --shards: one build-for-testing, the
 #                          read-only targets concurrently, the input shard alone
 #                          (capital S: -s stays --scope, as it always was)
-#   -c, --config <CFG>     Debug (default) or Release
+#   -c, --config <CFG>     Debug (default) or Release (with --no-ui only: the app-hosted tests
+#                          build in Debug only)
 #   -s, --scope <NAME>     name the scope in the summary (default: the git branch)
 #   -o, --out <PATH>       summary file (default Mac/build/verify-latest.md)
 #   -h, --help             this text
 # Unless --no-ui is given it takes the shared app-launch lock (<worktrees>/.app-lock) for the whole
 # run, so two agents never drive the app at once; it waits up to 15 minutes, breaks a lock older
-# than 30 minutes and releases it on any exit.
+# than 30 minutes whose process is gone, and releases it on any exit.
 # Env: DEVELOPER_DIR (default /Applications/Xcode.app), SEVENZIP_APP_LOCK.
 set -euo pipefail
 
@@ -45,6 +46,10 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+if [ "$CONFIG" != Debug ] && [ "$NO_UI" = 0 ]; then
+  echo "verify.sh: --config $CONFIG needs --no-ui: the app-hosted tests build in Debug only." >&2
+  exit 2
+fi
 [ -n "$SCOPE" ] || SCOPE="$(git -C "$ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
 
 # --- shared app-launch lock (held for the whole run; ai/api/harness.md) -------------------
@@ -54,10 +59,19 @@ APP_LOCK="${SEVENZIP_APP_LOCK:-$(
   else echo "${TMPDIR:-/tmp}/7zip-app-lock"; fi)}"
 APP_LOCK_HELD=0
 lock_owner() { cat "$APP_LOCK/owner" 2>/dev/null || echo "unknown"; }
+# True while the run that wrote `owner` is alive. The command is checked too: the pid may have gone
+# to another process since.
+lock_owner_alive() {
+  local pid
+  pid="$(sed -n 's/.*pid \([0-9][0-9]*\).*/\1/p' "$APP_LOCK/owner" 2>/dev/null | head -1)"
+  [ -n "$pid" ] && ps -p "$pid" -o command= 2>/dev/null | grep -qE '(^|[ /])(test|verify)\.sh( |$)'
+}
 
 release_app_lock() {
   if [ "$APP_LOCK_HELD" = 1 ]; then
     APP_LOCK_HELD=0
+    # Only this process's own lock: another run may have taken it over.
+    grep -q "pid $$," "$APP_LOCK/owner" 2>/dev/null || return 0
     rm -rf "$APP_LOCK"
     echo "== app lock released"
   fi
@@ -75,7 +89,7 @@ acquire_app_lock() {
       return 0
     fi
     age=$(( $(date +%s) - $(stat -f %m "$APP_LOCK" 2>/dev/null || date +%s) ))
-    if [ "$age" -gt 1800 ]; then
+    if [ "$age" -gt 1800 ] && ! lock_owner_alive; then
       echo "== app lock $APP_LOCK is $((age / 60)) min old (owner: $(lock_owner)) -- stale, breaking it"
       rm -rf "$APP_LOCK"
       continue
@@ -101,6 +115,13 @@ STAMP="$(date '+%Y-%m-%d %H:%M:%S %z')"
 RESULTS=""      # "<status>\t<step>\t<seconds>\t<detail>" per line
 RC=0
 
+# What a step that passed says in the summary: its OK line and, for tests, each target's counts and
+# notes from test.sh's own summary (what was skipped or did not run).
+step_detail() {
+  { grep -E '^(OK|  (ok|note) )' || true; } | sed -e 's/^  *//' -e 's/   */ /g' | tail -12 \
+    | awk '/^OK/ { ok = $0; next } { rest = rest "; " $0 } END { print ok rest }' | tr '|' '/'
+}
+
 step() {                      # step <name> <command...>
   local name="$1"; shift
   local started elapsed rc=0 out
@@ -114,7 +135,7 @@ step() {                      # step <name> <command...>
   printf '%s\n' "$out" | tail -25
   if [ $rc -eq 0 ]; then
     RESULTS="$RESULTS
-| ok | $name | ${elapsed}s | $(printf '%s' "$out" | grep -E '^(OK|   total)' | tail -1 | tr '|' '/') |"
+| ok | $name | ${elapsed}s | $(printf '%s\n' "$out" | step_detail) |"
   else
     RC=$rc
     RESULTS="$RESULTS
@@ -136,7 +157,6 @@ if [ $RC -eq 0 ]; then
       step "all tests (sharded)" "$MAC/scripts/test.sh" --shards --config "$CONFIG"
     else
       step "unit tests" "$MAC/scripts/test.sh" --target SevenZipKitTests --config "$CONFIG"
-      step "app-hosted tests" "$MAC/scripts/test.sh" --host --config "$CONFIG"
     fi
   else
     step "unit tests" "$MAC/scripts/test.sh" --target SevenZipKitTests --config "$CONFIG"

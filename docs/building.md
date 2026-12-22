@@ -94,7 +94,7 @@ UPSTREAM_VERSION = 26.06     the 7-Zip engine (must equal MY_VERSION in C/7zVers
 ```
 
 - `Mac/Version.xcconfig` includes it for every target: `MARKETING_VERSION = $(PORT_VERSION)` is
-  `CFBundleShortVersionString` of the app, the framework and the three extensions (their
+  `CFBundleShortVersionString` of the app, the framework and the app extensions (their
   `Info.plist`s say `$(MARKETING_VERSION)`).
 - `CFBundleVersion` is the **build number**: `$BUILD_NUMBER` when set (CI), else the commit count of
   `HEAD`. `build.sh` and `test.sh` write it to `Mac/build/BuildNumber.xcconfig`, which the xcconfig
@@ -138,7 +138,7 @@ valid, `spctl --assess` rejects them (no Developer ID), which is why a downloade
 *Open Anyway* once (see the [README](../README.md#first-launch-gatekeeper)).
 
 With a Developer ID certificate, `package.sh` signs with the hardened runtime and a secure
-timestamp, signs the app, its framework, the three extensions and the disk image, notarizes with
+timestamp, signs the app, its framework, the four extensions and the disk image, notarizes with
 `xcrun notarytool --wait` and staples:
 
 ```sh

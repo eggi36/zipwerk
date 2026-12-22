@@ -81,17 +81,6 @@ final class HasherTests: XCTestCase {
         return (dir, path)
     }
 
-    private func offMain<T>(_ body: @escaping () -> T) -> T {
-        var result: T!
-        let done = DispatchSemaphore(value: 0)
-        DispatchQueue.global(qos: .userInitiated).async {
-            result = body()
-            done.signal()
-        }
-        XCTAssertEqual(done.wait(timeout: .now() + 120), .success, "operation timed out")
-        return result
-    }
-
     // MARK: methods are enumerated, not hard-coded
 
     func testAvailableMethodsAreEnumerated() {
@@ -129,7 +118,7 @@ final class HasherTests: XCTestCase {
     func testEveryMethodMatchesConsole() throws {
         let (dir, path) = try makeReferenceFile()
         for (method, expected) in Self.referenceDigests {
-            let results: SZHashResults? = offMain {
+            let results: SZHashResults? = try offMain {
                 try? SZHasher.hash(paths: [path], relativeTo: dir, methods: [method],
                                    recursive: true, progress: nil)
             }
@@ -145,7 +134,7 @@ final class HasherTests: XCTestCase {
 
     func testAllMethodsAtOnce() throws {
         let (dir, path) = try makeReferenceFile()
-        let r = try XCTUnwrap(offMain {
+        let r = try XCTUnwrap(try offMain {
             try? SZHasher.hash(paths: [path], relativeTo: dir, methods: ["*"],
                                recursive: true, progress: nil)
         })
@@ -160,7 +149,7 @@ final class HasherTests: XCTestCase {
     func testMultipleFilesDataAndNames() throws {
         let tree = try makeReferenceTree()
         let paths = ["readme.txt", "notes.md", "sub"].map { (tree as NSString).appendingPathComponent($0) }
-        let r = try XCTUnwrap(offMain {
+        let r = try XCTUnwrap(try offMain {
             try? SZHasher.hash(paths: paths, relativeTo: tree, methods: ["SHA256"],
                                recursive: true, progress: nil)
         })
@@ -194,7 +183,7 @@ final class HasherTests: XCTestCase {
 
     func testSingleFileRowsUseNameAndPlainDigest() throws {
         let (dir, path) = try makeReferenceFile()
-        let r = try XCTUnwrap(offMain {
+        let r = try XCTUnwrap(try offMain {
             try? SZHasher.hash(paths: [path], relativeTo: dir, methods: ["CRC32"],
                                recursive: true, progress: nil)
         })
@@ -207,7 +196,7 @@ final class HasherTests: XCTestCase {
     // MARK: inside an archive (stream mode, nothing extracted)
 
     func testHashItemsInsideArchive() throws {
-        let r: SZHashResults = offMain {
+        let r: SZHashResults = try offMain {
             let folder = try! SZFolder.folder(forPath: self.fixture("test.7z"), passwordDelegate: nil)
             try! folder.loadItems()
             return try! SZHasher.hash(itemsIn: folder, at: nil, methods: ["SHA256"], progress: nil)
@@ -229,7 +218,7 @@ final class HasherTests: XCTestCase {
     }
 
     func testHashSingleItemInsideArchive() throws {
-        let r: SZHashResults = offMain {
+        let r: SZHashResults = try offMain {
             let folder = try! SZFolder.folder(forPath: self.fixture("test.7z"), passwordDelegate: nil)
             try! folder.loadItems()
             var index = 0
@@ -248,7 +237,7 @@ final class HasherTests: XCTestCase {
     func testProgressAndCancellation() throws {
         let tree = try makeReferenceTree()
         let recorder = HashProgressRecorder()
-        let r = offMain {
+        let r = try offMain {
             try? SZHasher.hash(paths: [tree], relativeTo: nil, methods: ["SHA256"],
                                recursive: true, progress: recorder)
         }
@@ -261,7 +250,7 @@ final class HasherTests: XCTestCase {
         let canceller = HashProgressRecorder()
         canceller.breakImmediately = true
         var thrown: Error?
-        let cancelled: SZHashResults? = offMain {
+        let cancelled: SZHashResults? = try offMain {
             do {
                 return try SZHasher.hash(paths: [tree], relativeTo: nil, methods: ["SHA256"],
                                          recursive: true, progress: canceller)
@@ -281,7 +270,7 @@ final class HasherTests: XCTestCase {
         let destination = (tree as NSString).appendingPathComponent("tree.sha256")
         let paths = ["readme.txt", "notes.md", "sub"].map { (tree as NSString).appendingPathComponent($0) }
 
-        _ = offMain {
+        _ = try offMain {
             try? SZHasher.writeChecksumFile(at: destination, forPaths: paths, relativeTo: tree,
                                             method: "SHA256", recursive: true, progress: nil)
         }
@@ -291,7 +280,7 @@ final class HasherTests: XCTestCase {
         XCTAssertTrue(text.contains("\(Self.treeSHA256["sub/deep/inner.txt"]!)  sub/deep/inner.txt\n"))
         XCTAssertEqual(text.split(separator: "\n").count, 4)
 
-        let ok = try XCTUnwrap(offMain { try? SZHasher.verifyChecksumFile(at: destination, progress: nil) })
+        let ok = try XCTUnwrap(try offMain { try? SZHasher.verifyChecksumFile(at: destination, progress: nil) })
         XCTAssertTrue(ok.succeeded)
         XCTAssertEqual(ok.numOK, 4)
         XCTAssertEqual(ok.numFailed, 0)
@@ -300,7 +289,7 @@ final class HasherTests: XCTestCase {
         // corrupt one file -> the verification reports it
         try "tampered\n".write(toFile: (tree as NSString).appendingPathComponent("readme.txt"),
                                atomically: true, encoding: .utf8)
-        let bad = try XCTUnwrap(offMain { try? SZHasher.verifyChecksumFile(at: destination, progress: nil) })
+        let bad = try XCTUnwrap(try offMain { try? SZHasher.verifyChecksumFile(at: destination, progress: nil) })
         XCTAssertFalse(bad.succeeded)
         XCTAssertEqual(bad.numFailed, 1)
         XCTAssertEqual(bad.numOK, 3)
@@ -308,7 +297,7 @@ final class HasherTests: XCTestCase {
 
         // a missing file is reported too
         try FileManager.default.removeItem(atPath: (tree as NSString).appendingPathComponent("notes.md"))
-        let missing = try XCTUnwrap(offMain { try? SZHasher.verifyChecksumFile(at: destination, progress: nil) })
+        let missing = try XCTUnwrap(try offMain { try? SZHasher.verifyChecksumFile(at: destination, progress: nil) })
         XCTAssertEqual(missing.numMissing, 1)
     }
 
@@ -321,15 +310,15 @@ final class HasherTests: XCTestCase {
         let stale = String(repeating: "00", count: 32)
         try "# mine\n\(other)  gone.txt\r\n\(stale) *readme.txt\nSHA256 (tagged.txt) = \(other)\n"
             .write(toFile: destination, atomically: true, encoding: .utf8)
-        func write(_ names: [String]) -> Bool {
-            offMain {
+        func write(_ names: [String]) throws -> Bool {
+            try offMain {
                 (try? SZHasher.writeChecksumFile(at: destination,
                                                  forPaths: names.map { (tree as NSString).appendingPathComponent($0) },
                                                  relativeTo: tree, method: "SHA256", recursive: true,
                                                  progress: nil)) != nil
             }
         }
-        XCTAssertTrue(write(["readme.txt", "notes.md"]))
+        XCTAssertTrue(try write(["readme.txt", "notes.md"]))
         XCTAssertEqual(try String(contentsOfFile: destination, encoding: .utf8), """
             # mine
             \(other)  gone.txt
@@ -342,14 +331,14 @@ final class HasherTests: XCTestCase {
         // A name that looks like the BSD form belongs to its own digest.
         let odd = "\(other)  a (notes.md) = c.txt"
         try (odd + "\n").write(toFile: destination, atomically: true, encoding: .utf8)
-        XCTAssertTrue(write(["notes.md"]))
+        XCTAssertTrue(try write(["notes.md"]))
         XCTAssertEqual(try String(contentsOfFile: destination, encoding: .utf8),
                        "\(odd)\n\(Self.treeSHA256["notes.md"]!)  notes.md\n")
 
         // Not a text file: an error, and it stays.
         let bytes = Data([0xff, 0xfe, 0x00, 0xd8])
         try bytes.write(to: URL(fileURLWithPath: destination))
-        XCTAssertFalse(write(["readme.txt"]))
+        XCTAssertFalse(try write(["readme.txt"]))
         XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: destination)), bytes)
     }
 
@@ -363,7 +352,7 @@ final class HasherTests: XCTestCase {
         let paths = ["a\\nb.txt", "c\nd.txt"].map { (tree as NSString).appendingPathComponent($0) }
         for path in paths { try "x".write(toFile: path, atomically: true, encoding: .utf8) }
         for _ in 0..<2 {
-            let ok = offMain {
+            let ok = try offMain {
                 (try? SZHasher.writeChecksumFile(at: destination, forPaths: paths, relativeTo: tree,
                                                  method: "SHA256", recursive: true, progress: nil)) != nil
             }
@@ -371,11 +360,11 @@ final class HasherTests: XCTestCase {
         }
         XCTAssertEqual(try String(contentsOfFile: destination, encoding: .utf8).split(separator: "\n").count, 2,
                        "the second run replaced both lines")
-        let there = try XCTUnwrap(offMain {
+        let there = try XCTUnwrap(try offMain {
             try? SZHasher.verifyChecksumFile(at: destination, filesDirectory: tree, progress: nil)
         })
         XCTAssertEqual(there.numOK, 2, there.text)
-        let beside = try XCTUnwrap(offMain { try? SZHasher.verifyChecksumFile(at: destination, progress: nil) })
+        let beside = try XCTUnwrap(try offMain { try? SZHasher.verifyChecksumFile(at: destination, progress: nil) })
         XCTAssertEqual(beside.numMissing, 2)
     }
 
@@ -387,7 +376,7 @@ final class HasherTests: XCTestCase {
         defer { chmod(locked, 0o600) }
         try XCTSkipIf(access(locked, R_OK) == 0, "running as a user who reads everything")
         let recorder = HashProgressRecorder()
-        let r = try XCTUnwrap(offMain {
+        let r = try XCTUnwrap(try offMain {
             try? SZHasher.hash(paths: [tree], relativeTo: nil, methods: ["CRC32"], recursive: true, progress: recorder)
         })
         XCTAssertEqual(r.numErrors, 1)
@@ -420,7 +409,7 @@ final class HasherTests: XCTestCase {
         let checksumPath = (dir as NSString).appendingPathComponent("fixture.txt.sha256")
         try "\(Self.referenceDigests["SHA256"]!)  fixture.txt\n".write(toFile: checksumPath, atomically: true, encoding: .utf8)
         let progress = CancelInFile()
-        let result = offMain { Result { try SZHasher.verifyChecksumFile(at: checksumPath, progress: progress) } }
+        let result = try offMain { Result { try SZHasher.verifyChecksumFile(at: checksumPath, progress: progress) } }
         XCTAssertThrowsError(try result.get()) { error in
             XCTAssertEqual((error as? SZError)?.code, .cancelled)
         }
@@ -439,7 +428,7 @@ final class HasherTests: XCTestCase {
         let checksumPath = (dir as NSString).appendingPathComponent("tags.txt")
         let digest = Self.referenceDigests["SHA256"]!
         try "SHA256 (fixture.txt) = \(digest)\n".write(toFile: checksumPath, atomically: true, encoding: .utf8)
-        let v = try XCTUnwrap(offMain { try? SZHasher.verifyChecksumFile(at: checksumPath, progress: nil) })
+        let v = try XCTUnwrap(try offMain { try? SZHasher.verifyChecksumFile(at: checksumPath, progress: nil) })
         XCTAssertTrue(v.succeeded)
         XCTAssertEqual(v.numOK, 1)
         XCTAssertEqual(v.methodNames, ["SHA256"])

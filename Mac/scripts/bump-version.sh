@@ -79,7 +79,8 @@ fi
 TMP="$(mktemp)"
 sed -e "s/^\([[:space:]]*PORT_VERSION[[:space:]]*=[[:space:]]*\).*/\1$NEW/" \
     -e "s/^\([[:space:]]*UPSTREAM_VERSION[[:space:]]*=[[:space:]]*\).*/\1$UPSTREAM/" "$VERSION_FILE" >"$TMP"
-mv "$TMP" "$VERSION_FILE"
+cat "$TMP" >"$VERSION_FILE"      # not mv: mktemp's file is 0600, and so would Mac/VERSION be
+rm -f "$TMP"
 
 if [ "$ADD_SECTION" = 1 ]; then
   python3 - "$CHANGELOG" "$NEW" "$UPSTREAM" <<'PY'

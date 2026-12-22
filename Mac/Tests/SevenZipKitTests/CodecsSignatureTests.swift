@@ -1,7 +1,8 @@
 // CodecsSignatureTests.swift -- `SZCodecs` lookup by signature (architecture "SZCodecs singleton",
-// 03 §3.2): the header bytes of each fixture match its own handler, and a concurrent first load
-// from several threads hands every caller the full table (the codecs are built on a worker at
-// launch, `AppDelegate`, 01 §1.1).
+// 03 §3.2): the header bytes of each fixture match its own handler, and several threads reading
+// the table at once all see the whole of it. (The concurrent *first* load, the codecs being built on
+// a worker at launch, `AppDelegate`, 01 §1.1, is not covered: in a full run an earlier test class has
+// loaded them already, and there is no way to unload them.)
 
 import XCTest
 import SevenZipKit

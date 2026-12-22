@@ -3,7 +3,7 @@
 // 01-fm-feature-inventory.md section 8.5.
 //
 // Archives produced here are cross-checked with the console 7zz built from this tree
-// (CPP/7zip/Bundles/Alone2/b/m_arm64/7zz) whenever it is present, and always by re-opening
+// (CPP/7zip/Bundles/Alone2/b/m_arm64/7zz) whenever it is present (not on CI), and always by re-opening
 // them through SZArchiveOpener / SZFolder.
 
 import XCTest
@@ -121,11 +121,14 @@ class UpdaterTestCase: XCTestCase {
             url.deleteLastPathComponent()
             roots.append(url.path)
         }
-        if let env = ProcessInfo.processInfo.environment["SEVENZIP_CONSOLE_TOOL"] { return env }
-        for root in roots {
-            let p = (root as NSString).appendingPathComponent(relative)
+        // SEVENZIP_CONSOLE_TOOL names another one; a path that does not exist leaves the console out.
+        let candidates = ProcessInfo.processInfo.environment["SEVENZIP_CONSOLE_TOOL"].map { [$0] }
+            ?? roots.map { ($0 as NSString).appendingPathComponent(relative) }
+        for p in candidates {
             if FileManager.default.isExecutableFile(atPath: p) { return p }
         }
+        // test.sh repeats this line in its summary.
+        fputs("note: no console 7zz is built, its cross-checks did not run\n", stderr)
         return nil
     }()
 
@@ -136,6 +139,12 @@ class UpdaterTestCase: XCTestCase {
         setenv("SEVENZIP_SFX_DIR", sfxDirectory, 1)
         try? SZCodecs.loadCodecs()
         try? SZLang.shared.loadLanguage(code: "-")
+    }
+
+    override func setUp() {
+        super.setUp()
+        // Without a workingDirectory the updater follows Options > Folders: not this Mac's.
+        useIsolatedSettings()
     }
 
     // MARK: helpers
@@ -169,29 +178,18 @@ class UpdaterTestCase: XCTestCase {
                 sub]
     }
 
-    /// The bridge blocks, so every call runs off the main thread as documented.
-    func offMain<T>(timeout: TimeInterval = 120, _ body: @escaping () -> T) -> T {
-        var result: T!
-        let done = DispatchSemaphore(value: 0)
-        DispatchQueue.global(qos: .userInitiated).async {
-            result = body()
-            done.signal()
-        }
-        XCTAssertEqual(done.wait(timeout: .now() + timeout), .success, "operation timed out")
-        return result
-    }
-
     @discardableResult
     func update(_ options: SZUpdateOptions, _ paths: [String],
                 progress: SZProgressDelegate? = nil) throws -> SZUpdateResult {
-        let outcome: Result<SZUpdateResult, Error> = offMain {
+        let outcome: Result<SZUpdateResult, Error> = try offMain {
             do { return .success(try SZUpdater.update(with: options, sourcePaths: paths, progress: progress)) }
             catch { return .failure(error) }
         }
         return try outcome.get()
     }
 
-    /// Runs the console 7zz and returns its stdout, or nil when the tool is not built.
+    /// Runs the console 7zz and returns its stdout, or nil when the tool is not built (as on CI): a
+    /// second opinion, never a test's only evidence (docs/testing.md, "The console cross-checks").
     func runConsole(_ arguments: [String]) -> (status: Int32, output: String)? {
         guard let tool = Self.consoleTool else { return nil }
         let process = Process()
@@ -210,7 +208,7 @@ class UpdaterTestCase: XCTestCase {
     func archiveEntryNames(_ path: String, password: String? = nil) throws -> [String] {
         let delegate = password.map { FixedPasswordDelegate(password: $0) }
         var names: [String] = []
-        let outcome: Result<[String], Error> = offMain {
+        let outcome: Result<[String], Error> = try offMain {
             do {
                 let root = try SZFolder.folder(forPath: path, passwordDelegate: delegate)
                 func walk(_ folder: SZFolder, prefix: String) throws {
@@ -229,6 +227,22 @@ class UpdaterTestCase: XCTestCase {
             } catch { return .failure(error) }
         }
         return try outcome.get()
+    }
+
+    /// A property of a top-level item, through the bridge.
+    func itemProperty(_ name: String, _ propID: SZPropID, in archive: String) throws -> Any? {
+        let folder = try SZFolder.folder(forPath: archive, passwordDelegate: nil)
+        try folder.loadItems()
+        let index = try XCTUnwrap((0..<folder.itemCount).first { folder.nameOfItem(at: $0) == name }, "no item \(name)")
+        return folder.propertyOfItem(at: index, propID: propID)
+    }
+
+    /// Tests the archive's data with `password`.
+    func isIntact(_ archive: String, password: String?) throws -> Bool {
+        let options = SZExtractOptions()
+        options.password = password
+        let result = try offMain { Result { try SZArchiveExtractor.testArchives(at: [archive], options: options, progress: nil) } }
+        return try result.get().isOK
     }
 
     /// The first `<name> = <value>` line of a `7zz l -slt` listing, or nil.
@@ -455,6 +469,11 @@ final class UpdaterOptionsTests: UpdaterTestCase {
 
         // Both list the same items.
         XCTAssertEqual(try archiveEntryNames(solidPath), try archiveEntryNames(nonSolidPath))
+        // kpidNumBlocks: the four files in one block, or each in its own.
+        var limits = ArchivePreviewLimits()
+        limits.timeLimit = 60
+        XCTAssertEqual(ArchivePreviewBuilder.build(path: solidPath, limits: limits).summary.blocks, 1)
+        XCTAssertEqual(ArchivePreviewBuilder.build(path: nonSolidPath, limits: limits).summary.blocks, 4)
 
         guard let listSolid = runConsole(["l", "-slt", solidPath]),
               let listNonSolid = runConsole(["l", "-slt", nonSolidPath]) else { return }
@@ -483,6 +502,9 @@ final class UpdaterOptionsTests: UpdaterTestCase {
 
         // Names are visible (he=off).
         XCTAssertTrue(try archiveEntryNames(archive).contains("readme.txt"))
+        XCTAssertThrowsError(try isIntact(archive, password: nil), "read without a password")
+        XCTAssertFalse(try isIntact(archive, password: "wrong"), "wrong password accepted")
+        XCTAssertTrue(try isIntact(archive, password: "secret"))
         if let bad = runConsole(["t", "-pwrong", archive]) {
             XCTAssertNotEqual(bad.status, 0, "wrong password accepted:\n\(bad.output)")
         }
@@ -530,6 +552,11 @@ final class UpdaterOptionsTests: UpdaterTestCase {
             options.password = "secret"
             options.properties = props
             _ = try update(options, items)
+            XCTAssertEqual(try itemProperty("readme.txt", .encrypted, in: archive) as? Bool, true, name)
+            let method = try XCTUnwrap(try itemProperty("readme.txt", .method, in: archive) as? String)
+            XCTAssertTrue(method.contains(name == "aes.zip" ? "AES-256" : "ZipCrypto"), "\(name): \(method)")
+            XCTAssertFalse(try isIntact(archive, password: "wrong"), name)
+            XCTAssertTrue(try isIntact(archive, password: "secret"), name)
             if let console = runConsole(["t", "-psecret", archive]) {
                 XCTAssertEqual(console.status, 0, "\(name): \(console.output)")
             }
@@ -708,14 +735,20 @@ final class UpdaterOptionsTests: UpdaterTestCase {
                         SZUpdateProperty(name: "tp", value: "0")]      // kTimePrec_Win
         _ = try update(t, [one])
 
-        guard let plainList = runConsole(["l", "-slt", plain]),
-              let timesList = runConsole(["l", "-slt", withTimes]) else { return }
-        // The console always prints the key, with an empty value when the property is absent.
-        XCTAssertNil(property("Created", in: plainList.output), plainList.output)
-        XCTAssertNil(property("Accessed", in: plainList.output), plainList.output)
-        XCTAssertNotNil(property("Modified", in: plainList.output), plainList.output)
-        XCTAssertNotNil(property("Created", in: timesList.output), timesList.output)
-        XCTAssertNotNil(property("Accessed", in: timesList.output), timesList.output)
+        XCTAssertNil(try itemProperty("readme.txt", .ctime, in: plain))
+        XCTAssertNil(try itemProperty("readme.txt", .atime, in: plain))
+        XCTAssertNotNil(try itemProperty("readme.txt", .mtime, in: plain))
+        XCTAssertNotNil(try itemProperty("readme.txt", .ctime, in: withTimes))
+        XCTAssertNotNil(try itemProperty("readme.txt", .atime, in: withTimes))
+        if let plainList = runConsole(["l", "-slt", plain]),
+           let timesList = runConsole(["l", "-slt", withTimes]) {
+            // The console always prints the key, with an empty value when the property is absent.
+            XCTAssertNil(property("Created", in: plainList.output), plainList.output)
+            XCTAssertNil(property("Accessed", in: plainList.output), plainList.output)
+            XCTAssertNotNil(property("Modified", in: plainList.output), plainList.output)
+            XCTAssertNotNil(property("Created", in: timesList.output), timesList.output)
+            XCTAssertNotNil(property("Accessed", in: timesList.output), timesList.output)
+        }
 
         // `tm=off` drops the modification time for a KeepName format (gzip stores it by default).
         let noMTime = (out as NSString).appendingPathComponent("nomtime.gz")
@@ -723,6 +756,7 @@ final class UpdaterOptionsTests: UpdaterTestCase {
         g.formatName = "gzip"
         g.properties = [SZUpdateProperty(name: "tm", value: "off")]
         _ = try update(g, [one])
+        XCTAssertNil(try itemProperty("readme.txt", .mtime, in: noMTime))
         if let gzList = runConsole(["l", "-slt", noMTime]) {
             XCTAssertNil(property("Modified", in: gzList.output), gzList.output)
         }
@@ -731,6 +765,7 @@ final class UpdaterOptionsTests: UpdaterTestCase {
         let g2 = SZUpdateOptions(archivePath: withMTime)
         g2.formatName = "gzip"
         _ = try update(g2, [one])
+        XCTAssertNotNil(try itemProperty("readme.txt", .mtime, in: withMTime))
         if let gzList = runConsole(["l", "-slt", withMTime]) {
             XCTAssertNotNil(property("Modified", in: gzList.output), gzList.output)
         }
@@ -772,6 +807,15 @@ final class UpdaterOptionsTests: UpdaterTestCase {
             options.formatName = "7z"
             options.storeSymLinks = NSNumber(value: store)
             _ = try update(options, [target, link])
+            let extracted = try tempDir("link-extracted")
+            let extract = SZExtractOptions()
+            extract.outputDirectory = extracted
+            extract.outDirMode = .direct
+            let result = try offMain { Result { try SZArchiveExtractor.extractArchives(at: [archive], options: extract, progress: nil) } }
+            XCTAssertTrue(try result.get().isOK, name)
+            let copy = (extracted as NSString).appendingPathComponent("link.txt")
+            XCTAssertEqual(try? FileManager.default.destinationOfSymbolicLink(atPath: copy), store ? "target.txt" : nil, name)
+            XCTAssertEqual(try String(contentsOfFile: copy, encoding: .utf8), "payload\n", name)
             guard let listing = runConsole(["l", "-slt", archive]) else { continue }
             // A stored link has the "l" mode character and a Symbolic Link property; a
             // followed link is an ordinary copy of the target.
@@ -809,7 +853,7 @@ final class UpdaterInPlaceTests: UpdaterTestCase {
         let two = (src as NSString).appendingPathComponent("extra.md")
         try "two\n".write(toFile: two, atomically: true, encoding: .utf8)
         let recorder = UpdateRecorder()
-        let outcome: Result<SZUpdateResult, Error> = offMain {
+        let outcome: Result<SZUpdateResult, Error> = try offMain {
             do { return .success(try SZUpdater.addPaths([two], toArchiveAt: archive, options: nil,
                                                         progress: recorder)) }
             catch { return .failure(error) }
@@ -827,7 +871,7 @@ final class UpdaterInPlaceTests: UpdaterTestCase {
         let archive = try make7z(out, items)
         XCTAssertTrue(try archiveEntryNames(archive).contains("notes.md"))
 
-        let outcome: Result<SZUpdateResult, Error> = offMain {
+        let outcome: Result<SZUpdateResult, Error> = try offMain {
             do { return .success(try SZUpdater.deleteItems(named: ["notes.md"], fromArchiveAt: archive,
                                                            options: nil, progress: nil)) }
             catch { return .failure(error) }
@@ -857,9 +901,7 @@ final class UpdaterInPlaceTests: UpdaterTestCase {
         _ = try update(options, [one, two])
 
         XCTAssertEqual(try archiveEntryNames(archive), ["readme.txt"])
-        if let listing = runConsole(["l", archive]) {
-            XCTAssertTrue(listing.output.contains("18"), listing.output)   // the refreshed size
-        }
+        XCTAssertEqual((try itemProperty("readme.txt", .size, in: archive) as? NSNumber)?.intValue, 18, "refreshed")
 
         // Add mode does take the new file.
         let add = SZUpdateOptions(archivePath: archive)
@@ -886,6 +928,8 @@ final class UpdaterInPlaceTests: UpdaterTestCase {
         let archive = try make7z(out, [dir])
         XCTAssertEqual(try archiveEntryNames(archive), ["tree", "tree/a.txt", "tree/b.txt"])
 
+        let archive2 = try make7z(try tempDir("sync-out2"), [dir])
+
         try FileManager.default.removeItem(atPath: b)
         let options = SZUpdateOptions(archivePath: archive)
         options.formatName = "7z"
@@ -895,8 +939,12 @@ final class UpdaterInPlaceTests: UpdaterTestCase {
         XCTAssertEqual(try archiveEntryNames(archive), ["tree", "tree/a.txt"])
 
         // Add mode keeps it instead (kOnlyInArchive -> kCopy).
-        let archive2 = try make7z(try tempDir("sync-out2"), [dir])
-        XCTAssertEqual(try archiveEntryNames(archive2), ["tree", "tree/a.txt"])
+        let add = SZUpdateOptions(archivePath: archive2)
+        add.formatName = "7z"
+        add.nameMode = .exact
+        add.updateMode = .add
+        _ = try update(add, [dir])
+        XCTAssertEqual(try archiveEntryNames(archive2), ["tree", "tree/a.txt", "tree/b.txt"])
     }
 
     /// Path modes (IDC_COMPRESS_PATH_MODE 116): relative vs absolute names in the archive.

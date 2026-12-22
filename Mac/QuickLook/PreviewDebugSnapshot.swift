@@ -2,8 +2,8 @@
 // Quick Look host shows it, for verification without screen capture.
 //
 // When the file `<container>/Data/tmp/ql-snapshot-request` exists (the extension's own sandbox
-// tmp, `NSTemporaryDirectory()`), each preview, one second after Quick Look got it, writes two
-// PNGs next to it and logs their paths (subsystem io.github.eggi36.zipwerk, category quicklook):
+// tmp, `NSTemporaryDirectory()`), each preview, one second after Quick Look got it, writes up to
+// six PNGs next to it and logs their paths (subsystem io.github.eggi36.zipwerk, category quicklook):
 //
 //   snapshot-<file>-<light|dark>-screen.png  the faithful one: the view drawn through the printing
 //                                            path, then every overflow layer of our own views (the
@@ -11,11 +11,13 @@
 //                                            composites above its siblings) drawn on top
 //   snapshot-<file>-<light|dark>-parts.png   the hierarchy redrawn piece by piece in z-order, each
 //                                            piece asked for the whole root rect (the real host's
-//                                            dirty rects): the faithful one
+//                                            dirty rects)
 //   snapshot-<file>-<light|dark>-cache.png   bitmapImageRepForCachingDisplay + cacheDisplay
 //   snapshot-<file>-<light|dark>-display.png displayIgnoringOpacity(_:in:) of the whole view
 //   snapshot-<file>-<light|dark>-layer.png   the view's backing layer tree rendered (what the
 //                                            host composites on screen), when it has one
+//   snapshot-<file>-<light|dark>-composite.png  the window's layer tree drawn layer by layer from
+//                                            each layer's contents, as the window server does it
 //
 // Nothing of this exists in a Release build.
 

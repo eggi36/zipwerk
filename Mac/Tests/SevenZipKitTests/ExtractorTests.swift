@@ -291,31 +291,34 @@ final class ExtractorTests: XCTestCase {
         }
     }
 
+    /// -spe / IDX_EXTRACT_ELIM_DUP 3430: when every item lives under one root folder whose name is
+    /// the last component of the output folder, that level is dropped (03 §1.6).
     func testEliminateDuplicateRoot() throws {
-        // -spe / IDX_EXTRACT_ELIM_DUP 3430: when every item lives under a root folder whose
-        // name is the last component of the output dir, that level is dropped (03 §1.6).
-        // nested.zip has no single root, so build one: extract test.7z under "<dest>/sub" and
-        // ask for elimination -- "sub/..." must not become "sub/sub/...".
-        let base = tempDir()
-        let dest = (base as NSString).appendingPathComponent("sub")
-        let o = options(dest)
-        o.pathMode = .fullPaths
-        o.eliminateDuplicateRoot = true
-        // only the "sub" subtree: excluding the two top-level files is not expressible here, so
-        // extract everything and check that "sub" was *not* eliminated (readme.txt is at the root).
-        var result = try XCTUnwrap(SZArchiveExtractor.extractArchives(at: [fixture("test.7z")], options: o, progress: nil))
-        XCTAssertTrue(result.isOK)
-        XCTAssertEqual(tree(dest), ["notes.md", "readme.txt", "sub/big.txt", "sub/deep/inner.txt"])
+        func extract(_ archive: String, eliminate: Bool) throws -> [String] {
+            let dest = (tempDir("elim") as NSString).appendingPathComponent("sub")
+            let o = options(dest)
+            o.pathMode = .fullPaths
+            o.eliminateDuplicateRoot = NSNumber(value: eliminate)
+            let result = try XCTUnwrap(SZArchiveExtractor.extractArchives(at: [archive], options: o, progress: nil))
+            XCTAssertTrue(result.isOK, "\(result.messages)")
+            return tree(dest)
+        }
+        // An archive whose only root is "sub".
+        let source = tempDir("elim-source") as NSString
+        let sub = source.appendingPathComponent("sub")
+        try FileManager.default.createDirectory(atPath: sub, withIntermediateDirectories: true)
+        try "x".write(toFile: sub + "/x.txt", atomically: true, encoding: .utf8)
+        let single = source.appendingPathComponent("single.7z")
+        let create = SZUpdateOptions(archivePath: single)
+        create.formatName = "7z"
+        create.workingDirectory = source as String
+        _ = try SZUpdater.update(with: create, sourcePaths: [sub], progress: nil)
+        XCTAssertEqual(try extract(single, eliminate: true), ["x.txt"])
+        XCTAssertEqual(try extract(single, eliminate: false), ["sub/x.txt"])
 
-        // An archive whose single root folder matches: nested.zip in a dir called "nested".
-        let base2 = tempDir("elim2")
-        let dest2 = (base2 as NSString).appendingPathComponent("test")
-        let o2 = options(dest2)
-        o2.pathMode = .fullPaths
-        o2.eliminateDuplicateRoot = false
-        result = try XCTUnwrap(SZArchiveExtractor.extractArchives(at: [fixture("test.7z")], options: o2, progress: nil))
-        XCTAssertTrue(result.isOK)
-        XCTAssertEqual(tree(dest2), ["notes.md", "readme.txt", "sub/big.txt", "sub/deep/inner.txt"])
+        // Files next to "sub" at the root: nothing is dropped.
+        XCTAssertEqual(try extract(fixture("test.7z"), eliminate: true),
+                       ["notes.md", "readme.txt", "sub/big.txt", "sub/deep/inner.txt"])
     }
 
     // MARK: - overwrite modes (01b §4.25 "Overwrite mode", 01 §8.4)
