@@ -23,7 +23,7 @@ The `UIProbe*` and `UITests` targets share the driver in `Mac/Tests/UIDriver` (`
 The rule behind the split: macOS delivers a synthesized keyboard or mouse event to the **frontmost
 application**, so two XCUITest bundles that click cannot run at the same time. One that only reads
 the accessibility tree can, which is why the probe shards each drive an app target with a bundle
-identifier of its own (`com.yrambler2001.7zip-p1`, `-p2`, `-host`) and only the input shard takes
+identifier of its own (`io.github.eggi36.zipwerk-p1`, `-p2`, `-host`) and only the input shard takes
 the repository app-launch lock. A test that needs a click belongs in `7-ZipUITests`; a test that
 does not, does not.
 
@@ -84,14 +84,14 @@ test function that does not exist exits **2** before anything is built, and a ru
 test at all — no pass, no failure, no skip — exits **4** instead of reporting success. `build.sh` prints the first real compiler error with context instead of the
 whole log; the full logs stay in `Mac/build/*.log`.
 
-A UI run needs the real app, so `test.sh`/`verify.sh` **back up `com.yrambler2001.7zip` to
+A UI run needs the real app, so `test.sh`/`verify.sh` **back up `io.github.eggi36.zipwerk` to
 `zipwerk-prefs-backup.plist` in the repository's `.git` folder, clear it, force `Lang = "-"`
 (English) and put the backup back exactly when the run ends** (`--keep-prefs` opts out). A backup
 left by a killed run makes the next one stop with exit 7 and the commands that restore it. Since every test now seeds its own settings file
 (§3) this is only a safety net for a test that launches the app without a seed, but it is kept:
 it costs nothing and it is the difference between a stray launch and a wiped settings domain.
 Do not use the app by hand while UI tests run.
-Only the **input shard** does this: it is the one that drives `com.yrambler2001.7zip`. The probe
+Only the **input shard** does this: it is the one that drives `io.github.eggi36.zipwerk`. The probe
 shards and the app-hosted target each have a settings plist of their own and never touch the real
 domain.
 Screenshot attachments are exported from every result bundle into `Mac/build/screenshots/`;
@@ -105,7 +105,7 @@ connection to the application" and scramble the shared preferences domain, becau
 and `terminate()` kills every process with that id. Within one run that is solved by giving each
 shard its own app target (§0); across agents it still needs **one lock for the whole repository**,
 and only the input shard takes it — the probe shards and the app-hosted target drive
-`com.yrambler2001.7zip-p1`, `-p2` and `-host`, which no other agent's run touches, and each has a
+`io.github.eggi36.zipwerk-p1`, `-p2` and `-host`, which no other agent's run touches, and each has a
 settings plist and an `SZ_STATE_DIR` of its own:
 
 ```
@@ -121,7 +121,7 @@ on every exit path, including a failure or Ctrl-C:
   blocks the repository — and a lock taken by hand keeps no pid worth checking, so **if you take it
   yourself, take it with the recipe below and release it**: a run that breaks a lock whose owner is
   still driving the app produces failures in both (measured: two agents on
-  `com.yrambler2001.7zip` at once, four false failures in the input shard, every one of them a
+  `io.github.eggi36.zipwerk` at once, four false failures in the input shard, every one of them a
   synthesized event that went to the wrong instance);
 * the scripts print `== app lock acquired`, `== waiting for the app lock … (owner: …)` and
   `== app lock released`; if the wait times out they exit 3 and name the owner;
@@ -284,7 +284,7 @@ open(_ url: URL, aimedOnly:) -> Bool   // a zipwerk:// URL to *this shard's* ins
 writeRequest(_ url: URL) -> Bool       // channel 1 on its own, with its delivery receipt
 
 // which app this shard drives (TestShard, Mac/Tests/UIDriver/TestSupport.swift)
-TestShard.appBundleIdentifier    // com.yrambler2001.7zip / -p1 / -p2, from the bundle's Info.plist
+TestShard.appBundleIdentifier    // io.github.eggi36.zipwerk / -p1 / -p2, from the bundle's Info.plist
 TestShard.appName, .appURL, .name
 TestShard.stateDirectory(for:)   // SZ_STATE_DIR, per shard and per test class
 TestShard.environment(for:)      // SZ_TEST_SUPPORT / SZ_DISABLE_ANIMATIONS / SZ_STATE_DIR

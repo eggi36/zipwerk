@@ -591,7 +591,7 @@ final class FSFolderTests: XCTestCase {
         let inTrash = try XCTUnwrap(trashed.first)
         XCTAssertTrue(inTrash.contains("/.Trash"), inTrash)
         XCTAssertEqual((inTrash as NSString).lastPathComponent, trashName)
-        try FileManager.default.removeItem(atPath: inTrash)
+        try? FileManager.default.removeItem(atPath: inTrash)       // macOS may refuse it to a test host
 
         try f.loadItems()
         XCTAssertEqual(names(f), [])

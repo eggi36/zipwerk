@@ -37,7 +37,8 @@
 # build deletes it), cleared (Lang forced to English) and put back exactly afterwards. A backup that
 # is still there at the start is from a run that was killed: the input shard then refuses to run
 # (exit 7) and says how to put the settings back.
-# Ctrl-C and TERM stop the whole run, after the same cleanup (exit 130 / 143).
+# Ctrl-C and TERM stop the whole run, after the same cleanup (exit 130 / 143). A TERM sent to this
+# script alone takes effect when the xcodebuild it is waiting for ends (bash defers the trap).
 # Screenshot attachments are exported from the result bundles into Mac/build/screenshots/.
 # A test that hangs is failed by XCTest rather than stalling the run (-test-timeouts-enabled).
 # Env: DEVELOPER_DIR (default /Applications/Xcode.app), XCODEBUILD_EXTRA, BUILD_NUMBER.
@@ -293,21 +294,24 @@ save_prefs() {
   # Nothing is cleared before the backup is complete and readable. (A domain that does not exist
   # exports as an empty plist.) Under a temporary name until then: a file at PREFS_BACKUP always
   # means "settings to put back".
+  # PREFS_SAVED first: a Ctrl-C right after the `mv` must still find that there is something to restore.
+  PREFS_SAVED=1
   if ! defaults export "$APP_DOMAIN" "$PREFS_BACKUP.tmp" || ! plutil -lint -s "$PREFS_BACKUP.tmp" \
       || ! mv "$PREFS_BACKUP.tmp" "$PREFS_BACKUP"; then
+    PREFS_SAVED=0
     rm -f "$PREFS_BACKUP.tmp"
     echo "test.sh: cannot back up the settings of $APP_DOMAIN to $PREFS_BACKUP; nothing was cleared." >&2
     return 7
   fi
-  PREFS_SAVED=1
   defaults delete "$APP_DOMAIN" >/dev/null 2>&1 || true
   defaults write "$APP_DOMAIN" Lang -string -      # English resource strings for the assertions
   echo "== preferences of $APP_DOMAIN backed up to $PREFS_BACKUP and cleared"
 }
 
 restore_prefs() {
-  [ "$PREFS_SAVED" = 1 ] || return 0
-  PREFS_SAVED=0
+  # The flag and the file stay until the import is done, so that a Ctrl-C in the middle makes
+  # cleanup do it again. No file: nothing was cleared yet, or everything is back already.
+  [ "$PREFS_SAVED" = 1 ] && [ -e "$PREFS_BACKUP" ] || return 0
   # `defaults import` merges: without the delete, every key only the tests wrote (Lang = "-") stays.
   defaults delete "$APP_DOMAIN" >/dev/null 2>&1 || true
   if ! defaults import "$APP_DOMAIN" "$PREFS_BACKUP"; then
@@ -315,6 +319,7 @@ restore_prefs() {
     return 7
   fi
   rm -f "$PREFS_BACKUP"
+  PREFS_SAVED=0
   echo "== preferences of $APP_DOMAIN restored from $PREFS_BACKUP"
 }
 
@@ -608,6 +613,7 @@ else
       save_prefs || exit $?
       run_target "$t"
       end_input_shard
+      restore_prefs || FAILED=$?
     else
       run_target "$t"
     fi
