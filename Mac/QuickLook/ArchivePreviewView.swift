@@ -181,7 +181,9 @@ enum PreviewSummaryLine {
         case .cancelled:
             return nil
         case .truncated(let notShown):
-            return (PreviewText.more(notShown), false)
+            var text = PreviewText.more(notShown)
+            if let warning = preview.summary.warning { text += " \u{2014} " + ArchivePreviewBuilder.oneLine(warning) }
+            return (text, false)
         case .stopped(_, let tooMany):
             return (tooMany ? PreviewText.tooMany : PreviewText.stopped, preview.listedEntries == 0)
         case .complete:
