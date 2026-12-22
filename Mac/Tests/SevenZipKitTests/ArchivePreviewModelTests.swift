@@ -453,6 +453,7 @@ final class ArchivePreviewStreamedTarTests: XCTestCase {
         XCTAssertGreaterThan(half.summary.files, 5)
         XCTAssertLessThan(half.summary.files, 40)
         XCTAssertEqual(half.summary.warning, "Unexpected end of data")
+        XCTAssertNil(half.root.children.first?.size, "the sum of a part is not the folder's size")
 
         // Every entry can be read, but the checksum behind them is wrong.
         var bad = whole
@@ -461,12 +462,27 @@ final class ArchivePreviewStreamedTarTests: XCTestCase {
         let damaged = ArchivePreviewBuilder.build(path: path)
         XCTAssertEqual(damaged.summary.files, 40)
         XCTAssertEqual(damaged.summary.warning, "CRC failed")
+        XCTAssertEqual(damaged.root.children.first?.size, 40 * 20_000, "nothing is missing from the sum")
 
         // A sound gzip of a tar that was cut.
         let tar = try Data(contentsOf: URL(fileURLWithPath: try makeTar("plain.tar", "")))
         let cut = ArchivePreviewBuilder.build(path: try gzip(tar.prefix(tar.count / 2), as: "cut.tar"))
         XCTAssertGreaterThan(cut.summary.files, 5)
         XCTAssertEqual(cut.summary.warning, "Unexpected end of data")
+        XCTAssertNil(cut.root.children.first?.size)
+
+        // The same tar on its own (the Agent's listing), and cut exactly between two entries: 1 header
+        // for the folder, then a header and 20 000 bytes in 40 records for each file.
+        let plain = (work as NSString).appendingPathComponent("plain-cut.tar")
+        for length in [tar.count / 2, 512 * (1 + 10 * 41)] {
+            try tar.prefix(length).write(to: URL(fileURLWithPath: plain))
+            let part = ArchivePreviewBuilder.build(path: plain)
+            XCTAssertGreaterThan(part.summary.files, 5)
+            XCTAssertLessThan(part.summary.files, 40)
+            XCTAssertNil(part.root.children.first?.size, "cut at \(length)")
+            let zipped = ArchivePreviewBuilder.build(path: try gzip(tar.prefix(length), as: "cut-\(length).tar"))
+            XCTAssertNil(zipped.root.children.first?.size, "cut at \(length)")
+        }
     }
 
     /// SZStreamTar's promise: a stream that is no tar is `notArchive`, and is not read to its end

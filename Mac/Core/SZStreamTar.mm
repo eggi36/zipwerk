@@ -32,6 +32,8 @@
 #include "../../CPP/7zip/Common/StreamBinder.h"
 #pragma pop_macro("BOOL")
 
+NSErrorUserInfoKey const SZStreamTarEveryEntryReadKey = @"SZStreamTarEveryEntryRead";
+
 @interface SZStreamTarEntry ()
 - (instancetype)initWithPath:(NSString *)path isDirectory:(BOOL)isDirectory size:(uint64_t)size
                     modified:(nullable NSDate *)modified modifiedText:(NSString *)modifiedText;
@@ -189,7 +191,7 @@ int FormatIndexNamed(NSString *name)
     return NO;
   }
 
-  BOOL sawTar = NO;
+  BOOL sawTar = NO, everyEntryRead = NO;
   Int32 opRes = NArchive::NExtract::NOperationResult::kOK;
   NSString *message = nil;
   const HRESULT hr = SZRunCatching(&message, [&]() -> HRESULT
@@ -273,7 +275,9 @@ int FormatIndexNamed(NSString *name)
           if (i != 0)
           {
             tarRes = tarError;
+            // (A stream that ends without the zero-filled end records is kUnexpectedEnd.)
             atEnd = (tarRes == NArchive::NExtract::NOperationResult::kOK);
+            everyEntryRead = atEnd;
           }
           else if (tarError == NArchive::NExtract::NOperationResult::kHeadersError)
           {
@@ -383,8 +387,12 @@ int FormatIndexNamed(NSString *name)
     // IDS_EXTRACT_MSG_UNSUPPORTED_METHOD 3721 ... IDS_EXTRACT_MSG_WRONG_PSW_CLAIM 3729 stand in the
     // order of the operation results.
     if (error)
-      *error = [SZErrors errorWithCode:SZErrorCodeEngine
-                               message:[SZLang.shared stringForID:(uint32_t)(3720 + opRes) fallback:@"Data error"]];
+    {
+      NSString *text = [SZLang.shared stringForID:(uint32_t)(3720 + opRes) fallback:@"Data error"];
+      *error = [NSError errorWithDomain:SZErrorDomain code:SZErrorCodeEngine
+                               userInfo:@{ NSLocalizedDescriptionKey: text,
+                                           SZStreamTarEveryEntryReadKey: @(everyEntryRead) }];
+    }
     return NO;
   }
   if (hr == S_OK)

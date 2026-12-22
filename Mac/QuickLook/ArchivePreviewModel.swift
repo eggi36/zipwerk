@@ -268,7 +268,7 @@ enum ArchivePreviewBuilder {
         do {
             let folder = try archive.rootFolder()
             list(folder, into: &preview, limits: limits, deadline: deadline,
-                 timestampLevel: timestampLevel, isCancelled: isCancelled)
+                 timestampLevel: timestampLevel, cutOff: isCutOff(archive), isCancelled: isCancelled)
         } catch {
             preview.status = .failed(message: failureText(error as NSError, path: path))
             return preview
@@ -339,8 +339,8 @@ enum ArchivePreviewBuilder {
             preview.listedEntries += 1
         }
 
-        /// Sums, sorting and the status.
-        func finish(_ preview: inout ArchivePreview, stopped: Bool) {
+        /// Sums, sorting and the status. `cutOff`: the archive holds, or held, more than was listed.
+        func finish(_ preview: inout ArchivePreview, stopped: Bool, cutOff: Bool) {
             preview.summary.size = anySize ? size : nil
             preview.summary.packedSize = anyPacked ? packed : nil
             preview.root.sortTree()
@@ -351,7 +351,7 @@ enum ArchivePreviewBuilder {
             } else {
                 preview.status = .complete
                 // Only of a whole tree: the sum of a part would read as the folder's real size.
-                preview.root.computeFolderSums()
+                if !cutOff { preview.root.computeFolderSums() }
             }
         }
     }
@@ -360,7 +360,7 @@ enum ArchivePreviewBuilder {
     /// level, folders included, each with its kpidPrefix), counting them all and putting the first
     /// `maxListedEntries` into the tree.
     static func list(_ folder: SZFolder, into preview: inout ArchivePreview, limits: ArchivePreviewLimits,
-                     deadline: Date, timestampLevel: SZTimestampLevel, isCancelled: () -> Bool) {
+                     deadline: Date, timestampLevel: SZTimestampLevel, cutOff: Bool, isCancelled: () -> Bool) {
         if folder.supportsFlatMode {
             folder.flatMode = true
             try? folder.loadItems()
@@ -389,7 +389,7 @@ enum ArchivePreviewBuilder {
                 modifiedText: folder.displayStringOfItem(at: index, propID: .mtime, timestampLevel: timestampLevel),
                 into: &preview)
         }
-        accumulator.finish(&preview, stopped: stopped)
+        accumulator.finish(&preview, stopped: stopped, cutOff: cutOff)
     }
 
     /// The single-stream compressors (KeepName handlers: gzip, bzip2, xz, zstd, lzma, Z) whose
@@ -408,6 +408,7 @@ enum ArchivePreviewBuilder {
         // Polled from the decompressing worker thread too: no captured state is mutated.
         let checkBreak: () -> Bool = { isCancelled() || Date() >= deadline }
         var damage: String?
+        var cutOff = false
         do {
             try SZStreamTar.listTarInsideFile(atPath: path, outerFormat: outerFormat, timestampLevel: timestampLevel,
                                               checkBreak: { checkBreak() }) { entry in
@@ -425,6 +426,7 @@ enum ArchivePreviewBuilder {
             let nsError = error as NSError
             if nsError.domain != SZErrorDomain || nsError.code != SZError.Code.notArchive.rawValue {
                 damage = nsError.localizedDescription
+                cutOff = nsError.userInfo[SZStreamTarEveryEntryReadKey] as? Bool != true
             }
         }
         if isCancelled() {
@@ -437,7 +439,7 @@ enum ArchivePreviewBuilder {
             if let damage { preview.summary.warning = damage }
             return false
         }
-        accumulator.finish(&streamed, stopped: Date() >= deadline)
+        accumulator.finish(&streamed, stopped: Date() >= deadline, cutOff: cutOff)
         streamed.summary.types = preview.summary.types + ["tar"]
         streamed.summary.solid = nil
         if let damage { streamed.summary.warning = damage }
@@ -460,12 +462,21 @@ enum ArchivePreviewBuilder {
         readArchiveProperties(archive, into: &preview.summary)
         if let folder = try? archive.rootFolder() {
             list(folder, into: &preview, limits: limits, deadline: deadline,
-                 timestampLevel: timestampLevel, isCancelled: isCancelled)
+                 timestampLevel: timestampLevel, cutOff: isCutOff(archive), isCancelled: isCancelled)
         }
         preview.status = status
     }
 
     // MARK: archive properties (01 §3.11: one block per level)
+
+    /// Some level's kpidErrorFlags say that items may be missing from the listing:
+    /// kpv_ErrorFlags_HeadersError, _UnavailableStart or _UnexpectedEnd (PropID.h).
+    static func isCutOff(_ archive: SZArchive) -> Bool {
+        guard let props = archive.arcProps else { return false }
+        return (0..<props.levelCount).contains { level in
+            (number(props.property(atLevel: level, propID: .errorFlags)) ?? 0) & (1 << 1 | 1 << 3 | 1 << 5) != 0
+        }
+    }
 
     static func readArchiveProperties(_ archive: SZArchive, into summary: inout ArchivePreviewSummary) {
         summary.warning = [archive.errorMessage, archive.openErrorMessage]
