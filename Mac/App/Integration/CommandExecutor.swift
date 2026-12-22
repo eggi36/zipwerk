@@ -127,6 +127,11 @@ enum CommandExecutor {
             return report(error, parent: parentWindow)
         }
 
+        if let refused = command.unsupportedSwitch {
+            showError(refused.description, parent: parentWindow)
+            return .userError
+        }
+
         suppressMessages = command.yesToAll
         // A list file the sender generated (`7zL-<uuid>.txt`) is deleted once it has been read,
         // whichever route delivered the command; `removeTemporaryFiles` ignores anything else, so a
@@ -180,7 +185,7 @@ enum CommandExecutor {
         guard !paths.isEmpty else { return }
         NSApp.activate(ignoringOtherApps: true)
         for path in paths {
-            let full = (path as NSString).isAbsolutePath
+            let full = path.hasPrefix("/")
                 ? path
                 : FileManager.default.currentDirectoryPath + "/" + path
             let controller = MainWindows.open()
@@ -215,7 +220,7 @@ enum CommandExecutor {
         // (03 section 2.6; api/tools.md section 2).
         if command.command == .test,
            command.formatHint?.caseInsensitiveCompare("hash") == .orderedSame {
-            return verifyChecksumFiles(archives, parentWindow: parentWindow)
+            return verifyChecksumFiles(archives, filesDirectory: command.hashDirectory, parentWindow: parentWindow)
         }
 
         let options = SZExtractOptions()
@@ -242,6 +247,9 @@ enum CommandExecutor {
         }
         if let password = command.password { options.password = password }
         if let hint = command.formatHint, !hint.isEmpty { options.formatHint = hint }
+        options.excludedFormats = command.excludedFormats                       // -stx
+        options.hashDirectory = command.hashDirectory                           // -shd
+        if let limit = command.memoryLimit { options.memoryLimit = limit }      // -smemx
         // `-scrc[method]` on `x`/`t`: the engine hashes the *extracted* data and the digests are
         // shown in the hash list dialog instead of the test summary (03 section 2.6,
         // GUI.cpp:275-283 `hb.SetMethods`, ExtractGUI.cpp:81-98, :129-136). A bare `-scrc`
@@ -329,7 +337,8 @@ enum CommandExecutor {
     }
 
     /// `t -thash`: `SZHasher.verifyChecksumFile` per listed file (api/tools.md section 2).
-    private static func verifyChecksumFiles(_ paths: [String],
+    /// `filesDirectory` is `-shd`: where the listed files are, nil = beside the checksum file.
+    private static func verifyChecksumFiles(_ paths: [String], filesDirectory: String?,
                                             parentWindow: NSWindow?) -> SevenZipExitCode {
         var runnerOptions = OperationRunner.Options(title: Lang.text(3302, "Testing"))
         runnerOptions.initialStatus = .checksum
@@ -337,7 +346,7 @@ enum CommandExecutor {
         runnerOptions.waitMode = false
 
         let result = OperationRunner.run(runnerOptions) { runner -> [SZChecksumVerification] in
-            try paths.map { try SZHasher.verifyChecksumFile(at: $0, progress: runner) }
+            try paths.map { try SZHasher.verifyChecksumFile(at: $0, filesDirectory: filesDirectory, progress: runner) }
         }
         switch result {
         case .success(let verifications):
@@ -374,8 +383,7 @@ enum CommandExecutor {
         }
 
         if command.command == .delete {
-            return deleteItems(specs: itemSpecs, fromArchiveAt: archivePath,
-                               parentWindow: parentWindow)
+            return deleteItems(command, fromArchiveAt: archivePath, parentWindow: parentWindow)
         }
 
         // Everything below wants a real file list: for the Compress dialog's info block, for the
@@ -455,11 +463,13 @@ enum CommandExecutor {
         var commandLineProperties: [String] = []
         if command.showDialog {
             // UpdateGUI.cpp:315-541: the Compress dialog, pre-filled from the command line. The
-            // archive path is shown without its extension, which is what `-saa` then re-adds.
+            // archive path is shown without its extension (SetArcPath: `.exe` with `-sfx`).
             var input = CompressDialogInput()
             input.directoryPrefix = directory
-            input.archiveBaseName = strippedExtension(finalArchivePath,
-                                                      keep: command.archiveNameMode != .add)
+            input.archiveBaseName = ArchiveNaming.pathWithoutExtension(
+                finalArchivePath, mode: command.archiveNameMode,
+                formatExtension: sfxModulePath != nil
+                    ? "exe" : SZCodecs.format(named: formatName)?.mainExtension ?? formatName)
             input.itemPaths = sources
             input.forcedFormatName = command.formatHint
             input.password = command.password
@@ -500,6 +510,8 @@ enum CommandExecutor {
             result.parameters = command.methodProperties
                 .map { "-m" + $0 }
                 .joined(separator: " ")
+            result.pathMode = SZCompressPathMode(rawValue: command.fullPathMode ?? 0) ?? .relative   // -spf
+            result.volumeSizes = command.volumeSizes                                                 // -v
             result.updateMode = command.dialogUpdateMode.flatMap { SZUpdateMode(rawValue: $0.rawValue) }
                 ?? (command.command == .update ? .update : .add)
             // The bug this replaces: `sfxMode` was only ever set from the Compress dialog, so
@@ -535,9 +547,7 @@ enum CommandExecutor {
         updateOptions.emailMode = email
         updateOptions.emailRemoveAfter = command.emailRemoveAfter
         updateOptions.emailAddress = command.emailAddress
-        if let workingDirectory = command.workingDirectory, !workingDirectory.isEmpty {
-            updateOptions.workingDirectory = workingDirectory
-        }
+        updateOptions.workingDirectory = workingDirectory(command)
         updateOptions.stopAfterOpenError = command.stopAfterOpenError
 
         var runnerOptions = OperationRunner.Options(title: Lang.text(3301, "Compressing"))
@@ -571,6 +581,23 @@ enum CommandExecutor {
         }
     }
 
+    /// `-w[dir]` (SetAddCommandOptions, :978-985): a bare `-w` is the temporary folder; nil without
+    /// the switch, which leaves the choice to Options > Folders.
+    private static func workingDirectory(_ command: SevenZipCommandLine) -> String? {
+        command.workingDirectory.map { $0.isEmpty ? TestSupport.temporaryDirectory : $0 }
+    }
+
+    /// The switches `d` and `rn` share: both rewrite the archive they name.
+    private static func changeOptions(_ command: SevenZipCommandLine, archivePath: String) -> SZUpdateOptions {
+        let options = SZUpdateOptions.options(archivePath: archivePath)
+        options.openShareForWrite = command.openShareForWrite
+        options.stopAfterOpenError = command.stopAfterOpenError
+        options.setArchiveMTime = command.setArchiveMTime
+        options.workingDirectory = workingDirectory(command)
+        if let password = command.password { options.password = password }
+        return options
+    }
+
     /// `rn` — the console rename command (GUI.cpp:328-375 update group, Update.cpp:477-520).
     /// Windows dispatches it through `UpdateGUI`, so the progress window is the Compressing one and
     /// a failed file is still exit code 1.
@@ -585,13 +612,7 @@ enum CommandExecutor {
             SZRenamePair.pair(oldName: $0.oldName, newName: $0.newName,
                               wildcardParsing: $0.wildcardParsing)
         }
-        let options = SZUpdateOptions.options(archivePath: archivePath)
-        options.openShareForWrite = command.openShareForWrite
-        options.stopAfterOpenError = command.stopAfterOpenError
-        if let password = command.password { options.password = password }
-        if let workingDirectory = command.workingDirectory, !workingDirectory.isEmpty {
-            options.workingDirectory = workingDirectory
-        }
+        let options = changeOptions(command, archivePath: archivePath)
 
         var runnerOptions = OperationRunner.Options(title: Lang.text(3301, "Compressing"))
         runnerOptions.initialStatus = .compressing
@@ -647,8 +668,9 @@ enum CommandExecutor {
 
     /// The console `d` command. The censor entries reach the engine unexpanded, so `d arc -x!*.log`
     /// and a wildcard in a positional name both work.
-    private static func deleteItems(specs: [SevenZipPathSpec], fromArchiveAt path: String,
+    private static func deleteItems(_ command: SevenZipCommandLine, fromArchiveAt path: String,
                                     parentWindow: NSWindow?) -> SevenZipExitCode {
+        let specs = command.itemSpecs
         guard specs.contains(where: { $0.include }) else {
             showError(Lang.text(3015, "You must select one or more files"), parent: parentWindow)
             return .userError
@@ -657,11 +679,13 @@ enum CommandExecutor {
         runnerOptions.initialStatus = .removing
         runnerOptions.titleFileName = path
         runnerOptions.parentWindow = parentWindow
+        runnerOptions.password = command.password
         runnerOptions.waitMode = false
 
+        let options = changeOptions(command, archivePath: path)
         let bridgeSpecs = specs.map(bridgeSpec)
         let outcome = OperationRunner.run(runnerOptions) { runner -> SZUpdateResult in
-            try SZUpdater.deleteItems(specs: bridgeSpecs, fromArchiveAt: path, options: nil,
+            try SZUpdater.deleteItems(specs: bridgeSpecs, fromArchiveAt: path, options: options,
                                       progress: runner)
         }
         switch outcome {
@@ -736,12 +760,6 @@ enum CommandExecutor {
         var isDir: ObjCBool = false
         guard FileManager.default.fileExists(atPath: path, isDirectory: &isDir) else { return false }
         return isDir.boolValue
-    }
-
-    /// `CArchivePath::ParseFromPath` for the dialog's "path without extension" field.
-    private static func strippedExtension(_ path: String, keep: Bool) -> String {
-        guard !keep else { return path }
-        return (path as NSString).deletingPathExtension
     }
 
     /// `parent` used to be accepted and ignored: every message was app-modal with no owner window,

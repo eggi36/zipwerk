@@ -97,7 +97,7 @@ extension MainWindowController {
         // none); NSString's path methods drop it, so it is remembered here.
         let wantsFolder = destination.hasSuffix("/") || folderName != nil
         destination = (destination as NSString).expandingTildeInPath
-        if !(destination as NSString).isAbsolutePath {
+        if !destination.hasPrefix("/") {      // isAbsolutePath is true for "~name" as well
             // relative paths are resolved against the source file-system folder
             let base = sourceSnapshot.isFileSystem ? sourceSnapshot.fullPath : sourceSnapshot.fileSystemPath
             destination = (base as NSString).appendingPathComponent(destination)

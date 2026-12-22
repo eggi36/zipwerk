@@ -78,6 +78,10 @@ typedef NS_ENUM(NSInteger, SZZoneIDMode) {
 @property (nonatomic, copy, nullable) NSString *password;
 /// `-t<type>`: handler name, "*" (any handler) or "#" (parser mode). nil = detect.
 @property (nonatomic, copy, nullable) NSString *formatHint;
+/// `-stx<type>`: handler names that are not tried. Each must be one the engine knows.
+@property (nonatomic, copy) NSArray<NSString *> *excludedFormats;
+/// `-shd<dir>`: where the files listed in a checksum file are; nil = beside that file.
+@property (nonatomic, copy, nullable) NSString *hashDirectory;
 /// `-sni` "Restore file security" (IDX_EXTRACT_NT_SECUR 3431). Accepted and stored for
 /// parity; NT security descriptors do not exist on macOS (01 §9 #7), so the engine ignores it.
 @property (nonatomic, copy, nullable) NSNumber *restoreFileSecurity;

@@ -1,0 +1,68 @@
+// LinkMaker.swift -- the file-system part of File > Link... (LinkDialog.swift, 01b §4.10): makes the
+// link, and replaces what is at its path only once the new link exists.
+//
+// Foundation only: the unit tests compile it.
+
+import Foundation
+
+enum LinkMaker {
+
+    /// Creates a link at `path`. `target` is what a symbolic link stores (it may be relative);
+    /// `resolvedTarget` is the same item as an absolute path, which link(2) takes.
+    ///
+    /// Only a symbolic link, a regular file or an empty folder at `path` is replaced; anything else
+    /// is EEXIST (the dialog refuses a file with data before it calls this). The new link is made
+    /// under a temporary name beside `path` and then renamed over it, so a link that cannot be made
+    /// (no such target, another volume) leaves what was there.
+    static func create(at linkPath: String, hard: Bool, target: String, resolvedTarget: String) throws {
+        // `lstat("link/")` and `rmdir("link/")` follow the link.
+        var path = linkPath
+        while path.count > 1, path.hasSuffix("/") { path.removeLast() }
+        guard !isSameItem(path, resolvedTarget) else { throw failure(EEXIST, path) }
+
+        var old = stat()
+        guard lstat(path, &old) == 0 else {
+            try make(at: path, hard: hard, target: target, resolvedTarget: resolvedTarget)
+            return
+        }
+        let kind = old.st_mode & S_IFMT
+        let isFolder = kind == S_IFDIR
+        guard kind == S_IFLNK || kind == S_IFREG || (isFolder && isEmptyFolder(path)) else {
+            throw failure(EEXIST, path)
+        }
+        let folder = (path as NSString).deletingLastPathComponent
+        let temporary = (folder as NSString).appendingPathComponent(".7zLink-\(UUID().uuidString)")
+        try make(at: temporary, hard: hard, target: target, resolvedTarget: resolvedTarget)
+        // rename(2) does not put a link in the place of a folder.
+        guard !isFolder || rmdir(path) == 0, rename(temporary, path) == 0 else {
+            let code = errno
+            unlink(temporary)
+            throw failure(code, path)
+        }
+    }
+
+    /// Whether the link would take the place of its own target: the same path or one below it, or
+    /// the same item under another spelling, through a link or as another hard link.
+    static func isSameItem(_ path: String, _ target: String) -> Bool {
+        let place = (path as NSString).standardizingPath, goal = (target as NSString).standardizingPath
+        if goal == place || goal.hasPrefix(place + "/") { return true }
+        var link = stat(), item = stat()
+        guard lstat(path, &link) == 0 else { return false }
+        if lstat(target, &item) == 0, item.st_dev == link.st_dev, item.st_ino == link.st_ino { return true }
+        return stat(target, &item) == 0 && item.st_dev == link.st_dev && item.st_ino == link.st_ino
+    }
+
+    private static func make(at path: String, hard: Bool, target: String, resolvedTarget: String) throws {
+        let status = hard ? link(resolvedTarget, path) : symlink(target, path)
+        if status != 0 { throw failure(errno, nil) }
+    }
+
+    private static func isEmptyFolder(_ path: String) -> Bool {
+        (try? FileManager.default.contentsOfDirectory(atPath: path))?.isEmpty ?? false
+    }
+
+    private static func failure(_ code: Int32, _ path: String?) -> NSError {
+        let text = String(cString: strerror(code)) + (path.map { ":\n" + $0 } ?? "")
+        return NSError(domain: NSPOSIXErrorDomain, code: Int(code), userInfo: [NSLocalizedDescriptionKey: text])
+    }
+}

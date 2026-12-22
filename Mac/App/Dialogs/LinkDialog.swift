@@ -235,36 +235,11 @@ final class LinkDialog: NSObject {
             showError("WARNING: reparse point will hide the data of existing file")
             return
         }
-        // Only a link, an empty file or an empty folder is replaced; anything else at `from` stays
-        // and the link is not made (CreateSymbolicLink / CreateHardLink fail on an existing name).
-        // removeItem on a folder would delete its whole tree.
-        if isSymbolicLink(from) {
-            try? fm.removeItem(atPath: from)
-        } else if let attributes = try? fm.attributesOfItem(atPath: from) {
-            let type = attributes[.type] as? FileAttributeType
-            let isEmptyFolder = type == .typeDirectory && ((try? fm.contentsOfDirectory(atPath: from))?.isEmpty ?? false)
-            guard type == .typeRegular || isEmptyFolder else {
-                showError(String(cString: strerror(EEXIST)) + ":\n" + from)
-                return
-            }
-            if rmdir(from) != 0 && unlink(from) != 0 {
-                showError(String(cString: strerror(errno)) + ":\n" + from)
-                return
-            }
-        }
-
+        // Only a link, an empty file or an empty folder is replaced, and only by a link that could
+        // be made; anything else at `from` stays (CreateSymbolicLink / CreateHardLink fail on an
+        // existing name).
         do {
-            if type == .hard {
-                // link(2): both pointers must stay valid for the whole call.
-                let status = resolvedTo.withCString { target in from.withCString { newPath in link(target, newPath) } }
-                if status != 0 {
-                    let code = errno
-                    throw NSError(domain: NSPOSIXErrorDomain, code: Int(code),
-                                  userInfo: [NSLocalizedDescriptionKey: String(cString: strerror(code))])
-                }
-            } else {
-                try fm.createSymbolicLink(atPath: from, withDestinationPath: to)
-            }
+            try LinkMaker.create(at: from, hard: type == .hard, target: to, resolvedTarget: resolvedTo)
         } catch {
             showError(error.localizedDescription)
             return

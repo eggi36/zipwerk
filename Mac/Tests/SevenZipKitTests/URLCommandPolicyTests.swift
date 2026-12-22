@@ -258,6 +258,27 @@ final class URLCommandPolicyTests: XCTestCase {
                       ".. in the selection")
     }
 
+    /// An archive may hold `Library/LaunchAgents/x.plist`, so extracting into the home folder is
+    /// only for archives that lie there. A Service takes the folder of the first item it is given.
+    func testExtractIntoTheHomeFolderIsOnlyForArchivesInIt() throws {
+        for name in ["first.zip", "second.zip", "Library.zip"] {
+            XCTAssertTrue(FileManager.default.createFile(atPath: home + "/" + name, contents: Data("x".utf8)))
+        }
+        func argv(_ verb: String, _ paths: [String]) throws -> [String] {
+            let sel = FinderSelection(paths: paths, directoryFlags: paths.map { _ in false })
+            return try XCTUnwrap(FinderMenuModel.command(verb: verb, selection: sel)).argv(for: sel.paths).argv
+        }
+        let first = home + "/first.zip", evil = downloads + "/evil.7z"
+        assertRefused(try argv("SevenZipExtractHere", [first, evil]), "the second archive is from elsewhere")
+        assertRefused(try argv("SevenZipExtractTo", [first, evil]), "the same with a folder per archive")
+        assertRefused(try argv("SevenZipExtractTo", [first, home + "/Library.zip"]), "`*` becomes Library")
+        assertAllowed(try argv("SevenZipExtractHere", [first]), "one archive in the home folder")
+        assertAllowed(try argv("SevenZipExtractHere", [first, home + "/second.zip"]), "both lie there")
+        assertAllowed(try argv("SevenZipExtractTo", [first, home + "/second.zip"]), "both lie there")
+        assertAllowed(try argv("SevenZipExtractHere", [downloads + "/two.zip", first]),
+                      "a target with nothing protected below it takes any archive")
+    }
+
     func testSymbolicLinkEscapeIsRefused() {
         // "Extract to evil/" is the menu's own shape for evil.7z, but evil/ links to LaunchAgents.
         let sel = selection(["evil.7z"])

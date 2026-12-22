@@ -180,6 +180,34 @@ final class ExtractorTests: XCTestCase {
         XCTAssertTrue(progress.total > 0)
     }
 
+    /// `-stx7z`: the 7z handler is not tried, so a .7z file does not open.
+    func testExcludedFormatsAreNotTried() throws {
+        let o = SZExtractOptions()
+        let open = try XCTUnwrap(SZArchiveExtractor.testArchives(at: [fixture("test.7z")], options: o, progress: nil))
+        XCTAssertTrue(open.isOK)
+        o.excludedFormats = ["7z"]
+        let shut = try XCTUnwrap(SZArchiveExtractor.testArchives(at: [fixture("test.7z")], options: o, progress: nil))
+        XCTAssertEqual(shut.archiveErrorCount, 1, "\(shut.messages)")
+        let zip = try XCTUnwrap(SZArchiveExtractor.testArchives(at: [fixture("test.zip")], options: o, progress: nil))
+        XCTAssertTrue(zip.isOK, "\(zip.messages)")
+    }
+
+    /// `-shd`: a checksum file tested through the engine finds its files in that folder.
+    func testHashDirectoryIsWhereTheListedFilesAre() throws {
+        let files = tempDir("files"), sums = tempDir("sums")
+        try "abc".write(toFile: files + "/abc.txt", atomically: true, encoding: .utf8)
+        try "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  abc.txt\n"
+            .write(toFile: sums + "/abc.sha256", atomically: true, encoding: .utf8)
+        let o = SZExtractOptions()
+        o.formatHint = "Hash"
+        o.hashDirectory = files
+        let found = try XCTUnwrap(SZArchiveExtractor.testArchives(at: [sums + "/abc.sha256"], options: o, progress: nil))
+        XCTAssertTrue(found.isOK, "\(found.messages)")
+        o.hashDirectory = nil
+        let missing = try XCTUnwrap(SZArchiveExtractor.testArchives(at: [sums + "/abc.sha256"], options: o, progress: nil))
+        XCTAssertFalse(missing.isOK)
+    }
+
     func testReplaceAsteriskOutDirMode() throws {
         // 7zFM's "Extract" on several archives passes -o"<dir>/*/" (01 §8.1).
         let dest = tempDir()

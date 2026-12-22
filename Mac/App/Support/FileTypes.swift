@@ -58,6 +58,18 @@ struct SevenZipFileType: Equatable {
     var importedTypeIdentifier: String { "org.7-zip." + ext + "-archive" }
 }
 
+/// Who gets a type that Options > System releases: macOS has no "remove default handler" call, so
+/// releasing means making another application the default.
+enum AssociationRelease {
+
+    /// The application that owned the type before us, else the first other one that opens it. nil
+    /// when nobody else does: the type cannot be released then.
+    static func newOwner(remembered: URL?, candidates: [URL], isOurs: (URL) -> Bool) -> URL? {
+        if let remembered, !isOurs(remembered) { return remembered }
+        return candidates.first { !isOurs($0) }
+    }
+}
+
 enum FileTypes {
 
     /// 7z.dll string resource 100, in resource order. Format names from

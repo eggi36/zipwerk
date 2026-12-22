@@ -239,6 +239,15 @@ struct URLCommandPolicy {
             if isProtected(real) { return .refuse("target in a protected folder") }
         }
 
+        // An archive can hold any path below the folder it is extracted to, so a target above a
+        // protected folder (the home folder, "/") is only good for archives that lie in it. A
+        // caller could otherwise name any file of the home folder first, which makes that folder
+        // the target, and its own archive second.
+        if first == "x", let output = outputTargets(of: command, prefix: prefix, suffix: suffix).first,
+           let reason = extractionReason(output: output, archives: paths) {
+            return .refuse(reason)
+        }
+
         // The command that runs names the items inline, so a list file cannot change between
         // this check and the parse.
         let inline = paths.map { switchPrefix + "!" + $0 }
@@ -305,6 +314,27 @@ struct URLCommandPolicy {
             targets.append(last)
         }
         return targets
+    }
+
+    /// Why extracting `archives` into `output` could write into a protected folder; nil when it
+    /// cannot. A last component `*` stands for a folder named after each archive.
+    private func extractionReason(output: String, archives: [String]) -> String? {
+        var folder = output
+        while folder.count > 1, folder.hasSuffix("/") { folder.removeLast() }
+        if (folder as NSString).lastPathComponent == "*" {
+            folder = (folder as NSString).deletingLastPathComponent
+            for archive in archives {
+                let name = ArchiveNaming.subfolderNameForExtract(ArchiveNaming.lastComponent(archive))
+                guard let real = resolvedPath((folder as NSString).appendingPathComponent(name)),
+                      !isProtected(real) else { return "target in a protected folder" }
+            }
+        }
+        guard let real = resolvedPath(folder) else { return "unresolvable target" }
+        guard containsProtected(real) else { return nil }
+        let allInside = archives.allSatisfy {
+            resolvedPath(($0 as NSString).deletingLastPathComponent) == real
+        }
+        return allInside ? nil : "target above a protected folder, archive from elsewhere"
     }
 
     // MARK: - Switches
@@ -425,6 +455,14 @@ struct URLCommandPolicy {
         guard var real = Self.realPath(existing) else { return nil }
         for component in missing { real = (real as NSString).appendingPathComponent(component) }
         return real
+    }
+
+    /// Whether a protected folder lies somewhere below the resolved path.
+    func containsProtected(_ resolved: String) -> Bool {
+        let home = Self.realPath(homeDirectory) ?? homeDirectory
+        let prefix = resolved.hasSuffix("/") ? resolved : resolved + "/"
+        return (Self.protectedSystemRoots + [(home as NSString).appendingPathComponent("Library")])
+            .contains { $0.hasPrefix(prefix) }
     }
 
     /// Whether a resolved path is in `~/Library` (outside its document folders) or a system folder.

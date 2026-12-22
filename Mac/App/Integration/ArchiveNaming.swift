@@ -79,6 +79,24 @@ enum ArchiveNaming {
         return out
     }
 
+    // MARK: - CArchivePath (Update.cpp:115-145)
+
+    /// `CArchivePath::ParseFromPath` + `GetPathWithoutExt`: the path the Compress dialog gets, to
+    /// which it adds the format's extension. `-saa` names have no extension and `-sae` names are
+    /// exact, so both stay as they are ("Project v1.2"); otherwise only `formatExtension` itself
+    /// (or a dot at the end) comes off.
+    static func pathWithoutExtension(_ path: String, mode: ArchiveNameMode, formatExtension: String) -> String {
+        guard mode == .smart else { return path }
+        let directory = directoryPrefix(path)
+        var name = String(path.dropFirst(directory.count))
+        guard let dot = name.lastIndex(of: ".") else { return path }
+        let ext = name[name.index(after: dot)...]
+        if ext.isEmpty || ext.caseInsensitiveCompare(formatExtension) == .orderedSame {
+            name = String(name[..<dot])
+        }
+        return directory + name
+    }
+
     // MARK: - CreateArchiveName (ArchiveName.cpp:32-176)
 
     /// The archive extensions whose `_<N>` collision suffix is looked for (`g_ArcExts`).

@@ -793,6 +793,78 @@ static NSArray<SZHashMethod *> *SZEnumerateHashMethods(void)
 + (NSString *)methodForDigestLength:(NSUInteger)hexLength extensionHint:(NSString *)extension;
 @end
 
+// MARK: - One line of a checksum file
+
+/// An entry: "<hex>  <name>", "<hex> *<name>" or the BSD form "SHA256 (name) = <hex>". `name` is nil
+/// for a line that is none of them.
+@interface SZChecksumLine : NSObject
+@property (nonatomic, copy, nullable) NSString *digest;
+@property (nonatomic, copy, nullable) NSString *name;
+@property (nonatomic, copy, nullable) NSString *method;
+/// nil for a comment, a folder and an entry without a name or digest.
++ (nullable instancetype)parse:(NSString *)line;
+@end
+
+/// Undoes WriteLine's escapes (backslash, line feed). Splitting at the escaped backslashes first keeps
+/// a name's own backslash before an "n" from being read as a line feed.
+static NSString *SZUnescapeChecksumName(NSString *name)
+{
+    NSMutableArray<NSString *> *parts = [NSMutableArray array];
+    for (NSString *part in [name componentsSeparatedByString:@"\\\\"])
+        [parts addObject:[part stringByReplacingOccurrencesOfString:@"\\n" withString:@"\n"]];
+    return [parts componentsJoinedByString:@"\\"];
+}
+
+@implementation SZChecksumLine
+
++ (nullable instancetype)parse:(NSString *)line
+{
+    if (line.length == 0 || [line hasPrefix:@"#"] || [line hasPrefix:@";"])
+        return nil;
+    SZChecksumLine *item = [[SZChecksumLine alloc] init];
+    BOOL escaped = NO;
+    if ([line hasPrefix:@"\\"])
+    {
+        escaped = YES;
+        line = [line substringFromIndex:1];
+    }
+    NSString *name;
+    // As CHashPair::Parse decides it (HashCalc.cpp:891): a line that starts with a digest is never
+    // the BSD form, whatever its file name looks like ("<hex>  a (b) = c.txt").
+    NSCharacterSet *hex = [NSCharacterSet characterSetWithCharactersInString:@"0123456789abcdefABCDEF"];
+    NSUInteger digits = 0;
+    while (digits < line.length && [hex characterIsMember:[line characterAtIndex:digits]])
+        digits++;
+    const NSRange equals = [line rangeOfString:@") = "];
+    const NSRange paren = [line rangeOfString:@" ("];
+    if (digits < 4 && equals.location != NSNotFound && paren.location != NSNotFound && paren.location < equals.location)
+    {
+        item.method = [[line substringToIndex:paren.location] stringByReplacingOccurrencesOfString:@"/" withString:@"-"];
+        name = [line substringWithRange:NSMakeRange(paren.location + 2, equals.location - (paren.location + 2))];
+        item.digest = [line substringFromIndex:equals.location + equals.length];
+    }
+    else
+    {
+        const NSRange space = [line rangeOfString:@" "];
+        if (space.location == NSNotFound)
+            return item;
+        item.digest = [line substringToIndex:space.location];
+        name = [line substringFromIndex:space.location];
+        while ([name hasPrefix:@" "])
+            name = [name substringFromIndex:1];
+        if ([name hasPrefix:@"*"])
+            name = [name substringFromIndex:1];
+    }
+    if (escaped)
+        name = SZUnescapeChecksumName(name);
+    if (name.length == 0 || item.digest.length == 0 || [name hasSuffix:@"/"])
+        return nil;
+    item.name = name;
+    return item;
+}
+
+@end
+
 @implementation SZHasher
 
 + (NSArray<SZHashMethod *> *)availableMethods
@@ -1058,7 +1130,8 @@ static NSArray<SZHashMethod *> *SZEnumerateHashMethods(void)
 
     // NHash::CHandler::UpdateItems -> WriteLine (HashCalc.cpp:364-431) in the default
     // (no tag, no zero) mode: "<hex>  <name>\n", i.e. GNU coreutils text format.
-    NSMutableString *text = [NSMutableString string];
+    NSMutableArray<NSString *> *newNames = [NSMutableArray array];
+    NSMutableDictionary<NSString *, NSString *> *newLines = [NSMutableDictionary dictionary];
     for (SZHashFileResult *file in results.fileResults)
     {
         if (file.isDirectory)
@@ -1074,10 +1147,41 @@ static NSArray<SZHashMethod *> *SZEnumerateHashMethods(void)
             continue;
         NSString *name = [file.path stringByReplacingOccurrencesOfString:@"\\" withString:@"\\\\"];
         name = [name stringByReplacingOccurrencesOfString:@"\n" withString:@"\\n"];
-        if (![name isEqualToString:file.path])
-            [text appendString:@"\\"];
-        [text appendFormat:@"%@  %@\n", digest, name];
+        NSString *escape = [name isEqualToString:file.path] ? @"" : @"\\";
+        NSString *key = file.path.precomposedStringWithCanonicalMapping;
+        if (!newLines[key])
+            [newNames addObject:key];
+        newLines[key] = [NSString stringWithFormat:@"%@%@  %@\n", escape, digest, name];
     }
+
+    // The hash handler's Add keeps the entries of the file that are not in the selection. Every
+    // other line (comments) stays too.
+    NSMutableString *text = [NSMutableString string];
+    if ([NSFileManager.defaultManager fileExistsAtPath:destinationPath])
+    {
+        NSString *old = [NSString stringWithContentsOfFile:destinationPath encoding:NSUTF8StringEncoding error:error];
+        if (!old)
+            return NO;
+        NSMutableSet<NSString *> *placed = [NSMutableSet set];
+        for (NSString *raw in [old componentsSeparatedByString:@"\n"])
+        {
+            NSString *line = [raw hasSuffix:@"\r"] ? [raw substringToIndex:raw.length - 1] : raw;
+            if (line.length == 0)
+                continue;
+            NSString *key = [SZChecksumLine parse:line].name.precomposedStringWithCanonicalMapping;
+            NSString *replacement = key ? newLines[key] : nil;
+            if (!replacement)
+                [text appendFormat:@"%@\n", line];
+            else if (![placed containsObject:key])
+            {
+                [text appendString:replacement];
+                [placed addObject:key];
+            }
+        }
+        [newNames removeObjectsInArray:placed.allObjects];
+    }
+    for (NSString *key in newNames)
+        [text appendString:newLines[key]];
 
     NSError *writeError = nil;
     if (![text writeToFile:destinationPath atomically:YES encoding:NSUTF8StringEncoding error:&writeError])
@@ -1093,6 +1197,14 @@ static NSArray<SZHashMethod *> *SZEnumerateHashMethods(void)
                                                      progress:(nullable id<SZProgressDelegate>)progress
                                                         error:(NSError **)error
 {
+    return [self verifyChecksumFileAtPath:path filesDirectory:nil progress:progress error:error];
+}
+
++ (nullable SZChecksumVerification *)verifyChecksumFileAtPath:(NSString *)path
+                                               filesDirectory:(nullable NSString *)filesDirectory
+                                                     progress:(nullable id<SZProgressDelegate>)progress
+                                                        error:(NSError **)error
+{
     NSError *readError = nil;
     NSString *content = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:&readError];
     if (!content)
@@ -1104,7 +1216,7 @@ static NSArray<SZHashMethod *> *SZEnumerateHashMethods(void)
     if (![SZCodecs loadCodecs:error])
         return nil;
 
-    NSString *directory = path.stringByDeletingLastPathComponent;
+    NSString *directory = filesDirectory.length != 0 ? filesDirectory : path.stringByDeletingLastPathComponent;
     NSString *extensionMethod = path.pathExtension;
     NSMutableArray<NSString *> *messages = [NSMutableArray array];
     NSMutableSet<NSString *> *methodsUsed = [NSMutableSet set];
@@ -1135,52 +1247,16 @@ static NSArray<SZHashMethod *> *SZEnumerateHashMethods(void)
             }
             [progress progressSetCompleted:done++];
         }
-        if ([line hasPrefix:@"#"] || [line hasPrefix:@";"])
+        SZChecksumLine *item = [SZChecksumLine parse:line];
+        if (!item)
             continue;
-
-        NSString *digest = nil, *name = nil, *method = nil;
-        BOOL escaped = NO;
-        if ([line hasPrefix:@"\\"])
+        if (!item.name)
         {
-            escaped = YES;
-            line = [line substringFromIndex:1];
-        }
-        const NSRange equals = [line rangeOfString:@") = "];
-        const NSRange paren = [line rangeOfString:@" ("];
-        if (equals.location != NSNotFound && paren.location != NSNotFound && paren.location < equals.location)
-        {
-            // BSD tag form: "SHA256 (name) = <hex>"
-            method = [line substringToIndex:paren.location];
-            name = [line substringWithRange:NSMakeRange(paren.location + 2,
-                                                        equals.location - (paren.location + 2))];
-            digest = [line substringFromIndex:equals.location + equals.length];
-            method = [method stringByReplacingOccurrencesOfString:@"/" withString:@"-"];
-        }
-        else
-        {
-            // "<hex>  <name>" / "<hex> *<name>"
-            const NSRange space = [line rangeOfString:@" "];
-            if (space.location == NSNotFound)
-            {
-                numUnsupported++;
-                [messages addObject:[NSString stringWithFormat:@"%@ : %@", line, @"Unsupported line"]];
-                continue;
-            }
-            digest = [line substringToIndex:space.location];
-            NSString *rest = [line substringFromIndex:space.location];
-            while ([rest hasPrefix:@" "])
-                rest = [rest substringFromIndex:1];
-            if ([rest hasPrefix:@"*"])
-                rest = [rest substringFromIndex:1];
-            name = rest;
-        }
-        if (escaped)
-        {
-            name = [name stringByReplacingOccurrencesOfString:@"\\n" withString:@"\n"];
-            name = [name stringByReplacingOccurrencesOfString:@"\\\\" withString:@"\\"];
-        }
-        if (name.length == 0 || digest.length == 0 || [name hasSuffix:@"/"])
+            numUnsupported++;
+            [messages addObject:[NSString stringWithFormat:@"%@ : %@", line, @"Unsupported line"]];
             continue;
+        }
+        NSString *digest = item.digest, *name = item.name, *method = item.method;
 
         if (method.length == 0)
             method = [self methodForDigestLength:digest.length extensionHint:extensionMethod];
