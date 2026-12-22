@@ -1030,9 +1030,11 @@ static HRESULT SZFindFormatOfArchive(CCodecs *codecs, SZUpdateOptions *options,
   CCodecs *codecs = g_CodecsObj;
   int formatIndex = SZResolveFormatIndex(codecs, options);
   // A change of an archive whose name tells no format ("backup.dat"): its signature does, below.
+  BOOL isDirectory = NO;
   const bool formatFromArchive = formatIndex < 0 && !options.sfxMode
       && options.formatName.length == 0 && options.nameMode == SZArchiveNameModeExact
-      && [[NSFileManager defaultManager] fileExistsAtPath:options.archivePath];
+      && [[NSFileManager defaultManager] fileExistsAtPath:options.archivePath isDirectory:&isDirectory]
+      && !isDirectory;
   if (!formatFromArchive && (formatIndex < 0 || !codecs->Formats[(unsigned)formatIndex].UpdateEnabled))
   {
     if (error)
