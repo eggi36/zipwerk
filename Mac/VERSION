@@ -7,6 +7,6 @@
 //                   and every extension, the release tag v<PORT_VERSION>, the update check.
 // UPSTREAM_VERSION  the 7-Zip engine the port is built on (must equal MY_VERSION in C/7zVersion.h).
 //
-// User-visible name: "7-Zip <UPSTREAM_VERSION> for macOS <PORT_VERSION>".
+// User-visible name: "Zipwerk <PORT_VERSION>".
 PORT_VERSION = 2.1.2
 UPSTREAM_VERSION = 26.06

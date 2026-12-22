@@ -138,7 +138,7 @@ valid, `spctl --assess` rejects them (no Developer ID), which is why a downloade
 *Open Anyway* once (see the [README](../README.md#first-launch-gatekeeper)).
 
 With a Developer ID certificate, `package.sh` signs with the hardened runtime and a secure
-timestamp, signs the app, its framework, the three extensions and the disk image, notarizes with
+timestamp, signs the app, its framework, the four extensions and the disk image, notarizes with
 `xcrun notarytool --wait` and staples:
 
 ```sh

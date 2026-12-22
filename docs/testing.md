@@ -19,6 +19,20 @@ Mac/scripts/verify.sh                                    # clean build + every s
 
 Logs go to `Mac/build/test-<target>.log`, result bundles to `Mac/build/results-<target>.xcresult`.
 
+`-c Release` is for the unit tests: the app-hosted tests need `ENABLE_TESTABILITY`, which is a
+Debug setting, so `test.sh` refuses `-H` and `-s`, and `verify.sh` anything but `--no-ui`, in Release.
+
+## The console cross-checks
+
+Many unit tests of the bridge ask the console `7zz` built from this tree for a second opinion on an
+archive or a checksum. It is build output (`CPP/7zip/Bundles/Alone2/b/m_arm64/7zz`; how to build it is in
+[building.md](building.md)), looked for in this checkout and, from a worktree, in the main one;
+`TEST_RUNNER_SEVENZIP_CONSOLE_TOOL=<path>` in front of `test.sh` names another (one that does not exist
+runs the suite as CI does, without it). CI does not build it. Without it those comparisons are left out:
+the few tests that consist of nothing else are reported as skipped, and the summary of `test.sh` says
+that the cross-checks did not run. So the console must not be a test's only evidence unless the test
+skips itself: check through the bridge, or against a known value, first.
+
 ## The Intel slice (Rosetta)
 
 The release is universal. `-A x86_64` runs any suite on the x86_64 slice under Rosetta 2 (install it

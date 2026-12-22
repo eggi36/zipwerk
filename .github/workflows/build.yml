@@ -3,6 +3,9 @@ name: "macOS Build"
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -34,7 +37,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
 
       - name: Get 7-Zip Version
         id: version
@@ -55,7 +58,7 @@ jobs:
 
       - name: Upload build log (on failure)
         if: failure()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6.0.0
         with:
           name: log-macos-clang-${{ matrix.target }}
           path: ${{ env.BUNDLE_PATH }}/build.log
@@ -90,7 +93,7 @@ jobs:
           echo "package=${PKG_NAME}.tar.xz" >> $GITHUB_OUTPUT
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6.0.0
         with:
           name: 7z${{ steps.version.outputs.version }}-mac-${{ matrix.target }}
           path: ${{ steps.package.outputs.package }}
