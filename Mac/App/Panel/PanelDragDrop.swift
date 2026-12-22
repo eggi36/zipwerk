@@ -433,7 +433,7 @@ extension PanelViewController {
         let urls = info.draggingPasteboard.readObjects(forClasses: [NSURL.self],
                                                       options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
         guard let context = dropCompressContext(paths: urls.map { $0.path }) else { return false }
-        CompressCommands.addToArchive(context: context, showDialog: true, email: false)
+        CompressCommands.addToArchive(context: context, email: false)
         return true
     }
 

@@ -14,8 +14,8 @@
 //   kExtractHere              ExtractCommands.extractHere()
 //   kExtractTo                ExtractCommands.extractToSubfolder()
 //   kTest                     ExtractCommands.testArchives()        (toolbar Test 1072)
-//   kCompress                 CompressCommands.addToArchive(showDialog: true)  (toolbar Add 1070)
-//   kCompressEmail            CompressCommands.addToArchive(showDialog: true, email: true)
+//   kCompress                 CompressCommands.addToArchive(email: false)  (toolbar Add 1070)
+//   kCompressEmail            CompressCommands.addToArchive(email: true)
 //   kCompressTo7z / ToZip     CompressCommands.compressTo(formatName:) (+ email: true for the
 //                             "Compress to <name> and email" twins)
 //   C12 / C13 (CRC SHA >)     CommandExecutor.run(argv:) with the Finder extension's command line
@@ -68,12 +68,12 @@ extension MainWindowController: PanelContextCommands {
 
     /// kCompress (IDS_CONTEXT_COMPRESS 2324).
     @objc func sevenZipCompress(_ sender: Any?) {
-        CompressCommands.addToArchive(showDialog: true, email: false)
+        CompressCommands.addToArchive(email: false)
     }
 
     /// kCompressEmail (IDS_CONTEXT_COMPRESS_EMAIL 2329).
     @objc func sevenZipCompressEmail(_ sender: Any?) {
-        CompressCommands.addToArchive(showDialog: true, email: true)
+        CompressCommands.addToArchive(email: true)
     }
 
     /// kCompressTo7z (IDS_CONTEXT_COMPRESS_TO 2328, `Add to "<name>.7z"`).
