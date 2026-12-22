@@ -31,6 +31,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) NSUInteger errorCount;
 /// First non-OK per-item result, SZOperationResultOK when everything worked.
 @property (nonatomic, readonly) SZOperationResult firstFailure;
+/// The first message, nil when there was none.
+@property (nonatomic, readonly, copy, nullable) NSString *firstMessage;
 /// YES when the engine asked the delegate for a password during the operation
 /// (7zFM remembers it on the CFolderLink afterwards).
 @property (nonatomic, readonly) BOOL passwordWasAsked;

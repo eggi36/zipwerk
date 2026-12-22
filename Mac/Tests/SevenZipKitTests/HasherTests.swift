@@ -379,6 +379,54 @@ final class HasherTests: XCTestCase {
         XCTAssertEqual(beside.numMissing, 2)
     }
 
+    /// HashCalc counts the file it could not open; the callback must not count it again.
+    func testAnUnreadableFileIsOneError() throws {
+        let tree = try makeReferenceTree()
+        let locked = (tree as NSString).appendingPathComponent("readme.txt")
+        XCTAssertEqual(chmod(locked, 0), 0)
+        defer { chmod(locked, 0o600) }
+        try XCTSkipIf(access(locked, R_OK) == 0, "running as a user who reads everything")
+        let recorder = HashProgressRecorder()
+        let r = try XCTUnwrap(offMain {
+            try? SZHasher.hash(paths: [tree], relativeTo: nil, methods: ["CRC32"], recursive: true, progress: recorder)
+        })
+        XCTAssertEqual(r.numErrors, 1)
+        XCTAssertEqual(r.numFiles, 3)
+        XCTAssertEqual(recorder.messages.count, 1, "\(recorder.messages)")
+    }
+
+    /// Cancel pressed while the only listed file is read.
+    func testCancelReachesTheFileThatIsVerified() throws {
+        final class CancelInFile: NSObject, SZProgressDelegate {
+            let inner = HashProgressRecorder()
+            func progressSetTotal(_ total: UInt64) {}
+            func progressSetCompleted(_ completed: UInt64) {}
+            func progressSetRatioInfo(inSize: UInt64, outSize: UInt64) {}
+            func progressSetCurrentFile(_ path: String, isDirectory: Bool) {
+                inner.progressSetCurrentFile(path, isDirectory: isDirectory)
+            }
+            func progressSetNumFilesProcessed(_ numFiles: UInt64) {}
+            func progressShowMessage(_ message: String) {}
+            func progressSetOperationResult(_ result: SZOperationResult, path: String, isEncrypted: Bool) {}
+            func progressAskOverwriteExisting(_ existName: String, existTime: Date?, existSize: NSNumber?,
+                                             newName: String, newTime: Date?, newSize: NSNumber?,
+                                             suggestedName: AutoreleasingUnsafeMutablePointer<NSString?>?) -> SZOverwriteAnswer {
+                .yesToAll
+            }
+            func progressAskPassword(forPath path: String) -> String? { nil }
+            func progressCheckBreak() -> Bool { !inner.currentFiles.isEmpty }
+        }
+        let (dir, _) = try makeReferenceFile()
+        let checksumPath = (dir as NSString).appendingPathComponent("fixture.txt.sha256")
+        try "\(Self.referenceDigests["SHA256"]!)  fixture.txt\n".write(toFile: checksumPath, atomically: true, encoding: .utf8)
+        let progress = CancelInFile()
+        let result = offMain { Result { try SZHasher.verifyChecksumFile(at: checksumPath, progress: progress) } }
+        XCTAssertThrowsError(try result.get()) { error in
+            XCTAssertEqual((error as? SZError)?.code, .cancelled)
+        }
+        XCTAssertEqual(progress.inner.currentFiles.count, 1)
+    }
+
     func testChecksumFileNaming() {
         XCTAssertEqual(SZHasher.checksumFileName(forPaths: ["/tmp/a/readme.txt"], relativeToPath: "/tmp/a",
                                                  method: "SHA256"), "readme.txt.sha256")

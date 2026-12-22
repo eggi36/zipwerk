@@ -586,6 +586,12 @@ void CArchiveExtractCallback::CreateComplexDirectory(
       {
         if (isFinalDir)
           _dirAttrib_wasSet = true;
+#if defined(__APPLE__) && !defined(Z7_SFX) // com.apple.quarantine (Mac/docs/upstream-patches.md)
+        // An app bundle is opened by its folder, so a folder that this run made is marked like
+        // the files in it. SetDirsTimes() restores the folder's time later.
+        if (ZoneBuf.Size() != 0 && ZoneMode != NExtract::NZoneIdMode::kOffice)
+          WriteZoneFile_To_BaseFile(fullPath, ZoneBuf);
+#endif
         // printf("\n mkdir OK\n");
         // need_SetAttrib = false;
       }
@@ -2212,6 +2218,8 @@ HRESULT CArchiveExtractCallback::CloseFile()
 
 #ifdef SUPPORT_LINKS
 
+#ifndef __APPLE__ // macOS uses Apple_CheckLinkPath_in_FS below (Mac/docs/upstream-patches.md)
+
 static bool CheckLinkPath_in_FS_for_pathParts(const FString &path, const UStringVector &v)
 {
   FString path2 = path;
@@ -2255,6 +2263,8 @@ static bool CheckLinkPath_in_FS(
   // we check target paths:
   return CheckLinkPath_in_FS_for_pathParts(path, v);
 }
+
+#endif // __APPLE__
 
 static const unsigned k_DangLevel_MAX_for_Link_over_Link = 9;
 

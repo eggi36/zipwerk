@@ -36,8 +36,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// Lists the tar inside the file at `path`, whose outer format is `outerFormat` (an engine handler
 /// name: "gzip", "bzip2", "xz", "zstd", "lzma", "Z"). `entry` receives each entry in archive order
 /// and returns NO to stop; `checkBreak` is polled by both threads and returns YES to stop.
-/// Returns YES when at least the stream could be read as tar (stopping early included); NO with
-/// an error when the outer file cannot be opened or the inner stream is not a tar.
+/// Returns YES when the stream was read as tar to its end, or was stopped early; NO with an error
+/// when the outer file cannot be opened, when the inner stream is not a tar (SZErrorCodeNotArchive),
+/// or when one of the two levels is damaged or cut off -- `entry` then has received what was
+/// readable, and the error's text is the engine's ("Unexpected end of data").
 /// BLOCKS; call off the main thread.
 + (BOOL)listTarInsideFileAtPath:(NSString *)path
                     outerFormat:(NSString *)outerFormat

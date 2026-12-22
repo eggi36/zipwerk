@@ -731,6 +731,32 @@ final class FSFolderTests: XCTestCase {
         XCTAssertTrue(try slash.bindToParentFolder().isRootFolder)
     }
 
+    /// A link carries BSD flags of its own; copying or deleting it must not touch its target's.
+    func testFlagsOfALinkStayWithTheLink() throws {
+        func flags(_ p: String) -> UInt32 { var st = stat(); return lstat(p, &st) == 0 ? st.st_flags : .max }
+        try write("target", to: "target.txt")
+        try mkdir("links")
+        try mkdir("out")
+        let target = path("target.txt"), link = path("links/link")
+        try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: target)
+        addTeardownBlock { [root] in _ = lchflags(link, 0); _ = lchflags(target, 0); _ = lchflags(root + "/out/link", 0) }
+
+        // Copied: the hidden flag goes to the new link.
+        XCTAssertEqual(lchflags(link, UInt32(UF_HIDDEN)), 0)
+        let f = try folder("links")
+        try f.copyItems(at: [NSNumber(value: try index(of: "link", in: f))], toPath: path("out") + "/", move: false, delegate: nil)
+        XCTAssertEqual(flags(path("out/link")) & UInt32(UF_HIDDEN), UInt32(UF_HIDDEN))
+        XCTAssertEqual(flags(target) & UInt32(UF_HIDDEN), 0, "the target was hidden")
+
+        // Deleted: the lock of the link is taken off, the target keeps its own.
+        XCTAssertEqual(lchflags(link, UInt32(UF_IMMUTABLE)), 0)
+        XCTAssertEqual(lchflags(target, UInt32(UF_IMMUTABLE)), 0)
+        try f.loadItems()
+        try f.deleteItems(at: [NSNumber(value: try index(of: "link", in: f))], toTrash: false, delegate: nil)
+        XCTAssertEqual(flags(link), .max, "the link is gone")
+        XCTAssertEqual(flags(target) & UInt32(UF_IMMUTABLE), UInt32(UF_IMMUTABLE), "the target was unlocked")
+    }
+
     /// Cross-volume copy and move (the EXDEV path: rename fails, so it is copy + delete) and the
     /// volumes folder noticing a mount and an unmount. Uses a RAM disk; skipped where one cannot
     /// be created.

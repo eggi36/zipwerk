@@ -361,12 +361,11 @@ public:
     bool CurIsFolder = false;
     bool CurIsAltStream = false;
     UString CurPath;
-    UInt64 NumErrors = 0;
 
     // --- IDirItemsCallback
+    // The errors are not counted here: HashCalc counts them in hb.NumErrors.
     HRESULT ScanError(const FString &path, DWORD systemError) Z7_override
     {
-        NumErrors++;
         ShowErrorCode(HRESULT_FROM_WIN32(systemError), fs2us(path));
         return CheckBreak();
     }
@@ -442,7 +441,6 @@ public:
 
     HRESULT OpenFileError(const FString &path, DWORD systemError) Z7_override
     {
-        NumErrors++;
         ShowErrorCode(HRESULT_FROM_WIN32(systemError), fs2us(path));
         return S_FALSE;   // HashCalc counts the error and continues (HashCalc.cpp:591)
     }
@@ -465,7 +463,6 @@ public:
         hb.FirstFileName = FirstFileName;
         if (!MainName.IsEmpty())
             hb.MainName = MainName;
-        hb.NumErrors += NumErrors;
         Results = SZHashResultsFromBundle(hb, FileResults, nil);
         return S_OK;
     }
@@ -865,6 +862,39 @@ static NSString *SZUnescapeChecksumName(NSString *name)
 
 @end
 
+/// The progress of one listed file while a checksum file is verified: Cancel, Pause and the file
+/// name reach the caller. The bar counts lines, so the bytes of the file do not.
+@interface SZVerifyFileProgress : NSObject <SZProgressDelegate>
+@property (nonatomic, strong, nullable) id<SZProgressDelegate> target;
+@end
+
+@implementation SZVerifyFileProgress
+
+- (BOOL)progressCheckBreak { return [self.target progressCheckBreak]; }
+- (void)progressSetCurrentFile:(NSString *)path isDirectory:(BOOL)isDirectory
+{
+    [self.target progressSetCurrentFile:path isDirectory:isDirectory];
+}
+- (void)progressSetTotal:(uint64_t)total {}
+- (void)progressSetCompleted:(uint64_t)completed {}
+- (void)progressSetRatioInfoInSize:(uint64_t)inSize outSize:(uint64_t)outSize {}
+- (void)progressSetNumFilesProcessed:(uint64_t)numFiles {}
+- (void)progressShowMessage:(NSString *)message {}
+- (void)progressSetOperationResult:(SZOperationResult)result path:(NSString *)path isEncrypted:(BOOL)encrypted {}
+- (nullable NSString *)progressAskPasswordForPath:(NSString *)path { return nil; }
+- (SZOverwriteAnswer)progressAskOverwriteExisting:(NSString *)existName
+                                        existTime:(nullable NSDate *)existTime
+                                        existSize:(nullable NSNumber *)existSize
+                                          newName:(NSString *)newName
+                                          newTime:(nullable NSDate *)newTime
+                                          newSize:(nullable NSNumber *)newSize
+                                    suggestedName:(NSString * _Nullable * _Nullable)suggestedName
+{
+    return SZOverwriteAnswerCancel;
+}
+
+@end
+
 @implementation SZHasher
 
 + (NSArray<SZHashMethod *> *)availableMethods
@@ -1231,6 +1261,8 @@ static NSString *SZUnescapeChecksumName(NSString *name)
     if (progress)
         [progress progressSetTotal:totalLines];
     uint64_t done = 0;
+    SZVerifyFileProgress *fileProgress = [SZVerifyFileProgress new];
+    fileProgress.target = progress;
 
     for (NSString *raw in lines)
     {
@@ -1277,8 +1309,15 @@ static NSString *SZUnescapeChecksumName(NSString *name)
                                  @"Cannot find the file"]];
             continue;
         }
+        NSError *hashError = nil;
         SZHashResults *one = [self hashPaths:@[full] relativeToPath:directory methods:@[method]
-                                   recursive:NO progress:nil error:nil];
+                                   recursive:NO progress:fileProgress error:&hashError];
+        if (!one && hashError.code == SZErrorCodeCancelled)
+        {
+            if (error)
+                *error = hashError;
+            return nil;
+        }
         NSString *actual = one.fileResults.firstObject.digests[method];
         if (actual.length == 0)
             actual = one.dataDigests[method];

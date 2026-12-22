@@ -363,7 +363,7 @@ HRESULT CHandler::DecodeBlock(UInt64 block, Byte *out)
     RINOK(InStream_SeekSet(Stream, start))
     size_t n = packed;
     RINOK(ReadStream(Stream, out, &n))
-    return S_OK;
+    return n < want ? S_FALSE : S_OK;           // the file was cut off
   }
   if (_packed.Size() < packed)
     _packed.Alloc(packed);
@@ -457,6 +457,7 @@ HRESULT CHandler::DecodeBlock(UInt64 block, Byte *out)
   if (end < start || end - start > (UInt64)_blockSize * 2 + 64)
     return S_FALSE;
   size_t packed = (size_t)(end - start);
+  const UInt64 want = (block + 1) * _blockSize <= _size ? _blockSize : _size - block * _blockSize;
   if ((a & 0x80000000) != 0)
   {
     memset(out, 0, _blockSize);
@@ -464,7 +465,8 @@ HRESULT CHandler::DecodeBlock(UInt64 block, Byte *out)
       packed = _blockSize;
     RINOK(InStream_SeekSet(Stream, start))
     size_t n = packed;
-    return ReadStream(Stream, out, &n);
+    RINOK(ReadStream(Stream, out, &n))
+    return n < want ? S_FALSE : S_OK;           // the file was cut off
   }
   if (_packed.Size() < packed)
     _packed.Alloc(packed);
@@ -474,7 +476,6 @@ HRESULT CHandler::DecodeBlock(UInt64 block, Byte *out)
   size_t produced = 0;
   if (!Lz4Block(_packed, n, out, _blockSize, produced))
     return S_FALSE;
-  const UInt64 want = (block + 1) * _blockSize <= _size ? _blockSize : _size - block * _blockSize;
   if (produced < want)
     return S_FALSE;
   if (produced < _blockSize)
@@ -723,9 +724,10 @@ HRESULT CHandler::DecodeBlock(UInt64 block, Byte *out)
       return S_OK;
     case 1:
     {
+      if (size < want)
+        return S_FALSE;
       memset(out, 0, _blockSize);
-      const size_t n = (size_t)(size < want ? size : want);
-      return ReadData(_offsets[i], out, n);
+      return ReadData(_offsets[i], out, (size_t)want);
     }
   }
   if (size == 0 || size > _blockSize * 2 + 1024)
@@ -743,8 +745,10 @@ HRESULT CHandler::DecodeBlock(UInt64 block, Byte *out)
     if (size >= 3) { _packed[0] = 'B'; _packed[1] = 'Z'; _packed[2] = 'h'; }
     res = Bunzip2(_packed, size, out, _blockSize, produced);
   }
+  if (res != S_OK)                            // also a wrong checksum behind complete output
+    return res;
   if (produced < want)
-    return res != S_OK ? res : S_FALSE;
+    return S_FALSE;
   if (produced < _blockSize)
     memset(out + produced, 0, _blockSize - produced);
   return S_OK;
@@ -826,8 +830,10 @@ HRESULT CHandler::DecodeBlock(UInt64 block, Byte *out)
   RINOK(ReadAt(a, _packed, packed))
   size_t produced = 0;
   const HRESULT res = Inflate(_packed, packed, out, _blockSize, true, produced);
+  if (res != S_OK)                            // also a wrong checksum behind complete output
+    return res;
   if (produced < want)
-    return res != S_OK ? res : S_FALSE;
+    return S_FALSE;
   if (produced < _blockSize)
     memset(out + produced, 0, _blockSize - produced);
   return S_OK;

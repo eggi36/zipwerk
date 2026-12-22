@@ -236,6 +236,7 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback * /* callba
   // The CD track list, if any: the metadata chain, entries tagged CHT2 / CHTR.
   UInt64 meta = metaOffset;
   UInt32 frameOffset = 0;
+  UInt32 postgap = 0;                // the previous track's: on the disc, not in the image
   for (unsigned guard = 0; meta != 0 && guard < 256; guard++)
   {
     if (meta + 16 > fileSize)
@@ -268,6 +269,20 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback * /* callba
         t.SourceIndex = 0;
         t.Offset = (UInt64)frameOffset * kFrameSize;
         t.NumSectors = n;
+        AString value;
+        UInt32 pregap = 0;
+        if (Field(s, "PREGAP:", value))
+          pregap = ConvertStringToUInt32(value, &end);
+        t.Pregap = (UInt64)pregap + postgap;
+        // "PGTYPE:VAUDIO": the pregap is stored, as the first of the track's frames.
+        if (pregap <= n && Field(s, "PGTYPE:", value) && value.IsPrefixedBy("V"))
+        {
+          t.Offset += (UInt64)pregap * kFrameSize;
+          t.NumSectors = n - pregap;
+        }
+        postgap = 0;
+        if (Field(s, "POSTGAP:", value))
+          postgap = ConvertStringToUInt32(value, &end);
         Tracks.Add(t);
         frameOffset += n + ((n + kTrackPadding - 1) / kTrackPadding * kTrackPadding - n);
       }

@@ -264,6 +264,7 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback * /* callba
         const Byte *e = d + 22 + i * entry;
         const UInt32 sectorSize = GetBe16(e + 12);
         const unsigned mode = e[14];
+        const UInt64 index0 = x ? GetBe64(e + 18) : GetBe32(e + 18);
         const UInt64 index1 = x ? GetBe64(e + 26) : GetBe32(e + 22);
         const UInt64 end = x ? GetBe64(e + 34) : GetBe32(e + 26);
         if (sectorSize == 0 || end < index1)
@@ -276,6 +277,8 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback * /* callba
         t.SectorSize = sectorSize == kRawSize + kSubSize ? kRawSize : sectorSize;
         t.Offset = index1;
         t.NumSectors = (end - index1) / sectorSize;
+        if (index0 < index1)
+          t.Pregap = (index1 - index0) / sectorSize;
         found.Add(t);
       }
     }

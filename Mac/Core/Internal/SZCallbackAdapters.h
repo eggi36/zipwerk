@@ -64,6 +64,8 @@ public:
   bool PasswordWasAsked = false;
   /// Path shown in the password dialog (the archive being processed).
   __strong NSString *ArchivePath = nil;
+  /// The first text ShowMessage passed on: why an operation with errors failed.
+  __strong mutable NSString *FirstMessage = nil;
 };
 
 // ---------------------------------------------------------------------------

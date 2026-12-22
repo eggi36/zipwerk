@@ -198,6 +198,35 @@ Z7_COM7F_IMF(CSZVirtFileSystem::UseExtractToStream(Int32 *res))
   return S_OK;
 }
 
+/// An item's bytes in memory, up to a limit: the size an item declares can be missing (.bz2,
+/// a streamed .zst or .lzma) or wrong, so the limit is enforced on what is really written, as
+/// CVirtFileSystem::Write does (ExtractCallback.cpp).
+class CSZLimitedBufStream Z7_final:
+  public ISequentialOutStream,
+  public CMyUnknownImp
+{
+  Z7_COM_UNKNOWN_IMP_1(ISequentialOutStream)
+  Z7_IFACE_COM7_IMP(ISequentialOutStream)
+public:
+  CMyComPtr2_Create<ISequentialOutStream, CDynBufSeqOutStream> Buf;
+  UInt64 Limit;
+  bool LimitExceeded;
+  CSZLimitedBufStream(): Limit(0), LimitExceeded(false) {}
+};
+
+Z7_COM7F_IMF(CSZLimitedBufStream::Write(const void *data, UInt32 size, UInt32 *processedSize))
+{
+  if (processedSize)
+    *processedSize = 0;
+  const UInt64 used = Buf->GetSize();
+  if (LimitExceeded || used > Limit || size > Limit - used)
+  {
+    LimitExceeded = true;
+    return E_OUTOFMEMORY;
+  }
+  return Buf.Interface()->Write(data, size, processedSize);
+}
+
 Z7_COM7F_IMF(CSZVirtFileSystem::GetStream7(const wchar_t *name, Int32 isDir,
                                           ISequentialOutStream **outStream, Int32 askExtractMode,
                                           IGetProp *getProp))
@@ -206,6 +235,12 @@ Z7_COM7F_IMF(CSZVirtFileSystem::GetStream7(const wchar_t *name, Int32 isDir,
   _curStream.Release();
   _curSpec = NULL;
   RINOK(CheckBreak())
+  // An item that is only decoded on the way to the wanted one (a solid block): its result is not
+  // the wanted item's. (The 7z handler opens a wanted item that it cannot decode in test mode.)
+  _curIsSkipped = askExtractMode == NArchive::NExtract::NAskMode::kSkip;
+  if (_curIsSkipped)
+    return S_OK;
+  CurrentPath = name ? name : L"";
   if (askExtractMode != NArchive::NExtract::NAskMode::kExtract)
     return S_OK;
 
@@ -237,11 +272,14 @@ Z7_COM7F_IMF(CSZVirtFileSystem::GetStream7(const wchar_t *name, Int32 isDir,
 
   // CVirtFileSystem gives up when the total would exceed MaxTotalAllocSize; the caller then
   // retries straight to disk.
-  if (TotalAllocSize + size > MaxTotalAllocSize)
+  if (TotalAllocSize > MaxTotalAllocSize || size > MaxTotalAllocSize - TotalAllocSize)
+  {
+    LimitExceeded = true;
     return E_OUTOFMEMORY;
-  TotalAllocSize += size;
+  }
 
-  _curSpec = new CDynBufSeqOutStream;
+  _curSpec = new CSZLimitedBufStream;
+  _curSpec->Limit = MaxTotalAllocSize - TotalAllocSize;
   CMyComPtr<ISequentialOutStream> stream(_curSpec);
   _curStream = stream;
   *outStream = stream.Detach();
@@ -257,10 +295,19 @@ Z7_COM7F_IMF(CSZVirtFileSystem::SetOperationResult8(Int32 opRes, Int32 encrypted
 {
   if (_curSpec && !Files.IsEmpty())
   {
-    _curSpec->CopyToBuffer(Files.Back().Data);
+    if (_curSpec->LimitExceeded)
+    {
+      // Not every handler hands the stream's error on: some turn it into a result for the item.
+      LimitExceeded = true;
+      return E_OUTOFMEMORY;
+    }
+    TotalAllocSize += _curSpec->Buf->GetSize();
+    _curSpec->Buf->CopyToBuffer(Files.Back().Data);
     _curSpec = NULL;
     _curStream.Release();
   }
+  if (_curIsSkipped)
+    return CheckBreak();
   return SetOperationResult(opRes, encrypted);
 }
 
@@ -373,6 +420,15 @@ HRESULT CSZVirtFileSystem::FlushToDisk()
 // ---------------------------------------------------------------------------
 #pragma mark - SZTempOpen
 
+/// The error for an item that was extracted with errors, in the words of the first message
+/// ("CRC failed : name").
+static NSError *SZBadItemError(Int32 opRes, NSString *message, NSString *name)
+{
+  return [SZErrors errorWithCode:(opRes == NArchive::NExtract::NOperationResult::kWrongPassword
+                                      ? SZErrorCodeWrongPassword : SZErrorCodeEngine)
+                         message:message ?: [NSString stringWithFormat:@"'%@' was not extracted", name]];
+}
+
 @implementation SZTempOpen
 
 + (NSString *)openDirectoryPrefix { return @"7zO"; }        // kTempDirPrefix, PanelItemOpen.cpp
@@ -478,25 +534,26 @@ HRESULT CSZVirtFileSystem::FlushToDisk()
   const uint64_t limit = [self inMemoryLimitForArchiveLevelCount:levels];
 
   // Step 2 of OpenItemInArchive: a small file goes through memory first, everything else
-  // (and every folder) straight to disk.
+  // (and every folder) straight to disk. Only a file that turns out not to fit into memory is
+  // tried again on disk. A bad item (wrong password, CRC error) is not opened: 7zFM stops when the
+  // extraction left a message (PanelItemOpen.cpp, "if (!messages.IsEmpty()) return;").
   BOOL heldInMemory = NO;
   if (!isDirectory && itemSize <= limit)
   {
     NSError *memoryError = nil;
-    if ([self sz_extractItemInMemory:index ofFolder:folder toDirectory:directory
+    BOOL tooLarge = NO;
+    if ([self sz_extractItemInMemory:index ofFolder:folder toDirectory:directory limit:limit
                      archiveFilePath:archiveFilePath zoneMode:zoneMode progress:progress
-                               error:&memoryError])
+                            tooLarge:&tooLarge error:&memoryError])
     {
       heldInMemory = YES;
     }
-    else if (memoryError.code == SZErrorCodeCancelled)
+    else if (!tooLarge)
     {
       [self removeTemporaryDirectoryAtPath:directory];
       if (error) *error = memoryError;
       return nil;
     }
-    // any other failure: fall through to the disk path, like CVirtFileSystem does when it
-    // exceeds MaxTotalAllocSize.
   }
 
   if (!heldInMemory)
@@ -506,17 +563,18 @@ HRESULT CSZVirtFileSystem::FlushToDisk()
         [folder extractItemsAtIndexes:@[ @(index) ] toPath:directory
                             pathMode:(folder.flatMode && !isDirectory ? SZExtractPathModeNoPaths : SZExtractPathModeCurPaths)
                        overwriteMode:SZOverwriteModeOverwrite
-                            testMode:NO progress:progress error:&diskError];
-    if (!summary)
+                            testMode:NO
+                            // The engine marks every file and folder it writes, also inside a folder.
+                            zoneMode:(archiveFilePath ? zoneMode : SZZoneIDModeNone)
+                      zoneSourcePath:archiveFilePath
+                            progress:progress error:&diskError];
+    if (!summary || summary.errorCount != 0)
     {
       [self removeTemporaryDirectoryAtPath:directory];
-      if (error) *error = diskError;
+      if (error)
+        *error = summary ? SZBadItemError((Int32)summary.firstFailure, summary.firstMessage, name) : diskError;
       return nil;
     }
-    if (zoneMode != SZZoneIDModeNone && archiveFilePath)
-      [self applyQuarantineFromArchiveAtPath:archiveFilePath
-                                      toPath:[directory stringByAppendingPathComponent:name]
-                                        mode:zoneMode];
   }
 
   SZTempFile *result = [[SZTempFile alloc] init];
@@ -543,13 +601,16 @@ HRESULT CSZVirtFileSystem::FlushToDisk()
   return result;
 }
 
-/// The CVirtFileSystem path: extract into memory, then flush.
+/// The CVirtFileSystem path: extract into memory, then flush. `tooLarge`: the item needs more than
+/// `limit` bytes, or the memory was not there; the disk path can still take it.
 + (BOOL)sz_extractItemInMemory:(NSInteger)index
                       ofFolder:(SZFolder *)folder
                    toDirectory:(NSString *)directory
+                         limit:(uint64_t)limit
                archiveFilePath:(NSString *)archiveFilePath
                       zoneMode:(SZZoneIDMode)zoneMode
                       progress:(id<SZProgressDelegate>)progress
+                      tooLarge:(BOOL *)tooLarge
                          error:(NSError **)error
 {
   CMyComPtr<IArchiveFolder> archiveFolder;
@@ -563,6 +624,9 @@ HRESULT CSZVirtFileSystem::FlushToDisk()
 
   NSString *message = nil;
   Int32 firstBadOpRes = NArchive::NExtract::NOperationResult::kOK;
+  NSString *firstMessage = nil;
+  UInt32 numErrors = 0;
+  bool limitExceeded = false;
   const HRESULT hr = SZRunCatching(&message, [&]() -> HRESULT {
     CMyComPtr2<IFolderArchiveExtractCallback, CSZVirtFileSystem> cb;
     cb.Create_if_Empty();
@@ -572,7 +636,7 @@ HRESULT CSZVirtFileSystem::FlushToDisk()
     NName::NormalizeDirPathPrefix(cb->DirPrefix);
     cb->ZoneMode = (int)zoneMode;
     cb->ZoneSourcePath = SZFStringFromNSString(archiveFilePath);
-    cb->MaxTotalAllocSize = [SZTempOpen inMemoryLimitForArchiveLevelCount:0];
+    cb->MaxTotalAllocSize = limit;
 
     const UInt32 one = (UInt32)index;
     const HRESULT res = archiveFolder->Extract(&one, 1, BoolToInt(false), 0,
@@ -581,17 +645,23 @@ HRESULT CSZVirtFileSystem::FlushToDisk()
         NExtract::NOverwriteMode::kOverwrite,
         SZUStringFromNSString(directory).Ptr(), BoolToInt(false), cb.Interface());
     firstBadOpRes = cb->FirstBadOpRes;
+    firstMessage = cb->FirstMessage;
+    numErrors = cb->NumErrors;
+    limitExceeded = cb->LimitExceeded;
     if (res != S_OK)
       return res;
+    if (numErrors != 0)
+      return S_OK;                 // a bad item is not written
     return cb->FlushToDisk();
   });
 
-  if (hr == S_OK && firstBadOpRes == NArchive::NExtract::NOperationResult::kOK)
+  if (hr == S_OK && numErrors == 0)
     return YES;
+  *tooLarge = hr != (HRESULT)E_ABORT && (limitExceeded || hr == (HRESULT)E_OUTOFMEMORY);
   if (error)
   {
     if (hr == S_OK)
-      *error = [SZErrors errorWithCode:SZErrorCodeEngine message:message ?: @"extraction failed"];
+      *error = SZBadItemError(firstBadOpRes, firstMessage, [folder nameOfItemAtIndex:index]);
     else
       *error = [SZErrors errorWithHRESULT:(uint32_t)hr message:message];
   }

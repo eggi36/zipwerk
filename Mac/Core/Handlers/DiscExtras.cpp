@@ -14,11 +14,6 @@
 namespace NArchive {
 namespace NDiscImage {
 
-// Red Book: the first session's lead-out and the next lead-in and pregap take 11400 sectors,
-// each later gap 6900.
-static const UInt32 kFirstSessionGap = 11400;
-static const UInt32 kSessionGap = 6900;
-
 static const Byte kSync[12] = { 0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0 };
 
 // ---------------------------------------------------------------------------------------------
@@ -32,11 +27,17 @@ void CDiscHandler::AssignLbas()
   for (unsigned i = 0; i < Tracks.Size(); i++)
   {
     CTrack &t = Tracks[i];
-    if (i > 0 && t.Session != session)
-      next += (gaps++ == 0) ? kFirstSessionGap : kSessionGap;
+    UInt64 pregap = t.Pregap;
+    if (i == 0 || t.Session != session)
+    {
+      if (i > 0)
+        next += (gaps++ == 0) ? kFirstSessionGap : kSessionGap;
+      // LBA 0 lies behind the first track's 150 sectors, and the gap counts them too.
+      pregap = pregap > kPregap ? pregap - kPregap : 0;
+    }
     session = t.Session;
     if (!t.LbaKnown)
-      t.Lba = next;
+      t.Lba = next + pregap;
     next = t.Lba + t.NumSectors;
   }
 }
@@ -94,7 +95,7 @@ HRESULT CDiscHandler::ReadRaw(UInt64 lba, Byte *out)
   memset(out, 0, kRawSize);
   const int ti = FindTrack(lba);
   if (ti < 0)
-    return S_FALSE;
+    return S_OK;
   const CTrack &t = Tracks[(unsigned)ti];
   IInStream *s = Sources[t.SourceIndex];
   const UInt64 base = t.Offset + (lba - t.Lba) * t.Stride;
@@ -117,7 +118,7 @@ HRESULT CDiscHandler::ReadRaw(UInt64 lba, Byte *out)
     size_t n = kMode2Size;
     return ReadStream(s, out + 16, &n);
   }
-  return S_FALSE;
+  return S_OK;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -129,6 +130,8 @@ void CDiscHandler::BuildSessions()
   for (unsigned i = 0; i < Tracks.Size(); i++)
     if (Tracks[i].Session > maxSession)
       maxSession = Tracks[i].Session;
+  if (maxSession > kMaxSession)
+    maxSession = kMaxSession;
   if (maxSession < 2)
     return;
   for (UInt32 s = 1; s <= maxSession; s++)
@@ -140,8 +143,8 @@ void CDiscHandler::BuildSessions()
       const CTrack &t = Tracks[i];
       if (t.Session > s || t.Audio)
         continue;
-      if (t.Lba + t.NumSectors > end)
-        end = t.Lba + t.NumSectors;
+      if (t.Lba + t.Stored > end)
+        end = t.Lba + t.Stored;
       if (t.Session == s)
         hasData = true;
     }
@@ -157,10 +160,16 @@ void CDiscHandler::BuildSessions()
 // ---------------------------------------------------------------------------------------------
 // CD-ROM XA file systems
 
+// Over all tracks: the files and folders, the bytes of the directories read, and the length of all
+// paths. A crafted image can let thousands of large directories overlap.
 static const unsigned kMaxXaEntries = 100000;
+static const UInt64 kMaxXaDirBytes = (UInt64)1 << 28;
+static const UInt64 kMaxXaPathBytes = (UInt64)1 << 26;
 
-HRESULT CDiscHandler::ParseXa()
+HRESULT CDiscHandler::ParseXa(IArchiveOpenCallback *callback)
 {
+  unsigned numEntries = 0;
+  UInt64 dirBytes = 0, pathBytes = 0;
   CByteBuffer sector(kCookedSize);
   for (unsigned ti = 0; ti < Tracks.Size(); ti++)
   {
@@ -191,15 +200,27 @@ HRESULT CDiscHandler::ParseXa()
       prefix[0] = 'T'; prefix[1] = 'r'; prefix[2] = 'a'; prefix[3] = 'c'; prefix[4] = 'k';
       prefix[5] = (char)('0' + n / 10); prefix[6] = (char)('0' + n % 10); prefix[7] = 0;
     }
-    for (unsigned di = 0; di < dirs.Size() && files.Size() < kMaxXaEntries; di++)
+    bool full = false;
+    for (unsigned di = 0; di < dirs.Size() && !full; di++)
     {
       const CDir dir = dirs[di];
       if (seen.FindInSorted(dir.Lba) >= 0 || dir.Size > (1 << 24) || dir.Depth > 32)
         continue;
       seen.AddToUniqueSorted(dir.Lba);
       const UInt32 numSectors = (dir.Size + kCookedSize - 1) / kCookedSize;
-      for (UInt32 k = 0; k < numSectors && files.Size() < kMaxXaEntries; k++)
+      for (UInt32 k = 0; k < numSectors && !full; k++)
       {
+        if (dirBytes >= kMaxXaDirBytes)
+        {
+          full = true;
+          break;
+        }
+        if (callback && (k & 63) == 0)
+        {
+          const UInt64 n = numEntries;
+          RINOK(callback->SetCompleted(&n, &dirBytes))
+        }
+        dirBytes += kCookedSize;
         RINOK(ReadUser((UInt64)dir.Lba + k, sector))
         unsigned pos = 0;
         while (pos + 34 <= kCookedSize)
@@ -228,6 +249,12 @@ HRESULT CDiscHandler::ParseXa()
           if (!path.IsEmpty())
             path += '/';
           path += name;
+          pathBytes += path.Len();
+          if (++numEntries > kMaxXaEntries || pathBytes > kMaxXaPathBytes)
+          {
+            full = true;
+            break;
+          }
           const UInt32 extent = GetUi32(r + 2);
           const UInt32 size = GetUi32(r + 10);
           const bool isDir = (r[25] & 2) != 0;
@@ -309,6 +336,34 @@ UInt64 CDiscHandler::ItemSize(unsigned index) const
     case 1: return SessionIsos[item.Index].NumSectors * kCookedSize;
     default: return XaFiles[item.Index].Size();
   }
+}
+
+bool CDiscHandler::IsItemCut(const CItem &item) const
+{
+  for (unsigned i = 0; i < Tracks.Size(); i++)
+  {
+    const CTrack &t = Tracks[i];
+    if (!t.IsCut())
+      continue;
+    switch (item.Kind)
+    {
+      case 0:
+        if (item.Index == i)
+          return true;
+        break;
+      case 1:
+        if (!t.Audio && t.Session <= SessionIsos[item.Index].Session)
+          return true;
+        break;
+      default:
+      {
+        const CXaFile &f = XaFiles[item.Index];
+        if (f.Lba < t.Lba + t.NumSectors && (UInt64)f.Lba + f.NumSectors() > t.Lba + t.Stored)
+          return true;
+      }
+    }
+  }
+  return false;
 }
 
 // A session's ISO: 2048 bytes per disc address, from LBA 0.
@@ -434,14 +489,8 @@ Z7_COM7F_IMF(CXaStream::Read(void *data, UInt32 size, UInt32 *processedSize))
   if (index != _cached)
   {
     _cached = (UInt64)(Int64)-1;
-    if (File.Raw)
-    {
-      const HRESULT res = Owner->ReadRaw((UInt64)File.Lba + index, _sector);
-      if (res != S_OK && res != S_FALSE)
-        return res;
-    }
-    else
-      RINOK(Owner->ReadUser((UInt64)File.Lba + index, _sector))
+    RINOK(File.Raw ? Owner->ReadRaw((UInt64)File.Lba + index, _sector)
+                   : Owner->ReadUser((UInt64)File.Lba + index, _sector))
     _cached = index;
   }
   UInt32 rem = unit - within;

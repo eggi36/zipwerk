@@ -266,7 +266,7 @@ final class ArchivePreviewModelTests: XCTestCase {
         for name in ["file10.txt", "File2.txt", "b"] { root.add(ArchivePreviewNode(name: name, isDirectory: false)) }
         _ = root.folder(named: "zdir")
         _ = root.folder(named: "Adir")
-        root.sortRecursively()
+        root.sortTree()
         XCTAssertEqual(root.children.map(\.name), ["Adir", "zdir", "b", "File2.txt", "file10.txt"])
     }
 
@@ -384,6 +384,101 @@ final class ArchivePreviewStreamedTarTests: XCTestCase {
                                                   timestampLevel: .min, isCancelled: { false })
         XCTAssertLessThan(Date().timeIntervalSince(start), 2)
         guard case .stopped = preview.status else { return XCTFail("\(preview.status)") }
+    }
+
+    private func gzip(_ content: Data, as name: String) throws -> String {
+        let plain = (work as NSString).appendingPathComponent(name)
+        try content.write(to: URL(fileURLWithPath: plain))
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/gzip")
+        process.arguments = [plain]
+        try process.run()
+        process.waitUntilExit()
+        return plain + ".gz"
+    }
+
+    /// What was read is shown, and the notice says that it is not everything.
+    func testADamagedTarGzIsNotShownAsComplete() throws {
+        // Bytes that do not compress, so that a cut falls between the entries.
+        var generator = SystemRandomNumberGenerator()
+        let src = (work as NSString).appendingPathComponent("src/dir")
+        for i in 0..<40 {
+            let bytes = (0..<20_000).map { _ in UInt8.random(in: 0...255, using: &generator) }
+            try Data(bytes).write(to: URL(fileURLWithPath: "\(src)/f\(i).bin"))
+        }
+        let path = try makeTar("set.tar.gz", "z")
+        let whole = try Data(contentsOf: URL(fileURLWithPath: path))
+        XCTAssertNil(ArchivePreviewBuilder.build(path: path).summary.warning)
+
+        // A half-downloaded file.
+        try whole.prefix(whole.count / 2).write(to: URL(fileURLWithPath: path))
+        let half = ArchivePreviewBuilder.build(path: path)
+        XCTAssertEqual(half.summary.types, ["gzip", "tar"])
+        XCTAssertGreaterThan(half.summary.files, 5)
+        XCTAssertLessThan(half.summary.files, 40)
+        XCTAssertEqual(half.summary.warning, "Unexpected end of data")
+
+        // Every entry can be read, but the checksum behind them is wrong.
+        var bad = whole
+        bad[bad.count - 8] ^= 1
+        try bad.write(to: URL(fileURLWithPath: path))
+        let damaged = ArchivePreviewBuilder.build(path: path)
+        XCTAssertEqual(damaged.summary.files, 40)
+        XCTAssertEqual(damaged.summary.warning, "CRC failed")
+
+        // A sound gzip of a tar that was cut.
+        let tar = try Data(contentsOf: URL(fileURLWithPath: try makeTar("plain.tar", "")))
+        let cut = ArchivePreviewBuilder.build(path: try gzip(tar.prefix(tar.count / 2), as: "cut.tar"))
+        XCTAssertGreaterThan(cut.summary.files, 5)
+        XCTAssertEqual(cut.summary.warning, "Unexpected end of data")
+    }
+
+    /// The tree is walked recursively on a worker thread's small stack: its depth is bounded.
+    func testAVeryDeepPathDoesNotOverflowTheStack() throws {
+        func header(_ name: String, size: Int, type: String) -> Data {
+            var h = Data(count: 512)
+            func put(_ s: String, at offset: Int) { h.replaceSubrange(offset..<offset + s.utf8.count, with: Data(s.utf8)) }
+            put(name, at: 0)
+            put("0000644\0", at: 100)
+            put("0000000\0", at: 108)
+            put("0000000\0", at: 116)
+            put(String(format: "%011o\0", size), at: 124)
+            put("00000000000\0", at: 136)
+            put("        ", at: 148)
+            put(type, at: 156)
+            put("ustar  \0", at: 257)
+            put(String(format: "%06o\0 ", h.reduce(0) { $0 + Int($1) }), at: 148)
+            return h
+        }
+        let name = Data((String(repeating: "a/", count: 8000) + "f\0").utf8)
+        var tar = header("././@LongLink", size: name.count, type: "L") + name
+        tar.append(Data(count: (512 - tar.count % 512) % 512))
+        tar.append(header("a", size: 0, type: "0"))
+        tar.append(Data(count: 1024))
+        let path = try gzip(tar, as: "deep.tar")
+
+        let done = expectation(description: "built")
+        nonisolated(unsafe) var preview: ArchivePreview?
+        DispatchQueue.global(qos: .userInitiated).async {
+            preview = ArchivePreviewBuilder.build(path: path)
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 30)
+        XCTAssertEqual(preview?.summary.files, 1)
+        var node = try XCTUnwrap(preview?.root), levels = 0
+        while let next = node.children.first { node = next; levels += 1; if next.name == "[LONG_PATH]" { break } }
+        XCTAssertEqual(levels, 1025)
+        XCTAssertEqual(node.children.map(\.name), ["f"])
+    }
+
+    /// A zip can claim any packed size.
+    func testARatioThatFitsNoIntIsLeftOut() {
+        var summary = ArchivePreviewSummary()
+        summary.size = 1
+        summary.packedSize = 1 << 61
+        XCTAssertNil(summary.ratioPercent)
+        summary.packedSize = 2
+        XCTAssertEqual(summary.ratioPercent, 200)
     }
 
     /// A gzip that holds no tar keeps the gzip listing.
