@@ -156,20 +156,16 @@ enum URLCommands {
 
     /// The `SevenZipCompress` verb ("Add to archive…", `a <SEL> -ad -saa -- <dir><name>`) for a set
     /// of dropped items — the same command line Finder's own 7-Zip menu builds, so the two cannot
-    /// drift (03 section 1.4 item B5). Falls back to opening the items when the user has switched
-    /// that menu item off, so the drop is never a silent no-op.
+    /// drift (03 section 1.4 item B5), whether or not the user shows that item in the menu. The
+    /// verb is there for every selection that is not empty, so the guard never fails.
     private static func addToArchive(droppedPaths paths: [String],
                                      directoryFlags: [Bool]) -> SevenZipExitCode {
         let selection = FinderSelection(paths: paths, directoryFlags: directoryFlags)
         guard let command = FinderMenuModel.command(verb: "SevenZipCompress", selection: selection,
                                                     settings: IntegrationSettings.loadFromPreferences())
-        else {
-            CommandExecutor.openInFileManager(paths: paths, formatHint: nil)
-            return .success
-        }
-        let built = command.argv(for: selection.paths)
+        else { return .userError }
         return GMode.run {
-            CommandExecutor.run(argv: built.argv, temporaryFiles: built.temporaryFiles, parentWindow: nil)
+            CommandExecutor.run(argv: command.inlineArgv(for: selection.paths), parentWindow: nil)
         }
     }
 

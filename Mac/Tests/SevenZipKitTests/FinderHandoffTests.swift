@@ -290,14 +290,16 @@ final class FinderHandoffTests: XCTestCase {
         XCTAssertEqual(resolve([provider]).map(\.path), [zip.path])
     }
 
-    /// Order is kept, and an attachment with nothing usable is dropped rather than failing all.
-    func testOrderIsKeptAndUnusableAttachmentsAreDropped() throws {
+    /// Order is kept, and one attachment with nothing usable fails all: the command must not run
+    /// with a part of the selection.
+    func testOrderIsKeptAndOneUnusableAttachmentFailsAll() throws {
         let first = try makeZip()
         let second = try makeZip()
         let text = NSItemProvider(item: "hello" as NSString, typeIdentifier: UTType.plainText.identifier)
         let a = NSItemProvider(item: first as NSURL, typeIdentifier: UTType.fileURL.identifier)
         let b = NSItemProvider(item: second as NSURL, typeIdentifier: UTType.fileURL.identifier)
-        XCTAssertEqual(resolve([a, text, b]).map(\.path), [first.path, second.path])
+        XCTAssertEqual(resolve([a, b]).map(\.path), [first.path, second.path])
+        XCTAssertEqual(resolve([a, text, b]), [])
         XCTAssertEqual(resolve([]), [])
     }
 

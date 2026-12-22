@@ -336,7 +336,7 @@ struct SevenZipCommandLine: Equatable {
     /// `-x` / `-ax` exclude sources, already resolved.
     var excludePaths: [String] = []
     var archiveExcludePaths: [String] = []
-    /// List files consumed by `-i@` / `-ai@`; the receiver deletes them (03 section 6.4).
+    /// List files consumed by `-i@`, `-ai@` and a positional `@`; the receiver deletes them (03 section 6.4).
     var consumedListFiles: [String] = []
 
     /// The same four lists as censor entries, with the `r`/`w`/`m` modifiers of the switch each
@@ -702,61 +702,64 @@ enum SevenZipArguments {
 
         // ":1527-1553": the archive name is the first non-switch string after the command,
         // unless -an or a command that has no archive.
-        var nonSwitch = parser.nonSwitchStrings
+        let nonSwitch = parser.nonSwitchStrings
+        var nextIndex = 0
         let thereIsArchiveName = !out.noArchiveName
             && command != .benchmark && command != .info && command != .hash
             && !(command.isFromExtractGroup && out.stdInName != nil)
         if thereIsArchiveName {
-            guard !nonSwitch.isEmpty else {
+            guard let name = nonSwitch.first else {
                 throw SevenZipArgumentError("Cannot find archive name")
             }
-            let name = nonSwitch.removeFirst()
+            nextIndex = 1
             guard !name.isEmpty else {
                 throw SevenZipArgumentError("Archive name cannot by empty")
             }
             out.archiveName = name
         }
 
-        if command == .rename {
-            // ":600-625" `AddToCensorFromNonSwitchesStrings` with `renamePairs`: the positional
-            // strings are old/new pairs; a `@listfile` among them contributes pairs of its own and
-            // must hold an even number of names.
-            var names: [String] = []
-            for token in nonSwitch {
-                guard !token.isEmpty else { throw SevenZipArgumentError("Empty file path") }
-                if token.hasPrefix("@") {
-                    let file = String(token.dropFirst())
-                    let listed = try Self.readListFile(file)
+        // ":600-625" `AddToCensorFromNonSwitchesStrings`: a `@listfile` before `--` stands for the
+        // names in it. For `rn` the strings are old/new pairs, and a list file holds pairs of its own.
+        let isRename = command == .rename
+        var oldName: String?
+        func addPair(_ old: String, _ new: String) {
+            out.renamePairs.append(SevenZipRenamePair(oldName: old, newName: new,
+                                                      wildcardParsing: out.defaultWildcardMatching))
+        }
+        for index in nextIndex..<nonSwitch.count {
+            let token = nonSwitch[index]
+            guard !token.isEmpty else { throw SevenZipArgumentError("Empty file path") }
+            if index < parser.stopSwitchIndex ?? nonSwitch.count, token.hasPrefix("@") {
+                let file = String(token.dropFirst())
+                let listed = try Self.readListFile(file)
+                if isRename {
                     guard listed.count % 2 == 0 else {
                         throw SevenZipArgumentError(
                             "Incorrect item in listfile.\nCheck charset encoding and -scs switch.",
                             file)
                     }
-                    out.consumedListFiles.append(file)
-                    names += listed
+                    for pair in stride(from: 0, to: listed.count, by: 2) { addPair(listed[pair], listed[pair + 1]) }
                 } else {
-                    names.append(token)
+                    out.itemPaths += listed
                 }
+                out.consumedListFiles.append(file)
+            } else if !isRename {
+                out.itemPaths.append(token)
+            } else if let old = oldName {
+                addPair(old, token)
+                oldName = nil
+            } else {
+                oldName = token
             }
-            var index = 0
-            while index + 1 < names.count {
-                out.renamePairs.append(SevenZipRenamePair(
-                    oldName: names[index], newName: names[index + 1],
-                    wildcardParsing: out.defaultWildcardMatching))
-                index += 2
-            }
-            if index < names.count {
-                // ":624": an odd number of names is a user error, not a silent drop.
-                throw SevenZipArgumentError("There is no second file name for rename pair:",
-                                           names[index])
-            }
-            for pair in out.renamePairs where !pair.isSupported {
-                // `AddRenamePair` (:511-522): "Unsupported rename command:" + old, new, recursion.
-                throw SevenZipArgumentError("Unsupported rename command:",
-                                           pair.oldName + "\n" + pair.newName)
-            }
-        } else {
-            out.itemPaths = nonSwitch
+        }
+        if let oldName {
+            // ":624": an odd number of names is a user error, not a silent drop.
+            throw SevenZipArgumentError("There is no second file name for rename pair:", oldName)
+        }
+        for pair in out.renamePairs where !pair.isSupported {
+            // `AddRenamePair` (:511-522): "Unsupported rename command:" + old, new, recursion.
+            throw SevenZipArgumentError("Unsupported rename command:",
+                                       pair.oldName + "\n" + pair.newName)
         }
 
         return out
