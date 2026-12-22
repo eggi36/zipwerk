@@ -495,6 +495,16 @@ final class ToolsTempFilesTableView: NSTableView {
     /// Return true from the handler when the key was consumed.
     var keyHandler: ((NSEvent) -> Bool)?
 
+    /// A right-click selects the row it is on, as a Windows list does: the menu's commands work on
+    /// the selection, and AppKit only sets `clickedRow`.
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let row = self.row(at: convert(event.locationInWindow, from: nil))
+        if row >= 0, !selectedRowIndexes.contains(row) {
+            selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+        }
+        return super.menu(for: event)
+    }
+
     override func keyDown(with event: NSEvent) {
         if keyHandler?(event) == true { return }
         super.keyDown(with: event)

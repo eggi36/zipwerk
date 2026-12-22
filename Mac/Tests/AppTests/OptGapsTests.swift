@@ -120,6 +120,38 @@ final class OptGapsTests: AppHostTestCase {
         XCTAssertEqual(cellText(table, column: "user", row: row), before)
     }
 
+    /// The temp-files list: a right-click on a row that is not selected selects it, so Delete in the
+    /// menu works on the row that was clicked.
+    func testTempFilesRightClickSelectsTheRow() throws {
+        final class Rows: NSObject, NSTableViewDataSource {
+            func numberOfRows(in tableView: NSTableView) -> Int { 3 }
+        }
+        let rows = Rows()
+        let table = ToolsTempFilesTableView(frame: NSRect(x: 0, y: 0, width: 200, height: 200))
+        table.addTableColumn(NSTableColumn(identifier: .init("name")))
+        table.allowsMultipleSelection = true
+        table.dataSource = rows
+        table.menu = NSMenu()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 200), styleMask: [.titled],
+                              backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = table
+        table.reloadData()
+        table.selectRowIndexes([0, 1], byExtendingSelection: false)
+        func rightClick(_ row: Int) throws {
+            let rect = table.rect(ofRow: row)
+            let event = try XCTUnwrap(NSEvent.mouseEvent(
+                with: .rightMouseDown, location: table.convert(NSPoint(x: rect.midX, y: rect.midY), to: nil),
+                modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                eventNumber: 0, clickCount: 1, pressure: 1))
+            _ = table.menu(for: event)
+        }
+        try rightClick(1)
+        XCTAssertEqual(table.selectedRowIndexes, [0, 1], "a click inside the selection keeps it")
+        try rightClick(2)
+        XCTAssertEqual(table.selectedRowIndexes, [2])
+    }
+
     /// The System list has 7zFM's columns: Type 80 px and the user's 152 px, centred (SystemPage.cpp
     /// 166-211, dlgfeel finding 13); the Language page is one drop-down list (finding 21).
     func testSystemColumnsAndLanguageComboAreWindows() throws {

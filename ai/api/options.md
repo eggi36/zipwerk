@@ -90,6 +90,7 @@ public; every write posts the notifications of section 4.
 | `FM.CopyHistory` | [String] ≤ 20 | empty | `copyHistory`, `addToCopyHistory(_:)` |
 | `FM.Columns.<FolderTypeID>` | JSON String | absent | `columnLayout(forFolderType:)` / `setColumnLayout(_:forFolderType:)` (01b §5.3) |
 | `FM.AutoRefresh` | Bool | **true** | `autoRefresh` (not a Windows value) |
+| `FM.PreviousTypeOwners` | Dict | absent | `previousTypeOwners`: extension -> bundle ID of the application that owned the type before Options > System took it (macOS only) |
 | `FM.TimestampShowUTC` | Bool | false | `timestampShowUTC` (not a Windows value) |
 | `FM.TimestampLevel` | Int | `SZTimestampLevel.min` (-1) | `timestampLevel` (not a Windows value) |
 | `FM.OptionsPage` | Int | 0 | `optionsLastPage` (not a Windows value: which Options tab to reopen) |

@@ -50,6 +50,8 @@ enum Settings {
         static let autoRefresh = "FM.AutoRefresh"                          // not persisted on Windows
         static let timestampShowUTC = "FM.TimestampShowUTC"                // g_Timestamp_Show_UTC
         static let timestampLevel = "FM.TimestampLevel"
+        /// macOS only: who owned a file type before Options > System took it (extension -> bundle ID).
+        static let previousTypeOwners = "FM.PreviousTypeOwners"
         static let columnsPrefix = "FM.Columns."                           // 5.3, + <FolderTypeID>
         static func listMode(_ i: Int) -> String { i == 0 ? SZSettingsKeyFMListMode0 : SZSettingsKeyFMListMode1 }
         static func panelPath(_ i: Int) -> String { i == 0 ? SZSettingsKeyFMPanelPath0 : SZSettingsKeyFMPanelPath1 }
@@ -489,6 +491,13 @@ enum Settings {
         }
         guard let data else { return nil }
         return try? JSONDecoder().decode(ColumnLayout.self, from: data)
+    }
+
+    /// The bundle identifiers of the applications that owned a file type before Options > System made
+    /// this app its default, by extension: releasing the type gives it back.
+    static var previousTypeOwners: [String: String] {
+        get { SZSettings.propertyListValue(forKey: Key.previousTypeOwners) as? [String: String] ?? [:] }
+        set { SZSettings.setPropertyListValue(newValue.isEmpty ? nil : newValue, forKey: Key.previousTypeOwners) }
     }
 
     static func setColumnLayout(_ layout: ColumnLayout?, forFolderType typeID: String) {
