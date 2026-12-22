@@ -237,12 +237,10 @@ enum DialogProbes {
                 options.archivePath = archive
                 _ = ExtractDialog.run(options)
             },
-            // IDD_PASSWORD 3800, compress side: three labels, two fields, two checkboxes.
+            // IDD_PASSWORD 3800: a heading, a labelled field and a checkbox.
             Probe(name: "Password (IDD_PASSWORD 3800)", shot: "password") {
                 var options = PasswordDialog.Options()
                 options.subject = archive
-                options.requiresVerification = true
-                options.showsEncryptFileNames = true
                 _ = PasswordDialog.run(options, parent: nil)
             },
             // IDD_OVERWRITE 3500: two file blocks and five buttons in one row.

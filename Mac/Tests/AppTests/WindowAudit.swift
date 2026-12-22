@@ -133,7 +133,7 @@ enum WindowAudit {
                     if let field = child as? NSTextField, !field.isEditable, !field.isBezeled {
                         aligned = frame.insetBy(dx: 2, dy: 1)
                     }
-                    // AppKit's pop-up draws its bezel 3 pt inside the frame RcPlace.popup gives it.
+                    // AppKit's pop-up draws its bezel 3 pt inside its frame.
                     if child is NSPopUpButton { aligned = frame.insetBy(dx: 3, dy: 2) }
                     siblings.append((child, aligned, childPath))
                 }

@@ -125,14 +125,11 @@ enum OpsInfraDemo {
         let password = PasswordDialog.askPassword(forPath: "/tmp/secret.7z", parent: parent)
         NSLog("opsinfra-demo: password=%@", password ?? "(cancelled)")
 
-        // IDD_PASSWORD 3800 + the compress-side extras (verify + encrypt file names)
+        // IDD_PASSWORD 3800, compress side: the same dialog
         var compressOptions = PasswordDialog.Options()
         compressOptions.subject = "archive.7z"
-        compressOptions.requiresVerification = true
-        compressOptions.showsEncryptFileNames = true
         let compressResult = PasswordDialog.run(compressOptions, parent: parent)
-        NSLog("opsinfra-demo: compress password=%@ encryptNames=%d",
-              compressResult?.password ?? "(cancelled)", compressResult?.encryptFileNames == true ? 1 : 0)
+        NSLog("opsinfra-demo: compress password=%@", compressResult?.password ?? "(cancelled)")
 
         // IDD_MESSAGES 6602
         MessagesDialog.show(messages: [

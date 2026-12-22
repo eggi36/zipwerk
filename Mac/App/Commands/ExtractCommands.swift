@@ -200,7 +200,6 @@ enum ExtractCommands {
         dialogOptions.archivePath = archivePath
         dialogOptions.pathMode = .curPaths          // CAgentFolder::CopyTo
         dialogOptions.overwriteMode = SZOverwriteMode(rawValue: Settings.extractOverwriteModeValue) ?? .ask
-        dialogOptions.summaryLines = itemsInfoLines(context)
         dialogOptions.parentWindow = context.window
         guard let answer = ExtractDialog.run(dialogOptions) else { return }
         Settings.addToExtractPathHistory(answer.directoryPath)
@@ -363,41 +362,6 @@ enum ExtractCommands {
             path = (path as NSString).deletingLastPathComponent
         }
         return displayPath
-    }
-
-    /// `CApp::GetItemsInfoString` (App.cpp:500-547): up to kCopyDialog_NumInfoLines = 11 item
-    /// names, then the Folders / Files / Size totals.
-    static func itemsInfoLines(_ context: OperationContext) -> [String] {
-        let maxLines = 11
-        var lines = Array(context.names.prefix(maxLines))
-        if context.names.count > maxLines { lines.append("...") }
-
-        // Sizes come from the file system for an FS folder; inside an archive the panel's
-        // folder object would have to be queried off-queue, so only the counts are shown.
-        if context.isFileSystem {
-            var total: UInt64 = 0
-            var files = 0
-            var folders = 0
-            let fm = FileManager.default
-            for path in context.paths {
-                var isDirectory: ObjCBool = false
-                guard fm.fileExists(atPath: path, isDirectory: &isDirectory) else { continue }
-                if isDirectory.boolValue {
-                    folders += 1
-                } else {
-                    files += 1
-                    if let size = (try? fm.attributesOfItem(atPath: path)[.size]) as? NSNumber {
-                        total += size.uint64Value
-                    }
-                }
-            }
-            if folders > 0 { lines.append("\(Lang.text(1031, "Folders")): \(folders)") }
-            lines.append("\(Lang.text(1032, "Files")): \(files)")
-            lines.append("\(Lang.text(1007, "Size")): \(Formatting.size(total))")
-        } else {
-            lines.append("\(Lang.text(1032, "Files")): \(context.indices.count)")
-        }
-        return lines
     }
 
     /// MessageBox_Error: "7-Zip", OK, MB_ICONSTOP (WinMessageBox, recheck2).

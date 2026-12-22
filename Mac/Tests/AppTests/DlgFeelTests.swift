@@ -33,7 +33,6 @@ final class DlgFeelTests: AppHostTestCase {
     private func texts(in view: NSView?) -> [String] {
         views(NSTextField.self, in: view).map(\.stringValue)
             + views(NSButton.self, in: view).map(\.title)
-            + views(WinGroupBox.self, in: view).map(\.title)
     }
 
     /// The client size and WS_THICKFRAME of each dialog in 7zFM 26.03 (dlgfeel-data/win/*.txt).
@@ -158,10 +157,9 @@ final class DlgFeelTests: AppHostTestCase {
     // MARK: - Benchmark (finding 23)
 
     /// The Mac layout (native-dialogs): bold section rows where Windows draws group boxes.
-    func testBenchmarkColumnsDoNotMoveAndHaveGroupBoxes() {
+    func testBenchmarkColumnsDoNotMoveAndHaveSectionTitles() {
         probe("Benchmark", timeout: 60) { BenchmarkDialog.run(totalMode: false, parent: nil) } _: { window in
             let content = window.contentView
-            XCTAssertTrue(self.views(WinGroupBox.self, in: content).isEmpty)
             let bold = self.views(NSTextField.self, in: content)
                 .filter { $0.font?.fontDescriptor.symbolicTraits.contains(.bold) == true }.map(\.stringValue)
             XCTAssertEqual(bold, ["Compressing", "Decompressing", "Total Rating"])
@@ -199,10 +197,8 @@ final class DlgFeelTests: AppHostTestCase {
                 .first { $0.title == CompressDialogController.excludeMacResourceForksTitle }
             XCTAssertNotNil(box, "the checkbox")
             XCTAssertEqual(box?.state, .off, "unchecked by default")
-            // The Mac layout (compress-layout): a basic option, visible without "More Options",
-            // and no group boxes.
+            // The Mac layout (compress-layout): a basic option, visible without "More Options".
             XCTAssertFalse(box?.isHiddenOrHasHiddenAncestor ?? true, "among the basics")
-            XCTAssertTrue(self.views(WinGroupBox.self, in: content).filter { !$0.isHidden }.isEmpty)
         }
     }
 
@@ -279,21 +275,11 @@ final class DlgFeelTests: AppHostTestCase {
 
     // MARK: - the sweep
 
-    /// The group boxes are Windows', and the dialogs that have them on Windows have them here.
-    func testGroupBoxesWhereWindowsHasThem() {
-        var extract = ExtractDialog.Options()
-        extract.directoryPath = fixtures + "/"
-        extract.archivePath = archive
-        probe("Extract") { _ = ExtractDialog.run(extract) } _: { window in
-            // The Mac layout has no group box (extract-layout): the password is a labelled row.
-            XCTAssertEqual(self.views(WinGroupBox.self, in: window.contentView).map(\.title), [])
-        }
+    func testLinkDialogShowsAllFiveLinkTypes() {
         probe("Link") {
             _ = LinkDialog.run(currentDirPrefix: self.fixtures + "/", filePath: self.archive,
                                anotherPath: TestPaths.realHome, parent: nil)
         } _: { window in
-            // The Mac layout (native-dialogs): "Link Type:" labels the radios, no group box.
-            XCTAssertEqual(self.views(WinGroupBox.self, in: window.contentView).map(\.title), [])
             let radios = self.views(NSButton.self, in: window.contentView).filter { $0.title == "WSL" || $0.title == "Directory Junction" }
             XCTAssertEqual(radios.count, 2, "all five link types, the NTFS ones disabled")
             XCTAssertTrue(radios.allSatisfy { !$0.isEnabled })

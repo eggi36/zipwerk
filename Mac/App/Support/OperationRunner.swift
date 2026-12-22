@@ -50,8 +50,6 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
         var titleFileName: String = ""
         /// Ask for a password to *encrypt* with (ICryptoGetTextPassword2, compress side).
         var asksPasswordForEncryption = false
-        /// Show the "Encrypt file names" checkbox in that password dialog.
-        var showsEncryptFileNames = false
         /// Pre-seeded password (7zFM remembers it per archive chain, CFolderLink).
         var password: String?
         /// An operation the user started (extract, compress, test, copy, delete ...), as opposed
@@ -88,8 +86,6 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     private(set) var passwordIsDoubtful = false
     /// The engine asked whether to replace an existing file (written by the worker).
     private(set) var overwriteWasAsked = false
-    /// "Encrypt file names" as answered in the compress-side password dialog.
-    private(set) var encryptFileNames = false
     /// Every message the operation collected, in order (CProgressSync::Messages).
     var collectedMessages: [String] { sync.snapshot(background: isBackground).messages }
     /// True once the user confirmed Cancel (_cancelWasPressed).
@@ -195,7 +191,7 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
            sync.messageCount == 0 {
             finishHandled = true
             restoreForegroundPriority()
-            return finish(outcome: outcome, showedDialog: false)
+            return finish(outcome: outcome)
         }
 
         let progressDialog = ProgressDialog(title: options.title, mainTitle: options.mainTitle,
@@ -269,11 +265,11 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
         dialog?.restoreMainWindowTitle()
         dialog = nil
         restoreForegroundPriority()
-        return finish(outcome: outcome, showedDialog: true)
+        return finish(outcome: outcome)
     }
 
     /// OnExternalCloseMessage (:991-1035) + CProgressThreadVirt result handling.
-    private func finish<T>(outcome: Result<T, Error>?, showedDialog: Bool) -> Result<T, Error> {
+    private func finish<T>(outcome: Result<T, Error>?) -> Result<T, Error> {
         let messages = collectedMessages
         let result: Result<T, Error> = outcome ?? .failure(NSError(
             domain: SZErrorDomain, code: SZError.Code.unknown.rawValue,
@@ -285,16 +281,12 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
         case .failure(let error):
             // FinalMessage.ErrorMessage, shown with MB_ICONERROR (:1009-1016).
             guard let text = Self.failureMessage(for: error) else { break }
-            if showedDialog && messages.contains(text) { break }    // read in the progress dialog already
+            if messages.contains(text) { break }    // read in the progress dialog already
             WinMessageBox.run(text, caption: options.mainTitle, icon: .error, owner: options.parentWindow)
         case .success:
             // FinalMessage.OkMessage is only shown when nothing went wrong (:1023-1034).
             if let okMessage = options.okMessage, messages.isEmpty {
                 WinMessageBox.run(okMessage, caption: options.mainTitle, owner: options.parentWindow)   // MB_OK
-            } else if !messages.isEmpty && !showedDialog {
-                // Messages without a progress dialog (a fast operation): show them the way
-                // 7zFM does after a drag-and-drop copy (PanelDrag.cpp:1788).
-                MessagesDialog.show(messages: messages, parent: options.parentWindow)
             }
         }
         return result
@@ -615,7 +607,6 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
             return nil
         }
         password = result.password.isEmpty ? nil : result.password
-        encryptFileNames = result.encryptFileNames
         _ = sync.checkStop()
         return password
     }

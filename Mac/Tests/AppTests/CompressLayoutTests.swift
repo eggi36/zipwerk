@@ -67,7 +67,6 @@ final class CompressLayoutTests: AppHostTestCase {
             }
             XCTAssertFalse(basics.contains("OK"), "\(basics)")
             XCTAssertFalse(basics.contains("Dictionary size:"), "technical options are folded: \(basics)")
-            XCTAssertFalse(self.views(window.contentView!).contains { $0 is WinGroupBox }, "no boxes")
             let compact = window.frame
             self.shot(window, "compress-mac")
 

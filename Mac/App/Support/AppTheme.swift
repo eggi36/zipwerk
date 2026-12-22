@@ -5,8 +5,7 @@
 // Light or Dark. The choice is `NSApp.appearance` -- nil, `.aqua` or `.darkAqua` -- so it reaches
 // every window of the process at once: the file-manager windows, every dialog, the message boxes,
 // the progress windows and the 7zG-mode dialogs. Every custom-drawn component already picks its
-// colours per appearance (`PanelSelectionStyle`, `WinProgressBar`, `DialogMetrics.groupLine`,
-// ...), and AppKit redraws a view whose effective appearance changed, so switching needs no window
+// colours per appearance (`PanelSelectionStyle`, `WinProgressBar`, ...), and AppKit redraws a view whose effective appearance changed, so switching needs no window
 // rebuild.
 //
 // Stored as `FM.Theme` = "system" | "light" | "dark" in the settings domain; every choice is

@@ -249,7 +249,6 @@ enum CompressCommands {
         options.titleFileName = result.archivePath
         options.parentWindow = context.window
         options.asksPasswordForEncryption = true
-        options.showsEncryptFileNames = result.encryptHeadersIsAllowed
         options.password = result.password
 
         // "Exclude Mac resource forks" (dlgfeel): the same items as `sourcePaths` (literal

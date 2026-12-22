@@ -120,7 +120,7 @@ final class DlgFeelSnapshots: AppHostTestCase {
         }
     }
 
-    func testComment() { snap("comment-file") { _ = CommentDialog.run(value: "", parent: nil) } }
+    func testComment() { snap("comment-file") { _ = ComboDialog.run(title: "Comment", label: "Comment:", value: "", parent: nil) } }
 
     func testTools() {
         snap("split") { _ = SplitDialog.run(filePath: archive, path: fixtures, parent: nil) }
@@ -211,38 +211,5 @@ final class DlgFeelSnapshots: AppHostTestCase {
             DlgSnap.write(window, "options-\(index)", paired: paired)
         }
         ModalProbe.close(window)
-    }
-}
-
-final class DlgFeelCalibration: AppHostTestCase {
-    /// IDD_COMPRESS's controls on a bare form at their Windows rects, for measuring ink offsets.
-    func testCalibrationRender() {
-        NSApp.appearance = NSAppearance(named: .aqua)
-        defer { NSApp.appearance = nil }
-        let dialog = RcDialog(4000)
-        let window = NSWindow(contentRect: NSRect(origin: .zero, size: dialog.size),
-                              styleMask: [.titled], backing: .buffered, defer: false)
-        let form = RcFormView(frame: NSRect(origin: .zero, size: dialog.size))
-        window.contentView = form
-        form.add(RcPlace.makeLabel("Archive format:"), dialog, 4003)
-        let popup = NSPopUpButton(frame: .zero, pullsDown: false)
-        popup.addItems(withTitles: ["7z", "zip"])
-        form.add(popup, dialog, 104)
-        let check = NSButton(checkboxWithTitle: "Create SFX archive", target: nil, action: nil)
-        form.add(check, dialog, 4012)
-        let checked = NSButton(checkboxWithTitle: "Compress shared files", target: nil, action: nil)
-        checked.state = .on
-        form.add(checked, dialog, 4013)
-        form.add(WinGroupBox(title: "Options"), dialog, 4011)
-        let edit = NSTextField(string: "")
-        form.add(edit, dialog, 111)
-        form.add(NSButton(title: "Options", target: nil, action: nil), dialog, 2100)
-        let combo = NSComboBox(frame: .zero)
-        combo.stringValue = "a.7z"
-        form.add(combo, dialog, 100)
-        form.add(NSButton(title: "OK", target: nil, action: nil), dialog, 1)
-        window.orderFront(nil)
-        DlgSnap.write(window, "calib")
-        window.orderOut(nil)
     }
 }

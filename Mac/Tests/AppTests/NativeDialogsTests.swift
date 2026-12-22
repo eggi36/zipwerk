@@ -24,7 +24,6 @@ final class NativeDialogsTests: AppHostTestCase {
             let views = all(content)
             let buttons = views.compactMap { $0 as? NSButton }
             XCTAssertFalse(buttons.contains { $0.title == "..." }, "page \(index) has a \"...\" button")
-            XCTAssertFalse(views.contains { $0 is WinGroupBox && !$0.isHidden }, "page \(index) has a group box")
             // Every visible control lies inside the window.
             // The page's content needs no more height than the page has (the 7-Zip page was
             // squeezed until its rows overlapped).

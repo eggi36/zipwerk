@@ -95,7 +95,7 @@ final class RecheckDialogKeysProbe: AppHostTestCase {
             _ = ComboDialog.run(title: Lang.text(6300, "Create Folder"), label: Lang.text(6302, "Folder name:"),
                                 value: Lang.text(6304, "New Folder"), parent: nil)
         }
-        probe("comment") { _ = CommentDialog.run(value: "", parent: nil) }
+        probe("comment") { _ = ComboDialog.run(title: "Comment", label: "Comment:", value: "", parent: nil) }
         probe("select") {
             _ = ComboDialog.run(title: Lang.text(6402, "Select"), label: Lang.text(6404, "Mask:"), value: "*", strings: ["*"], parent: nil)
         }
