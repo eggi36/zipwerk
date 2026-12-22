@@ -105,6 +105,11 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
 
       if (src == -2)
       {
+        if (GetUi32(tb + 0x30) > 1)
+        {
+          Unsupported = true;               // the data is split over several files
+          return S_OK;
+        }
         UString dataName = ReplaceExtension(archiveName, ".mdf");
         if (footerOffset != 0 && footerOffset + 16 <= size)
         {

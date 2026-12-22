@@ -302,6 +302,52 @@ HRESULT CDiscHandler::ParseXa(IArchiveOpenCallback *callback)
   return S_OK;
 }
 
+HRESULT CDiscHandler::PlaceGuessedTracks()
+{
+  for (unsigned i = 0; i < Tracks.Size(); i++)
+  {
+    CTrack &t = Tracks[i];
+    const UInt64 gap = t.Pregap, num = t.NumSectors;
+    if (!t.LbaGuessed || t.SectorSize != kMode2Size || gap == 0)
+      continue;
+    // The first file at or behind the track's lowest address.
+    int fi = -1;
+    for (unsigned k = 0; k < XaFiles.Size(); k++)
+      if (!XaFiles[k].IsCdda() && XaFiles[k].Lba >= t.Lba && (fi < 0 || XaFiles[k].Lba < XaFiles[(unsigned)fi].Lba))
+        fi = (int)k;
+    if (fi < 0)
+      continue;
+    const UInt64 begin = XaFiles[(unsigned)fi].Lba - t.Lba;
+    const UInt64 end = begin + XaFiles[(unsigned)fi].NumSectors();
+    if (end > gap + num || (begin >= num && begin != gap))
+      continue;                            // not in this track
+    bool missing;
+    if (begin < gap)
+    {
+      if (end > num)
+        continue;
+      missing = false;                     // no file lies in a pregap
+    }
+    else if (end > num)
+      missing = true;
+    else
+    {
+      // Both fit. A pregap stored at the track's start holds no video, audio or data sector.
+      Byte sub[4];
+      IInStream *s = Sources[t.SourceIndex];
+      RINOK(InStream_SeekSet(s, t.Offset + (gap - 1) * t.Stride))
+      RINOK(ReadStream_FALSE(s, sub, sizeof(sub)))
+      missing = (sub[2] & 0x0E) != 0;
+    }
+    if (missing)
+      for (unsigned k = i; k < Tracks.Size() && Tracks[k].LbaGuessed; k++)
+        Tracks[k].Lba += gap;
+    if (i == 0 || !Tracks[i - 1].LbaGuessed)
+      t.LbaGuessed = false;
+  }
+  return S_OK;
+}
+
 // ---------------------------------------------------------------------------------------------
 // items
 
@@ -342,21 +388,29 @@ bool CDiscHandler::IsItemCut(const CItem &item) const
 {
   if (item.Kind == 2)
   {
-    // Every sector of the file must lie in what the image holds of some track.
+    // Every sector of the file must lie in what the image holds of some track. Behind a track whose
+    // address is a guess nothing is certain; a CD-DA entry stands for an audio track, which a data
+    // track's own .bin does not hold.
     const CXaFile &f = XaFiles[item.Index];
+    if (f.IsCdda())
+      return false;
     UInt64 pos = f.Lba;
     const UInt64 end = pos + f.NumSectors();
     while (pos < end)
     {
       UInt64 next = pos;
+      bool guessed = false;
       for (unsigned i = 0; i < Tracks.Size(); i++)
       {
         const CTrack &t = Tracks[i];
-        if (pos >= t.Lba && t.Lba + t.Stored > next)
+        if (pos < t.Lba)
+          continue;
+        guessed = t.LbaGuessed;
+        if (t.Lba + t.Stored > next)
           next = t.Lba + t.Stored;
       }
       if (next == pos)
-        return true;
+        return !guessed;
       pos = next;
     }
     return false;

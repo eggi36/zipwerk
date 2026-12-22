@@ -174,16 +174,16 @@ static bool TypeToTrack(const AString &type, CTrack &t)
   return true;
 }
 
-// The disc address in the header of a raw data track's first sector (BCD MSF, 2 seconds ahead of
+// The disc address in the header of a raw data track's sector `index` (BCD MSF, 2 seconds ahead of
 // the LBA), if that sector has the sync pattern and a valid address.
-static HRESULT ReadSectorLba(IInStream *stream, const CTrack &t, Int64 &lba, bool &found)
+static HRESULT ReadSectorLba(IInStream *stream, const CTrack &t, UInt64 index, Int64 &lba, bool &found)
 {
   found = false;
   lba = 0;
-  if (t.Audio || t.SectorSize != kRawSize || t.NumSectors == 0)
+  if (t.Audio || t.SectorSize != kRawSize || index >= t.NumSectors)
     return S_OK;
   Byte h[16];
-  RINOK(InStream_SeekSet(stream, t.Offset))
+  RINOK(InStream_SeekSet(stream, t.Offset + index * kFrameSize))
   size_t size = sizeof(h);
   const HRESULT res = ReadStream(stream, h, &size);
   if (res == S_FALSE)                    // a damaged hunk
@@ -207,6 +207,53 @@ static HRESULT ReadSectorLba(IInStream *stream, const CTrack &t, Int64 &lba, boo
   lba = (Int64)((v[0] * 60 + v[1]) * 75 + v[2]) - kPregap;
   found = true;
   return S_OK;
+}
+
+// Whether the first track begins with `num` sectors of its own pregap, before LBA 0. Some images
+// have the same address in every sector, or count from 00:00:00: there the sector behind them is
+// not LBA 0, or the file system's descriptor lies where it does without a pregap.
+static HRESULT StartsWithPregap(IInStream *stream, const CTrack &t, UInt64 num, bool &result)
+{
+  Int64 lba;
+  RINOK(ReadSectorLba(stream, t, num, lba, result))
+  if (!result || lba != 0)
+  {
+    result = false;
+    return S_OK;
+  }
+  if (t.NumSectors <= 16)
+    return S_OK;
+  Byte h[32];
+  RINOK(InStream_SeekSet(stream, t.Offset + 16 * (UInt64)kFrameSize))
+  size_t size = sizeof(h);
+  const HRESULT res = ReadStream(stream, h, &size);
+  if (res != S_FALSE)                    // else a damaged hunk
+  {
+    RINOK(res)
+    if (size == sizeof(h) && (memcmp(h + 17, "CD001", 5) == 0 || memcmp(h + 25, "CD001", 5) == 0))
+      result = false;
+  }
+  return S_OK;
+}
+
+// A track with an address follows the guessed ones: it lies `excess` sectors behind the lowest
+// address. That tells when all their pregaps are stored or all are missing, its own included.
+static void SettleGuessedTracks(CObjectVector<CTrack> &tracks, UInt64 excess, UInt64 ownPregap)
+{
+  unsigned start = tracks.Size();
+  UInt64 sum = ownPregap;
+  while (start != 0 && tracks[start - 1].LbaGuessed)
+    sum += tracks[--start].Pregap;
+  if (excess != 0 && excess != sum)
+    return;
+  UInt64 shift = 0;
+  for (unsigned i = start; i < tracks.Size(); i++)
+  {
+    if (excess != 0)
+      shift += tracks[i].Pregap;
+    tracks[i].Lba += shift;
+    tracks[i].LbaGuessed = false;
+  }
 }
 
 HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback * /* callback */)
@@ -272,6 +319,7 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback * /* callba
   UInt64 meta = metaOffset;
   UInt32 frameOffset = 0;
   UInt64 nextLba = 0;
+  Int64 addressBase = 0;
   for (unsigned guard = 0; meta != 0 && guard < 256; guard++)
   {
     if (meta + 16 > fileSize)
@@ -307,20 +355,50 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback * /* callba
         // Where the track lies on the disc. PREGAP does not tell: chdman wrote "PREGAP:150
         // PGTYPE:MODE1" alike for a pregap that is stored (at the end of the previous track's
         // frames, or at the start of this track's) and for one that is not in the image; the "V"
-        // that marks a stored one came with the v5 files. A raw data sector carries its address.
+        // that marks a stored one came with the v5 files. A raw data sector carries its address;
+        // without one, the track is taken to follow the previous one, which is a guess.
         t.Lba = nextLba;
         t.LbaKnown = true;
+        AString pregap;
+        const bool pregapKnown = Field(s, " PREGAP:", pregap);        // 'CHTR' has none
+        if (pregapKnown)
+          t.Pregap = ConvertStringToUInt32(pregap, &end);
         Int64 lba;
         bool found;
-        RINOK(ReadSectorLba(chd, t, lba, found))
-        if (found && lba < 0 && nextLba == 0 && (UInt64)-lba < n)
+        RINOK(ReadSectorLba(chd, t, 0, lba, found))
+        if (Tracks.IsEmpty())
         {
-          // The first track's own pregap, before LBA 0.
-          t.Offset += (UInt64)-lba * kFrameSize;
-          t.NumSectors -= (UInt64)-lba;
+          if (found && lba > 0)
+            t.Lba = (UInt64)lba;
+          else if (found && lba < 0)
+          {
+            bool own;
+            RINOK(StartsWithPregap(chd, t, (UInt64)-lba, own))
+            if (own)
+            {
+              t.Offset += (UInt64)-lba * kFrameSize;
+              t.NumSectors -= (UInt64)-lba;
+            }
+            else
+            {
+              Int64 next;
+              RINOK(ReadSectorLba(chd, t, 1, next, found))
+              if (found && next == lba + 1)
+                addressBase = lba;         // the image's addresses do not count from 2 seconds
+            }
+          }
         }
-        else if (found && lba > 0 && (UInt64)lba > nextLba)
-          t.Lba = (UInt64)lba;
+        else
+        {
+          lba -= addressBase;
+          if (found && lba >= (Int64)nextLba)
+          {
+            t.Lba = (UInt64)lba;
+            SettleGuessedTracks(Tracks, (UInt64)lba - nextLba, t.Pregap);
+          }
+          else
+            t.LbaGuessed = Tracks.Back().LbaGuessed || !pregapKnown || t.Pregap != 0;
+        }
         nextLba = t.Lba + t.NumSectors;
         Tracks.Add(t);
         frameOffset += n + ((n + kTrackPadding - 1) / kTrackPadding * kTrackPadding - n);
