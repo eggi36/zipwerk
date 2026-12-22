@@ -377,7 +377,8 @@ extension PanelViewController {
         defer { try? FileManager.default.removeItem(atPath: temp) }
         let outcome = copyItemsOut(items, to: temp + "/", move: false)
         guard outcome != .failed else { return false }
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: temp)) ?? []
+        let names = PromisedFile.withoutCompanions((try? PromisedFile.names(in: temp)) ?? [],
+                                                   items: Set(items.rows.map { $0.name }))
         if move, outcome != .complete || names.count != items.rows.count {
             showUnsupportedOperation()                      // the progress window named the items that failed
             return false

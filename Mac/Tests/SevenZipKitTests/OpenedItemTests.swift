@@ -133,6 +133,70 @@ final class OpenedItemTests: XCTestCase {
         XCTAssertTrue(fm.fileExists(atPath: path("sub 2/deep/inner.txt")))
     }
 
+    /// Names that begin with "._" are items like any other, but the "._X" the system adds next to X
+    /// on a volume without extended attributes is not one.
+    func testPromiseOfAnItemNamedLikeACompanion() throws {
+        for (folder, prefix) in [("top", ""), ("flat", "sub/")] {
+            try fm.createDirectory(atPath: path(folder + "/" + prefix), withIntermediateDirectories: true)
+            try write(folder, to: folder + "/" + prefix + "._a.txt")
+            let url = URL(fileURLWithPath: path(folder + ".txt"))
+            try PromisedFile.deliver(from: path(folder), prefix: prefix, to: url)
+            XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), folder)
+        }
+        try fm.createDirectory(atPath: path("pair"), withIntermediateDirectories: true)
+        try write("item", to: "pair/b.txt")
+        try write("companion", to: "pair/._b.txt")
+        XCTAssertEqual(try PromisedFile.names(in: path("pair")).sorted(), ["._b.txt", "b.txt"])
+        try PromisedFile.deliver(from: path("pair"), prefix: "", to: URL(fileURLWithPath: path("b.txt")))
+        XCTAssertEqual(try String(contentsOfFile: path("b.txt"), encoding: .utf8), "item")
+
+        XCTAssertEqual(PromisedFile.withoutCompanions(["._b", "b", "._c"], items: []), ["b", "._c"])
+        XCTAssertEqual(PromisedFile.withoutCompanions(["._b", "b"], items: ["b", "._b"]), ["._b", "b"])
+        XCTAssertThrowsError(try PromisedFile.names(in: path("missing")))
+    }
+
+    /// The archive of a promise closes when nobody can ask for it any more, and only on the
+    /// panel's queue: closed, forgotten by the pasteboard, or with the panel.
+    func testPromiseLetsGoOfItsFolderOnTheQueue() throws {
+        let queue = DispatchQueue(label: "panel")
+        let promises = PromisedItems()
+        func make() throws -> (PromisedItem, () -> Bool) {
+            try autoreleasepool {
+                let folder = try SZFolder.folder(forPath: directory, passwordDelegate: nil)
+                let item = PromisedItem(folder: folder, row: PanelRow(engineIndex: 0, name: "a", displayName: "a", isDirectory: false, size: 0),
+                                        folderPath: directory, updateCount: 0, queue: queue)
+                promises.add(item)
+                return (item, { [weak folder] in autoreleasepool { folder != nil } })
+            }
+        }
+        /// `release` alone frees nothing; the queue does.
+        func check(_ isOpen: () -> Bool, _ message: String, release: () -> Void) {
+            queue.suspend()
+            release()
+            XCTAssertTrue(isOpen(), message + ": not on this thread")
+            queue.resume()
+            queue.sync {}
+            XCTAssertFalse(isOpen(), message)
+        }
+        let (cancelled, cancelledIsOpen) = try make()
+        check(cancelledIsOpen, "a cancelled drag") { promises.dragEnded(mayBeAskedFor: false) }
+        XCTAssertNil(cancelled.folder)
+
+        var (dropped, droppedIsOpen): (PromisedItem?, () -> Bool) = try make()
+        autoreleasepool { promises.dragEnded(mayBeAskedFor: true) }
+        let (taken, takenIsOpen) = try make()
+        autoreleasepool {
+            promises.dragEnded(mayBeAskedFor: true)
+            promises.dragEnded(mayBeAskedFor: false)        // a later drag
+        }
+        queue.sync {}
+        XCTAssertTrue(droppedIsOpen() && takenIsOpen(), "the receiver may still ask")
+        XCTAssertNotNil(dropped)
+        check(droppedIsOpen, "the pasteboard was cleared") { dropped = nil }
+        check(takenIsOpen, "the panel went away") { promises.closeAll() }
+        XCTAssertNil(taken.folder)
+    }
+
     private func promise(_ index: Int, _ prefix: String, of folder: SZFolder, to name: String) throws {
         let url = URL(fileURLWithPath: path(name))
         let staging = try PromisedFile.stagingDirectory(for: url)

@@ -46,6 +46,8 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     }
     /// The innermost archive level of `folder`, readable from any thread (PanelArchiveOpen.swift).
     let archiveLevel = PanelArchiveLevel()
+    /// The file promises of this panel's drags (PanelDragDrop.swift).
+    let promisedItems = PromisedItems()
     /// CFolderLink::Password of the innermost archive level (`_parentFolders.Back()`): every level
     /// keeps its own (`SZArchive.password`), so leaving a level forgets its password and an
     /// unrelated archive never inherits one (01 §8.7, 01b §4.16). Setting it outside an archive
@@ -194,6 +196,11 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     deinit {
+        // The folder and those of the promises can share an archive: all go on the queue.
+        promisedItems.closeAll()
+        let held = HeldFolder(folder)
+        folder = nil
+        held.release(on: queue)
         NotificationCenter.default.removeObserver(self)
         ArchivePreviewStore.shared.remove(id: ObjectIdentifier(self))   // its Quick Look copies
     }
