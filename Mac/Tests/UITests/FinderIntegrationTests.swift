@@ -96,9 +96,9 @@ final class FinderIntegrationTests: SevenZipUITestCase {
         guard let dialog = sevenZip.waitForDialog(title: "Checksum information", timeout: 30) else {
             return XCTFail("the checksum results dialog did not appear")
         }
-        // The rows live in the list view (CListViewDialog). `HashListDialogView` does not expose
-        // its rows to accessibility -- neither `cells` nor `staticText` descendants resolve -- so
-        // the assertion stops at the list itself and the screenshot carries the rows. Recorded in
+        // The rows live in the list view (CListViewDialog). When this was written the list
+        // did not expose its rows to accessibility (`testListViewDialogRowsAreRealTextCells` checks
+        // them now), so the assertion stops at the list itself and the screenshot carries the rows. Recorded in
         // ai/requests.md for the scope that owns the list dialog.
         let table = dialog.tables.firstMatch
         XCTAssertTrue(table.waitForExistence(timeout: 10), "the results list is missing")

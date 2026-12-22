@@ -1,63 +1,16 @@
-// RcLayout.swift -- dialogs laid out from their Windows .rc templates (dlgfeel).
-//
-// Every 7zFM / 7zG dialog is a resource template in dialog units (DLUs). Windows creates each
-// control at MulDiv(x, baseX, 4), MulDiv(y, baseY, 8) with the size converted the same way, where
-// (baseX, baseY) are the dialog font's base units. 7zFM's dialogs use "MS Shell Dlg" 8 pt, whose
-// base units at 96 dpi are 6 x 13 (measured: IDD_ABOUT's 160 x 160 DLU template is a 240 x 260 px
-// client area, IDD_COMPRESS's 416 x 336 one is 624 x 546; reports/dlgfeel.md section 1). One
-// Windows pixel at 96 dpi is one macOS point, as everywhere else in the port.
-//
-// `RcTemplates.all` (generated from the .rc files by Mac/scripts/make-rc-layout.py) holds every
-// template; `RcDialog` turns one into point rects, and `RcPlace` puts an AppKit control on such a
-// rect so that what it draws lands where the Windows control draws: the text of a static at the
-// rect's left edge, a check box's box at the left of its rect, a combo box 21 px high, and so on.
-// The offsets were measured from Windows 11 captures of 7zFM 26.03 and from renders of the AppKit
-// controls (DlgFeelTests).
+// RcLayout.swift -- what is left of the layout of the dialogs from their Windows .rc templates
+// (reports/dlgfeel.md): the dialogs are laid out with `MacForm` now. Still in use: the horizontal
+// dialog unit the Options window is sized with (`DLU`), the dialog font (`DialogMetrics`), a flipped
+// container that gives a too long text the free room beside it (`RcFormView`: About, the message
+// boxes, the Options pages) and the progress bar (`WinProgressBar`).
 
 import AppKit
-
-// MARK: - the template model (filled by RcTemplates.swift)
-
-enum RcKind {
-    case ltext, rtext, ctext, push, defPush, group, check, radio, edit, comboList, comboEdit
-    case listBox, listView, icon, upDown, progress, other
-}
-
-struct RcControl {
-    let id: Int
-    let kind: RcKind
-    let x: Int
-    let y: Int
-    let width: Int
-    let height: Int
-    let text: String
-    var password: Bool = false
-    var multiline: Bool = false
-}
-
-struct RcTemplate {
-    let id: Int
-    let caption: String
-    let width: Int
-    let height: Int
-    /// WS_THICKFRAME in the template's style (MY_MODAL_RESIZE_DIALOG_STYLE).
-    let resizable: Bool
-    let controls: [RcControl]
-}
-
-enum RcTemplates {
-    static func template(_ id: Int) -> RcTemplate {
-        guard let t = all[id] else { preconditionFailure("no .rc template \(id)") }
-        return t
-    }
-}
 
 // MARK: - dialog units
 
 enum DLU {
-    /// The base units of MS Shell Dlg 8 pt at 96 dpi.
+    /// The horizontal base unit of MS Shell Dlg 8 pt at 96 dpi.
     static let baseX = 6
-    static let baseY = 13
 
     /// Segoe UI 9 pt's "A".."Z" + "a".."z" on the PC (GetTextExtentPoint32: 192 + 155 px,
     /// feel3-data/win/font-segoe.txt): the text Windows fits into the 6 x 13 grid.
@@ -93,57 +46,21 @@ enum DLU {
     static func x(_ v: Int) -> CGFloat {
         scaleX == 1 ? CGFloat(mulDiv(v, baseX, 4)) : (CGFloat(v * baseX) * scaleX / 4).rounded()
     }
-    static func y(_ v: Int) -> CGFloat { CGFloat(mulDiv(v, baseY, 8)) }
 
     /// A horizontal distance measured in Windows pixels (a hand-placed control, a column width),
     /// stretched as the template's are.
     static func px(_ windowsPixels: CGFloat) -> CGFloat { (windowsPixels * scaleX).rounded() }
 }
 
-/// One template in points, top-left origin (a flipped container), exactly the pixels Windows uses.
-struct RcDialog {
-    let template: RcTemplate
-
-    init(_ id: Int) { template = RcTemplates.template(id) }
-
-    /// The client area.
-    var size: NSSize { NSSize(width: DLU.x(template.width), height: DLU.y(template.height)) }
-
-    /// The `nth` control with this id (several statics share -1).
-    func control(_ id: Int, _ nth: Int = 0) -> RcControl {
-        let matches = template.controls.filter { $0.id == id }
-        guard nth < matches.count else { preconditionFailure("template \(template.id) has no control \(id) #\(nth)") }
-        return matches[nth]
-    }
-
-    func rect(_ id: Int, _ nth: Int = 0) -> NSRect { Self.rect(of: control(id, nth)) }
-
-    static func rect(of c: RcControl) -> NSRect {
-        NSRect(x: DLU.x(c.x), y: DLU.y(c.y), width: DLU.x(c.width), height: DLU.y(c.height))
-    }
-
-    /// The margin GetMargins(8) gives OnSize: 8 DLUs.
-    static var margin: NSSize { NSSize(width: DLU.x(8), height: DLU.y(8)) }
-}
-
-// MARK: - the dialog font and colours
+// MARK: - the dialog font
 
 enum DialogMetrics {
     /// 7zFM 26.03 draws its dialog text in Segoe UI 9 pt (the captures: cap height 9, "Compression
     /// level:" 98 px). macOS has no Segoe UI; the dialogs use the list's font, SF Pro 12.2 by
     /// default (sffont: Segoe's rendered height in the macOS UI face; `DLU.scaleX` gives its extra
     /// width room), or whatever FM.ListFont picks.
-    /// native-look: the Mac look's dialogs use the system font at its regular size (13 pt) and
-    /// regular-size controls (`controlSize`).
+    /// native-look: the Mac look's dialogs use the system font at its regular size (13 pt).
     static var font: NSFont { NSFont.systemFont(ofSize: NSFont.systemFontSize) }
-    static var boldFont: NSFont { NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask) }
-    static var controlSize: NSControl.ControlSize { .regular }
-
-    /// A group box's frame: (227, 227, 227) on the (243, 243, 243) dialog face in the light theme.
-    static let groupLine = NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            ? NSColor(white: 1, alpha: 0.16) : NSColor(srgbRed: 227 / 255, green: 227 / 255, blue: 227 / 255, alpha: 1)
-    }
 }
 
 // MARK: - containers
@@ -152,77 +69,12 @@ enum DialogMetrics {
 class RcFormView: NSView {
     override var isFlipped: Bool { true }
 
-    /// Each added control's place in its template: Windows' Tab order is the template's control
-    /// order (the dialog's z-order) over the WS_TABSTOP controls (recheck §6, measured with Tab on
-    /// every 7zFM dialog). `install` turns it into the window's key view loop.
-    var templateOrder: [ObjectIdentifier: (view: NSView, order: Double)] = [:]
-
-    /// The template control ID each added view was placed for (native-look: the button order).
-    var placedIDs: [ObjectIdentifier: (view: NSView, id: Int)] = [:]
-
-    /// native-look: in the Mac look the confirming button sits rightmost with Cancel left of it,
-    /// and Help is AppKit's round "?" button at the left margin. Runs after every (re)layout, so
-    /// a resizable dialog's OnSize keeps it; idempotent.
-    func applyMacButtonOrder() {
-        func button(_ id: Int) -> NSButton? {
-            placedIDs.values.first { $0.id == id && !$0.view.isHidden }?.view as? NSButton
-        }
-        let cancel = button(2), help = button(9)
-        // The confirming button: IDOK, else the default (Return) button of the dialog's own ID
-        // (Continue, Link, Close, ...) -- whichever is not Cancel or Help.
-        let ok = button(1) ?? placedIDs.values.compactMap { $0.view as? NSButton }.first {
-            !$0.isHidden && $0.keyEquivalent == "\r" && $0 !== cancel && $0 !== help
-        }
-        let row: [NSButton] = [ok, cancel, help].compactMap { $0 }
-        guard let anchor = row.first(where: { $0 !== help }) ?? row.first else { return }
-        let sameRow = row.filter { abs($0.frame.midY - anchor.frame.midY) < 6 }
-        let margin = RcDialog.margin.width
-        if let help, sameRow.contains(help), help.frame.minX > margin + 1 {
-            let others = sameRow.filter { $0 !== help }
-            let rightEdge = others.map(\.frame.maxX).max() ?? help.frame.maxX
-            if help.frame.maxX > rightEdge {
-                // OK and Cancel move right into the room Help leaves.
-                let shift = help.frame.maxX - rightEdge
-                for b in others { b.frame.origin.x += shift }
-            }
-            if help.bezelStyle != .helpButton {
-                help.setAccessibilityLabel(help.title)
-                help.toolTip = help.title
-                help.title = ""
-                help.bezelStyle = .helpButton
-            }
-            let size = help.intrinsicContentSize
-            help.frame = NSRect(x: margin, y: (anchor.frame.midY - size.height / 2).rounded(),
-                                width: size.width, height: size.height)
-        }
-        if let ok, let cancel, sameRow.contains(ok), sameRow.contains(cancel), ok.frame.minX < cancel.frame.minX {
-            let rightMax = cancel.frame.maxX
-            let gap = cancel.frame.minX - ok.frame.maxX
-            ok.frame.origin.x = rightMax - ok.frame.width
-            cancel.frame.origin.x = ok.frame.minX - gap - cancel.frame.width
-        }
-    }
-
-    /// Puts a view placed by hand (a list in its scroll view, a control with no template entry)
-    /// into the Tab order at control `id`'s place, or just after it.
-    func tabStop(_ view: NSView, _ dialog: RcDialog, _ id: Int, nth: Int = 0, after: Bool = false) {
-        let indices = dialog.template.controls.indices.filter { dialog.template.controls[$0].id == id }
-        guard nth < indices.count else { return }
-        templateOrder[ObjectIdentifier(view)] = (view, Double(indices[nth]) + (after ? 0.5 : 0))
-    }
-
-    /// OnSize: called with the new client size whenever the window resizes the form (the
-    /// resizable dialogs move their controls here, as their CDialog::OnSize does).
-    var onResize: ((NSSize) -> Void)?
-
     /// What `growTextIntoFreeSpace` changed: each control's frame before and after, and its font
     /// before it was stepped down.
     private var grown: [ObjectIdentifier: (original: NSRect, applied: NSRect, font: NSFont?)] = [:]
 
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
-        onResize?(newSize)
-        applyMacButtonOrder()
         growTextIntoFreeSpace()
     }
 
@@ -301,7 +153,7 @@ class RcFormView: NSView {
     /// A translated label, check box or button whose text is wider than its .rc rect -- longer
     /// than the English it was laid out for, or set in SF Pro, which is wider than Segoe UI -- takes
     /// the free room beside it: to the right for left-aligned text, to the left for right-aligned
-    /// text (RTEXT), never past a sibling on the same line, past the group box it sits in, or past
+    /// text (RTEXT), never past a sibling on the same line or past
     /// the form's 4 DLU edge. What Windows clips stays readable where there is room; where there is
     /// none the control keeps its rect. Runs whenever the form is sized (OnSize re-places controls
     /// on their rects first) and when it is put in a window.
@@ -326,12 +178,6 @@ class RcFormView: NSView {
                 let o = other.frame
                 // Only what shares the control's line: overlapping rows, more than a pixel.
                 guard o.maxY > f.minY + 1, o.minY < f.maxY - 1 else { continue }
-                if other is WinGroupBox, o.minX <= f.minX, o.maxX >= f.maxX {
-                    // The group box the control sits in: stay inside its frame.
-                    minX = max(minX, o.minX + DLU.x(4))
-                    maxX = min(maxX, o.maxX - DLU.x(4))
-                    continue
-                }
                 if o.minX >= f.maxX - 1 { maxX = min(maxX, o.minX - 1) }
                 else if o.maxX <= f.minX + 1 { minX = max(minX, o.maxX + 1) }
             }
@@ -363,7 +209,6 @@ class RcFormView: NSView {
                 let fits = cell.cellSize(forBounds: NSRect(x: 0, y: 0, width: r.width, height: 100_000)).height <= two.height
                 let free = !views.contains { other in
                     other !== view && other.frame.intersects(two)
-                        && !(other is WinGroupBox && other.frame.minX <= r.minX && other.frame.maxX >= r.maxX)
                         && !(other.frame.maxY <= r.maxY)                  // what is above it or on its line
                 }
                 if fits && free {
@@ -408,9 +253,6 @@ class RcFormView: NSView {
             view is NSPopUpButton || view is NSComboBox || view is NSSlider
                 || ((view as? NSTextField)?.isEditable ?? false)
         }
-        func groupBox(of rect: NSRect) -> NSView? {
-            views.first { $0 is WinGroupBox && $0.frame.contains(rect) }
-        }
         // A label with its field right under it is a label above its field.
         let below = views.contains { other in
             let o = other.frame
@@ -418,13 +260,11 @@ class RcFormView: NSView {
                 && o.minY <= f.maxY + RcPlace.lineHeight && o.minX < f.minX + 40 && o.maxX > f.minX
         }
         if below { return nil }
-        let box = groupBox(of: f)
         var best: NSView?
         for other in views where other !== label && isInput(other) {
             let o = other.frame
             // The nearest input right of where the label starts -- its rect may reach into it.
-            guard o.minY - 4 <= line, o.maxY + 4 >= line, o.minX >= f.minX + 8,
-                  groupBox(of: o) === box else { continue }
+            guard o.minY - 4 <= line, o.maxY + 4 >= line, o.minX >= f.minX + 8 else { continue }
             if best == nil || o.minX < best!.frame.minX { best = other }
         }
         return best
@@ -474,213 +314,16 @@ class RcFormView: NSView {
     }
 }
 
-/// GROUPBOX (BS_GROUPBOX) as Windows 11 draws it: a one-pixel frame whose top edge runs through the
-/// middle of the title's first line, the title 8 px in, and the frame cut 1 px either side of it.
-/// Measured on IDD_COMPRESS's "Options" (4011): rect 336,130 276x104 -> top line y 136, bottom
-/// line y 232, right line x 611, title ink from x 345, gap x 343-382.
-final class WinGroupBox: NSView {
-    let titleField: NSTextField
-
-    var title: String {
-        get { titleField.stringValue }
-        set { titleField.stringValue = newValue; needsLayout = true; needsDisplay = true }
-    }
-
-    /// EnableItem on a group box greys its title.
-    var isEnabled = true {
-        didSet { titleField.textColor = isEnabled ? .labelColor : .disabledControlTextColor }
-    }
-
-    init(title: String) {
-        titleField = RcPlace.makeLabel(title)
-        super.init(frame: .zero)
-        addSubview(titleField)
-        setAccessibilityElement(true)
-        setAccessibilityRole(.group)
-        setAccessibilityLabel(title)
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-
-    override var isFlipped: Bool { true }
-
-    /// native-look: where the rounded box starts under the title in the Mac look.
-    static let macBoxTop: CGFloat = 17
-
-    override func layout() {
-        super.layout()
-        // native-look: the title in semibold, measured in that font (+4 for the label's insets).
-        let font = NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
-        let w = min(ceil((titleField.stringValue as NSString).size(withAttributes: [.font: font]).width) + 4,
-                    max(0, bounds.width - 4))
-        RcPlace.label(titleField, NSRect(x: 2, y: 0, width: w, height: 13))
-        titleField.font = font
-        setAccessibilityLabel(titleField.stringValue)
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        // native-look: the title above a softly filled, rounded box (System Settings' groups).
-        let box = NSRect(x: 0, y: Self.macBoxTop, width: bounds.width, height: max(0, bounds.height - Self.macBoxTop))
-        guard box.height > 4 else { return }
-        let path = NSBezierPath(roundedRect: box.insetBy(dx: 0.5, dy: 0.5), xRadius: 8, yRadius: 8)
-        NSColor.labelColor.withAlphaComponent(0.035).setFill()
-        path.fill()
-        NSColor.separatorColor.setStroke()
-        path.lineWidth = 1
-        path.stroke()
-    }
-}
-
-// MARK: - placing AppKit controls on Windows rects
+// MARK: - text metrics and the window
 
 enum RcPlace {
 
-    // A static's text starts at its rect's left edge on Windows; an NSTextField label draws it
-    // `labelInset` in from its frame, so the frame starts that much to the left.
+    /// How far inside its frame an NSTextField label draws its text.
     static let labelInset: CGFloat = 2
-    // The first baseline of a static's 9 pt Segoe UI line is 11 px below the rect's top on Windows
-    // (cap top 2 px below, cap height 9). The label's frame top is moved so the dialog font's
-    // baseline lands there: 1 for Helvetica Neue 11 (listfeel / dlgfeel), -1 for SF Pro 12.2,
-    // whose 15 pt line puts the baseline 12.1 pt below the frame's top (sffont).
-    static var labelTop: CGFloat {
-        let font = DialogMetrics.font
-        let line = lineHeight
-        let baseline = font.ascender + (line - (font.ascender - font.descender)) / 2
-        return (11 - baseline).rounded()
-    }
 
     /// The dialog font's line: 12 pt for Helvetica Neue 11, 15 pt for SF Pro 12.2 (Segoe UI's 15 px).
     static var lineHeight: CGFloat { NSLayoutManager().defaultLineHeight(for: DialogMetrics.font) }
 
-    static func makeLabel(_ text: String, alignment: NSTextAlignment = .left) -> NSTextField {
-        let f = NSTextField(labelWithString: text)
-        f.font = DialogMetrics.font
-        f.alignment = alignment
-        f.lineBreakMode = .byClipping
-        f.cell?.truncatesLastVisibleLine = false
-        return f
-    }
-
-    /// A multi-line static (LTEXT taller than one line): Windows wraps it at word boundaries.
-    static func makeWrappingLabel(_ text: String) -> NSTextField {
-        let f = NSTextField(wrappingLabelWithString: text)
-        f.font = DialogMetrics.font
-        f.isSelectable = false
-        return f
-    }
-
-    /// A one-line static is 13 px; its frame is one line of the font high (at least 14) so the
-    /// first line's descenders show and nothing of a wrapped second line does. A taller static
-    /// keeps its height.
-    static func labelFrame(_ r: NSRect) -> NSRect {
-        NSRect(x: r.minX - labelInset, y: r.minY + labelTop, width: r.width + 2 * labelInset,
-               height: r.height <= 13 ? max(14, ceil(lineHeight)) : r.height)
-    }
-
-    /// LTEXT / RTEXT / CTEXT (SS_LEFT ...): Windows breaks the text at word boundaries inside the
-    /// rect and shows only the lines that fit -- a one-line static whose text is too long shows
-    /// the words that fit on its first line, never an ellipsis.
-    static func label(_ f: NSTextField, _ r: NSRect) {
-        let bold = f.font?.fontDescriptor.symbolicTraits.contains(.bold) ?? false
-        // An RTEXT is a value (sizes, speeds, times in the progress and benchmark windows): its
-        // digits are tabular, as Segoe UI's are, so a changing number does not jitter (sffont).
-        f.font = bold ? DialogMetrics.boldFont
-            : (f.alignment == .right ? ListFontChoice.withTabularDigits(DialogMetrics.font) : DialogMetrics.font)
-        f.cell?.wraps = true
-        f.cell?.truncatesLastVisibleLine = false
-        f.lineBreakMode = .byWordWrapping
-        f.maximumNumberOfLines = 0
-        f.preferredMaxLayoutWidth = r.width
-        f.frame = labelFrame(r)
-    }
-
-    /// BS_AUTOCHECKBOX / BS_AUTORADIOBUTTON: the 13 px box at the rect's left edge, centred
-    /// vertically, the text 3 px after it.
-    static let checkX: CGFloat = 0
-    static let checkY: CGFloat = 0
-
-    static func check(_ b: NSButton, _ r: NSRect) {
-        b.font = DialogMetrics.font
-        b.controlSize = DialogMetrics.controlSize
-        b.frame = NSRect(x: r.minX + checkX, y: r.minY + checkY, width: r.width, height: r.height)
-    }
-
-    /// CBS_DROPDOWNLIST: a 21 px box at the rect's top (the template height is the drop-down's).
-    static let comboHeight: CGFloat = 21
-
-    static func popup(_ p: NSPopUpButton, _ r: NSRect) {
-        // native-look: AppKit's own pop-up button, a little wider than the rect for its bezel.
-        p.font = DialogMetrics.font
-        p.controlSize = .regular
-        p.frame = NSRect(x: r.minX - 3, y: r.minY - 2, width: r.width + 6, height: comboHeight + 4)
-    }
-
-    /// CBS_DROPDOWN: an edit field with the list button, also 21 px.
-    static func combo(_ c: NSComboBox, _ r: NSRect) {
-        c.font = DialogMetrics.font
-        c.controlSize = DialogMetrics.controlSize
-        let h = max(comboHeight, c.intrinsicContentSize.height)
-        c.frame = NSRect(x: r.minX, y: r.minY - ((h - comboHeight) / 2).rounded(.down), width: r.width, height: h)
-    }
-
-    /// EDITTEXT: the rect as it is (14 DLU = 23 px for a one-line field).
-    static func edit(_ f: NSTextField, _ r: NSRect) {
-        f.font = DialogMetrics.font
-        f.controlSize = DialogMetrics.controlSize
-        f.bezelStyle = .roundedBezel
-        // The bezel draws a 1 px shadow outside its frame; Windows' border is the rect's edge.
-        f.frame = r.insetBy(dx: 1, dy: 1)
-    }
-
-    /// PUSHBUTTON / DEFPUSHBUTTON: native push buttons (the user's exception) on the Windows rect.
-    static func button(_ b: NSButton, _ r: NSRect) {
-        b.font = DialogMetrics.font
-        // The push bezel fills its frame's width; Windows 11 draws its button 1 px inside the rect.
-        b.frame = r.insetBy(dx: 1, dy: 0)
-    }
-
-    static func group(_ g: WinGroupBox, _ r: NSRect) {
-        g.frame = r
-    }
-
-    /// Puts a template's control rect on `view` according to the template's kind.
-    static func place(_ view: NSView, _ c: RcControl) {
-        let r = RcDialog.rect(of: c)
-        switch (view, c.kind) {
-        case (let f as NSTextField, .ltext), (let f as NSTextField, .rtext), (let f as NSTextField, .ctext):
-            label(f, r)
-        case (let b as NSButton, .check), (let b as NSButton, .radio):
-            check(b, r)
-        case (let p as NSPopUpButton, _):
-            popup(p, r)
-        case (let cb as NSComboBox, _):
-            combo(cb, r)
-        case (let f as NSTextField, .edit):
-            edit(f, r)
-        case (let b as NSButton, _):
-            button(b, r)
-        case (let g as WinGroupBox, _):
-            group(g, r)
-        default:
-            view.frame = r
-        }
-    }
-}
-
-extension RcFormView {
-    /// Adds `view` at the rect of control `id` (the `nth` with that id) of `dialog`.
-    @discardableResult
-    func add<V: NSView>(_ view: V, _ dialog: RcDialog, _ id: Int, _ nth: Int = 0) -> V {
-        if view.superview !== self { addSubview(view) }
-        RcPlace.place(view, dialog.control(id, nth))
-        placedIDs[ObjectIdentifier(view)] = (view, id)
-        let indices = dialog.template.controls.indices.filter { dialog.template.controls[$0].id == id }
-        if nth < indices.count { templateOrder[ObjectIdentifier(view)] = (view, Double(indices[nth])) }
-        return view
-    }
-}
-
-extension RcPlace {
     /// Makes `form` the window's client area at `size` and centres the window on its owner, as
     /// DS_CENTER does (DialogKit.center). A fixed dialog cannot be resized; a resizable one starts
     /// at its template size, which is also its smallest (OnSize never lays out anything smaller).
@@ -695,83 +338,7 @@ extension RcPlace {
             window.contentMaxSize = size
         }
         DialogKit.center(window, over: parent)
-        (form as? RcFormView)?.applyMacButtonOrder()
         (form as? RcFormView)?.growTextIntoFreeSpace()
-        (form as? RcFormView)?.applyTemplateTabOrder(in: window)
-    }
-}
-
-extension RcFormView {
-    /// The key view loop in template order: edit fields, combos, buttons, check boxes, lists;
-    /// never a static. A Tab from the last goes back to the first, as in a Win32 dialog.
-    func applyTemplateTabOrder(in window: NSWindow) {
-        var previousWasRadio = false
-        let stops: [NSView] = templateOrder.values.sorted { $0.order < $1.order }.compactMap { entry in
-            let v = entry.view
-            // A run of radio buttons is one Tab stop (WS_GROUP), arrows move inside it.
-            let isRadio = (v as? NSButton).map { ($0.cell?.value(forKey: "buttonType") as? UInt) == 4 } ?? false
-            defer { previousWasRadio = isRadio }
-            if isRadio && previousWasRadio { return nil }
-            if let scroll = v as? NSScrollView { return scroll.documentView }
-            if let field = v as? NSTextField, !(v is NSComboBox) { return field.isEditable || field.isSelectable ? field : nil }
-            if v is NSControl || v is NSTableView || v is NSCollectionView { return v }
-            return nil
-        }
-        guard stops.count > 1 else { return }
-        window.autorecalculatesKeyViewLoop = false
-        for (i, v) in stops.enumerated() { v.nextKeyView = stops[(i + 1) % stops.count] }
-    }
-}
-
-/// The pieces every resizable dialog's OnSize uses (CDialog::GetMargins(8), GetItemSizes,
-/// MoveItem): the 8 DLU margins and "these buttons at the bottom right, in this order".
-enum RcResize {
-    static var mx: CGFloat { RcDialog.margin.width }
-    static var my: CGFloat { RcDialog.margin.height }
-
-    /// MoveItem(IDCANCEL, x, y ...); MoveItem(IDOK, x - mx - bx2, y ...): `buttons` from right to
-    /// left, each `mx` apart, their bottom `my` above the client's. Returns the row's top (y).
-    @discardableResult
-    static func bottomRightButtons(_ buttons: [(NSButton, NSSize)], in size: NSSize) -> CGFloat {
-        // native-look: the Mac order puts the confirming button rightmost (callers list Windows'
-        // order, rightmost first: Cancel, then OK).
-        let buttons = Array(buttons.reversed())
-        guard let height = buttons.first?.1.height else { return size.height }
-        let y = size.height - my - height
-        var x = size.width - mx
-        for (button, buttonSize) in buttons {
-            x -= buttonSize.width
-            RcPlace.button(button, NSRect(x: x, y: y, width: buttonSize.width, height: buttonSize.height))
-            x -= mx
-        }
-        return y
-    }
-
-    /// ChangeSubWindowSizeX: a control keeps its origin and height, takes a new width.
-    static func setWidth(_ view: NSView, _ width: CGFloat, rect: NSRect) {
-        var r = rect
-        r.size.width = max(0, width)
-        RcPlace.reframe(view, r)
-    }
-}
-
-extension RcPlace {
-    /// Puts `view` on a Windows rect by its kind (a re-layout from OnSize).
-    static func reframe(_ view: NSView, _ r: NSRect) {
-        switch view {
-        case let p as NSPopUpButton: popup(p, r)
-        case let c as NSComboBox: combo(c, r)
-        case let b as NSButton:
-            if b.cell is NSButtonCell, (b.cell as? NSButtonCell)?.bezelStyle == .rounded || b.bezelStyle == .rounded {
-                button(b, r)
-            } else {
-                check(b, r)
-            }
-        case let f as NSTextField where f.isEditable || f.isBezeled: edit(f, r)
-        case let f as NSTextField: label(f, r)
-        case let g as WinGroupBox: group(g, r)
-        default: view.frame = r
-        }
     }
 }
 

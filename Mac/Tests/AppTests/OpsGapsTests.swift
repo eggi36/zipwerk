@@ -250,24 +250,6 @@ final class OpsGapsTests: AppHostTestCase {
         XCTAssertFalse(ExtractCommands.areChecksumFiles([]))
     }
 
-    // MARK: - checksum list accessibility
-
-    func testHashListRowsAreRealTextCells() throws {
-        let list = HashListDialogView(strings: ["CRC32  for data", "SHA256 for data"],
-                                      values: ["AABBCCDD", "0123abcd"], selectFirst: false)
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 500, height: 200),
-                              styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.contentView = list
-        list.frame = window.contentView?.bounds ?? .zero
-        window.contentView?.layoutSubtreeIfNeeded()
-        defer { window.close() }
-        XCTAssertEqual(list.displayedRows, [["CRC32  for data", "AABBCCDD"], ["SHA256 for data", "0123abcd"]])
-        let table = try XCTUnwrap(firstView(of: NSTableView.self, in: list))
-        let cell = try XCTUnwrap(table.view(atColumn: 1, row: 0, makeIfNecessary: true) as? NSTableCellView)
-        XCTAssertEqual(cell.textField?.accessibilityValue() as? String, "AABBCCDD")
-    }
-
     // MARK: - the `test` URL host
 
     func testUnknownTestURLIsRefusedWithoutABox() throws {

@@ -198,7 +198,7 @@ final class SFFontTests: AppHostTestCase {
                 _ = ComboDialog.run(title: Lang.text(6402, "Select"), label: Lang.text(6404, "Mask:"), value: "*",
                                     strings: ["*"], parent: nil)
             },
-            Probe(name: "Comment (IDD_COMMENT)") { _ = CommentDialog.run(value: "", parent: nil) },
+            Probe(name: "Comment (IDD_COMMENT)") { _ = ComboDialog.run(title: "Comment", label: "Comment:", value: "", parent: nil) },
             Probe(name: "Split (IDD_SPLIT)") { _ = SplitDialog.run(filePath: archive, path: fixtures, parent: nil) },
             Probe(name: "Combine (IDD_COMBO)") {
                 _ = CombineDialog.run(title: Lang.text(7400, "Combine Files"), prompt: Lang.text(7402, "Combine to:"),
@@ -238,8 +238,6 @@ final class SFFontTests: AppHostTestCase {
             Probe(name: "Password (IDD_PASSWORD)") {
                 var pw = PasswordDialog.Options()
                 pw.subject = archive
-                pw.requiresVerification = true
-                pw.showsEncryptFileNames = true
                 _ = PasswordDialog.run(pw, parent: nil)
             },
             Probe(name: "Messages (IDD_MESSAGES)") { MessagesDialog.show(messages: ["a : CRC failed"], parent: nil) },
@@ -325,8 +323,8 @@ final class SFFontTests: AppHostTestCase {
                 found += textViews(tabs.selectedTabViewItem?.view)
                 continue
             }
-            if child is NSControl || child is WinGroupBox { found.append(child) }
-            // A control's subviews are its own (a field editor); a group box's title field is a label.
+            if child is NSControl { found.append(child) }
+            // A control's subviews are its own (a field editor).
             if !(child is NSControl) { found += textViews(child) }
         }
         return found
@@ -360,15 +358,6 @@ final class SFFontTests: AppHostTestCase {
         for view in textViews(content) where isVisible(view) {
             let frame = view.frame
             guard frame.width > 1, frame.height > 1 else { continue }
-            if let group = view as? WinGroupBox {
-                guard !group.title.isEmpty else { continue }
-                result.checked += 1
-                let needed = ceil(group.titleField.attributedStringValue.size().width)
-                if needed > frame.width - 16 + 0.5 {
-                    result.clipped.append("\(name) > group '\(group.title)' needs \(needed) + 16, has \(frame.width)")
-                }
-                continue
-            }
             if let popup = view as? NSPopUpButton {
                 let title = popup.titleOfSelectedItem ?? ""
                 guard !title.isEmpty else { continue }

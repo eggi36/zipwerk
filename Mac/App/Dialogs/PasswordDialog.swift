@@ -5,8 +5,7 @@
 // CUpdateCallbackGUI2::CryptoGetTextPassword2 shows the very same CPasswordDialog
 // (UpdateCallbackGUI2.cpp:54-60), with no verify field and no "Encrypt file names" -- those are
 // the Add to Archive dialog's own controls. Every control is on IDD_PASSWORD's template rect
-// (324 x 143 px, fixed; dlgfeel). `requiresVerification` / `showsEncryptFileNames` are kept in
-// `Options` for source compatibility and no longer change the dialog.
+// (324 x 143 px, fixed; dlgfeel).
 
 import AppKit
 import SevenZipKit
@@ -16,11 +15,6 @@ final class PasswordDialog: NSObject, NSTextFieldDelegate {
     struct Options {
         /// Shown under the title; the archive or file the password is for.
         var subject: String = ""
-        /// Show the verify field and validate that both entries match (compress side).
-        var requiresVerification = false
-        /// Show the "Encrypt file names" checkbox (7z header encryption, -mhe).
-        var showsEncryptFileNames = false
-        var encryptFileNames = false
         /// NExtract::Read_ShowPassword(): the remembered state of the Show checkbox.
         var showPassword = SZSettings.bool(forKey: "Extraction.ShowPassword", defaultValue: false)
         var password = ""
@@ -29,7 +23,6 @@ final class PasswordDialog: NSObject, NSTextFieldDelegate {
     struct Result {
         var password: String
         var showPassword: Bool
-        var encryptFileNames: Bool
     }
 
     private let window: NSWindow
@@ -39,18 +32,13 @@ final class PasswordDialog: NSObject, NSTextFieldDelegate {
     // Controls (Windows IDs in comments)
     private let passwordField = NSSecureTextField()     // IDE_PASSWORD_PASSWORD 120
     private let plainField = NSTextField()              // same control with PasswordChar = 0
-    private let verifyField = NSSecureTextField()       // IDE_COMPRESS_PASSWORD2 121
-    private let plainVerifyField = NSTextField()
     private let showBox: NSButton                       // IDX_PASSWORD_SHOW 3803
-    private let encryptNamesBox: NSButton               // IDX_COMPRESS_ENCRYPT_FILE_NAMES 4016
-    private let mismatchLabel = DialogKit.label("")     // IDS_PASSWORD_NOT_MATCH 3804
     private let okButton: NSButton                      // IDOK
 
     private init(options: Options, parent: NSWindow?) {
         self.options = options
         window = DialogKit.window(title: Lang.text(3800, "Enter password"), resizable: false)
         showBox = DialogKit.checkbox(Lang.dialogText(3800, 3803, "Show password"), target: nil, action: nil)
-        encryptNamesBox = DialogKit.checkbox(Lang.text(4016, "Encrypt file names"), target: nil, action: nil)
         okButton = DialogKit.button(Lang.text(401, "OK"), target: nil, action: #selector(NSObject.doesNotRecognizeSelector(_:)), key: "\r")
         super.init()
 
@@ -60,10 +48,8 @@ final class PasswordDialog: NSObject, NSTextFieldDelegate {
         showBox.target = self
         showBox.action = #selector(toggleShowPassword)
         showBox.state = options.showPassword ? .on : .off
-        encryptNamesBox.state = options.encryptFileNames ? .on : .off
-        encryptNamesBox.isHidden = !options.showsEncryptFileNames
 
-        for field in [passwordField, plainField, verifyField, plainVerifyField] {
+        for field in [passwordField, plainField] {
             field.stringValue = options.password
             field.delegate = self
         }
@@ -108,24 +94,16 @@ final class PasswordDialog: NSObject, NSTextFieldDelegate {
         let show = showBox.state == .on
         plainField.isHidden = !show
         passwordField.isHidden = show
-        plainVerifyField.isHidden = !show
-        verifyField.isHidden = show
         if show {
             plainField.stringValue = passwordField.stringValue
-            plainVerifyField.stringValue = verifyField.stringValue
         } else {
             passwordField.stringValue = plainField.stringValue
-            verifyField.stringValue = plainVerifyField.stringValue
         }
         DialogKit.refreshKeyViewLoop(window)
     }
 
     private var enteredPassword: String {
         showBox.state == .on ? plainField.stringValue : passwordField.stringValue
-    }
-
-    private var enteredVerification: String {
-        showBox.state == .on ? plainVerifyField.stringValue : verifyField.stringValue
     }
 
     /// IDX_PASSWORD_SHOW 3803 clicked: swap the fields and keep typing in the visible one.
@@ -137,8 +115,7 @@ final class PasswordDialog: NSObject, NSTextFieldDelegate {
     @objc private func accept() {
         // OnOK (:54-58) -> ReadControls.
         result = Result(password: enteredPassword,
-                        showPassword: showBox.state == .on,
-                        encryptFileNames: encryptNamesBox.state == .on)
+                        showPassword: showBox.state == .on)
         NSApp.stopModal()
     }
 

@@ -76,6 +76,8 @@ final class OptionsMenuPage: OptionsPageBase, NSTableViewDataSource, NSTableView
     private(set) var finderExtensionState: FinderExtensionControl.State?
     /// CShellDll::wasChanged: the box was clicked since the last Apply.
     private var integrateChanged = false
+    /// Counts the elections asked for; an answer from before the newest one is out of date.
+    private var integrateRequests = 0
     /// The appex this copy carries (CShellDll::Path); nil disables the box (MenuPage.cpp:170-174).
     var embeddedAppexPath: String? = FinderExtensionControl.embeddedAppexPath
 
@@ -203,10 +205,11 @@ final class OptionsMenuPage: OptionsPageBase, NSTableViewDataSource, NSTableView
     func refreshIntegrationState(completion: (() -> Void)? = nil) {
         let embedded = embeddedAppexPath
         integrateCheckbox.isEnabled = embedded != nil
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+        let request = integrateRequests
+        FinderExtensionControl.launchQueue.async(qos: .userInitiated, flags: .enforceQoS) { [weak self] in
             let state = FinderExtensionControl.currentState(embeddedPath: embedded)
             DispatchQueue.main.async {
-                self?.show(state)
+                if let self, self.integrateRequests == request { self.show(state) }
                 completion?()
             }
         }
@@ -234,7 +237,9 @@ final class OptionsMenuPage: OptionsPageBase, NSTableViewDataSource, NSTableView
         guard integrateChanged, let embedded = embeddedAppexPath else { completion?(); return }
         integrateChanged = false
         let wanted = integrateCheckbox.state == .on
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+        integrateRequests += 1
+        let request = integrateRequests
+        FinderExtensionControl.launchQueue.async(qos: .userInitiated, flags: .enforceQoS) { [weak self] in
             let state = FinderExtensionControl.setEnabled(wanted, embeddedPath: embedded)
             DispatchQueue.main.async {
                 let failed = state.isOn != wanted && state != .notEmbedded
@@ -244,6 +249,7 @@ final class OptionsMenuPage: OptionsPageBase, NSTableViewDataSource, NSTableView
                     completion?()
                     return
                 }
+                guard self.integrateRequests == request else { completion?(); return }
                 self.show(state)
                 if failed {
                     // MenuPage.cpp:293: MessageBoxW(hwnd, m, "7-Zip", MB_ICONERROR).

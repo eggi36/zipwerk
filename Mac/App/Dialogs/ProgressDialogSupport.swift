@@ -373,16 +373,25 @@ final class DialogWindow: NSWindow {
         return super.performKeyEquivalent(with: event)
     }
 
+    /// Whether Esc goes to `performClose`: no button answers it, and the window runs a modal session
+    /// or decides on its close itself -- the progress window, which blocks only its owner in the
+    /// window-modal loop and has a Close button on Return once the operation has ended.
+    private var closesOnEscape: Bool {
+        Self.cancelButton(in: contentView) == nil
+            && (NSApp.modalWindow === self
+                || delegate?.responds(to: #selector(NSWindowDelegate.windowShouldClose(_:))) == true)
+    }
+
     /// Esc in a dialog with no Cancel button (About): DefDlgProc still sends IDCANCEL, which
     /// CModalDialog::OnCancel ends the dialog with -- measured, Esc closes 7zFM's About (recheck §6).
     override func cancelOperation(_ sender: Any?) {
-        guard NSApp.modalWindow === self, Self.cancelButton(in: contentView) == nil else { return }
+        guard closesOnEscape else { return }
         performClose(sender)
     }
 
     override func keyDown(with event: NSEvent) {
         if event.keyCode == 53, event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty,
-           NSApp.modalWindow === self, Self.cancelButton(in: contentView) == nil {
+           closesOnEscape {
             performClose(nil)
             return
         }

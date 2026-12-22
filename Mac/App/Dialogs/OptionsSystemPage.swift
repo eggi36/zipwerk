@@ -38,18 +38,15 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
     private final class Row {
         let type: SevenZipFileType
         var utType: UTType?
-        /// Handler that owns the type right now.
-        var ownerURL: URL?
-        /// Handler that owned it when the page was loaded.
-        var originalOwnerURL: URL?
-        /// State when the page was loaded (kExtState_7Zip vs kExtState_Clear/Other).
-        var originalIsOurs = false
-        /// State the user wants.
-        var wantsOurs = false
+        /// The key of the row's state in `associations`; "" for a type macOS cannot name.
+        var typeID: String { utType?.identifier ?? "" }
         init(_ type: SevenZipFileType) { self.type = type }
     }
 
     private var rows: [Row] = []
+    /// The owner and kExtState_7Zip or not per type: read, wanted and requested. Rows of one type
+    /// share it.
+    private var associations = AssociationStates()
     private let table = OptionsAssociationTableView()                               // IDL_SYSTEM_ASSOCIATE 100
     private let associateLabel = OptionsUI.label(2201, "Associate 7-Zip with:")     // IDT_SYSTEM_ASSOCIATE 2201
     private var typeColumn: NSTableColumn?
@@ -114,16 +111,23 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
     // MARK: OnInit (CExtDatabase::Read + CShellExtInfo::ReadFromRegistry)
 
     override func pageDidLoad() {
-        let workspace = NSWorkspace.shared
-        let ourURL = Bundle.main.bundleURL
-        for row in rows {
-            let owner = row.utType.flatMap { workspace.urlForApplication(toOpen: $0) }
-            row.ownerURL = owner
-            row.originalOwnerURL = owner
-            row.originalIsOurs = Self.isOurs(owner, ourURL: ourURL)
-            row.wantsOurs = row.originalIsOurs
+        if let window = owner?.window, window.isVisible || window.isMiniaturized {
+            // Options chosen again while it is open: open requests and the clicks waiting for them stay.
+            for (type, reading) in readOwners() { associations.refresh(type, reading: reading) }
+        } else {
+            associations.load(readOwners())
         }
         relabelPage()
+    }
+
+    /// Who opens each type right now.
+    private func readOwners() -> [String: AssociationStates.Reading] {
+        var readings: [String: AssociationStates.Reading] = [:]
+        for type in Set(rows.compactMap(\.utType)) {
+            let owner = NSWorkspace.shared.urlForApplication(toOpen: type)
+            readings[type.identifier] = .init(owner: owner, isOurs: Self.isOurs(owner, ourURL: Bundle.main.bundleURL))
+        }
+        return readings
     }
 
     override func relabelPage() {
@@ -151,14 +155,16 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
     }
 
     /// Who gets the type when it is released. Never this app, nor another copy of it.
-    private static func releaseOwner(_ row: Row) -> URL? {
+    private func releaseOwner(_ row: Row) -> URL? {
         guard let type = row.utType else { return nil }
         let workspace = NSWorkspace.shared
-        let remembered = Settings.previousTypeOwners[row.type.ext]
+        // Stored by extension: the row's own, else that of another extension of the same type.
+        let stored = Settings.previousTypeOwners
+        let remembered = ([row] + rows.filter { $0.utType == type }).lazy.compactMap { stored[$0.type.ext] }.first
             .flatMap { workspace.urlForApplication(withBundleIdentifier: $0) }
         return AssociationRelease.newOwner(remembered: remembered,
                                            candidates: workspace.urlsForApplications(toOpen: type),
-                                           isOurs: isAnyCopyOfUs)
+                                           isOurs: Self.isAnyCopyOfUs)
     }
 
     private static func isAnyCopyOfUs(_ url: URL) -> Bool {
@@ -185,7 +191,7 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
     /// Cell text per state (SystemPage.cpp:41-53, 03 section 3.4): empty = no association,
     /// "7-Zip" = this install, "[7-Zip]" = another 7-Zip install, else the handler's name.
     private func stateText(_ row: Row) -> String {
-        if row.wantsOurs { return SevenZipBundle.productName }
+        if associations.wantsOurs(row.typeID) { return SevenZipBundle.productName }
         guard let url = pendingOwner(row) else { return "" }
         if Self.isOurs(url, ourURL: Bundle.main.bundleURL) { return SevenZipBundle.productName }
         if Self.isOther7Zip(url) { return "[7-Zip]" }
@@ -194,7 +200,8 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
 
     /// Who would own the type after Apply.
     private func pendingOwner(_ row: Row) -> URL? {
-        row.wantsOurs ? Bundle.main.bundleURL : (row.originalIsOurs ? Self.releaseOwner(row) : row.originalOwnerURL)
+        if associations.wantsOurs(row.typeID) { return Bundle.main.bundleURL }
+        return associations.isOurs(row.typeID) ? releaseOwner(row) : associations.owner(row.typeID)
     }
 
     // MARK: Table
@@ -249,13 +256,13 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
     func toggleRow(_ rowIndex: Int, column: Int) {
         guard rows.indices.contains(rowIndex), table.tableColumns.indices.contains(column),
               table.tableColumns[column] === userColumn else { return }
-        setRows([rowIndex], ours: !rows[rowIndex].wantsOurs)
+        setRows([rowIndex], ours: !associations.wantsOurs(rows[rowIndex].typeID))
     }
 
     /// ChangeState: kExtState_Clear <-> kExtState_7Zip (SystemPage.cpp:100-153).
     @objc private func toggleSelectedRows(_ sender: Any?) {
         let indices = targetRowIndices
-        setRows(indices, ours: indices.contains { !rows[$0].wantsOurs })
+        setRows(indices, ours: indices.contains { !associations.wantsOurs(rows[$0].typeID) })
     }
 
     @objc private func setSelected(_ sender: Any?) { setRows(targetRowIndices, ours: true) }
@@ -265,22 +272,23 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
     @objc private func selectAllRows(_ sender: Any?) { table.selectAll(nil) }
 
     private func setRows(_ indices: [Int], ours: Bool) {
-        var touched = false
+        var touched: Set<String> = []
         var refused = false
-        for i in indices where rows[i].wantsOurs != ours {
+        for i in indices where associations.wantsOurs(rows[i].typeID) != ours {
             // A type macOS cannot name is not associable.
             guard rows[i].utType != nil else { continue }
             // Nobody else opens the type, so it stays ours.
-            if !ours && rows[i].originalIsOurs && Self.releaseOwner(rows[i]) == nil {
+            if !ours && associations.isOurs(rows[i].typeID) && releaseOwner(rows[i]) == nil {
                 refused = true
                 continue
             }
-            rows[i].wantsOurs = ours
-            touched = true
+            associations.click(rows[i].typeID, wantsOurs: ours)
+            touched.insert(rows[i].typeID)
         }
         if refused { NSSound.beep() }
-        guard touched else { return }
-        table.reloadData(forRowIndexes: IndexSet(indices),
+        guard !touched.isEmpty else { return }
+        // The other extensions of a clicked type change with it.
+        table.reloadData(forRowIndexes: IndexSet(rows.indices.filter { touched.contains(rows[$0].typeID) }),
                          columnIndexes: IndexSet(integersIn: 0..<table.numberOfColumns))
         changed()
     }
@@ -306,24 +314,31 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
     }
 
     override func applyPage() -> Bool {
-        let changedRows = rows.filter { $0.wantsOurs != $0.originalIsOurs }
-        guard !changedRows.isEmpty else { return true }
+        // Every click applies at once, so an earlier request may still be open: its type is not
+        // asked for again, and what the user clicked meanwhile is applied when it is answered.
+        let types = Set(associations.typesToRequest)
+        guard !types.isEmpty else { return true }
+        let changedRows = rows.filter { types.contains($0.typeID) }
         let workspace = NSWorkspace.shared
         let group = DispatchGroup()
         var firstError: Error?
         let lock = NSLock()
 
-        // Remembered before the first request: the page is loaded again after every apply.
+        // Remembered before the first request: its answer replaces the owner that was read.
         var previousOwners = Settings.previousTypeOwners
-        for row in changedRows where row.wantsOurs {
-            guard let owner = row.originalOwnerURL, !Self.isAnyCopyOfUs(owner),
+        for row in changedRows where associations.wantsOurs(row.typeID) {
+            guard let owner = associations.owner(row.typeID), !Self.isAnyCopyOfUs(owner),
                   let id = Bundle(url: owner)?.bundleIdentifier else { continue }
             previousOwners[row.type.ext] = id
         }
         if previousOwners != Settings.previousTypeOwners { Settings.previousTypeOwners = previousOwners }
 
-        for row in changedRows {
-            guard let ut = row.utType, let target = pendingOwner(row) else { continue }
+        var requests: [String: Int] = [:]
+        for row in changedRows where requests[row.typeID] == nil {       // one request per type
+            guard let ut = row.utType else { continue }
+            let target = pendingOwner(row)
+            requests[row.typeID] = associations.startRequest(row.typeID)
+            guard let target else { continue }          // nobody to release it to: it stays ours
             group.enter()
             workspace.setDefaultApplication(at: target, toOpen: ut) { error in
                 if let error {
@@ -340,7 +355,15 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
         group.notify(queue: .main) { [weak self] in
             Self.associationsDidChange()
             guard let self else { return }
-            self.withoutChangeTracking { self.pageDidLoad() }
+            // Every type is read again; one with a click made meanwhile is applied once more.
+            for (type, reading) in self.readOwners() {
+                if let request = requests[type] {
+                    self.associations.finishRequest(request, for: type, reading: reading)
+                }
+                self.associations.refresh(type, reading: reading)
+            }
+            self.table.reloadData()
+            if requests.keys.contains(where: self.associations.typesToRequest.contains) { _ = self.applyPage() }
             guard let error = firstError else { return }
             // The requests are asynchronous, so the Options window may have been closed while they
             // were in flight: present on the app's main window then, never app-modal with no owner

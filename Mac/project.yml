@@ -921,6 +921,8 @@ targets:
       # extract scope: the watcher of an opened item, and a file promise's last step.
       - path: App/Support/EditedItemWatcher.swift
       - path: App/Support/PromisedFile.swift
+      # the command line of a configured viewer / editor / diff tool.
+      - path: App/Support/ToolCommandLine.swift
       # compress scope: the Compress dialog's format/level/method model.
       - path: App/Dialogs/CompressModel.swift
       - path: App/Dialogs/LinkMaker.swift

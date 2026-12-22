@@ -40,25 +40,6 @@ enum ExternalTool {
         }
     }
 
-    /// SplitCmdLineSmart: the program part and its leading arguments.
-    static func splitCommandLine(_ command: String) -> (program: String, arguments: [String]) {
-        let trimmed = command.trimmingCharacters(in: .whitespaces)
-        if trimmed.hasPrefix("\"") {
-            let rest = trimmed.dropFirst()
-            if let end = rest.firstIndex(of: "\"") {
-                let program = String(rest[rest.startIndex..<end])
-                let tail = String(rest[rest.index(after: end)...])
-                return (program, tail.split(separator: " ").map(String.init))
-            }
-        }
-        // An existing path wins over a space split, so "/Applications/My App.app" works.
-        if FileManager.default.fileExists(atPath: trimmed) { return (trimmed, []) }
-        var parts = trimmed.split(separator: " ").map(String.init)
-        guard let program = parts.first else { return (trimmed, []) }
-        parts.removeFirst()
-        return (program, parts)
-    }
-
     /// Main thread, once the application has been asked to open: the application, when it is known,
     /// or why it did not start.
     typealias Completion = (NSRunningApplication?, Error?) -> Void
@@ -91,7 +72,7 @@ enum ExternalTool {
             }
         }
 
-        let (program, leadingArguments) = splitCommandLine(configured)
+        let (program, leadingArguments) = ToolCommandLine.split(configured)
         if program.hasSuffix(".app") || program.hasSuffix(".app/") {
             guard FileManager.default.fileExists(atPath: program) else { return false }
             let configuration = NSWorkspace.OpenConfiguration()

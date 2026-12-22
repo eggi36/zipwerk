@@ -200,17 +200,11 @@ final class DialogLayoutTests: AppHostTestCase {
             _ = OverwriteDialog.run(oldFile: old, newFile: new, showExtraButtons: false, parent: nil)
         }
 
-        // IDD_PASSWORD 3800: the extract side, then the compress side (verify field + encrypt names).
+        // IDD_PASSWORD 3800, the same dialog for extracting and compressing.
         var extractSide = PasswordDialog.Options()
         extractSide.subject = archive
         sweep("Password, extract side (IDD_PASSWORD 3800)", shot: "42-password-extract") {
             _ = PasswordDialog.run(extractSide, parent: nil)
-        }
-        var compressSide = PasswordDialog.Options()
-        compressSide.requiresVerification = true
-        compressSide.showsEncryptFileNames = true
-        sweep("Password, compress side (IDD_PASSWORD 3800)", shot: "43-password-compress") {
-            _ = PasswordDialog.run(compressSide, parent: nil)
         }
 
         // IDD_MESSAGES: the diagnostic message list.
@@ -247,7 +241,7 @@ final class DialogLayoutTests: AppHostTestCase {
     func testCommentAndChecksumLayout() throws {
         continueAfterFailure = true
         sweep("Comment (IDD_COMMENT 6400)", shot: "38-comment") {
-            _ = CommentDialog.run(value: "a comment\nover two lines", parent: nil)
+            _ = ComboDialog.run(title: "Comment", label: "Comment:", value: "a comment\nover two lines", parent: nil)
         }
 
         try SZCodecs.loadCodecs()

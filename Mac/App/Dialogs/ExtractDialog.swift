@@ -34,11 +34,6 @@ final class ExtractDialog: NSObject, NSTextFieldDelegate {
         var eliminateDuplicateRoot: Bool?
         /// NtSecurity as a CBoolPair. The control is hidden on macOS (01 §9 #7).
         var restoreFileSecurity: Bool?
-        /// Informational lines rendered above the buttons -- **only** for Extract inside an
-        /// archive, where 7zFM shows `CCopyDialog` and this is its info text
-        /// (`CApp::GetItemsInfoString`, App.cpp:500-547, max 11 lines). IDD_EXTRACT itself has no
-        /// such control, so archives on disk and the 7zG command line leave it empty (winmatch).
-        var summaryLines: [String] = []
         var parentWindow: NSWindow?
     }
 

@@ -195,6 +195,19 @@ final class LinkDialog: NSObject {
             from = (from as NSString).appendingPathComponent((to as NSString).lastPathComponent)
         }
 
+        if to.isEmpty {
+            // Empty target removes an existing link (NIO::DeleteReparseData), of whatever kind: it
+            // comes before the kind check, which would look at the link's own folder.
+            if isSymbolicLink(from) {
+                do { try fm.removeItem(atPath: from) } catch { showError(error.localizedDescription); return }
+                didCreateLink = true
+                NSApp.stopModal()
+                return
+            }
+            showError("Incorrect link")
+            return
+        }
+
         // A relative target is relative to the link's own folder -- what a symlink stores and
         // what the kernel resolves it against. The kind check and link(2) take it resolved; the
         // process's working directory ("/") means nothing here.
@@ -214,18 +227,6 @@ final class LinkDialog: NSObject {
                 showError("Incorrect link type")
                 return
             }
-        }
-
-        if to.isEmpty {
-            // Empty target removes an existing link (NIO::DeleteReparseData).
-            if isSymbolicLink(from) {
-                do { try fm.removeItem(atPath: from) } catch { showError(error.localizedDescription); return }
-                didCreateLink = true
-                NSApp.stopModal()
-                return
-            }
-            showError("Incorrect link")
-            return
         }
 
         // Refuse to hide the data of an existing non-empty regular file.

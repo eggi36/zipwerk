@@ -303,4 +303,22 @@ final class AppFeelTests: AppHostTestCase {
         XCTAssertEqual(fake.election, "-")
         XCTAssertEqual(box.state, .off)
     }
+
+    /// Two quick clicks: the elections run one after the other, and the last click decides.
+    func testTheLastOfTwoQuickClicksDecides() throws {
+        let mine = try makeAppex("Mine")
+        let fake = FakePluginKit(copies: [mine], election: "-")
+        FinderExtensionControl.runner = fake.run
+        let (page, box) = try loadedPage(embedded: mine)
+        XCTAssertEqual(box.state, .off)
+        var answers = 0
+        for _ in 0..<2 {
+            box.performClick(nil)
+            page.applyIntegrationForTesting { answers += 1 }
+        }
+        XCTAssertTrue(wait(for: "both answers") { answers == 2 })
+        XCTAssertEqual(fake.calls.filter { $0.first == "-e" }.map { $0[1] }, ["use", "ignore"])
+        XCTAssertEqual(page.finderExtensionState, .disabled)
+        XCTAssertEqual(box.state, .off)
+    }
 }

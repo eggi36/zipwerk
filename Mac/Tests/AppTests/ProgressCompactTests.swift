@@ -58,6 +58,29 @@ final class ProgressCompactTests: AppHostTestCase {
             .first { $0.accessibilityIdentifier() == "progressDetails" })
     }
 
+    /// Finished with messages, the window has a Close button on Return and no Cancel. Esc closes it
+    /// too, also outside a modal session of its own (the window-modal loop of a file-manager window).
+    func testEscClosesAFinishedWindowOutsideAModalSession() throws {
+        final class Delegate: NSObject, ProgressDialogDelegate {
+            var closeRequests = 0
+            func progressDialog(_ dialog: ProgressDialog, didSetPaused paused: Bool) {}
+            func progressDialog(_ dialog: ProgressDialog, didSetBackground background: Bool) {}
+            func progressDialogDidConfirmCancel(_ dialog: ProgressDialog) {}
+            func progressDialogDidRequestClose(_ dialog: ProgressDialog) { closeRequests += 1 }
+        }
+        let progress = make()
+        let delegate = Delegate()
+        progress.delegate = delegate
+        progress.operationDidFinish(hasMessages: true)
+        XCTAssertNil(NSApp.modalWindow)
+        let esc = try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+            windowNumber: progress.window.windowNumber, context: nil, characters: "\u{1b}",
+            charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53))
+        progress.window.keyDown(with: esc)
+        XCTAssertEqual(delegate.closeRequests, 1)
+    }
+
     func testCompactByDefaultWithTheSummaryLine() throws {
         let progress = make()
         let window = progress.window

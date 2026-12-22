@@ -3,9 +3,8 @@
 // text with "..." stripped). Parity: 01b-fm-dialogs-settings.md 4.3, 01 2.5.
 //
 // The app's own temp entries are the `7zE*` / `7zO*` / `7zS*` directories 7-Zip creates
-// (drag&drop/copy, open-inside, SFX setup) plus the `7z*` scratch files, all inside
-// NSTemporaryDirectory(). Only those are listed in the exact temp folder; sub-folders are
-// listed unfiltered.
+// (drag&drop/copy, open-inside, SFX setup), all inside NSTemporaryDirectory(). Only those are
+// listed in the exact temp folder (`matchesTempFilter`); sub-folders are listed unfiltered.
 
 import AppKit
 import SevenZipKit
@@ -108,7 +107,7 @@ final class ToolsTempFilesDialog: NSObject, NSTableViewDataSource, NSTableViewDe
         tableView.dataSource = self
         tableView.delegate = self
         tableView.target = self
-        tableView.doubleAction = #selector(openSelection)
+        tableView.doubleAction = #selector(rowDoubleClicked)
         tableView.menu = contextMenu()
         // Keys of CBrowseDialog2 (:640-680, :1803-1835): Enter opens, Shift+Enter reveals in
         // the Finder, Alt+Enter shows the properties box, Backspace goes up, Del deletes,
@@ -181,8 +180,8 @@ final class ToolsTempFilesDialog: NSObject, NSTableViewDataSource, NSTableViewDe
     /// IsExactTempFolder (:264): the filter only applies to the temp folder itself.
     private var isExactTempFolder: Bool { directory == tempRoot }
 
-    /// `7z` + `E`|`O`|`S` + exactly 8 hex chars (:1546-1558). The app also leaves plain
-    /// `7z*` scratch files behind, so the filter combo says "7z*" and those match too.
+    /// `7z` + `E`|`O`|`S` + exactly 8 hex chars (:1546-1558). The filter's text says
+    /// only "7z*", as on Windows; other `7z*` files are not listed, so they cannot be deleted here.
     private func matchesTempFilter(_ name: String) -> Bool {
         let lower = name.lowercased()
         guard lower.hasPrefix("7z") else { return false }
@@ -400,8 +399,14 @@ final class ToolsTempFilesDialog: NSObject, NSTableViewDataSource, NSTableViewDe
         }
     }
 
+    /// A double click on a row; the table also reports one on its header or below the rows.
+    @objc private func rowDoubleClicked() {
+        guard tableView.clickedRow >= 0 else { return }
+        openSelection()
+    }
+
     /// Enter / double click: enter a folder, open a file. A symlink is never followed (:1824).
-    @objc private func openSelection() {
+    private func openSelection() {
         guard let entry = selectedEntries.first else { return }
         if entry.isSymbolicLink {
             showInfo(Self.blockedLinkMessage)
@@ -427,9 +432,14 @@ final class ToolsTempFilesDialog: NSObject, NSTableViewDataSource, NSTableViewDe
         NSWorkspace.shared.selectFile(full, inFileViewerRootedAtPath: directory)
     }
 
-    /// "Open Outside : 7-Zip": a new 7-Zip window at that path.
+    /// "Open Outside : 7-Zip": a new 7-Zip window at that path. A link is not followed here either
+    /// (BrowseDialog2.cpp:1267-1279).
     @objc private func openInSevenZip() {
         guard let entry = selectedEntries.first else { return }
+        if entry.isSymbolicLink {
+            showInfo(Self.blockedLinkMessage)
+            return
+        }
         let full = (directory as NSString).appendingPathComponent(entry.name)
         NotificationCenter.default.post(name: ToolsTempFilesDialog.openPathNotification,
                                         object: nil, userInfo: ["path": full])
@@ -442,7 +452,9 @@ final class ToolsTempFilesDialog: NSObject, NSTableViewDataSource, NSTableViewDe
         var lines = ["\(Lang.text(1004, "Name")): \(entry.name)",
                      "\(Lang.text(1007, "Size")): \(Formatting.size(entry.size))"]
         if let date = entry.modified {
-            lines.append("\(Lang.text(1012, "Modified")): \(date)")
+            // PrintProps_MTime: ConvertUtcFileTimeToString, to the second, in the list's time zone
+            let time = TimeMenuDelegate.format(date, level: 0, utc: SZFolder.timestampShowUTC)
+            lines.append("\(Lang.text(1012, "Modified")): \(time)")
         }
         let full = (directory as NSString).appendingPathComponent(entry.name)
         if let attributes = try? FileManager.default.attributesOfItem(atPath: full),

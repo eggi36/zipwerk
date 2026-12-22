@@ -556,7 +556,6 @@ enum CommandExecutor {
         runnerOptions.titleFileName = result.archivePath
         runnerOptions.parentWindow = parentWindow
         runnerOptions.asksPasswordForEncryption = true
-        runnerOptions.showsEncryptFileNames = result.encryptHeadersIsAllowed
         runnerOptions.password = result.password
         runnerOptions.waitMode = false
 

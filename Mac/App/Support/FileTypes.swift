@@ -70,6 +70,68 @@ enum AssociationRelease {
     }
 }
 
+/// What Options > System knows about each type (keyed by its UTI): who has it, what the user clicked
+/// and what the system has been asked. Several extensions can share a type (gz and gzip), and macOS
+/// has one default application per type, so their rows share one state and the last click counts.
+/// Requests are answered asynchronously; a type has at most one open.
+struct AssociationStates {
+
+    /// Who opens a type, as the system says, and whether that is this app.
+    struct Reading {
+        var owner: URL?
+        var isOurs: Bool
+    }
+
+    private struct State {
+        var reading: Reading
+        /// What the user wants.
+        var wantsOurs: Bool
+        var request: (number: Int, wantsOurs: Bool)?
+        var isSettled: Bool { request == nil && wantsOurs == reading.isOurs }
+    }
+
+    private var states: [String: State] = [:]
+    private var requestCount = 0
+
+    func isOurs(_ type: String) -> Bool { states[type]?.reading.isOurs ?? false }
+    func owner(_ type: String) -> URL? { states[type]?.reading.owner }
+    func wantsOurs(_ type: String) -> Bool { states[type]?.wantsOurs ?? false }
+
+    /// The page is loaded: only what the system says counts. Forgets the clicks and the open
+    /// requests too, so one that is never answered does not lock its type.
+    mutating func load(_ readings: [String: Reading]) {
+        states = readings.mapValues { State(reading: $0, wantsOurs: $0.isOurs) }
+    }
+
+    mutating func click(_ type: String, wantsOurs: Bool) { states[type]?.wantsOurs = wantsOurs }
+
+    /// The types to ask the system for: clicked, and without an open request.
+    var typesToRequest: [String] {
+        states.filter { $0.value.request == nil && $0.value.wantsOurs != $0.value.reading.isOurs }.keys.sorted()
+    }
+
+    /// Notes the request for `type` and returns its number for `finishRequest`.
+    mutating func startRequest(_ type: String) -> Int {
+        requestCount += 1
+        if let wanted = states[type]?.wantsOurs { states[type]?.request = (requestCount, wanted) }
+        return requestCount
+    }
+
+    /// The system answered. A click made meanwhile stays, to be applied next; without one the row
+    /// shows what the system says now. The answer to a forgotten request changes nothing.
+    mutating func finishRequest(_ number: Int, for type: String, reading: Reading) {
+        guard let state = states[type], let request = state.request, request.number == number else { return }
+        let wanted = state.wantsOurs == request.wantsOurs ? reading.isOurs : state.wantsOurs
+        states[type] = State(reading: reading, wantsOurs: wanted)
+    }
+
+    /// A new reading of a type; ignored while a request is open or a click is not applied.
+    mutating func refresh(_ type: String, reading: Reading) {
+        guard states[type]?.isSettled == true else { return }
+        states[type] = State(reading: reading, wantsOurs: reading.isOurs)
+    }
+}
+
 enum FileTypes {
 
     /// 7z.dll string resource 100, in resource order. Format names from
