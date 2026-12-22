@@ -499,7 +499,7 @@ log_outcome() {
 # EXIT_GRACE seconds, stop that xcodebuild, found by its result bundle path. The
 # marker <bundle>.hung holds the outcome, read before the stop can add lines of its own to the log.
 watch_for_hang() {
-  local log="$1" bundle="$2" pids age
+  local log="$1" bundle="$2" pids age outcome
   while kill -0 $$ 2>/dev/null; do
     sleep 5
     suite_ended "$log" || continue
@@ -507,7 +507,8 @@ watch_for_hang() {
     [ "$age" -ge "$EXIT_GRACE" ] || continue
     pids="$(pgrep -f -- "-resultBundlePath $bundle" || true)"
     [ -n "$pids" ] || return 0
-    log_outcome "$log" >"$bundle.hung"
+    outcome="$(log_outcome "$log")"      # first, so that the marker is never there without it
+    echo "$outcome" >"$bundle.hung"
     # shellcheck disable=SC2086
     kill -TERM $pids 2>/dev/null
     sleep 15
@@ -529,7 +530,7 @@ run_xcodebuild() {
   xcodebuild "$@" >"$log" 2>&1 || rc=$?
   kill "$watcher" 2>/dev/null || true
   wait "$watcher" 2>/dev/null || true
-  if [ -e "$bundle.hung" ]; then
+  if [ -s "$bundle.hung" ]; then
     rc="$(cat "$bundle.hung")"
     rm -f "$bundle.hung"
     echo "   xcodebuild did not exit after its last test and was stopped; the result is the log's ($log)" >&2

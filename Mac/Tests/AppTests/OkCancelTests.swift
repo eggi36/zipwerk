@@ -196,8 +196,8 @@ final class OkCancelTests: AppHostTestCase {
     }
 
     /// Every enabled push button, check box, radio, field and drop-down of every dialog takes the
-    /// click aimed at it, in English, German, Russian, French, Japanese and Arabic. English as the
-    /// sheets the dialogs are, the others as windows, for speed.
+    /// click aimed at it, in English, German, Russian, French, Japanese and Arabic. English as
+    /// the app shows them (most are sheets), the others as windows, for speed.
     func testEveryDialogControlReceivesTheClickAimedAtIt() {
         continueAfterFailure = true
         var failures: [String] = []

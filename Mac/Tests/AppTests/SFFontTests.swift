@@ -86,7 +86,7 @@ final class SFFontTests: AppHostTestCase {
     /// Every label, check box, radio button, push button and group-box title of every dialog fits
     /// its frame in English, German, Russian, French, Japanese and Arabic: a one-line static's text
     /// on its line, a wrapping static's lines in its height, a button's title with its bezel.
-    /// English as the sheets the dialogs are, the others as windows, for speed.
+    /// English as the app shows them (most are sheets), the others as windows, for speed.
     func testDialogTextFitsItsFramesInSixLanguages() {
         continueAfterFailure = true
         var failures: [String] = []

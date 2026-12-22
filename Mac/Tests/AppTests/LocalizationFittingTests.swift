@@ -122,7 +122,7 @@ final class LocalizationFittingTests: AppHostTestCase {
     /// longest and assert that nothing is clipped and that the window honours the content's
     /// `fittingSize`. This is the assertion the XCUITest sweep left to a human looking at five
     /// screenshots. Not as sheets, for speed; `testRepresentativeLanguagesAreScreenshotted` audits
-    /// the same dialogs as the sheets they are.
+    /// the same dialogs as the app shows them, four of the five as sheets.
     func testEveryLanguageFitsTheDialogs() {
         continueAfterFailure = true
         var failures: [String] = []
