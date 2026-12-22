@@ -210,13 +210,20 @@ final class PanelReloadTests: AppHostTestCase {
         let file = try XCTUnwrap(ItemOpenCommands.extractForPreview(context: context))
         defer { SZTempOpen.removeTemporaryDirectory(atPath: file.directoryPath) }
         XCTAssertEqual(try String(contentsOfFile: file.filePath, encoding: .utf8), "contents of b.txt")
+        // Test and Extract look their items up through this one.
+        let folder = context.folder
+        XCTAssertEqual(try PanelViewController.engineIndices(of: context, in: folder).map { folder.nameOfItem(at: $0) },
+                       ["b.txt"])
 
+        // Picked again, b.txt has the index that c.txt takes over.
+        let second = try XCTUnwrap(panel.operationContext(rowIndices: [try row("b.txt", panel)]))
         panel.deleteItems(rowIndices: [try row("b.txt", panel)], toTrash: false, confirm: false)
         settle(panel)
+        XCTAssertThrowsError(try PanelViewController.engineIndices(of: second, in: second.folder))
         let clicker = Timer(timeInterval: 0.05, repeats: true) { _ in Self.confirmWhateverIsUp() }
         for mode in [RunLoop.Mode.modalPanel, .default] { RunLoop.main.add(clicker, forMode: mode) }
         defer { clicker.invalidate() }
-        XCTAssertNil(ItemOpenCommands.extractForPreview(context: context), "c.txt is not taken for it")
+        XCTAssertNil(ItemOpenCommands.extractForPreview(context: second), "c.txt is not taken for it")
     }
 
     /// FileManager's listing of the temp folder in between leaves such a name out.
