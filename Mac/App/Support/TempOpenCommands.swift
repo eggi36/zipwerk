@@ -28,8 +28,10 @@ enum ItemOpenCommands {
                 NSWorkspace.shared.selectFile(path, inFileViewerRootedAtPath: "")
                 return
             }
-            if !start([path], useEditor: useEditor, checkName: name, parent: context.window) {
-                cannotStartEditor(parent: context.window)
+            let window = context.window
+            if !start([path], useEditor: useEditor, checkName: name, parent: window,
+                      completion: reportingFailure(parent: window)) {
+                cannotStartEditor(parent: window)
             }
             return
         }
@@ -80,7 +82,7 @@ enum ItemOpenCommands {
         }
         if context.isFileSystem {
             guard context.paths.count == 2 else { return }
-            if !ExternalTool.open(context.paths, with: .diff) { cannotStartEditor(parent: context.window) }
+            diff(paths: context.paths, parent: context.window)
             return
         }
         guard context.isArchive else { return }
@@ -94,9 +96,7 @@ enum ItemOpenCommands {
             }
             extracted.append(file)
         }
-        if !ExternalTool.open(extracted.map(\.filePath), with: .diff) {
-            cannotStartEditor(parent: context.window)
-        }
+        openTool(extracted.map(\.filePath), with: .diff, parent: context.window)
         // The diff tool only reads the files; 7zFM keeps the temp folders until the app quits, so
         // the sessions are tracked without a write-back: a save (a merge tool) is ignored and the
         // folders go silently at quit.
@@ -115,7 +115,7 @@ enum ItemOpenCommands {
     /// (ReadRegDiff empty), which is also when IDM_DIFF is hidden.
     static func diff(paths: [String], parent: NSWindow?) {
         guard !Settings.diffPath.isEmpty, paths.count == 2 else { return }
-        if !ExternalTool.open(paths, with: .diff) { cannotStartEditor(parent: parent) }
+        openTool(paths, with: .diff, parent: parent)
     }
 
     // MARK: - inside an archive
@@ -142,12 +142,17 @@ enum ItemOpenCommands {
 
         let started: Bool
         if useSystemDefault {
-            started = ExternalTool.openWithSystemDefault([URL(fileURLWithPath: file.filePath)]) { app in
+            started = ExternalTool.openWithSystemDefault([URL(fileURLWithPath: file.filePath)]) { app, _ in
                 trackSession(file: file, context: context, editMode: editMode, application: app)
             }
         } else {
             started = start([file.filePath], useEditor: editMode, checkName: nil,
-                            parent: context.window) { app in
+                            parent: context.window) { [weak window = context.window] app, error in
+                if let error {
+                    SZTempOpen.removeTemporaryDirectory(atPath: file.directoryPath)
+                    if !ExternalTool.isCancel(error) { cannotStartEditor(parent: window) }
+                    return
+                }
                 trackSession(file: file, context: context, editMode: editMode, application: app)
             }
         }
@@ -160,8 +165,8 @@ enum ItemOpenCommands {
     private static func trackSession(file: SZTempFile, context: OperationContext, editMode: Bool,
                                      application: NSRunningApplication?) {
         // In a read-only archive an edit-mode open already showed 3010 (openInsideArchive).
-        let writeBack: TempOpenSession.WriteBack =
-            context.folder.isReadOnly ? .readOnly(warned: editMode) : .offered
+        let writeBack: TempOpenSession.WriteBack = file.isDirectory ? .folder
+            : context.folder.isReadOnly ? .readOnly(warned: editMode) : .offered
         let session = TempOpenSession(tempFile: file, folder: context.folder, writeBack: writeBack,
                                       displayPath: context.displayPath, window: context.window)
         TempOpenManager.shared.track(session)
@@ -214,12 +219,25 @@ enum ItemOpenCommands {
 
     private static func start(_ paths: [String], useEditor: Bool, checkName: String?,
                               parent: NSWindow?,
-                              completion: ((NSRunningApplication?) -> Void)? = nil) -> Bool {
+                              completion: @escaping ExternalTool.Completion) -> Bool {
         if let name = checkName, SuspiciousName.looksDangerous(name),
            !SuspiciousName.confirm(name, parent: parent) {
             return true                     // the user said no; nothing failed
         }
         return ExternalTool.open(paths, with: useEditor ? .editor : .viewer, completion: completion)
+    }
+
+    /// Opens `paths` with a configured tool and shows 3011 when it does not start.
+    static func openTool(_ paths: [String], with kind: ExternalTool.Kind, parent: NSWindow?) {
+        if !ExternalTool.open(paths, with: kind, completion: reportingFailure(parent: parent)) {
+            cannotStartEditor(parent: parent)
+        }
+    }
+
+    private static func reportingFailure(parent: NSWindow?) -> ExternalTool.Completion {
+        { [weak parent] _, error in
+            if let error, !ExternalTool.isCancel(error) { cannotStartEditor(parent: parent) }
+        }
     }
 
     private static func cannotStartEditor(parent: NSWindow?) {
