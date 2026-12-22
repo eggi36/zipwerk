@@ -142,6 +142,7 @@ final class PanelReloadTests: AppHostTestCase {
     /// Two panels on one archive file: deleting through the older view would undo the adding.
     func testAMoveWithinOneArchiveFileIsRefused() throws {
         let archive = try zip(["a.txt", "sub/x.txt"])
+        let before = try Data(contentsOf: URL(fileURLWithPath: archive))
         let source = panel(at: archive), target = panel(at: archive + "/sub/")
         let clicker = Timer(timeInterval: 0.05, repeats: true) { _ in Self.confirmWhateverIsUp() }
         for mode in [RunLoop.Mode.modalPanel, .default] { RunLoop.main.add(clicker, forMode: mode) }
@@ -149,6 +150,7 @@ final class PanelReloadTests: AppHostTestCase {
         XCTAssertFalse(source.transferItems(source.pick([try row("a.txt", source)]), to: target, move: true))
         settle(source)
         XCTAssertTrue(source.rows.contains { $0.name == "a.txt" })
+        XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: archive)), before, "nothing was added either")
     }
 
     func testSortingTheFlatViewKeepsOnlyTheSelectedItemSelected() throws {

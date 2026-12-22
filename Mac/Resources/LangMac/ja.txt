@@ -27,6 +27,12 @@ Japanese
 分割アーカイブの一部 — このファイルの内容を表示しています
 分割アーカイブの一部 — すべてのボリュームと一緒に7-Zipで開いてください
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+“{0}”は、ここで開いたあとに別のウインドウまたはプログラムによって変更されました。アーカイブから出て、開き直してください。
+“{0}”はアーカイブ内にもうありません。
+アーカイブに“{0}”という名前の項目が複数あったため、どの項目を指していたのかを特定できなくなりました。
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000

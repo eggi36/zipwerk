@@ -24,7 +24,7 @@
 #import "SZProgressDelegate.h"
 #include "SZEngine.h"
 
-@class SZFolder;
+@class SZFolder, SZArchive;
 
 // ---------------------------------------------------------------------------
 /// Delegate holder + the pieces every adapter shares.
@@ -190,12 +190,17 @@ public:
   /// The new archive and the place it goes to, once the engine has begun to move it.
   FString MoveTempPath;
   FString MoveFinalPath;
+  /// The archive that is updated. MoveArc_Start stops, with ArchiveWasChanged set, when its file was
+  /// changed by others while the update ran.
+  SZArchive *Archive;
+  bool ArchiveWasChanged;
 
   CSZUpdateCallbackAdapter():
       NumFilesProcessed(0),
       NumErrors(0),
       FirstBadOpRes(NArchive::NExtract::NOperationResult::kOK),
-      AskPasswordForEncryption(false)
+      AskPasswordForEncryption(false),
+      ArchiveWasChanged(false)
   {}
 
   IProgress *AsProgress() { return static_cast<IFolderArchiveUpdateCallback *>(this); }

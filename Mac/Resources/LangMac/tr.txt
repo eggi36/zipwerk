@@ -27,6 +27,12 @@ Listeleme durduruldu — tümünü görmek için 7-Zip’te açın
 Çok parçalı bir arşivin parçası — yalnızca bu dosyanın içeriği gösteriliyor
 Çok parçalı bir arşivin parçası — tüm parçalarıyla birlikte 7-Zip’te açın
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+“{0}”, burada açıldıktan sonra başka bir pencere veya program tarafından değiştirildi. Arşivden çıkın ve yeniden açın.
+“{0}” artık arşivinde değil.
+Arşivde “{0}” adlı birden fazla öğe vardı ve hangisinin kastedildiği artık belirlenemiyor.
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000

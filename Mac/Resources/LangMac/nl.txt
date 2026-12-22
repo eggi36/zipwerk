@@ -27,6 +27,12 @@ Te veel onderdelen voor een voorvertoning – open in 7-Zip
 Deel van een archief met meerdere volumes – toont wat dit bestand bevat
 Deel van een archief met meerdere volumes – open het in 7-Zip met alle volumes
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+"{0}" is door een ander venster of programma gewijzigd nadat het hier was geopend. Verlaat het archief en open het opnieuw.
+"{0}" bevindt zich niet meer in het archief.
+Het archief bevatte meerdere onderdelen met de naam "{0}" en er kan niet meer worden bepaald welk onderdeel werd bedoeld.
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000

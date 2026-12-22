@@ -27,6 +27,12 @@ Demasiados ítems para previsualizar – abrir en 7-Zip
 Parte de un archivo comprimido multivolumen – muestra lo que contiene este archivo
 Parte de un archivo comprimido multivolumen – abrir en 7-Zip con todos sus volúmenes
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+Otra ventana u otro programa modificó “{0}” después de abrirlo aquí. Sal del archivo comprimido y vuelve a abrirlo.
+“{0}” ya no está en su archivo comprimido.
+El archivo comprimido tenía varios ítems llamados “{0}” y ya no se puede saber a cuál se refería.
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000

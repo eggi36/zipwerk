@@ -27,6 +27,12 @@ Ukrainian
 Частина багатотомного архіву — показано вміст лише цього файлу
 Частина багатотомного архіву — відкрийте його в 7-Zip разом з усіма томами
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+Обʼєкт «{0}» було змінено іншим вікном або програмою після відкриття тут. Вийдіть з архіву та відкрийте його знову.
+Обʼєкта «{0}» більше немає в його архіві.
+В архіві було кілька обʼєктів із назвою «{0}», і вже неможливо визначити, який із них мався на увазі.
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000

@@ -6,6 +6,8 @@
 #import "SZFolder.h"
 #import "SZArchiveOpener.h"
 #import "SZExtractor.h"
+#import "SZLang.h"
+#include <sys/stat.h>
 #include "SZEngine.h"
 
 NS_ASSUME_NONNULL_BEGIN
@@ -25,6 +27,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (NSString *)sz_archivePathOfItemAtIndex:(NSInteger)index;
 /// The file at that path. NSNotFound when there is none, or more than one (an archive may hold two).
 - (NSInteger)sz_indexOfOnlyFileAtArchivePath:(NSString *)path;
+/// The same right after an update from the file at `filePath`: of several items of that path, the only
+/// one with that file's size and date.
+- (NSInteger)sz_indexOfFileAtArchivePath:(NSString *)path writtenFromFile:(NSString *)filePath;
 @end
 
 @interface SZArcProps ()
@@ -45,7 +50,8 @@ NS_ASSUME_NONNULL_BEGIN
                          type:(NSString *)type
                   outerFolder:(nullable SZFolder *)outerFolder
                outerItemIndex:(NSInteger)outerItemIndex
-                tempDirectory:(nullable NSString *)tempDirectory;
+                tempDirectory:(nullable NSString *)tempDirectory
+                         file:(nullable const struct stat *)file;     // the archive's own file, before the open
 /// The file at `path` is not the one this archive read, or wrote last. NO when it cannot be told.
 @property (nonatomic, readonly) BOOL fileWasChangedByOthers;
 /// Every folder of the archive reports itself here (held weakly).
@@ -54,9 +60,23 @@ NS_ASSUME_NONNULL_BEGIN
 /// and frees the listing every engine folder object points into, and CommonUpdateOperation
 /// (ArchiveFolderOut.cpp) corrects only the folder that ran it, so all SZFolder objects of the
 /// archive are bound again by name afterwards, whether the call succeeded or not.
-/// Called by the thread that owns the archive's folders.
-- (HRESULT)performUpdate:(HRESULT (NS_NOESCAPE ^)(void))update;
+/// Called by the thread that owns the archive's folders. `beganToMove`, asked afterwards: the engine
+/// got as far as putting the new archive into place, for which it closes the old one. A call that
+/// ended before that leaves the listing as it was, and `updateCount` with it.
+- (HRESULT)performUpdate:(HRESULT (NS_NOESCAPE ^)(void))update
+             beganToMove:(BOOL (NS_NOESCAPE ^)(void))beganToMove;
 @end
+
+/// Texts of the macOS port about items edited in an open archive: LangMac/<code>.txt, else `english`.
+enum {
+  SZEditTextArchiveChanged = 9990,
+  SZEditTextItemGone = 9991,
+  SZEditTextItemAmbiguous = 9992,       // also used by PanelViewController.runFolderOperation
+};
+static inline NSString *SZEditText(uint32_t langID, NSString *english)
+{
+  return [SZLang.shared stringForID:langID fallback:english];
+}
 
 @interface SZTempOpen ()
 /// IFolderOperations::CopyFromFile of `filePath` into the item at `archivePath` in `folder`'s archive.

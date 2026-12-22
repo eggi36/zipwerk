@@ -27,6 +27,12 @@ Příliš mnoho položek pro náhled – otevřít v aplikaci 7-Zip
 Díl vícedílného archivu – zobrazuje se obsah tohoto souboru
 Díl vícedílného archivu – otevřete ho v aplikaci 7-Zip se všemi díly
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+Položka „{0}“ byla po otevření zde změněna jiným oknem nebo programem. Opusťte archiv a otevřete ho znovu.
+Položka „{0}“ už ve svém archivu není.
+Archiv obsahoval několik položek s názvem „{0}“ a už nelze určit, která byla míněna.
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000

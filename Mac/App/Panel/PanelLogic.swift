@@ -56,6 +56,16 @@ extension PanelItemLookup {
         for row in all where left[row.relativePath] != nil { left[row.relativePath]! += 1 }
         return Set(left.filter { $0.value > 1 }.keys)
     }
+
+    /// For `rows` that `engineIndices` did not find all: the first whose path is in `ambiguous` and
+    /// still in `folder`.
+    static func undecided(_ rows: [PanelRow], in folder: SZFolder, ambiguous: Set<String>) -> PanelRow? {
+        guard rows.contains(where: { ambiguous.contains($0.relativePath) }) else { return nil }
+        let present = Set((0..<folder.itemCount).map {
+            (folder.flatMode ? folder.prefixOfItem(at: $0) : "") + folder.nameOfItem(at: $0)
+        })
+        return rows.first { ambiguous.contains($0.relativePath) && present.contains($0.relativePath) }
+    }
 }
 
 // MARK: - Sorting (PanelSort.cpp)

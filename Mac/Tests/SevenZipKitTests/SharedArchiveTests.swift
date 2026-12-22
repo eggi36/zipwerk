@@ -170,6 +170,8 @@ final class SharedArchiveTests: UpdaterTestCase {
         let ambiguous = PanelItemLookup.repeatedPaths(of: [rows[0]], among: rows)
         XCTAssertEqual(ambiguous, ["a.txt"])
         XCTAssertEqual(PanelItemLookup.engineIndices(of: [rows[0]], in: folder, ambiguous: ambiguous), [])
+        XCTAssertEqual(PanelItemLookup.undecided([rows[0]], in: folder, ambiguous: ambiguous)?.name, "a.txt")
+        XCTAssertNil(PanelItemLookup.undecided([rows[0]], in: folder, ambiguous: []))
         XCTAssertThrowsError(try SZTempOpen.updateItem(of: edited, in: folder, progress: nil))
         XCTAssertEqual(try contents(archive), ["a.txt": "other"])
     }
@@ -182,7 +184,7 @@ final class SharedArchiveTests: UpdaterTestCase {
         let two = try SZFolder.folder(forPath: archive, passwordDelegate: nil)
         try one.deleteItems(at: [NSNumber(value: try index("a.txt", one))], progress: nil)
         XCTAssertThrowsError(try two.deleteItems(at: [NSNumber(value: try index("b.txt", two))], progress: nil)) {
-            XCTAssertTrue($0.localizedDescription.contains("shared.zip was changed"), $0.localizedDescription)
+            XCTAssertTrue($0.localizedDescription.contains("“shared.zip” was changed"), $0.localizedDescription)
         }
         XCTAssertEqual(Set(try contents(archive).keys), ["b.txt", "c.txt", "sub/a.txt", "sub/x.txt"])
         // The one that wrote it goes on, and so does the other after opening it again.
@@ -192,6 +194,84 @@ final class SharedArchiveTests: UpdaterTestCase {
         let again = try XCTUnwrap(two.archive).rootFolder()
         try again.deleteItems(at: [NSNumber(value: try index("c.txt", again))], progress: nil)
         XCTAssertEqual(Set(try contents(archive).keys), ["sub/a.txt", "sub/x.txt"])
+    }
+
+    /// Runs `meanwhile` once, at the first file the update reports, then cancels when `cancels`.
+    private final class Meanwhile: NSObject, SZProgressDelegate {
+        private var work: (() throws -> Void)?
+        private let cancels: Bool
+        private(set) var error: Error?
+        private(set) var ran = false
+        init(cancels: Bool, _ work: @escaping () throws -> Void) { self.work = work; self.cancels = cancels }
+        func progressSetTotal(_ total: UInt64) {}
+        func progressSetCompleted(_ completed: UInt64) {
+            guard let work else { return }
+            self.work = nil
+            ran = true
+            do { try work() } catch { self.error = error }
+        }
+        func progressSetRatioInfo(inSize: UInt64, outSize: UInt64) {}
+        func progressSetCurrentFile(_ path: String, isDirectory: Bool) {}
+        func progressSetNumFilesProcessed(_ numFiles: UInt64) {}
+        func progressAskOverwriteExisting(_ existName: String, existTime: Date?, existSize: NSNumber?,
+                                          newName: String, newTime: Date?, newSize: NSNumber?,
+                                          suggestedName: AutoreleasingUnsafeMutablePointer<NSString?>?) -> SZOverwriteAnswer { .cancel }
+        func progressAskPassword(forPath path: String) -> String? { nil }
+        func progressShowMessage(_ message: String) {}
+        func progressSetOperationResult(_ result: SZOperationResult, path: String, isEncrypted: Bool) {}
+        func progressCheckBreak() -> Bool { cancels && ran }
+    }
+
+    func testAChangeMadeElsewhereDuringAnUpdateIsNotOverwritten() throws {
+        for cancels in [false, true] {
+            let archive = try makeArchive()
+            let one = try SZFolder.folder(forPath: archive, passwordDelegate: nil)
+            let two = try SZFolder.folder(forPath: archive, passwordDelegate: nil)
+            let progress = Meanwhile(cancels: cancels) { [self] in
+                try two.deleteItems(at: [NSNumber(value: try index("a.txt", two))], progress: nil)
+            }
+            XCTAssertThrowsError(try one.deleteItems(at: [NSNumber(value: try index("b.txt", one))], progress: progress)) {
+                XCTAssertEqual($0.localizedDescription.contains("“shared.zip” was changed"), !cancels, $0.localizedDescription)
+            }
+            XCTAssertTrue(progress.ran)
+            XCTAssertNil(progress.error)
+            let expected: Set = ["b.txt", "c.txt", "sub/a.txt", "sub/x.txt"]
+            XCTAssertEqual(Set(try contents(archive).keys), expected)
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(
+                atPath: (archive as NSString).deletingLastPathComponent), ["shared.zip"], "no temporary archive is left")
+            if cancels {
+                // The old listing is still the one shown: the next update is refused as well.
+                XCTAssertEqual(try XCTUnwrap(one.archive).updateCount, 0)
+                XCTAssertThrowsError(try one.deleteItems(at: [NSNumber(value: try index("b.txt", one))], progress: nil))
+                XCTAssertEqual(Set(try contents(archive).keys), expected)
+            } else {
+                // The archive was read again.
+                XCTAssertEqual(names(one), ["b.txt", "c.txt", "sub"])
+                try one.deleteItems(at: [NSNumber(value: try index("b.txt", one))], progress: nil)
+                XCTAssertEqual(Set(try contents(archive).keys), expected.subtracting(["b.txt"]))
+            }
+        }
+    }
+
+    /// One of two items of one name is saved twice, after a cancelled update of the archive.
+    func testAnItemWithATwinIsSavedAgainAndAgain() throws {
+        let archive = try makeArchiveWithTwins()
+        let folder = try SZFolder.folder(forPath: archive, passwordDelegate: nil)
+        let edited = try open("a.txt", in: folder)
+        let cancel = Meanwhile(cancels: true) {}
+        XCTAssertThrowsError(try folder.createFolder(named: "new", progress: cancel))
+        for text in ["edited", "edited again"] {
+            try edit(edited, text)
+            try SZTempOpen.updateItem(of: edited, in: folder, progress: nil)
+            try folder.loadItems()
+            let texts = try (0..<folder.itemCount).map { i -> String in
+                let file = try SZTempOpen.extractItem(at: i, of: folder, archiveFilePath: nil, archiveLevelCount: 1,
+                                                      zoneMode: .none, progress: nil)
+                defer { SZTempOpen.removeTemporaryDirectory(atPath: file.directoryPath) }
+                return try String(contentsOfFile: file.filePath, encoding: .utf8)
+            }
+            XCTAssertEqual(Set(texts), [text, "other"])
+        }
     }
 
     /// The flat view lists a/inner.zip and b/inner.zip: a changed copy goes back into its own item.

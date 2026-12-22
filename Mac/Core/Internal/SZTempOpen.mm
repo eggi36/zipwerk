@@ -606,9 +606,18 @@ HRESULT CSZVirtFileSystem::FlushToDisk()
                     progress:(id<SZProgressDelegate>)progress
                        error:(NSError **)error
 {
-  return [self updateItemAtArchivePath:file.archivePath itemName:file.itemName recordedIndex:file.itemIndex
-                         recordedCount:file->_updateCount wasUnique:file->_isUnique ofFolder:folder fromFilePath:file.filePath
-                              progress:progress error:error];
+  if (![self updateItemAtArchivePath:file.archivePath itemName:file.itemName recordedIndex:file.itemIndex
+                       recordedCount:file->_updateCount wasUnique:file->_isUnique ofFolder:folder fromFilePath:file.filePath
+                            progress:progress error:error])
+    return NO;
+  // The next save goes into the same item, also when a second one has its path.
+  const NSInteger index = [folder sz_indexOfFileAtArchivePath:file.archivePath writtenFromFile:file.filePath];
+  if (index != NSNotFound)
+  {
+    file->_itemIndex = index;
+    file->_updateCount = folder.archive.updateCount;
+  }
+  return YES;
 }
 
 + (BOOL)updateItemAtArchivePath:(NSString *)archivePath
@@ -641,9 +650,13 @@ HRESULT CSZVirtFileSystem::FlushToDisk()
   }
   if (found == NSNotFound)
   {
+    NSString *text = wasUnique
+        ? SZEditText(SZEditTextItemGone, @"“{0}” is no longer in its archive.")
+        : SZEditText(SZEditTextItemAmbiguous,
+                     @"The archive had several items named “{0}”, and it can no longer be told which one was meant.");
     if (error)
       *error = [SZErrors errorWithCode:SZErrorCodeFileNotFound
-                              message:[NSString stringWithFormat:@"%@ is no longer in its archive", itemName]];
+                              message:[text stringByReplacingOccurrencesOfString:@"{0}" withString:itemName]];
     return NO;
   }
   return [self updateItemAtIndex:found ofFolder:parent fromFilePath:filePath progress:progress error:error];

@@ -4,6 +4,7 @@
 // with the CProgressSync/CProgressDialog pair replaced by an id<SZProgressDelegate>.
 
 #import "SZCallbackAdapters.h"
+#import "SZFolder+Internal.h"
 #import "SZBridgeUtils.h"
 #import "SZError.h"
 
@@ -658,6 +659,11 @@ Z7_COM7F_IMF(CSZUpdateCallbackAdapter::MoveArc_Start(const wchar_t *srcTempPath,
 {
   UNUSED_VAR(updateMode)
   RINOK(CheckBreak())
+  if ([Archive fileWasChangedByOthers])
+  {
+    ArchiveWasChanged = true;
+    return E_FAIL;              // the original is still in place; the engine drops the new archive
+  }
   MoveTempPath = us2fs(srcTempPath);
   MoveFinalPath = us2fs(destFinalPath);
   SetStatus(SZProgressStatusMoving);

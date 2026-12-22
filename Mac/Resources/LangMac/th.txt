@@ -27,6 +27,12 @@ Thai
 ส่วนหนึ่งของไฟล์เก็บถาวรแบบหลายส่วน – กำลังแสดงสิ่งที่อยู่ในไฟล์นี้
 ส่วนหนึ่งของไฟล์เก็บถาวรแบบหลายส่วน – เปิดใน 7-Zip พร้อมทุกส่วน
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+“{0}” ถูกหน้าต่างหรือโปรแกรมอื่นเปลี่ยนแปลงหลังจากเปิดที่นี่ ให้ออกจากไฟล์เก็บถาวรแล้วเปิดอีกครั้ง
+“{0}” ไม่ได้อยู่ในไฟล์เก็บถาวรอีกต่อไป
+ไฟล์เก็บถาวรมีหลายรายการที่ชื่อ “{0}” และไม่สามารถระบุได้อีกต่อไปว่าหมายถึงรายการใด
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000

@@ -27,6 +27,12 @@ Quá nhiều mục để xem trước — mở trong 7-Zip
 Một phần của tệp nén nhiều phần — đang hiển thị nội dung của tệp này
 Một phần của tệp nén nhiều phần — mở trong 7-Zip cùng với tất cả các phần
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+“{0}” đã bị một cửa sổ hoặc chương trình khác thay đổi sau khi được mở tại đây. Hãy thoát khỏi tệp nén và mở lại.
+“{0}” không còn trong tệp nén của nó.
+Tệp nén có nhiều mục tên “{0}” và không thể xác định được mục nào đã được chọn nữa.
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000

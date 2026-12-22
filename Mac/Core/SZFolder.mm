@@ -341,6 +341,31 @@ Z7_COM7F_IMF(CSZGoneFolder::GetFolderProperty(PROPID, PROPVARIANT *)) { return S
   return found;
 }
 
+- (NSInteger)sz_indexOfFileAtArchivePath:(NSString *)path writtenFromFile:(NSString *)filePath
+{
+  const NSInteger only = [self sz_indexOfOnlyFileAtArchivePath:path];
+  NSDictionary *attributes = only == NSNotFound
+      ? [[NSFileManager defaultManager] attributesOfItemAtPath:filePath error:NULL] : nil;
+  if (!attributes)
+    return only;
+  NSInteger found = NSNotFound;
+  for (NSInteger i = 0; i < self.itemCount; i++)
+  {
+    if ([self isDirectoryAtIndex:i] || [self sizeOfItemAtIndex:i] != attributes.fileSize
+        || ![[self sz_archivePathOfItemAtIndex:i] isEqualToString:path])
+      continue;
+    // Two seconds: the precision of the date in a zip.
+    id date = [self propertyOfItemAtIndex:i propID:SZPropIDMTime];
+    if (![date isKindOfClass:[NSDate class]]
+        || fabs([(NSDate *)date timeIntervalSinceDate:attributes.fileModificationDate]) > 2)
+      continue;
+    if (found != NSNotFound)
+      return NSNotFound;
+    found = i;
+  }
+  return found;
+}
+
 - (NSArray<NSString *> *)namesFromArchiveRoot
 {
   NSMutableArray<NSString *> *names = [NSMutableArray array];

@@ -539,6 +539,13 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
                                                 ambiguous: items.ambiguous)
                     .map { NSNumber(value: $0) }
                 : []
+            if isSameFolder, indices.count < items.rows.count,
+               let twin = PanelItemLookup.undecided(items.rows, in: folder, ambiguous: items.ambiguous) {
+                // Still there, or its twin is: not "gone", so nothing is skipped.
+                let text = Lang.get(9992, "The archive had several items named “{0}”, and it can no longer be told which one was meant.")
+                throw NSError(domain: SZErrorDomain, code: SZError.Code.fileNotFound.rawValue,
+                              userInfo: [NSLocalizedDescriptionKey: Lang.format(text, twin.name)])
+            }
             guard isSameFolder, skippingMissing || indices.count == items.rows.count else {
                 throw NSError(domain: SZErrorDomain, code: SZError.Code.fileNotFound.rawValue,
                               userInfo: [NSLocalizedDescriptionKey: String(cString: strerror(ENOENT))])

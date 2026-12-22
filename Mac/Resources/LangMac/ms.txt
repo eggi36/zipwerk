@@ -27,6 +27,12 @@ Terlalu banyak item untuk dipratonton — buka dalam 7-Zip
 Sebahagian daripada arkib berbilang volum — menunjukkan kandungan fail ini
 Sebahagian daripada arkib berbilang volum — buka dalam 7-Zip bersama semua volumnya
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+“{0}” telah diubah oleh tetingkap atau program lain selepas dibuka di sini. Keluar daripada arkib dan buka semula.
+“{0}” tiada lagi dalam arkibnya.
+Arkib mempunyai beberapa item bernama “{0}” dan tidak dapat dipastikan lagi item mana yang dimaksudkan.
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000

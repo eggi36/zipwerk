@@ -434,17 +434,19 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
   /// The file at `path` as this archive last read or wrote it; `_fileIsKnown` NO: `path` is no file.
   struct stat _file;
   BOOL _fileIsKnown;
+  BOOL _isFile;                 // opened from the file at `path`, not from inside another archive
 }
 
 - (void)recordFile
 {
-  _fileIsKnown = stat(_path.fileSystemRepresentation, &_file) == 0 && S_ISREG(_file.st_mode);
+  // (-fileSystemRepresentation throws for a name with half a surrogate pair.)
+  _fileIsKnown = _isFile && stat(SZFStringFromNSString(_path), &_file) == 0 && S_ISREG(_file.st_mode);
 }
 
 - (BOOL)fileWasChangedByOthers
 {
   struct stat now;
-  if (!_fileIsKnown || stat(_path.fileSystemRepresentation, &now) != 0)
+  if (!_fileIsKnown || stat(SZFStringFromNSString(_path), &now) != 0)
     return NO;
   // Two seconds: a server may round the time, or set it once more when the file is closed.
   return now.st_dev != _file.st_dev || now.st_ino != _file.st_ino || now.st_size != _file.st_size
@@ -462,6 +464,7 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
 }
 
 - (HRESULT)performUpdate:(HRESULT (NS_NOESCAPE ^)(void))update
+             beganToMove:(BOOL (NS_NOESCAPE ^)(void))beganToMove
 {
   NSArray<SZFolder *> *folders;
   @synchronized (self)
@@ -481,17 +484,23 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
   }
   catch (...)
   {
-    [self finishUpdateOfFolders:folders names:names];
+    [self finishUpdateOfFolders:folders names:names wasReread:beganToMove()];
     throw;
   }
-  [self finishUpdateOfFolders:folders names:names];
+  [self finishUpdateOfFolders:folders names:names wasReread:result == S_OK || beganToMove()];
   return result;
 }
 
+/// `wasReread` NO: the update failed, or was cancelled, before the engine closed the archive. Then the
+/// old listing still stands, for a file that somebody else may have written meanwhile.
 - (void)finishUpdateOfFolders:(NSArray<SZFolder *> *)folders names:(NSArray<NSArray<NSString *> *> *)names
+                    wasReread:(BOOL)wasReread
 {
-  _updateCount++;
-  [self recordFile];
+  if (wasReread || !_agentSpec->_archiveLink.IsOpen)
+  {
+    _updateCount++;
+    [self recordFile];
+  }
   [self rebindFolders:folders names:names];
 }
 
@@ -525,6 +534,7 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
                   outerFolder:(SZFolder *)outerFolder
                outerItemIndex:(NSInteger)outerItemIndex
                 tempDirectory:(NSString *)tempDirectory
+                         file:(const struct stat *)file
 {
   self = [super init];
   if (!self)
@@ -543,7 +553,12 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
     _outerItemPath = [outerFolder sz_archivePathOfItemAtIndex:outerItemIndex];
     _outerItemIsUnique = [outerFolder sz_indexOfOnlyFileAtArchivePath:_outerItemPath] != NSNotFound;
   }
-  [self recordFile];
+  if (file)
+  {
+    _isFile = YES;
+    _file = *file;
+    _fileIsKnown = S_ISREG(file->st_mode);
+  }
   _tempDirectory = [tempDirectory copy];
   return self;
 }
@@ -622,7 +637,7 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
   if (![outer loadItems:&reloadError])
     NSLog(@"7-Zip: reloading %@ after the write-back failed: %@", outer.fullPath, reloadError);
   // The update may have reordered the parent: point at the item again, if it can be told.
-  const NSInteger index = [outer sz_indexOfOnlyFileAtArchivePath:_outerItemPath];
+  const NSInteger index = [outer sz_indexOfFileAtArchivePath:_outerItemPath writtenFromFile:_tempFilePath];
   if (index != NSNotFound)
   {
     _outerItemIndex = index;
@@ -706,11 +721,11 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
   IInFolderArchive *agent = _agent;
   IArchiveOpenCallback *cb = _openCallback;
   NSString *msg = nil;
+  [self recordFile];
   const HRESULT hr = SZRunCatching(&msg, [&]() { return agent->ReOpen(cb); });
   if (hr != S_OK && msg == nil)
     msg = self.errorMessage;
   _updateCount++;
-  [self recordFile];
   return !SZFail(hr, error, msg);
 }
 
@@ -897,6 +912,10 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
     }
   }
 
+  // Before the open: what is written while it runs is not in the listing.
+  struct stat file;
+  const bool isFile = !inStream && !tempDirectory && stat(SZFStringFromNSString(openPath), &file) == 0;
+
   CMyComBSTR type;
   NSString *msg = nil;
   IInFolderArchive *agentPtr = agent;
@@ -961,7 +980,7 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
   SZArchive *archive = [[SZArchive alloc] initWithAgent:agent agentSpec:agentSpec openCallback:callback
                                               inStream:inStream path:displayPath type:typeString
                                            outerFolder:outerFolder outerItemIndex:outerItemIndex
-                                         tempDirectory:tempDirectory];
+                                         tempDirectory:tempDirectory file:isFile ? &file : NULL];
   // The open callback survives the open stage for a multi-volume set, and it holds a raw pointer
   // to the IOpenCallbackUI, so the archive takes ownership of both.
   [archive adoptOpenCallbackImp:cbSpec ui:uiSpec];

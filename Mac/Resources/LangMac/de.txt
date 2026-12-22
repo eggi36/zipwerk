@@ -27,6 +27,12 @@ Zu viele Objekte für die Vorschau – in 7-Zip öffnen
 Teil eines mehrteiligen Archivs – zeigt, was diese Datei enthält
 Teil eines mehrteiligen Archivs – in 7-Zip mit allen Teilen öffnen
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+„{0}“ wurde nach dem Öffnen von einem anderen Fenster oder Programm geändert. Verlasse das Archiv und öffne es erneut.
+„{0}“ ist nicht mehr in seinem Archiv.
+Das Archiv enthielt mehrere Objekte mit dem Namen „{0}“, und es lässt sich nicht mehr feststellen, welches gemeint war.
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000

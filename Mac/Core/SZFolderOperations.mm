@@ -118,19 +118,22 @@ HRESULT SZRunFolderUpdate(SZFolder *folder, CSZUpdateCallbackAdapter *cb,
         return update();
     // Another panel, window or program has written the file since. An update starts from the archive
     // as this object read it, so it would undo that. (Caught by SZRunCatching, like engine errors.)
+    NSString *changed = [SZEditText(SZEditTextArchiveChanged,
+        @"“{0}” was changed by another window or program after it was opened here. Leave the archive and open it again.")
+        stringByReplacingOccurrencesOfString:@"{0}" withString:archive.path.lastPathComponent];
     if ([archive fileWasChangedByOthers])
-    {
-        NSString *text = [NSString stringWithFormat:@"%@ was changed since it was opened here. Open it again.",
-                                                    archive.path.lastPathComponent];
-        throw SZUStringFromNSString(text);
-    }
+        throw SZUStringFromNSString(changed);
+    cb->Archive = archive;
     NSString *password = archive.password;
     if (password.length != 0)
     {
         cb->Password = SZUStringFromNSString(password);
         cb->PasswordIsDefined = true;
     }
-    const HRESULT hr = [archive performUpdate:update];
+    const HRESULT hr = [archive performUpdate:update beganToMove:^BOOL { return !cb->MoveTempPath.IsEmpty(); }];
+    cb->Archive = nil;
+    if (cb->ArchiveWasChanged)
+        throw SZUStringFromNSString(changed);
     // The engine deletes the old archive before it moves the new one into place. When that move
     // fails, the only copy is the temporary file, and the result does not say where it is.
     if (hr != S_OK && !cb->MoveTempPath.IsEmpty()

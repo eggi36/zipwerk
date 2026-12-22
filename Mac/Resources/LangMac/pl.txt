@@ -27,6 +27,12 @@ Zbyt wiele rzeczy do podglądu – otwórz w aplikacji 7-Zip
 Część archiwum wielowoluminowego – widać zawartość tylko tego pliku
 Część archiwum wielowoluminowego – otwórz je w aplikacji 7-Zip ze wszystkimi woluminami
 
+; Items edited in an open archive (SZEditText in SZFolder+Internal.h).
+9990
+Element „{0}” został zmieniony przez inne okno lub inny program po otwarciu go tutaj. Wyjdź z archiwum i otwórz je ponownie.
+Elementu „{0}” nie ma już w jego archiwum.
+Archiwum zawierało kilka rzeczy o nazwie „{0}” i nie można już ustalić, o którą chodziło.
+
 ; MacTerm (MacTerms.swift): 10000 + the place in MacTerm.idOrder. One ID line per text, since
 ; a comment or blank line between two texts would count as an ID.
 10000
