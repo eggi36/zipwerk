@@ -655,7 +655,8 @@ HRESULT CSZExtractUICallback::ExtractResult(HRESULT result)
   if (result == S_OK)
     return result;
   NumArchiveErrors++;
-  if (result == E_ABORT)
+  // A full disk ends the whole run: every further archive would fail the same way.
+  if (result == E_ABORT || result == HRESULT_FROM_WIN32(ERROR_DISK_FULL))
     return result;
   Add_ArchiveName_Error();
   if (Fae && !Fae->CurrentFilePath.IsEmpty())
