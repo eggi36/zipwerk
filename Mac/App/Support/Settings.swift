@@ -1079,8 +1079,10 @@ extension Settings {
     /// call in the process and never updates, even after `CFPreferencesAppSynchronize`. Values read
     /// back correctly; only the key *list* goes stale. The file on disk is written on every
     /// synchronize and is authoritative, so its keys are unioned in. Without this, a reset with
-    /// `defaults=` would leave behind every key the app had written since launch.
+    /// `defaults=` would leave behind every key the app had written since launch. Synchronized first,
+    /// so that a key written a moment ago is in the file.
     static func allDomainKeys() -> [String] {
+        SZSettings.synchronize()
         var keys = Set(SZSettings.keys(withPrefix: ""))
         if let path = domainPlistPath(),
            let data = FileManager.default.contents(atPath: path),

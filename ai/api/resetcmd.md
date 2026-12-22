@@ -290,6 +290,9 @@ Measured while building this, all of it surprising enough to be worth writing do
    correctly; only the key *list* goes stale, and the file on disk is authoritative.
    `Settings.allDomainKeys()` unions both, which is what makes `defaults=` actually clear the keys the
    app wrote since launch. A test that enumerates a seed file's keys should read the file.
+   For the same reason `defaults=` must name another file than the domain's own: a harness that
+   rewrites the domain's file first hides the keys the app wrote, and they outlive the reset (a sort
+   order of one test did, into the next).
 2. **The progress and results dialogs are `XCUIElement.ElementType.dialog`, not `.window`.**
    `app.windows.count` stays 1 while a progress dialog is up; `app.dialogs.count` becomes 1.
 3. **`XCUIApplication.launch()` attaches to a running instance** instead of replacing it, so a

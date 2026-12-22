@@ -149,16 +149,19 @@ public final class SevenZipApp {
               testSupportIsImplemented else {
             return relaunch()
         }
-        // The app's whole settings domain is this file, so the seed is applied by rewriting it and
-        // telling the reset to reload from it.
+        // The seed goes into a file of its own, never into the domain's file: the app finds the keys
+        // it wrote itself (a sort order under FM.Columns.*) only in that file
+        // (`Settings.allDomainKeys`), and a key it no longer finds there outlives the reset.
+        let incoming: SettingsSeedFile
         do {
-            try domain.write(values)
+            incoming = try SettingsSeedFile.make(name: seedName + "-reset", values: values)
         } catch {
-            XCTFail("could not rewrite the settings domain at \(domain.url.path): \(error)")
+            XCTFail("could not write the settings seed for the reset of \(domain.url.path): \(error)")
             return relaunch()
         }
+        defer { incoming.remove() }
         var options = ResetOptions()
-        options.defaults = domain.url.path
+        options.defaults = incoming.url.path
         options.language = values[SettingsDomain.Key.lang] as? String
         options.panels = values[SettingsDomain.Key.numPanels] as? Int
         options.path0 = values[SettingsDomain.Key.panelPath0] as? String
