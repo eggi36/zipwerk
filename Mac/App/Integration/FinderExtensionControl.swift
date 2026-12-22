@@ -200,9 +200,9 @@ enum FinderExtensionControl {
         return canonical(active.path) == canonical(embeddedPath) ? .leave : .takeOver
     }
 
-    /// Every PlugInKit call made at launch (this claim, the first-launch election, Quick Look's)
-    /// runs on this one serial queue, in the order the launch asks for them, so a registration and
-    /// an election never interleave.
+    /// Every PlugInKit call made at launch (this claim, the first-launch election, Quick Look's) and
+    /// by the boxes in Options runs on this one serial queue, in the order they are asked for, so a
+    /// registration and an election never interleave and the last click has the last word.
     static let launchQueue = DispatchQueue(label: "io.github.eggi36.zipwerk.pluginkit", qos: .utility)
     /// When the launch looks at the registrations a second time.
     static let secondLookDelay: TimeInterval = 15

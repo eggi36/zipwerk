@@ -49,13 +49,8 @@ class OptionsPageBase: NSViewController, OptionsPage {
     /// changed (CPropertyPage::_initMode).
     var initMode = false
 
-    /// The page's client area: the .rc template IDD_* (316 x 296 DLU = 474 x 481 px), flipped so
-    /// every control goes on its template rect (RcLayout, dlgfeel).
-    var form: RcFormView { view as! RcFormView }
-
-    /// The page's template.
-    var rc: RcDialog { RcDialog(Int(pageID)) }
-
+    /// The page's client area: the .rc template IDD_* (316 x 296 DLU = 474 x 481 px), flipped; the
+    /// page's content starts at its top (`installMac`).
     override func loadView() {
         view = RcFormView(frame: NSRect(origin: .zero, size: OptionsWindowController.pageSize))
     }
@@ -358,6 +353,7 @@ final class OptionsWindowController: NSWindowController, NSWindowDelegate, NSTab
 
     @objc private func macPaneSelected(_ sender: NSToolbarItem) {
         selectPage(sender.tag)
+        syncMacPane()          // the toolbar marks the clicked pane, even one the tab view refused
     }
 
     /// The window title names the pane on screen (HIG), and the toolbar marks it.
@@ -393,13 +389,13 @@ final class OptionsWindowController: NSWindowController, NSWindowDelegate, NSTab
 
     /// native-look: commit what changed; a text field commits when its editing ends.
     private func macApplyNow() {
-        guard let window, window.isVisible else { return }
+        guard !isApplying, let window, window.isVisible else { return }
         if let editor = window.firstResponder as? NSTextView, editor.isFieldEditor { return }
         applyChangedPages()
     }
 
     @objc private func macTextDidEndEditing(_ note: Notification) {
-        guard let field = note.object as? NSView, field.window === window,
+        guard !isApplying, let field = note.object as? NSView, field.window === window,
               pages.contains(where: { $0.pageIsChanged }) else { return }
         // After AppKit has finished ending the edit (the field editor is gone then).
         DispatchQueue.main.async { [weak self] in self?.macApplyNow() }
@@ -407,8 +403,21 @@ final class OptionsWindowController: NSWindowController, NSWindowDelegate, NSTab
 
     @objc private func macAppWillTerminate(_ note: Notification) {
         guard window?.isVisible == true else { return }
+        commitEditing()
+    }
+
+    /// Set while the pages are being applied. The error box of a refused page runs the main queue,
+    /// where another apply can be waiting; it would show the same box again.
+    private var isApplying = false
+
+    /// Ends the edit in progress and applies the pages. The end of the edit is not queued for
+    /// `macApplyNow` as well.
+    @discardableResult
+    private func commitEditing() -> Bool {
+        isApplying = true
         window?.makeFirstResponder(nil)
-        applyChangedPages()
+        isApplying = false
+        return applyChangedPages()
     }
 
     private func configure(_ button: NSButton, _ title: String, _ action: Selector) {
@@ -491,11 +500,13 @@ final class OptionsWindowController: NSWindowController, NSWindowDelegate, NSTab
     /// on screen do; internal for the tests, whose probe has closed the window already).
     @discardableResult
     func applyChangedPages() -> Bool {
+        isApplying = true
+        defer { isApplying = false }
         for (i, page) in pages.enumerated() where page.pageIsChanged {
             if page.applyPage() {
                 page.clearChanged()
             } else {
-                tabView.selectTabViewItem(at: i)
+                if tabView.selectedTabViewItem !== tabView.tabViewItem(at: i) { tabView.selectTabViewItem(at: i) }
                 return false
             }
         }
@@ -522,18 +533,17 @@ final class OptionsWindowController: NSWindowController, NSWindowDelegate, NSTab
     }
 
     func tabView(_ tabView: NSTabView, shouldSelect tabViewItem: NSTabViewItem?) -> Bool {
-        // native-look: a field being edited commits before its pane goes away.
-        if let window, window.firstResponder is NSTextView {
-            window.makeFirstResponder(nil)
-            applyChangedPages()
-        }
-        return true
+        // native-look: a field being edited commits before its pane goes away, and a pane whose
+        // value was refused stays on screen. `applyChangedPages` itself may go to the refused pane.
+        guard !isApplying, let window else { return true }
+        let hasPendingChange = window.isVisible && pages.contains { $0.pageIsChanged }
+        guard hasPendingChange || window.firstResponder is NSTextView else { return true }
+        return commitEditing()
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         // native-look: closing commits; a refused value keeps the window open on its page.
-        sender.makeFirstResponder(nil)
-        return applyChangedPages()
+        return commitEditing()
     }
 }
 

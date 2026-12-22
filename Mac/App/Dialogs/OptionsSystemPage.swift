@@ -46,6 +46,8 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
         var originalIsOurs = false
         /// State the user wants.
         var wantsOurs = false
+        /// The state asked of the system and not answered yet (the answer is asynchronous).
+        var requestedOurs: Bool?
         init(_ type: SevenZipFileType) { self.type = type }
     }
 
@@ -114,6 +116,12 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
     // MARK: OnInit (CExtDatabase::Read + CShellExtInfo::ReadFromRegistry)
 
     override func pageDidLoad() {
+        // A row whose request is still unanswered is read when the answer comes (`applyPage`).
+        readOwners(of: rows.filter { $0.requestedOurs == nil })
+        relabelPage()
+    }
+
+    private func readOwners(of rows: [Row]) {
         let workspace = NSWorkspace.shared
         let ourURL = Bundle.main.bundleURL
         for row in rows {
@@ -123,7 +131,6 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
             row.originalIsOurs = Self.isOurs(owner, ourURL: ourURL)
             row.wantsOurs = row.originalIsOurs
         }
-        relabelPage()
     }
 
     override func relabelPage() {
@@ -306,7 +313,9 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
     }
 
     override func applyPage() -> Bool {
-        let changedRows = rows.filter { $0.wantsOurs != $0.originalIsOurs }
+        // Every click applies at once, so an earlier request may still be open: its rows are not
+        // asked for again, and what the user clicked meanwhile is applied when it is answered.
+        let changedRows = rows.filter { $0.requestedOurs == nil && $0.wantsOurs != $0.originalIsOurs }
         guard !changedRows.isEmpty else { return true }
         let workspace = NSWorkspace.shared
         let group = DispatchGroup()
@@ -324,6 +333,7 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
 
         for row in changedRows {
             guard let ut = row.utType, let target = pendingOwner(row) else { continue }
+            row.requestedOurs = row.wantsOurs
             group.enter()
             workspace.setDefaultApplication(at: target, toOpen: ut) { error in
                 if let error {
@@ -340,7 +350,14 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
         group.notify(queue: .main) { [weak self] in
             Self.associationsDidChange()
             guard let self else { return }
-            self.withoutChangeTracking { self.pageDidLoad() }
+            // Another click while the request was open asked for the opposite: that one counts.
+            let clickedMeanwhile = changedRows.filter { $0.requestedOurs == !$0.wantsOurs }
+                .map { (row: $0, wantsOurs: $0.wantsOurs) }
+            for row in changedRows { row.requestedOurs = nil }
+            self.readOwners(of: changedRows)
+            for click in clickedMeanwhile { click.row.wantsOurs = click.wantsOurs }
+            self.table.reloadData()
+            if !clickedMeanwhile.isEmpty { _ = self.applyPage() }
             guard let error = firstError else { return }
             // The requests are asynchronous, so the Options window may have been closed while they
             // were in flight: present on the app's main window then, never app-modal with no owner
