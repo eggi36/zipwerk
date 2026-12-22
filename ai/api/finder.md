@@ -513,8 +513,8 @@ Block A's own condition — one item, not a directory, `needsExtract` (extension
 panel. **Everything else is "Add to archive…"**: several items, a folder, or one non-archive file.
 That is Windows' drop-handler gesture (`03 §1.7`), and the argv is literally
 `FinderMenuModel.command(verb: "SevenZipCompress", …)`, so the Dock and Finder's own menu cannot
-drift. If the user has switched that context-menu item off, the drop falls back to opening rather
-than doing nothing.
+drift. The names go inline (`FinderMenuCommand.inlineArgv(for:)`), however many there are. The drop
+does not depend on whether that context-menu item is switched on.
 
 `Mac/App/Info.plist` gains one last `CFBundleDocumentTypes` group claiming
 `public.item` + `public.folder` with `CFBundleTypeRole: Viewer` and `LSHandlerRank: None`, because the

@@ -132,8 +132,6 @@ final class MenuAndToolbarTests: AppHostTestCase {
         XCTAssertEqual(about.count, 1,
                        "IDM_ABOUT 961 sits in the 7-Zip menu (HIG); found \(about.count)")
         for item in about { XCTAssertEqual(item.title, "About \(SevenZipBundle.productName)...") }
-        XCTAssertEqual(items.filter { $0.accessibilityIdentifier() == "toolsShowAbout:" }.count, 0,
-                       "the runtime retarget is gone, so no item reports that selector")
 
         // Every item that sends an action declares it as its accessibility identity -- the rule
         // that makes `menuItem(selector:)` language independent (MainMenu.item).

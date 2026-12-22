@@ -40,6 +40,7 @@ options.eliminateDuplicateRoot = true          // NSNumber?; nil = CBoolPair "no
 options.zoneIDMode = .all                      // -snz: .none .all .office
 options.password = "secret"                    // -p; the delegate is not asked while this is set
 options.formatHint = "7z"                      // -t<type>, "*" or "#"; nil = detect
+options.itemSpecs = [.literal("readme.txt")]   // item names, -i, -x; empty = everything
 options.testMode = false
 // also: pathModeForced, overwriteModeForced, excludeDirectoryItems/excludeFileItems (-spd/-spf),
 // restoreFileSecurity (-sni, accepted for parity; macOS has no NT security, 01 §9 #7),

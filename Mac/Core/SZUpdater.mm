@@ -9,6 +9,7 @@
 
 #import "Internal/SZBridgeUtils.h"
 #import "Internal/SZCallbackAdapters.h"
+#import "Internal/SZPathSpecCensor.h"
 #import "SZCodecs.h"
 #import "SZError.h"
 #import "SZLang.h"
@@ -735,7 +736,7 @@ static bool SZSpecIsRecursive(SZPathSpec *spec, const UString &name)
   }
 }
 
-static void SZAddSpecToCensor(NWildcard::CCensor &censor, SZPathSpec *spec)
+void SZAddSpecToCensor(NWildcard::CCensor &censor, SZPathSpec *spec)
 {
   const UString name = SZUStringFromNSString(spec.path);
   NWildcard::CCensorPathProps props;

@@ -162,9 +162,8 @@ repeating, overflow fails.
   archive info (`PanelMenu.cpp:183`) and Folders History (`PanelFolderChange.cpp:868`). Lift it
   into `Mac/App/Dialogs/ListViewDialog.swift` (yours) unchanged and delete the copy here; the
   hash dialog will just use it. Please also replace `ToolsPanelAccess.operatedItems(of:)` with a
-  real `PanelViewController.operatedItems` (see §8) and drop the Wave 1 placeholder
-  `MainWindowController.helpAbout` so the About menu items can point straight at
-  `toolsShowAbout`.
+  real `PanelViewController.operatedItems` (see §8). The About menu item
+  points at `MainWindowController.helpAbout`, which shows the real dialog.
 * **`compress`**: `SZBenchmark.memoryUsage(forThreads:level:dictionary:totalMode:)`,
   `ramSize`, `ramSizeLimit` and `isMemoryUsageOK(_:)` are the same numbers the Compress
   dialog's memory line and `SetErrorMessage_MemUsage` need. `SZBenchmark.versionWithCPUText`

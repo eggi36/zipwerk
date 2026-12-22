@@ -6,6 +6,7 @@
 //
 // Parity references: 01-fm-feature-inventory.md §8.1-8.4, 01b-fm-dialogs-settings.md §4.25.
 
+import CryptoKit
 import XCTest
 import SevenZipKit
 
@@ -163,6 +164,49 @@ final class ExtractorTests: XCTestCase {
             XCTAssertTrue(r2.isOK)
             XCTAssertEqual(tree(inner), ["notes.md", "readme.txt", "sub/big.txt", "sub/deep/inner.txt"], name)
         }
+    }
+
+    /// `x arc.7z <names> -x!<name>`: the item censor (options.Censor, GUI.cpp:322).
+    func testItemNamesSelectWhatIsExtracted() throws {
+        func extracted(_ line: [String]) throws -> [String] {
+            let command = try SevenZipArguments.parse(["x", fixture("test.7z")] + line)
+            let dest = tempDir("items")
+            let o = options(dest)
+            o.pathMode = .fullPaths
+            o.itemSpecs = command.itemSpecs.map {
+                SZPathSpec.spec(path: $0.path, include: $0.include,
+                                recursedType: SZRecursedType(rawValue: $0.recursedType.rawValue) ?? .nonRecursed,
+                                wildcardMatching: $0.wildcardMatching, markMode: .fileOrDir)
+            }
+            let result = try XCTUnwrap(SZArchiveExtractor.extractArchives(at: [fixture("test.7z")], options: o, progress: nil))
+            XCTAssertTrue(result.isOK, "\(result.messages)")
+            return tree(dest)
+        }
+        XCTAssertEqual(try extracted([]), ["notes.md", "readme.txt", "sub/big.txt", "sub/deep/inner.txt"])
+        XCTAssertEqual(try extracted(["readme.txt"]), ["readme.txt"])
+        XCTAssertEqual(try extracted(["sub"]), ["sub/big.txt", "sub/deep/inner.txt"])
+        XCTAssertEqual(try extracted(["sub/big.txt", "notes.md"]), ["notes.md", "sub/big.txt"])
+        XCTAssertEqual(try extracted(["*.txt", "-r"]), ["readme.txt", "sub/big.txt", "sub/deep/inner.txt"])
+        XCTAssertEqual(try extracted(["-xr!*.txt"]), ["notes.md"])
+        XCTAssertEqual(try extracted(["/readme.txt"]), [], "an absolute name selects nothing")
+    }
+
+    /// `t -thash sums.sha256 <name>`: only the named file is checked.
+    func testItemNamesSelectWhatAChecksumFileTests() throws {
+        let dir = tempDir()
+        let sums = dir + "/sums.sha256"
+        try "hello 7-zip\n".write(toFile: dir + "/good", atomically: true, encoding: .utf8)
+        try "changed\n".write(toFile: dir + "/bad", atomically: true, encoding: .utf8)
+        let zeros = String(repeating: "0", count: 64)
+        let good = SHA256.hash(data: Data("hello 7-zip\n".utf8)).map { String(format: "%02x", $0) }.joined()
+        try "\(good)  good\n\(zeros)  bad\n".write(toFile: sums, atomically: true, encoding: .utf8)
+        let o = SZExtractOptions()
+        o.formatHint = "hash"
+        XCTAssertFalse(try XCTUnwrap(SZArchiveExtractor.testArchives(at: [sums], options: o, progress: nil)).isOK)
+        o.itemSpecs = [.literal("good")]
+        let result = try XCTUnwrap(SZArchiveExtractor.testArchives(at: [sums], options: o, progress: nil))
+        XCTAssertTrue(result.isOK, "\(result.messages)")
+        XCTAssertEqual(result.statistics.fileCount, 1)
     }
 
     func testExtractManyArchivesIntoOneDirectory() throws {

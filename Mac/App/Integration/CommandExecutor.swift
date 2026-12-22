@@ -218,7 +218,8 @@ enum CommandExecutor {
 
         // `t -thash`: verify a checksum file instead of opening it as an archive
         // (03 section 2.6; api/tools.md section 2).
-        if command.command == .test,
+        // With item names it is opened like any archive: that driver takes the filter.
+        if command.command == .test, command.itemSpecs.isEmpty,
            command.formatHint?.caseInsensitiveCompare("hash") == .orderedSame {
             return verifyChecksumFiles(archives, filesDirectory: command.hashDirectory, parentWindow: parentWindow)
         }
@@ -248,6 +249,7 @@ enum CommandExecutor {
         if let password = command.password { options.password = password }
         if let hint = command.formatHint, !hint.isEmpty { options.formatHint = hint }
         options.excludedFormats = command.excludedFormats                       // -stx
+        options.itemSpecs = command.itemSpecs.map(bridgeSpec)                   // names, -i, -x
         options.hashDirectory = command.hashDirectory                           // -shd
         if let limit = command.memoryLimit { options.memoryLimit = limit }      // -smemx
         // `-scrc[method]` on `x`/`t`: the engine hashes the *extracted* data and the digests are

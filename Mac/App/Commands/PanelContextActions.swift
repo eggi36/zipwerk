@@ -101,8 +101,7 @@ extension MainWindowController: PanelContextCommands {
     /// the same command line in-process through `CommandExecutor`, as the Finder extension does.
     @objc func sevenZipChecksumCommand(_ sender: Any?) {
         guard let request = (sender as? NSMenuItem)?.representedObject as? PanelChecksumCommand else { return }
-        let built = request.command.argv(for: request.paths)
-        CommandExecutor.run(argv: built.argv, temporaryFiles: built.temporaryFiles, parentWindow: window)
+        CommandExecutor.run(argv: request.command.inlineArgv(for: request.paths), parentWindow: window)
         ActiveContext.refresh()
     }
 
