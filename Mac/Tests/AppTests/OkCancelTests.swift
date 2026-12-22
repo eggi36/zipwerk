@@ -196,7 +196,8 @@ final class OkCancelTests: AppHostTestCase {
     }
 
     /// Every enabled push button, check box, radio, field and drop-down of every dialog takes the
-    /// click aimed at it, in English, German, Russian, French, Japanese and Arabic.
+    /// click aimed at it, in English, German, Russian, French, Japanese and Arabic. English as
+    /// the app shows them (most are sheets), the others as windows, for speed.
     func testEveryDialogControlReceivesTheClickAimedAtIt() {
         continueAfterFailure = true
         var failures: [String] = []
@@ -205,7 +206,7 @@ final class OkCancelTests: AppHostTestCase {
             autoreleasepool {
                 useLanguage(code)
                 for probe in probes() {
-                    let appeared = ModalProbe.present(timeout: probe.timeout, probe.present) { window in
+                    let appeared = ModalProbe.present(timeout: probe.timeout, asSheet: code == "-", probe.present) { window in
                         checked += 1
                         failures += Self.covered(in: window).map { "\(probe.name) [\(code)]: \($0)" }
                     }

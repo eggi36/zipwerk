@@ -147,7 +147,7 @@ static void ClearProtection(const FString &path)
   if (lstat(path, &st) != 0)
     return;
   if (st.st_flags & (UF_IMMUTABLE | UF_APPEND | SF_IMMUTABLE | SF_APPEND))
-    chflags(path, st.st_flags & ~(unsigned)(UF_IMMUTABLE | UF_APPEND | SF_IMMUTABLE | SF_APPEND));
+    lchflags(path, st.st_flags & ~(unsigned)(UF_IMMUTABLE | UF_APPEND | SF_IMMUTABLE | SF_APPEND));
   if (!S_ISLNK(st.st_mode) && (st.st_mode & 0222) == 0)
     chmod(path, st.st_mode | 0200);
 }
@@ -335,7 +335,7 @@ static void CopyAttributes(const FString &src, const FString &dest, const struct
     NDir::SetDirTime(dest, NULL, &aTime, &mTime);
   const UInt32 userFlags = (UInt32)st.st_flags & (UInt32)(UF_NODUMP | UF_IMMUTABLE | UF_APPEND | UF_OPAQUE | UF_HIDDEN);
   if (userFlags != 0)
-    chflags(dest, userFlags);
+    lchflags(dest, userFlags);   // a link's own flags, not its target's
 }
 
 static HRESULT CopySymLink(CCopyStateMac &state, const FString &srcPath, const FString &destPath,

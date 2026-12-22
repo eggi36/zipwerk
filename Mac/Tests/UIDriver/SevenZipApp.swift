@@ -106,11 +106,15 @@ public final class SevenZipApp {
         app.launchEnvironment = env
         // An instance from another worktree (or a previous test) is attached to instead of being
         // replaced, and its death then fails the test with "Lost connection to the application".
-        if isRunning { app.terminate() }
+        // `launch()` attaches to the user's own copy in the same way, so it is not even tried then.
+        TestShard.assertOnlyTestBuildRuns("before launching \(TestShard.appName)")
+        guard TestShard.mayDriveTheApp else { return window }
+        terminate()
         app.launch()
         if !window.waitForExistence(timeout: timeout) {
             // Rare flake: "Application has not loaded accessibility" / no window. One retry.
-            app.terminate()
+            TestShard.terminate(app)
+            guard TestShard.mayDriveTheApp else { return window }
             app.launch()
             _ = window.waitForExistence(timeout: timeout)
         }
@@ -188,15 +192,17 @@ public final class SevenZipApp {
     @discardableResult
     public func quit(timeout: TimeInterval = 30) -> Bool {
         guard isRunning else { return true }
+        guard TestShard.mayDriveTheApp else { return false }     // the menu would be the user's copy's
         if !selectMenuItem(Self.appMenuTitle, Self.quitItemTitle) {
-            app.terminate()
+            TestShard.terminate(app)
         }
         return app.wait(for: .notRunning, timeout: timeout)
     }
 
-    /// Kill the app without letting it save (SIGKILL); safe to call when it is not running.
+    /// Kill the app without letting it save (SIGKILL); safe to call when it is not running, and
+    /// never the user's own copy (`TestShard.terminate`).
     public func terminate() {
-        if isRunning { app.terminate() }
+        if isRunning { TestShard.terminate(app) }
     }
 
     public var isRunning: Bool { app.state != .notRunning && app.state != .unknown }

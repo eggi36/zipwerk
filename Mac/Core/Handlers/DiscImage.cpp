@@ -63,7 +63,9 @@ HRESULT ReadSmallText(IInStream *stream, size_t maxSize, AString &text)
   RINOK(ReadStream_FALSE(stream, buf, (size_t)size))
   // A descriptor is text: no NUL bytes (that also rules out binary files with the extension).
   text.Empty();
-  for (size_t i = 0; i < (size_t)size; i++)
+  // A UTF-8 byte order mark, as Windows editors write it, is not part of the first keyword.
+  const size_t start = (size >= 3 && buf[0] == 0xEF && buf[1] == 0xBB && buf[2] == 0xBF) ? 3 : 0;
+  for (size_t i = start; i < (size_t)size; i++)
   {
     const char c = (char)buf[i];
     if (c == 0)
@@ -107,7 +109,9 @@ Z7_COM7F_IMF(CTrackStream::Read(void *data, UInt32 size, UInt32 *processedSize))
 {
   if (processedSize)
     *processedSize = 0;
-  const UInt64 total = Track.ExposedSize();
+  // The stream ends where the image does (a truncated rip), short of the size the track is listed
+  // with: Extract then reports kUnexpectedEnd.
+  const UInt64 total = Track.StoredSize();
   if (_virtPos >= total || size == 0)
     return S_OK;
   if (size > total - _virtPos)
@@ -140,10 +144,7 @@ Z7_COM7F_IMF(CTrackStream::Read(void *data, UInt32 size, UInt32 *processedSize))
     const UInt32 start = within & ~(UInt32)1;
     const UInt32 len = ((within + size + 1) & ~(UInt32)1) - start;
     RINOK(InStream_SeekSet(Source, Track.Offset + sector * Track.Stride + Track.UserOffset + start))
-    size_t got = len;
-    RINOK(ReadStream(Source, buf, &got))
-    if (got < len)
-      memset(buf + got, 0, len - got);
+    RINOK(ReadStream_FALSE(Source, buf, len))
     for (UInt32 i = 0; i + 1 < len; i += 2)
     {
       const Byte t = buf[i];
@@ -160,12 +161,6 @@ Z7_COM7F_IMF(CTrackStream::Read(void *data, UInt32 size, UInt32 *processedSize))
   RINOK(InStream_SeekSet(Source, phys))
   UInt32 got = 0;
   RINOK(Source->Read(data, size, &got))
-  if (got == 0)
-  {
-    // The image ends before the track does (a truncated rip): the rest reads as zeros.
-    memset(data, 0, size);
-    got = size;
-  }
   _virtPos += got;
   if (processedSize)
     *processedSize = got;
@@ -359,6 +354,30 @@ HRESULT CDiscHandler::FinishTracks()
   return S_OK;
 }
 
+HRESULT CDiscHandler::FindStoredSectors()
+{
+  CRecordVector<UInt64> sizes;
+  for (unsigned i = 0; i < Sources.Size(); i++)
+  {
+    UInt64 size = 0;
+    RINOK(InStream_GetSize_SeekToEnd(Sources[i], size))
+    sizes.Add(size);
+  }
+  for (unsigned i = 0; i < Tracks.Size(); i++)
+  {
+    CTrack &t = Tracks[i];
+    t.Stored = 0;
+    if (t.SourceIndex >= sizes.Size())
+      continue;
+    const UInt64 size = sizes[t.SourceIndex];
+    if (t.Offset <= size && size - t.Offset >= t.SectorSize)
+      t.Stored = (size - t.Offset - t.SectorSize) / t.Stride + 1;
+    if (t.Stored > t.NumSectors)
+      t.Stored = t.NumSectors;
+  }
+  return S_OK;
+}
+
 Z7_COM7F_IMF(CDiscHandler::Open(IInStream *stream, const UInt64 * /* maxCheckStartPosition */,
     IArchiveOpenCallback *callback))
 {
@@ -376,20 +395,32 @@ Z7_COM7F_IMF(CDiscHandler::Open(IInStream *stream, const UInt64 * /* maxCheckSta
       return res;
     }
   }
+  if (Tracks.Size() > kMaxTracks)
+  {
+    Close();
+    return S_FALSE;
+  }
   if (Tracks.IsEmpty())
   {
-    // The descriptor was read, but its data file is missing: a clear error, not "no archive".
-    if (IsArc && !MissingFile.IsEmpty())
+    // The descriptor was read, but its data file is missing or its layout is not supported: a
+    // clear error, not "no archive".
+    if (IsArc && (!MissingFile.IsEmpty() || (Unsupported && res == S_OK)))
       return S_OK;
     Close();
     return S_FALSE;
   }
   IsArc = true;
   RINOK(FinishTracks())
+  RINOK(FindStoredSectors())
   NameDataTrack(archiveName);
   AssignLbas();
   BuildSessions();
-  RINOK(ParseXa())
+  {
+    // A file system that cannot be read (a damaged CHD hunk) only costs its XA files.
+    const HRESULT xaRes = ParseXa(callback);
+    if (xaRes != S_OK && xaRes != S_FALSE)
+      return xaRes;
+  }
   BuildItems();
   if (PhySize == 0)
     RINOK(InStream_GetSize_SeekToEnd(stream, PhySize))
@@ -593,6 +624,9 @@ Z7_COM7F_IMF(CDiscHandler::GetArchiveProperty(PROPID propID, PROPVARIANT *value)
       if (!IsArc) v |= kpv_ErrorFlags_IsNotArc;
       if (Unsupported) v |= kpv_ErrorFlags_UnsupportedMethod;
       if (!MissingFile.IsEmpty()) v |= kpv_ErrorFlags_UnexpectedEnd;
+      for (unsigned i = 0; i < Tracks.Size(); i++)
+        if (Tracks[i].IsCut())
+          v |= kpv_ErrorFlags_UnexpectedEnd;
       if (v != 0)
         prop = v;
       break;
@@ -676,9 +710,16 @@ Z7_COM7F_IMF(CDiscHandler::Extract(const UInt32 *indices, UInt32 numItems,
       opRes = NExtract::NOperationResult::kUnavailable;
     else
     {
-      RINOK(copyCoder.Code(inStream, outStream, &size, lps))
-      if (copyCoder.TotalSize != size)
-        opRes = NExtract::NOperationResult::kUnexpectedEnd;
+      // S_FALSE: this item's data is damaged (a CHD hunk); the next one can still be good.
+      const HRESULT res = copyCoder.Code(inStream, outStream, &size, lps);
+      if (res == S_FALSE)
+        opRes = NExtract::NOperationResult::kDataError;
+      else
+      {
+        RINOK(res)
+        if (copyCoder.TotalSize != size || (index < Items.Size() && IsItemCut(Items[index])))
+          opRes = NExtract::NOperationResult::kUnexpectedEnd;
+      }
     }
     outStream.Release();
     RINOK(extractCallback->SetOperationResult(opRes))

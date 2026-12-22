@@ -556,7 +556,9 @@ final class FSFolderTests: XCTestCase {
         try write("perm", to: "perm.txt")
         try mkdir("permdir/nested")
         try write("deep", to: "permdir/nested/deep.txt")
-        try write("trashed", to: "trashme.txt")
+        // A name of its own, so that what the test leaves behind can be told apart if removing it fails.
+        let trashName = "trashme-\(UUID().uuidString).txt"
+        try write("trashed", to: trashName)
 
         let f = try folder()
         XCTAssertTrue(f.deleteToTrash, "macOS Delete goes to the Trash by default")
@@ -573,19 +575,23 @@ final class FSFolderTests: XCTestCase {
         XCTAssertTrue(stub.messages.isEmpty, "\(stub.messages)")
 
         // to the Trash
-        try f.loadItems()
-        try f.deleteItems(at: [NSNumber(value: try index(of: "trashme.txt", in: f))], toTrash: true, delegate: nil)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: path("trashme.txt")))
-        // Listing ~/.Trash needs Full Disk Access, which the test host may not have; when it is
-        // readable, check the file really landed there (the Trash renames on a name clash).
-        if let trash = try? FileManager.default.url(for: .trashDirectory, in: .userDomainMask,
-                                                   appropriateFor: nil, create: false),
-           let trashNames = try? FileManager.default.contentsOfDirectory(atPath: trash.path) {
-            XCTAssertTrue(trashNames.contains { $0.hasPrefix("trashme") }, "not found in \(trash.path)")
-            for name in trashNames where name.hasPrefix("trashme") {
-                try? FileManager.default.removeItem(at: trash.appendingPathComponent(name))
-            }
+        // The bridge posts where the item went: this, and nothing else in the user's Trash, is
+        // removed again. (Listing ~/.Trash needs Full Disk Access, which the test host may not have.)
+        var trashed: [String] = []
+        let observer = NotificationCenter.default.addObserver(
+            forName: Notification.Name("SZFileSystemDidTrashItem"), object: nil, queue: nil) { note in
+            if (note.userInfo?["source"] as? String)?.hasSuffix("/" + trashName) == true,
+               let result = note.userInfo?["result"] as? String { trashed.append(result) }
         }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        try f.loadItems()
+        try f.deleteItems(at: [NSNumber(value: try index(of: trashName, in: f))], toTrash: true, delegate: nil)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: path(trashName)))
+        XCTAssertEqual(trashed.count, 1, "\(trashed)")
+        let inTrash = try XCTUnwrap(trashed.first)
+        XCTAssertTrue(inTrash.contains("/.Trash"), inTrash)
+        XCTAssertEqual((inTrash as NSString).lastPathComponent, trashName)
+        try? FileManager.default.removeItem(atPath: inTrash)       // macOS may refuse it to a test host
 
         try f.loadItems()
         XCTAssertEqual(names(f), [])
@@ -723,6 +729,32 @@ final class FSFolderTests: XCTestCase {
         // a mount point goes up to the volumes list (Windows: a drive root goes up to Computer)
         let slash = try SZFileSystemFolder.folder(withPath: "/")
         XCTAssertTrue(try slash.bindToParentFolder().isRootFolder)
+    }
+
+    /// A link carries BSD flags of its own; copying or deleting it must not touch its target's.
+    func testFlagsOfALinkStayWithTheLink() throws {
+        func flags(_ p: String) -> UInt32 { var st = stat(); return lstat(p, &st) == 0 ? st.st_flags : .max }
+        try write("target", to: "target.txt")
+        try mkdir("links")
+        try mkdir("out")
+        let target = path("target.txt"), link = path("links/link")
+        try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: target)
+        addTeardownBlock { [root] in _ = lchflags(link, 0); _ = lchflags(target, 0); _ = lchflags(root + "/out/link", 0) }
+
+        // Copied: the hidden flag goes to the new link.
+        XCTAssertEqual(lchflags(link, UInt32(UF_HIDDEN)), 0)
+        let f = try folder("links")
+        try f.copyItems(at: [NSNumber(value: try index(of: "link", in: f))], toPath: path("out") + "/", move: false, delegate: nil)
+        XCTAssertEqual(flags(path("out/link")) & UInt32(UF_HIDDEN), UInt32(UF_HIDDEN))
+        XCTAssertEqual(flags(target) & UInt32(UF_HIDDEN), 0, "the target was hidden")
+
+        // Deleted: the lock of the link is taken off, the target keeps its own.
+        XCTAssertEqual(lchflags(link, UInt32(UF_IMMUTABLE)), 0)
+        XCTAssertEqual(lchflags(target, UInt32(UF_IMMUTABLE)), 0)
+        try f.loadItems()
+        try f.deleteItems(at: [NSNumber(value: try index(of: "link", in: f))], toTrash: false, delegate: nil)
+        XCTAssertEqual(flags(link), .max, "the link is gone")
+        XCTAssertEqual(flags(target) & UInt32(UF_IMMUTABLE), UInt32(UF_IMMUTABLE), "the target was unlocked")
     }
 
     /// Cross-volume copy and move (the EXDEV path: rename fails, so it is copy + delete) and the

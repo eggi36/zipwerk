@@ -95,26 +95,35 @@ final class ArchivePreviewNode {
         if childByName[node.name] == nil || node.isDirectory { childByName[node.name] = node }
     }
 
+    /// This folder and every one below it, a folder before the ones it holds. The walks over the
+    /// tree use this list instead of recursion: a worker thread's stack is small (512 KB).
+    private var folders: [ArchivePreviewNode] {
+        var all = [self]
+        var next = 0
+        while next < all.count {
+            all.append(contentsOf: all[next].children.filter(\.isDirectory))
+            next += 1
+        }
+        return all
+    }
+
     /// Sorts every level: folders first, then CompareFileNames_ForFolderList (01 §3.3).
-    func sortRecursively() {
-        children.sort(by: ArchivePreviewNode.precedes)
-        for child in children where child.isDirectory { child.sortRecursively() }
+    func sortTree() {
+        for folder in folders { folder.children.sort(by: ArchivePreviewNode.precedes) }
     }
 
     /// Folder sizes: the sums of their contents, kept nil when nothing inside defines one.
-    @discardableResult
-    func computeFolderSums() -> (size: UInt64?, packed: UInt64?) {
-        guard isDirectory else { return (size, packedSize) }
-        var size: UInt64?
-        var packed: UInt64?
-        for child in children {
-            let sums = child.computeFolderSums()
-            if let s = sums.size { size = (size ?? 0) &+ s }
-            if let p = sums.packed { packed = (packed ?? 0) &+ p }
+    func computeFolderSums() {
+        for folder in folders.reversed() {
+            var size: UInt64?
+            var packed: UInt64?
+            for child in folder.children {
+                if let s = child.size { size = (size ?? 0) &+ s }
+                if let p = child.packedSize { packed = (packed ?? 0) &+ p }
+            }
+            folder.size = size
+            folder.packedSize = packed
         }
-        self.size = size
-        self.packedSize = packed
-        return (size, packed)
     }
 
     static func precedes(_ a: ArchivePreviewNode, _ b: ArchivePreviewNode) -> Bool {
@@ -166,7 +175,8 @@ struct ArchivePreviewSummary: Equatable {
     /// packed * 100 / unpacked): the packed sum when there is one, else the physical size.
     var ratioPercent: Int? {
         guard let size, size > 0, let packed = packedSize ?? physicalSize else { return nil }
-        return Int((Double(packed) * 100 / Double(size)).rounded())
+        // The sizes are the headers' own claims: a crafted ratio can be too large for an Int.
+        return Int(exactly: (Double(packed) * 100 / Double(size)).rounded())
     }
 
     /// "gzip → tar".
@@ -284,6 +294,9 @@ enum ArchivePreviewBuilder {
     /// streamed tar).
     struct Accumulator {
         let limits: ArchivePreviewLimits
+        /// Folders below each other in the tree (a deep tree is also freed recursively). The engine's
+        /// folder tree ends at the same level, with the same folder (AgentProxy.cpp, kLevelLimit).
+        static let maxLevels = 1024
         var anySize = false, anyPacked = false
         var size: UInt64 = 0, packed: UInt64 = 0
 
@@ -304,8 +317,14 @@ enum ArchivePreviewBuilder {
             preview.totalEntries += 1
             guard preview.listedEntries < limits.maxListedEntries, !name.isEmpty else { return }
             var parent = preview.root
+            var levels = 0
             for component in prefix.split(separator: "/") where !component.isEmpty {
+                if levels == Self.maxLevels {
+                    parent = parent.folder(named: "[LONG_PATH]")
+                    break
+                }
                 parent = parent.folder(named: String(component))
+                levels += 1
             }
             let node = isDirectory ? parent.folder(named: name) : ArchivePreviewNode(name: name, isDirectory: false)
             if !isDirectory {
@@ -324,7 +343,7 @@ enum ArchivePreviewBuilder {
             preview.summary.size = anySize ? size : nil
             preview.summary.packedSize = anyPacked ? packed : nil
             preview.root.computeFolderSums()
-            preview.root.sortRecursively()
+            preview.root.sortTree()
             if stopped {
                 preview.status = .stopped(openStopped: false, tooManyEntries: false)
             } else if preview.totalEntries > preview.listedEntries {
@@ -386,6 +405,7 @@ enum ArchivePreviewBuilder {
         var accumulator = Accumulator(limits: limits)
         // Polled from the decompressing worker thread too: no captured state is mutated.
         let checkBreak: () -> Bool = { isCancelled() || Date() >= deadline }
+        var damage: String?
         do {
             try SZStreamTar.listTarInsideFile(atPath: path, outerFormat: outerFormat, timestampLevel: timestampLevel,
                                               checkBreak: { checkBreak() }) { entry in
@@ -398,7 +418,12 @@ enum ArchivePreviewBuilder {
                 return !checkBreak()
             }
         } catch {
-            // Not a tar, or the stream ended early; what was read is still shown.
+            // Damaged or cut off: what was read is still shown, and the notice says why it is not
+            // everything. A stream that is no tar at all is not an error.
+            let nsError = error as NSError
+            if nsError.domain != SZErrorDomain || nsError.code != SZError.Code.notArchive.rawValue {
+                damage = nsError.localizedDescription
+            }
         }
         if isCancelled() {
             preview.status = .cancelled
@@ -407,11 +432,13 @@ enum ArchivePreviewBuilder {
         guard streamed.totalEntries > 0 else {
             // Out of time before the first header: the outer level stays, marked as stopped.
             if Date() >= deadline { preview.status = .stopped(openStopped: false, tooManyEntries: false) }
+            if let damage { preview.summary.warning = damage }
             return false
         }
         accumulator.finish(&streamed, stopped: Date() >= deadline)
         streamed.summary.types = preview.summary.types + ["tar"]
         streamed.summary.solid = nil
+        if let damage { streamed.summary.warning = damage }
         preview = streamed
         return true
     }

@@ -76,7 +76,7 @@ final class ServicesProvider: NSObject {
         // sec113: any process can invoke a service (`NSPerformService`) with a pasteboard of its
         // choosing, a sandboxed one included. The command is the menu's own, but the items are
         // not the user's choice then, so the same target checks as a URL apply: nothing in
-        // `~/Library` or a system folder, no symbolic link that leads there (`URLCommandPolicy`).
+        // `~/Library` or a system folder, no target folder that is a link there (`URLCommandPolicy`).
         let checked: (argv: [String], temporaryFiles: [String])
         switch URLCommandPolicy.standard().evaluate(argv: built.argv, temporaryFiles: built.temporaryFiles) {
         case .refuse(let reason):

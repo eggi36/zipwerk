@@ -72,11 +72,16 @@ command.ignoredSwitches         // ["-slp", "-bso", ...] accepted for parity, no
 `description` is the two-line box `CMessagePathException` produces, and the executor turns it into
 exit code 7.
 
-Every switch of `03 section 2.2` is accepted. Honoured: `-ad -ao{a,s,u,t} -t -stx -m -o -w -i -x
--ai -ax -an -u -v -r -sfx -seml[.][addr] -scrc -shd -smemx -si -so -sa{s,e,a} -spd -spe[-] -spf[2]
+Every switch of `03 section 2.2` is parsed. Honoured: `-ad -ao{a,s,u,t} -t -stx -m -o -w -i -x
+-ai -ax -an -u -v -r -sfx -seml[.][addr] -scrc -shd -smemx -sa{s,e,a} -spd -spe[-] -spf[2]
 -spo{d,c,r} -snh -snl -sns -snz[0-2] -sdel -stl -ssp -ssw -sse -sni -p -y --`. Accepted and
 ignored: `-? -h --help -ba -bd -bt -bb -bso -bse -bsp -slp -stm -scs -scc -slt -slf -slsl -slmu
 -snoi -snon -snr -snc -snt -snld -spm -ssc`.
+
+Refused with exit code 7 (`SevenZipCommandLine.unsupportedSwitch`), because running the command
+without them would do something else: `-si`, `-so`, `-u-`, `-u…!<archive>`, a `-u` set that is not
+one of the Compress dialog's four update modes (with `-ad` the dialog's "Not implemented", exit 2), and `-u` / `-v` with `d` and `rn`. With `-ad` the
+dialog's own volume sizes replace `-v`, as on Windows (UpdateGUI.cpp, `options.VolumesSizes`).
 
 **The three include sources** (`03 section 1.5`): `-i!<name>` immediate, `-i@<listfile>` (UTF-8,
 BOMs skipped, CR/LF/CRLF separated, `Trim()`, one pair of quotes stripped, empties dropped), and

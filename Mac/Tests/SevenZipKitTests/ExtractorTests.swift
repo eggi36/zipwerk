@@ -180,6 +180,34 @@ final class ExtractorTests: XCTestCase {
         XCTAssertTrue(progress.total > 0)
     }
 
+    /// `-stx7z`: the 7z handler is not tried, so a .7z file does not open.
+    func testExcludedFormatsAreNotTried() throws {
+        let o = SZExtractOptions()
+        let open = try XCTUnwrap(SZArchiveExtractor.testArchives(at: [fixture("test.7z")], options: o, progress: nil))
+        XCTAssertTrue(open.isOK)
+        o.excludedFormats = ["7z"]
+        let shut = try XCTUnwrap(SZArchiveExtractor.testArchives(at: [fixture("test.7z")], options: o, progress: nil))
+        XCTAssertEqual(shut.archiveErrorCount, 1, "\(shut.messages)")
+        let zip = try XCTUnwrap(SZArchiveExtractor.testArchives(at: [fixture("test.zip")], options: o, progress: nil))
+        XCTAssertTrue(zip.isOK, "\(zip.messages)")
+    }
+
+    /// `-shd`: a checksum file tested through the engine finds its files in that folder.
+    func testHashDirectoryIsWhereTheListedFilesAre() throws {
+        let files = tempDir("files"), sums = tempDir("sums")
+        try "abc".write(toFile: files + "/abc.txt", atomically: true, encoding: .utf8)
+        try "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  abc.txt\n"
+            .write(toFile: sums + "/abc.sha256", atomically: true, encoding: .utf8)
+        let o = SZExtractOptions()
+        o.formatHint = "Hash"
+        o.hashDirectory = files
+        let found = try XCTUnwrap(SZArchiveExtractor.testArchives(at: [sums + "/abc.sha256"], options: o, progress: nil))
+        XCTAssertTrue(found.isOK, "\(found.messages)")
+        o.hashDirectory = nil
+        let missing = try XCTUnwrap(SZArchiveExtractor.testArchives(at: [sums + "/abc.sha256"], options: o, progress: nil))
+        XCTAssertFalse(missing.isOK)
+    }
+
     func testReplaceAsteriskOutDirMode() throws {
         // 7zFM's "Extract" on several archives passes -o"<dir>/*/" (01 §8.1).
         let dest = tempDir()
@@ -192,6 +220,44 @@ final class ExtractorTests: XCTestCase {
             at: [fixture("test.7z"), fixture("test.zip")], options: o, progress: nil))
         XCTAssertTrue(result.isOK, "\(result.messages)")
         XCTAssertEqual(tree(dest), ["test/notes.md", "test/readme.txt", "test/sub/big.txt", "test/sub/deep/inner.txt"])
+    }
+
+    /// A full disk ends the run (ExtractCallback.cpp:662-665) instead of failing archive by archive.
+    /// Uses a small RAM disk; skipped where one cannot be created.
+    func testAFullDiskEndsTheWholeRun() throws {
+        func run(_ tool: String, _ args: [String]) throws -> String {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: tool)
+            process.arguments = args
+            let out = Pipe()
+            process.standardOutput = out
+            process.standardError = Pipe()
+            try process.run()
+            let data = out.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            guard process.terminationStatus == 0 else { throw XCTSkip("\(tool) exited \(process.terminationStatus)") }
+            return String(data: data, encoding: .utf8) ?? ""
+        }
+        let source = tempDir("full") as NSString
+        let big = source.appendingPathComponent("big.bin")
+        try Data(count: 8 << 20).write(to: URL(fileURLWithPath: big))
+        _ = try run("/usr/bin/gzip", ["-k", big])
+        let archives = ["a", "b"].map { source.appendingPathComponent($0 + ".gz") }
+        for archive in archives { try FileManager.default.copyItem(atPath: big + ".gz", toPath: archive) }
+
+        let name = "sz-full-\(getpid())"
+        let device = try run("/usr/bin/hdiutil", ["attach", "-nomount", "ram://8192"])   // 4 MiB
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard device.hasPrefix("/dev/disk") else { throw XCTSkip("no RAM disk: \(device)") }
+        defer { _ = try? run("/usr/bin/hdiutil", ["detach", "-force", device]) }
+        _ = try run("/usr/sbin/diskutil", ["eraseVolume", "HFS+", name, device])
+        let mount = "/Volumes/\(name)"
+        guard FileManager.default.fileExists(atPath: mount) else { throw XCTSkip("RAM disk not mounted") }
+
+        let o = options(mount)
+        o.outDirMode = .addArchiveName
+        XCTAssertThrowsError(try SZArchiveExtractor.extractArchives(at: archives, options: o, progress: nil))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: mount + "/b"), "the second archive was tried")
     }
 
     func testAddArchiveNameOutDirMode() throws {

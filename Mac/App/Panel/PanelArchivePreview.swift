@@ -74,11 +74,17 @@ extension PanelViewController {
         } else {
             wanted = Array(files.prefix(ArchivePreviewStore.maxFiles))
         }
+        let generation = loadGeneration
         for index in wanted {
+            guard generation == loadGeneration else { return }      // `wanted` are rows of the old list
             let row = rows[index]
             guard store.files(for: self)[Self.previewKey(row)] == nil else { continue }
-            guard let context = operationContext(rowIndices: [index]), let engineIndex = context.indices.first,
-                  let file = ItemOpenCommands.extractForPreview(context: context, index: engineIndex) else { return }
+            guard let context = operationContext(rowIndices: [index]),
+                  let file = ItemOpenCommands.extractForPreview(context: context) else { return }
+            guard generation == loadGeneration else {               // nothing would delete this copy
+                SZTempOpen.removeTemporaryDirectory(atPath: file.directoryPath)
+                return
+            }
             store.add(file, key: Self.previewKey(row), for: self)
         }
     }

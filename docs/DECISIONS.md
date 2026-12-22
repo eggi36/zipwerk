@@ -21,6 +21,12 @@ apps, no `screencapture`) and the spec corrections in [`ai/requests.md`](../ai/r
 
 - **Options ▸ Settings: each pop-up sits right after its own label** (2026-11-13, `FeedbackTests`),
   so the pop-ups do not line up. Asked for that way; not a layout bug.
+- **Options ▸ System: with nothing selected, `+`, `-`, Space and Return change nothing**
+  (2026-12-22, `OptGapsTests`). Windows takes every type then, but there *Apply* still has to be
+  pressed. `*` selects all types.
+- **Compress: with `-ad`, the dialog's volume field replaces `-v`**, as Windows does. Kept.
+- **A folder opened from an archive opens nothing when one of its links is refused** (2026-12-22),
+  as Windows does for any message.
 - **Compress Options marks the default value as `* %1`** (the Windows form). Kept on purpose.
 - **Recovered Edits** stay in `~/Library/Application Support/Zipwerk/Recovered Edits`. Could move
   somewhere more visible if the maintainer asks; not planned.

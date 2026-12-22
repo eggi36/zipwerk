@@ -67,9 +67,7 @@ extension PanelViewController: NSUserInterfaceValidations {
             NSWorkspace.shared.open(URL(fileURLWithPath: path))
             return
         }
-        if !ExternalTool.open([path], with: kind) {
-            showError(message: Lang.text(3011, "Cannot start editor"))
-        }
+        ItemOpenCommands.openTool([path], with: kind, parent: hostWindow)
     }
 
     @objc func fileRename(_ sender: Any?) { renameFocusedItem() }                 // IDM_RENAME 545

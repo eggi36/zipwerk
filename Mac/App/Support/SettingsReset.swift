@@ -62,15 +62,16 @@ enum SettingsReset {
                                        SZSettingsStateDirectoryEnvironmentVariable,
                                        TestSupport.animationsVariable]
 
-    /// The helper's command line: wait (at most 30 s) for `pid` to exit, then open the bundle as a
-    /// new instance with the forwarded environment.
+    /// The helper's command line: wait for `pid` to exit, however long that takes (a question about
+    /// an edited item may be up at the quit), then open the bundle as a new instance with the
+    /// forwarded environment. Never beside the old one.
     static func relaunchArguments(bundlePath: String, pid: Int32, environment: [String: String]) -> [String] {
         var open = ["/usr/bin/open", "-n", "-a", bundlePath]
         for name in forwardedEnvironment {
             if let value = environment[name], !value.isEmpty { open += ["--env", "\(name)=\(value)"] }
         }
         let quoted = open.map(shellQuote).joined(separator: " ")
-        let script = "i=0; while kill -0 \(pid) 2>/dev/null && [ $i -lt 300 ]; do sleep 0.1; i=$((i+1)); done; exec \(quoted)"
+        let script = "while kill -0 \(pid) 2>/dev/null; do sleep 0.1; done; exec \(quoted)"
         return ["/bin/sh", "-c", script]
     }
 
@@ -113,10 +114,24 @@ enum SettingsReset {
         Lang.text(LangID.question, "Reset all 7-Zip settings to their defaults? 7-Zip will restart.")
     }
 
-    /// Asks, and on Yes resets and restarts. Returns whether the reset ran.
+    /// The app would refuse to quit now (`AppDelegate.terminateReply`), and go on with an empty
+    /// domain and without saving anything. A test replaces it.
+    static var quitWouldBeRefused: () -> Bool = {
+        OperationRunner.hasActiveOperation || TempOpenManager.shared.isAsking
+    }
+
+    /// Asks, and on Yes resets and restarts. Returns whether the reset ran. Not while an operation
+    /// runs or an edited item's question is up: a beep, and that window comes forward.
     @discardableResult
     static func confirmAndRun(owner: NSWindow?) -> Bool {
+        if quitWouldBeRefused() {
+            NSSound.beep()
+            OperationRunner.bringAnyProgressForward()
+            if TempOpenManager.shared.isAsking { TempOpenManager.shared.bringQuestionForward() }
+            return false
+        }
         guard WinMessageBox.run(questionText, buttons: .yesNo, icon: .question, owner: owner) == .yes else { return false }
+        guard !quitWouldBeRefused() else { NSSound.beep(); return false }     // started behind the question
         resetAndRelaunch()
         return true
     }

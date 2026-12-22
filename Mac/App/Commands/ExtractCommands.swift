@@ -128,7 +128,6 @@ enum ExtractCommands {
         }
 
         let options = SZExtractOptions()
-        options.outDirMode = .replaceAsterisk        // 7zG's default; `*` is per archive
         // CBoolPair: nil = "not defined", so the stored Extraction.ElimDup decides.
         options.eliminateDuplicateRoot = eliminateDuplicateRoot.map { NSNumber(value: $0) }
         applyZoneMode(options)
@@ -158,16 +157,9 @@ enum ExtractCommands {
             Settings.addToExtractPathHistory(answer.directoryPath)
         }
 
-        // CreateComplexDir before starting, with IDS_CANNOT_CREATE_FOLDER on failure
-        // (ExtractGUI.cpp:255-270). A `*` in the path is substituted per archive by the engine,
-        // so only an asterisk-free path can be created up front.
-        if !options.outputDirectory.contains("*") {
-            do {
-                try SZArchiveExtractor.createOutputDirectory(options.outputDirectory)
-            } catch {
-                showError(error.localizedDescription, parent: context.window)
-                return
-            }
+        if let message = ExtractCommands.setOutputDirectory(options.outputDirectory, archives: archives, in: options) {
+            showError(message, parent: context.window)
+            return
         }
 
         var runnerOptions = OperationRunner.Options(title: Lang.text(3300, "Extracting"))
@@ -228,7 +220,6 @@ enum ExtractCommands {
         // CPanel::CopyTo passes fl.Password and writes it back afterwards (PanelCopy.cpp,
         // requests.md navgaps -> extract): the archive level's own password, per level.
         runnerOptions.password = answer.password.isEmpty ? folder.archive?.password : answer.password
-        let indices = context.indices.map { NSNumber(value: $0) }
         let names = context.names
         // The panel showing this archive is parked while the worker uses its folder.
         guard let parking = PanelViewController.parkPanels(showing: folder) else { return }
@@ -236,6 +227,7 @@ enum ExtractCommands {
             parking.waitUntilParked()
             defer { parking.release() }       // the work is over: the queues are free
             defer { PanelViewController.rememberPassword(of: runner, in: folder) }
+            let indices = try PanelViewController.engineIndices(of: context, in: folder).map { NSNumber(value: $0) }
             // CPanel::CopyTo with NeedRegistryZone (PanelCopy.cpp:188-198): the quarantine of
             // the archive is propagated per Options.WriteZoneIdExtract (01 §9 #23, opsgaps).
             // "Leave out Mac files when extracting" (MacMetadataFiles).
@@ -260,13 +252,15 @@ enum ExtractCommands {
 
         let folder = context.folder
         runnerOptions.password = folder.archive?.password        // fl.Password, as for Extract
-        let indices = context.indices.isEmpty ? nil : context.indices.map { NSNumber(value: $0) }
         let window = context.window
         guard let parking = PanelViewController.parkPanels(showing: folder) else { return }
         let result = OperationRunner.run(runnerOptions) { runner -> SZOperationSummary in
             parking.waitUntilParked()
             defer { parking.release() }       // the work is over: the queues are free
             defer { PanelViewController.rememberPassword(of: runner, in: folder) }
+            // Nothing selected: everything (nil).
+            let indices = context.indices.isEmpty ? nil
+                : try PanelViewController.engineIndices(of: context, in: folder).map { NSNumber(value: $0) }
             return try folder.extractItems(at: indices, toPath: TestSupport.temporaryDirectory,
                                            pathMode: .curPaths, overwriteMode: .skip,
                                            testMode: true, progress: runner)
@@ -324,6 +318,28 @@ enum ExtractCommands {
         case 1: options.zoneIDMode = .all
         case 2: options.zoneIDMode = .office
         default: options.zoneIDMode = .none      // 0 means "no"; unset reads as 1 (sec113)
+        }
+    }
+
+    /// Sets the output folder of `options` and creates it before the start, with
+    /// IDS_CANNOT_CREATE_FOLDER on failure (ExtractGUI.cpp:255-270). A folder named after each
+    /// archive (`ExtractTarget`; `outDirMode`: `-spo`) is created by the engine instead. Returns
+    /// the error's text.
+    static func setOutputDirectory(_ path: String, archives: [String], outDirMode: Int? = nil,
+                                   in options: SZExtractOptions) -> String? {
+        let target = outDirMode.flatMap(ExtractTarget.Mode.init(rawValue:)).map { ExtractTarget(directory: path, mode: $0) }
+            ?? ExtractTarget.resolve(path, archives: archives)
+        guard let target, let mode = SZExtractOutDirMode(rawValue: target.mode.rawValue) else {
+            return Lang.format(Lang.text(3003, "Cannot create folder '{0}'"), path)
+        }
+        options.outputDirectory = target.directory
+        options.outDirMode = mode
+        guard mode == .direct || (mode == .replaceAsterisk && !target.directory.contains("*")) else { return nil }
+        do {
+            try SZArchiveExtractor.createOutputDirectory(target.directory)
+            return nil
+        } catch {
+            return error.localizedDescription
         }
     }
 

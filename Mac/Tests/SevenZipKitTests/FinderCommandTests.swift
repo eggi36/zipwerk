@@ -13,6 +13,21 @@ import SevenZipKit
 
 final class FinderCommandTests: XCTestCase {
 
+    /// The Compress dialog's name: `-saa` names have no extension, so a dot in one belongs to it.
+    func testTheDialogNameKeepsItsDots() {
+        func name(_ path: String, _ mode: ArchiveNameMode, _ ext: String = "7z") -> String {
+            ArchiveNaming.pathWithoutExtension(path, mode: mode, formatExtension: ext)
+        }
+        XCTAssertEqual(name("/w/Project v1.2", .add), "/w/Project v1.2")
+        XCTAssertEqual(name("/w/foo.tar.gz", .add), "/w/foo.tar.gz")
+        XCTAssertEqual(name("/w/x.7z", .exact), "/w/x.7z")
+        XCTAssertEqual(name("/w/x.7Z", .smart), "/w/x")
+        XCTAssertEqual(name("/w/x.zip", .smart), "/w/x.zip")
+        XCTAssertEqual(name("/w/x.exe", .smart, "exe"), "/w/x")
+        XCTAssertEqual(name("/w.7z/x", .smart), "/w.7z/x")
+        XCTAssertEqual(name("x.", .smart), "x")
+    }
+
     // MARK: - Helpers
 
     /// `Mac/` in the working tree, found from this file's own path.
@@ -194,6 +209,14 @@ final class FinderCommandTests: XCTestCase {
         XCTAssertEqual(try parse("a -spf -saa -- /tmp/x").fullPathMode, 2)        // k_AbsPath
         XCTAssertEqual(try parse("a -spf2 -saa -- /tmp/x").fullPathMode, 1)       // k_FullPath
         XCTAssertThrowsError(try parse("a -spf3 -saa -- /tmp/x"))
+        XCTAssertEqual(try parse("a -v100m -v1g -saa -- /tmp/x").volumeSizes, [100 << 20, 1 << 30])
+        XCTAssertEqual(try parse("a -v1000B -saa -- /tmp/x").volumeSizes, [1000])
+        for bad in ["-vx", "-v10q", "-v10mb", "-v0", "-v99999999999t"] {
+            XCTAssertThrowsError(try parse("a \(bad) -saa -- /tmp/x"), bad)
+        }
+        XCTAssertEqual(try parse("x -smemx2g /tmp/x.7z").memoryLimit, 2 << 30)
+        XCTAssertNil(try parse("x /tmp/x.7z").memoryLimit)
+        XCTAssertThrowsError(try parse("x -smemx /tmp/x.7z"))
         XCTAssertEqual(try parse("x -spod -o/tmp/ -an -aiw-!/a.7z").outDirMode, 0)
         XCTAssertEqual(try parse("x -spoc -o/tmp/ -an -aiw-!/a.7z").outDirMode, 1)
         XCTAssertEqual(try parse("x -spor -o/tmp/ -an -aiw-!/a.7z").outDirMode, 2)

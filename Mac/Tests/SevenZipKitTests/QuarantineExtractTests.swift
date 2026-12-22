@@ -154,4 +154,114 @@ final class QuarantineExtractTests: UpdaterTestCase {
             XCTAssertEqual(quarantine(of: temp.filePath), Self.value, "opened from the archive: \(name)")
         }
     }
+
+    /// Finder opens an app bundle by its folder, so the folders a run makes are marked like the files.
+    func testFoldersTheRunMakesAreMarked() throws {
+        let archive = try makeArchive(quarantined: true)
+        let out = try extract(archive, mode: .all)
+        XCTAssertEqual(quarantine(of: path(out, "sub")), Self.value)
+        XCTAssertNil(quarantine(of: out), "the output folder was there before")
+        XCTAssertNil(quarantine(of: path(try extract(archive, mode: .office), "sub")))
+        XCTAssertNil(quarantine(of: path(try extract(archive, mode: .none), "sub")))
+    }
+
+    /// A folder that was there before the run is the user's own.
+    func testAFolderThatExistedIsNotMarked() throws {
+        let archive = try makeArchive(quarantined: true)
+        let out = try tempDir("qexisting")
+        try FileManager.default.createDirectory(atPath: path(out, "sub"), withIntermediateDirectories: true)
+        let options = SZExtractOptions()
+        options.outputDirectory = out + "/"
+        options.outDirMode = .direct
+        options.overwriteMode = .overwrite
+        options.zoneIDMode = .all
+        XCTAssertTrue(try offMain { Result { try SZArchiveExtractor.extractArchives(at: [archive], options: options, progress: nil) } }.get().isOK)
+        XCTAssertNil(quarantine(of: path(out, "sub")))
+        XCTAssertEqual(quarantine(of: path(out, "sub/inner.txt")), Self.value)
+    }
+
+    /// "Foo.app.zip" holding "Foo.app/...", extracted to "Foo.app/" with the duplicate root left out:
+    /// the output folder is the bundle.
+    func testTheOutputFolderThatStandsForTheRootIsMarked() throws {
+        let src = try tempDir("qbundle") as NSString
+        let bundle = src.appendingPathComponent("Foo.app")
+        try FileManager.default.createDirectory(atPath: bundle + "/Contents", withIntermediateDirectories: true)
+        try "x".write(toFile: bundle + "/Contents/Info.plist", atomically: true, encoding: .utf8)
+        let archive = (try tempDir("qbundlearc") as NSString).appendingPathComponent("Foo.app.7z")
+        let create = SZUpdateOptions(archivePath: archive)
+        create.formatName = "7z"
+        try update(create, [bundle])
+        setQuarantine(archive)
+
+        func run(into out: String) throws {
+            let options = SZExtractOptions()
+            options.outputDirectory = out + "/"
+            options.outDirMode = .direct
+            options.overwriteMode = .overwrite
+            options.zoneIDMode = .all
+            options.eliminateDuplicateRoot = true
+            XCTAssertTrue(try offMain { Result { try SZArchiveExtractor.extractArchives(at: [archive], options: options, progress: nil) } }.get().isOK)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: path(out, "Contents/Info.plist")), "the root was left out")
+        }
+        let fresh = path(try tempDir("qbundleout"), "Foo.app")
+        try run(into: fresh)
+        XCTAssertEqual(quarantine(of: fresh), Self.value)
+        XCTAssertEqual(quarantine(of: path(fresh, "Contents")), Self.value)
+
+        let used = path(try tempDir("qbundleout2"), "Foo.app")
+        try FileManager.default.createDirectory(atPath: used, withIntermediateDirectories: true)
+        try "mine".write(toFile: path(used, "mine.txt"), atomically: true, encoding: .utf8)
+        try run(into: used)
+        XCTAssertNil(quarantine(of: used), "a folder with the user's own files")
+    }
+
+    /// A zip that holds "Contents/..." itself, extracted to "Foo.app/" (created by the caller, as the
+    /// app does) or to a folder that is not there yet.
+    func testAnOutputFolderThatBecomesTheBundleIsMarked() throws {
+        let contents = (try tempDir("qcontents") as NSString).appendingPathComponent("Contents")
+        try FileManager.default.createDirectory(atPath: contents, withIntermediateDirectories: true)
+        try "x".write(toFile: contents + "/Info.plist", atomically: true, encoding: .utf8)
+        let archive = (try tempDir("qcontentsarc") as NSString).appendingPathComponent("Foo.app.7z")
+        let create = SZUpdateOptions(archivePath: archive)
+        create.formatName = "7z"
+        try update(create, [contents])
+        setQuarantine(archive)
+
+        for eliminate in [false, true] {
+            for (name, exists, marked) in [("Foo.app", true, true), ("Foo.app", false, true), ("Foo", false, true)] {
+                let out = path(try tempDir("qcontentsout"), name)
+                if exists { try SZArchiveExtractor.createOutputDirectory(out) }
+                let options = SZExtractOptions()
+                options.outputDirectory = out + "/"
+                options.outDirMode = .direct
+                options.overwriteMode = .overwrite
+                options.zoneIDMode = .all
+                options.eliminateDuplicateRoot = NSNumber(value: eliminate)
+                XCTAssertTrue(try offMain { Result { try SZArchiveExtractor.extractArchives(at: [archive], options: options, progress: nil) } }.get().isOK)
+                XCTAssertEqual(quarantine(of: out) == Self.value, marked, "\(name) exists: \(exists), -spe: \(eliminate)")
+            }
+        }
+        // An app that is there already is the user's own.
+        let used = path(try tempDir("qcontentsused"), "Foo.app")
+        try FileManager.default.createDirectory(atPath: used + "/Mine", withIntermediateDirectories: true)
+        let options = SZExtractOptions()
+        options.outputDirectory = used + "/"
+        options.outDirMode = .direct
+        options.overwriteMode = .overwrite
+        options.zoneIDMode = .all
+        XCTAssertTrue(try offMain { Result { try SZArchiveExtractor.extractArchives(at: [archive], options: options, progress: nil) } }.get().isOK)
+        XCTAssertNil(quarantine(of: used))
+    }
+
+    /// Opening a folder from the panel puts it into a temp folder: everything in it is marked.
+    func testAFolderOpenedFromTheArchiveIsMarkedThroughout() throws {
+        let archive = try makeArchive(quarantined: true)
+        let root = try SZFolder.folder(forPath: archive, passwordDelegate: nil)
+        let index = try XCTUnwrap((0..<root.itemCount).first { root.nameOfItem(at: $0) == "sub" })
+        let temp = try SZTempOpen.extractItem(at: index, of: root, archiveFilePath: archive,
+                                              archiveLevelCount: 1, zoneMode: .all, progress: nil)
+        addTeardownBlock { SZTempOpen.removeTemporaryDirectory(atPath: temp.directoryPath) }
+        XCTAssertEqual(quarantine(of: temp.filePath), Self.value)
+        XCTAssertEqual(quarantine(of: path(temp.filePath, "inner.txt")), Self.value)
+    }
 }

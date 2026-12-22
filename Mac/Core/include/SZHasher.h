@@ -148,7 +148,9 @@ NS_ASSUME_NONNULL_BEGIN
                                 method:(NSString *)method;
 
 /// Writes a GNU-coreutils-style checksum file (`<hex>  <name>` per line, LF), which is
-/// exactly what the hash pseudo-format writes for a plain `-thash` update.
+/// exactly what the hash pseudo-format writes for a plain `-thash` update. A file that is there
+/// already is updated, as that format's Add does: lines for other names stay. One that cannot be
+/// read as text is an error and stays as it is.
 + (BOOL)writeChecksumFileAtPath:(NSString *)destinationPath
                        forPaths:(NSArray<NSString *> *)paths
                  relativeToPath:(nullable NSString *)basePath
@@ -165,6 +167,13 @@ NS_ASSUME_NONNULL_BEGIN
                                                      progress:(nullable id<SZProgressDelegate>)progress
                                                         error:(NSError **)error
     NS_SWIFT_NAME(verifyChecksumFile(at:progress:));
+
+/// The same with the listed files in `filesDirectory` (`-shd<dir>`); nil = the file's own folder.
++ (nullable SZChecksumVerification *)verifyChecksumFileAtPath:(NSString *)path
+                                               filesDirectory:(nullable NSString *)filesDirectory
+                                                     progress:(nullable id<SZProgressDelegate>)progress
+                                                        error:(NSError **)error
+    NS_SWIFT_NAME(verifyChecksumFile(at:filesDirectory:progress:));
 
 @end
 

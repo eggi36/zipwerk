@@ -67,6 +67,7 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
     Unsupported = true;
     return S_FALSE;
   }
+  const bool isDvd = GetUi16(p + 0x12) >= 0x10;    // 0 CD, 1 CD-R, 2 CD-RW, 0x10 DVD, 0x12 DVD-R
   const unsigned numSessions = GetUi16(p + 0x14);
   const UInt32 sessionsOffset = GetUi32(p + 0x50);
   if (numSessions == 0 || numSessions > 99 || sessionsOffset + (UInt64)numSessions * 0x18 > size)
@@ -97,11 +98,18 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
       const UInt32 startSector = GetUi32(tb + 0x24);
       const UInt32 footerOffset = GetUi32(tb + 0x34);
       UInt32 length = 0;
-      if (extraOffset != 0 && extraOffset + 8 <= size)
+      if (isDvd)
+        length = extraOffset;               // a DVD's track has no extra block: its length itself
+      else if (extraOffset != 0 && (UInt64)extraOffset + 8 <= size)
         length = GetUi32(p + extraOffset + 4);
 
       if (src == -2)
       {
+        if (GetUi32(tb + 0x30) > 1)
+        {
+          Unsupported = true;               // the data is split over several files
+          return S_OK;
+        }
         UString dataName = ReplaceExtension(archiveName, ".mdf");
         if (footerOffset != 0 && footerOffset + 16 <= size)
         {
@@ -264,6 +272,7 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback * /* callba
         const Byte *e = d + 22 + i * entry;
         const UInt32 sectorSize = GetBe16(e + 12);
         const unsigned mode = e[14];
+        const UInt64 index0 = x ? GetBe64(e + 18) : GetBe32(e + 18);
         const UInt64 index1 = x ? GetBe64(e + 26) : GetBe32(e + 22);
         const UInt64 end = x ? GetBe64(e + 34) : GetBe32(e + 26);
         if (sectorSize == 0 || end < index1)
@@ -276,6 +285,8 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback * /* callba
         t.SectorSize = sectorSize == kRawSize + kSubSize ? kRawSize : sectorSize;
         t.Offset = index1;
         t.NumSectors = (end - index1) / sectorSize;
+        if (index0 < index1)
+          t.Pregap = (index1 - index0) / sectorSize;
         found.Add(t);
       }
     }

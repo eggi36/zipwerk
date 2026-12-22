@@ -6,6 +6,30 @@ import XCTest
 
 final class UpdateActionSetTests: XCTestCase {
 
+    private func refused(_ argv: [String]) throws -> String? {
+        try SevenZipArguments.parse(argv).unsupportedSwitch?.description
+    }
+
+    /// `-u-` leaves the named archive alone and `!new.7z` writes another one. The app does
+    /// neither, so it must not run the command as a plain update of the archive.
+    func testSwitchesTheAppCannotCarryOutAreRefused() throws {
+        XCTAssertNotNil(try refused(["u", "base.7z", "dir", "-u-", "-up0q3r2x2y2z0w2!diff.7z"]))
+        XCTAssertNotNil(try refused(["u", "base.7z", "dir", "-u-"]))
+        XCTAssertNotNil(try refused(["u", "base.7z", "dir", "-up0q0!other.7z"]))
+        XCTAssertNotNil(try refused(["a", "base.7z", "dir", "-uy0"]), "none of the four action sets")
+        XCTAssertNil(try refused(["a", "base.7z", "dir", "-uy0", "-ad"]), "the dialog's own E_NOTIMPL, exit 2")
+        XCTAssertNotNil(try refused(["a", "base.7z", "dir", "-up2"]), "does not parse")
+        XCTAssertNotNil(try refused(["d", "base.7z", "item", "-uq0"]))
+        XCTAssertNotNil(try refused(["d", "base.7z", "item", "-v1m"]))
+        XCTAssertNotNil(try refused(["x", "a.7z", "-so"]))
+        XCTAssertNotNil(try refused(["a", "a.7z", "-siname"]))
+
+        XCTAssertNil(try refused(["u", "base.7z", "dir", "-uq0"]), "Synchronize files")
+        XCTAssertNil(try refused(["a", "base.7z", "dir", "-v1m"]))
+        XCTAssertNil(try refused(["d", "base.7z", "item", "-psecret"]))
+        XCTAssertNil(try refused(["x", "a.7z", "-o/tmp/"]))
+    }
+
     private func mode(_ argv: [String]) throws -> SevenZipDialogUpdateMode? {
         try SevenZipArguments.parse(argv).dialogUpdateMode
     }

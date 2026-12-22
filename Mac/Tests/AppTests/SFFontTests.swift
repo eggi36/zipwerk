@@ -86,6 +86,7 @@ final class SFFontTests: AppHostTestCase {
     /// Every label, check box, radio button, push button and group-box title of every dialog fits
     /// its frame in English, German, Russian, French, Japanese and Arabic: a one-line static's text
     /// on its line, a wrapping static's lines in its height, a button's title with its bezel.
+    /// English as the app shows them (most are sheets), the others as windows, for speed.
     func testDialogTextFitsItsFramesInSixLanguages() {
         continueAfterFailure = true
         var failures: [String] = []
@@ -95,7 +96,7 @@ final class SFFontTests: AppHostTestCase {
             autoreleasepool {
                 useLanguage(code)
                 for probe in probes() {
-                    let appeared = ModalProbe.present(timeout: probe.timeout, probe.present) { window in
+                    let appeared = ModalProbe.present(timeout: probe.timeout, asSheet: code == "-", probe.present) { window in
                         let found = self.textFits(in: window, name: "\(probe.name) [\(code)]")
                         failures += found.clipped
                         popups += found.popups

@@ -455,7 +455,7 @@ final class PanelGapsTests: AppHostTestCase {
         let writer = iconView.collectionView(iconView.collectionView, pasteboardWriterForItemAt: IndexPath(item: row, section: 0))
         let provider = writer as? NSFilePromiseProvider
         XCTAssertNotNil(provider, "an archive member must be dragged as a file promise")
-        XCTAssertEqual((provider?.userInfo as? [String: Any])?["name"] as? String, "readme.txt")
+        XCTAssertEqual((provider?.userInfo as? PromisedItem)?.row.name, "readme.txt")
     }
 
     /// CompressDropFiles: the dialog proposes an archive named after the *dropped* file, in that

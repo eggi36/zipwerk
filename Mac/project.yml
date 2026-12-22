@@ -706,6 +706,7 @@ targets:
       # finder scope: the pure-Foundation command layer the extension shares with the app, so the
       # menu, the naming rules and the URL transport cannot drift (ai/api/finder.md).
       - path: App/Integration/ArchiveNaming.swift
+      - path: App/Integration/ExtractTarget.swift
       - path: App/Integration/ArgumentGrammar.swift
       - path: App/Integration/CommandURL.swift
       - path: App/Integration/FinderMenuModel.swift
@@ -768,6 +769,7 @@ targets:
           - "Compress/*.lproj/**"
           - "*.entitlements"
       - path: App/Integration/ArchiveNaming.swift
+      - path: App/Integration/ExtractTarget.swift
       - path: App/Integration/ArgumentGrammar.swift
       - path: App/Integration/CommandURL.swift
       - path: App/Integration/FinderMenuModel.swift
@@ -808,6 +810,7 @@ targets:
           - "Extract/*.lproj/**"
           - "*.entitlements"
       - path: App/Integration/ArchiveNaming.swift
+      - path: App/Integration/ExtractTarget.swift
       - path: App/Integration/ArgumentGrammar.swift
       - path: App/Integration/CommandURL.swift
       - path: App/Integration/FinderMenuModel.swift
@@ -915,11 +918,17 @@ targets:
       # panel scope: the sort comparator, mask matcher, operated-items rule and column model.
       - path: App/Panel/PanelRow.swift
       - path: App/Panel/PanelLogic.swift
+      # extract scope: the watcher of an opened item, and a file promise's last step.
+      - path: App/Support/EditedItemWatcher.swift
+      - path: App/Support/PromisedFile.swift
       # compress scope: the Compress dialog's format/level/method model.
       - path: App/Dialogs/CompressModel.swift
+      - path: App/Dialogs/LinkMaker.swift
+      - path: App/Dialogs/ProgressClock.swift
       # finder scope: the pure-Foundation command layer (naming, argv grammar, URL transport,
       # menu model, settings snapshot) shared with the two appex targets.
       - path: App/Integration/ArchiveNaming.swift
+      - path: App/Integration/ExtractTarget.swift
       - path: App/Integration/ArgumentGrammar.swift
       - path: App/Integration/CommandURL.swift
       - path: App/Integration/FinderMenuModel.swift
@@ -936,6 +945,9 @@ targets:
       # the display settings it reads.
       - path: QuickLook/ArchivePreviewModel.swift
       - path: App/Integration/QuickLookPreferences.swift
+      # The layout audit of the app-hosted tests (plain AppKit), so that its own checks are tested
+      # without the app.
+      - path: Tests/AppTests/WindowAudit.swift
       - path: Tests/Fixtures
         type: folder
         buildPhase: resources

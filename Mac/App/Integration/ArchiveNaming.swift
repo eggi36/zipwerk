@@ -30,9 +30,8 @@ enum ArchiveNaming {
     static func correctFileSystemName(_ name: String) -> String {
         if name == "." || name == ".." { return "_" }
         var out = ""
-        out.reserveCapacity(name.count)
-        for ch in name {
-            out.append(ch == "/" ? "_" : ch)
+        for scalar in name.unicodeScalars {
+            out.unicodeScalars.append(scalar == "/" ? "_" : scalar)
         }
         return out.isEmpty ? "_" : out
     }
@@ -53,13 +52,13 @@ enum ArchiveNaming {
     ///    `.rar`, then `TrimRight` again
     /// 4. `Get_Correct_FsFile_Name`
     static func subfolderNameForExtract(_ archiveName: String) -> String {
-        guard let dotPos = archiveName.lastIndex(of: ".") else {
+        guard let dotPos = lastIndex(of: ".", in: archiveName) else {
             return correctFileSystemName(archiveName) + "~"
         }
-        let ext = String(archiveName[archiveName.index(after: dotPos)...])
+        let ext = String(archiveName.unicodeScalars[dotPos...].dropFirst())
         var res = trimRight(String(archiveName[archiveName.startIndex..<dotPos]))
-        if let dotPos2 = res.lastIndex(of: "."), dotPos2 != res.startIndex {
-            let ext2 = String(res[res.index(after: dotPos2)...])
+        if let dotPos2 = lastIndex(of: ".", in: res), dotPos2 != res.startIndex {
+            let ext2 = String(res.unicodeScalars[dotPos2...].dropFirst())
             let isSplitVolume = ext.caseInsensitiveCompare("001") == .orderedSame
                 && volumeInnerExtensions.contains { $0.caseInsensitiveCompare(ext2) == .orderedSame }
             let isRarPart = ext.caseInsensitiveCompare("rar") == .orderedSame
@@ -77,6 +76,24 @@ enum ArchiveNaming {
         var out = s
         while let last = out.last, last == " " || last == "\t" { out.removeLast() }
         return out
+    }
+
+    // MARK: - CArchivePath (Update.cpp:115-145)
+
+    /// `CArchivePath::ParseFromPath` + `GetPathWithoutExt`: the path the Compress dialog gets, to
+    /// which it adds the format's extension. `-saa` names have no extension and `-sae` names are
+    /// exact, so both stay as they are ("Project v1.2"); otherwise only `formatExtension` itself
+    /// (or a dot at the end) comes off.
+    static func pathWithoutExtension(_ path: String, mode: ArchiveNameMode, formatExtension: String) -> String {
+        guard mode == .smart else { return path }
+        let directory = directoryPrefix(path)
+        var name = lastComponent(path)
+        guard let dot = lastIndex(of: ".", in: name) else { return path }
+        let ext = String(name.unicodeScalars[dot...].dropFirst())
+        if ext.isEmpty || ext.caseInsensitiveCompare(formatExtension) == .orderedSame {
+            name = String(name[..<dot])
+        }
+        return directory + name
     }
 
     // MARK: - CreateArchiveName (ArchiveName.cpp:32-176)
@@ -257,16 +274,22 @@ enum ArchiveNaming {
 
     // MARK: - small path helpers (ReverseFind_PathSepar / GetOnlyDirPrefix)
 
+    /// By code point, as the engine and the file system read a path: a "/" or "." with a combining
+    /// mark after it is one Swift `Character` that equals neither.
+    private static func lastIndex(of scalar: Unicode.Scalar, in text: String) -> String.Index? {
+        text.unicodeScalars.lastIndex(of: scalar)
+    }
+
     static func lastComponent(_ path: String) -> String {
-        guard let slash = path.lastIndex(of: "/") else { return path }
-        return String(path[path.index(after: slash)...])
+        guard let slash = lastIndex(of: "/", in: path) else { return path }
+        return String(path.unicodeScalars[slash...].dropFirst())
     }
 
     /// `GetOnlyDirPrefix`: everything up to and including the last separator, `""` when there
     /// is none.
     static func directoryPrefix(_ path: String) -> String {
-        guard let slash = path.lastIndex(of: "/") else { return "" }
-        return String(path[path.startIndex...slash])
+        guard let slash = lastIndex(of: "/", in: path) else { return "" }
+        return String(path.unicodeScalars[...slash])
     }
 
     /// A directory path with exactly one trailing `/` (`Add_PathSepar`).

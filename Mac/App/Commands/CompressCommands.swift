@@ -286,7 +286,7 @@ enum CompressCommands {
         if let address, !address.isEmpty { service.recipients = [address] }
         let url = URL(fileURLWithPath: archivePath)
         if service.canPerform(withItems: [url]) {
-            service.perform(withItems: [url])
+            MailHandoff.start(service, items: [url])
         } else {
             // Nothing can compose mail: at least reveal the archive so it can be attached.
             NSWorkspace.shared.activateFileViewerSelecting([url])

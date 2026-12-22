@@ -50,11 +50,11 @@ enum PanelItemLookup {
 
 extension PanelItemLookup {
 
-    /// The paths of `picked` that more than one row of `all` has.
-    static func repeatedPaths(of picked: [PanelRow], among all: [PanelRow]) -> Set<String> {
-        var left = Dictionary(picked.map { ($0.relativePath, 0) }, uniquingKeysWith: { first, _ in first })
-        for row in all where left[row.relativePath] != nil { left[row.relativePath]! += 1 }
-        return Set(left.filter { $0.value > 1 }.keys)
+    /// The paths that more than one of `rows` has.
+    static func repeatedPaths(in rows: [PanelRow]) -> Set<String> {
+        var seen = Set<String>(minimumCapacity: rows.count), repeated = Set<String>()
+        for row in rows where !seen.insert(row.relativePath).inserted { repeated.insert(row.relativePath) }
+        return repeated
     }
 
     /// For `rows` that `engineIndices` did not find all: the first whose path is in `ambiguous` and
@@ -65,6 +65,34 @@ extension PanelItemLookup {
             (folder.flatMode ? folder.prefixOfItem(at: $0) : "") + folder.nameOfItem(at: $0)
         })
         return rows.first { ambiguous.contains($0.relativePath) && present.contains($0.relativePath) }
+    }
+}
+
+// MARK: - Small rules of the panel
+
+enum PanelRules {
+
+    /// The row a drop goes into, -1 = the folder the panel shows. Only a real folder row is a
+    /// target, and none inside an archive: there a drop goes to the open folder, as on Windows
+    /// (PanelDrag.cpp:1979-1982).
+    static func dropTarget(row: Int, rows: [PanelRow], isArchive: Bool) -> Int {
+        guard !isArchive, row >= 0, row < rows.count, rows[row].isDirectory, !rows[row].isParentRow else { return -1 }
+        return row
+    }
+
+    /// The name an edited label gives the item, nil when it stays as it is. Compared before white
+    /// space is trimmed: a name can begin or end with it.
+    static func newName(typed: String, old: String) -> String? {
+        guard typed != old else { return nil }
+        let name = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty || name == old ? nil : name
+    }
+
+    /// Whether a key with Option but without Command and Control types a character ("[" is
+    /// Option+5 on a German keyboard), as opposed to Return, the arrows and the function keys.
+    static func optionKeyTypes(_ charactersIgnoringModifiers: String?) -> Bool {
+        guard let c = charactersIgnoringModifiers?.unicodeScalars.first?.value else { return false }
+        return c >= 0x20 && c != 0x7F && !(0xF700...0xF8FF).contains(c)
     }
 }
 
@@ -203,6 +231,17 @@ enum PanelMask {
 
     static func containsWildcard(_ text: String) -> Bool {
         text.contains("*") || text.contains("?")
+    }
+
+    /// The selection mask in a path to open ("/a/b/*.txt"), nil when it has none. A macOS name can
+    /// have a `*` or `?` itself, so a path that ends in "/" (a folder's own path, as the history and
+    /// the favorites keep it) or that exists is never one.
+    static func selectionMask(inPath path: String,
+                              exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> String? {
+        let last = (path as NSString).lastPathComponent
+        guard containsWildcard(last), !path.hasSuffix("/"),
+              !exists((path as NSString).expandingTildeInPath) else { return nil }
+        return last
     }
 
     /// SelectByType (PanelSelect.cpp:169-204): a folder selects every folder, a name without an

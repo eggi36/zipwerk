@@ -105,6 +105,8 @@ struct URLCommandPolicy {
     /// Container names under `~/Library/Containers` that are not protected (test support only:
     /// the sandboxed XCUITest runner's scratch folder lives there).
     var exemptContainerSuffixes: [String] = []
+    /// `homeDirectory` with its links resolved, while a command is evaluated.
+    var resolvedHome: String?
 
     /// Folders under `~/Library` that hold ordinary user documents: iCloud Drive and the File
     /// Provider clouds (Dropbox, OneDrive, Google Drive, ...).
@@ -159,6 +161,12 @@ struct URLCommandPolicy {
     // MARK: - Evaluation
 
     func evaluate(argv: [String], temporaryFiles: [String]) -> Decision {
+        var policy = self
+        policy.resolvedHome = Self.realPath(homeDirectory)       // once, not for every path
+        return policy.decide(argv: argv, temporaryFiles: temporaryFiles)
+    }
+
+    private func decide(argv: [String], temporaryFiles: [String]) -> Decision {
         guard let first = argv.first else { return .refuse("empty command") }
         if argv.contains(where: { $0.contains("\0") }) { return .refuse("NUL in an argument") }
 
@@ -216,11 +224,21 @@ struct URLCommandPolicy {
         // protected folders once symbolic links are resolved.
         var followFlags: [Bool] = []
         var linkFlags: [Bool] = []
+        var harmlessFolders: [String: Bool] = [:]
         for path in paths {
             guard Self.isCleanAbsolutePath(path) else { return .refuse("unclean path") }
             guard let info = Self.fileInfo(path) else { return .refuse("selected item does not exist") }
-            guard let real = resolvedPath(path), !isProtected(real) else {
-                return .refuse("selected item in a protected folder")
+            // What lies in a folder that is neither protected nor above a protected one is fine,
+            // unless it is a link.
+            let folder = ArchiveNaming.directoryPrefix(path)
+            let harmless = harmlessFolders[folder] ?? {
+                resolvedPath(folder).map { !isProtected($0) && !containsProtected($0) } ?? false
+            }()
+            harmlessFolders[folder] = harmless
+            if info.isLink || !harmless {
+                guard let real = resolvedPath(path), !isProtected(real) else {
+                    return .refuse("selected item in a protected folder")
+                }
             }
             followFlags.append(info.followsToDirectory)
             linkFlags.append(info.isDirectory)
@@ -237,6 +255,15 @@ struct URLCommandPolicy {
             guard Self.isCleanAbsolutePath(target) else { return .refuse("unclean target") }
             guard let real = resolvedPath(target) else { return .refuse("unresolvable target") }
             if isProtected(real) { return .refuse("target in a protected folder") }
+        }
+
+        // An archive can hold any path below the folder it is extracted to, so a target above a
+        // protected folder (the home folder, "/") is only good for archives that lie in it. A
+        // caller could otherwise name any file of the home folder first, which makes that folder
+        // the target, and its own archive second.
+        if first == "x", let output = outputTargets(of: command, prefix: prefix, suffix: suffix).first,
+           let reason = extractionReason(output: output, archives: paths) {
+            return .refuse(reason)
         }
 
         // The command that runs names the items inline, so a list file cannot change between
@@ -264,10 +291,15 @@ struct URLCommandPolicy {
     private func matchingCommand(paths: [String], flagVariants: [[Bool]],
                                  kind: CommandURL.SelectionKind, prefix: [String],
                                  suffix: [String]) -> FinderMenuCommand? {
+        // Building the menu for a long selection takes time, so the settings the switches show first.
+        let zone = prefix.first { $0.hasPrefix("-snz") }.flatMap { Int($0.dropFirst(4)) } ?? -1
+        let all = Self.settingVariants()
+        let shown = all.filter { $0.eliminateDuplicateRoot == prefix.contains("-spe") && $0.writeZoneIdExtract == zone }
+        let variants = shown + all.filter { !shown.contains($0) }
         var seen = Set<[Bool]>()
         for flags in flagVariants where seen.insert(flags).inserted {
             let selection = FinderSelection(paths: paths, directoryFlags: flags)
-            for settings in Self.settingVariants() {
+            for settings in variants {
                 for command in FinderMenuModel.allCommands(selection: selection, settings: settings)
                 where command.selectionKind == kind
                     && command.prefixArguments == prefix && command.suffixArguments == suffix {
@@ -305,6 +337,137 @@ struct URLCommandPolicy {
             targets.append(last)
         }
         return targets
+    }
+
+    /// Why extracting `archives` into `output` could write into a protected folder; nil when it
+    /// cannot. `ExtractTarget` decides, for the same list as in the executor (one `-aiw-!` per item:
+    /// their order, repeated ones too), whether a `*` is a name or stands for a folder per archive.
+    private func extractionReason(output: String, archives: [String]) -> String? {
+        guard let target = ExtractTarget.resolve(output, archives: archives) else { return "ambiguous target" }
+        var folder = target.directory
+        while folder.utf8.count > 1, folder.utf8.last == UInt8(ascii: "/") { folder.unicodeScalars.removeLast() }
+        if target.mode == .direct { return folderReason(folder, archives: archives) }
+
+        // A folder per archive. The engine takes its name from the innermost archive it opens, which
+        // can be a name stored in the file, so no link beside those folders may lead to a protected
+        // folder, whatever the archives are called.
+        if target.mode == .replaceAsterisk {
+            guard ArchiveNaming.lastComponent(folder) == "*" else { return "unexpected target" }
+            folder = (folder as NSString).deletingLastPathComponent
+            guard !folder.unicodeScalars.contains("*") else { return "unexpected target" }
+        }
+        if let reason = folderReason(folder, archives: archives) { return reason }
+        if let reason = linkReason(in: folder) { return reason }
+        guard let real = resolvedPath(folder) else { return "unresolvable target" }
+        let reserved = Set(protectedNames(in: real).map(Self.fileNameKey))
+        guard !reserved.isEmpty else { return nil }
+        for archive in archives {
+            let names = Self.possibleFolderNames(ArchiveNaming.lastComponent(archive))
+            if names.contains(where: { reserved.contains(Self.fileNameKey($0)) }) {
+                return "target in a protected folder"
+            }
+        }
+        return nil
+    }
+
+    /// The rule for one folder: not in a protected one, and above one only for archives in it.
+    private func folderReason(_ folder: String, archives: [String]) -> String? {
+        guard let real = resolvedPath(folder) else { return "unresolvable target" }
+        if isProtected(real) { return "target in a protected folder" }
+        guard containsProtected(real) else { return nil }
+        let allInside = Set(archives.map(ArchiveNaming.directoryPrefix)).allSatisfy { resolvedPath($0) == real }
+        return allInside ? nil : "target above a protected folder, archive from elsewhere"
+    }
+
+    /// Why a symbolic link directly in `folder` makes it unfit for a folder per archive. A folder
+    /// that does not exist has none; one that cannot be read is refused.
+    private func linkReason(in folder: String) -> String? {
+        guard let stream = opendir(folder) else {
+            return errno == ENOENT ? nil : "unreadable target folder"
+        }
+        defer { closedir(stream) }
+        errno = 0
+        while let entry = readdir(stream) {
+            let type = Int32(entry.pointee.d_type)
+            guard type == DT_LNK || type == DT_UNKNOWN else { continue }
+            let name = withUnsafePointer(to: &entry.pointee.d_name) {
+                $0.withMemoryRebound(to: CChar.self, capacity: Int(entry.pointee.d_namlen) + 1) { String(cString: $0) }
+            }
+            let path = folder + "/" + name
+            if type == DT_UNKNOWN, Self.fileInfo(path)?.isLink != true { errno = 0; continue }
+            // No folder can be made through a link to a file or through a loop.
+            var info = stat()
+            let status = stat(path, &info)
+            if status == 0 ? info.st_mode & S_IFMT != S_IFDIR : errno == ELOOP { errno = 0; continue }
+            guard let real = Self.linkDestination(path), !isProtected(real), !containsProtected(real) else {
+                return "a link beside the target leads to a protected folder"
+            }
+            errno = 0
+        }
+        return errno == 0 ? nil : "unreadable target folder"
+    }
+
+    /// Where a path leads, also through links to something that does not exist (yet). nil: a loop,
+    /// or a path that cannot be followed.
+    private static func linkDestination(_ path: String, depth: Int = 0) -> String? {
+        if let real = realPath(path) { return real }
+        guard depth < 32 else { return nil }
+        // With a slash at the end lstat would follow a link that is the last component.
+        var existing = path
+        while existing.utf8.count > 1, existing.utf8.last == UInt8(ascii: "/") { existing.unicodeScalars.removeLast() }
+        var missing: [String] = []
+        var st = stat()
+        while existing != "/", lstat(existing, &st) != 0 {
+            let name = (existing as NSString).lastPathComponent
+            guard name != "..", !existing.isEmpty else { return nil }
+            missing.insert(name, at: 0)
+            existing = (existing as NSString).deletingLastPathComponent
+        }
+        let rest = missing.map { "/" + $0 }.joined()
+        if let real = realPath(existing) { return (real == "/" ? "" : real) + rest }
+        guard let next = try? FileManager.default.destinationOfSymbolicLink(atPath: existing) else { return nil }
+        let base = next.utf8.first == UInt8(ascii: "/") ? "" : (existing as NSString).deletingLastPathComponent + "/"
+        return linkDestination(base + next + rest, depth: depth + 1)
+    }
+
+    /// The names directly in the resolved `folder` that are a protected folder or lead to one.
+    private func protectedNames(in folder: String) -> [String] {
+        let prefix = folder == "/" ? "/" : folder + "/"
+        return protectedRoots.filter { $0.hasPrefix(prefix) }.compactMap {
+            $0.dropFirst(prefix.count).split(separator: "/").first.map(String.init)
+        }
+    }
+
+    /// A key that is equal for all spellings a volume may take for one name: case, composed or
+    /// decomposed letters, and the invisible characters HFS+ ignores.
+    static func fileNameKey(_ name: String) -> String {
+        if name.utf8.allSatisfy({ $0 < 0x80 }) { return name.lowercased() }
+        var key = String.UnicodeScalarView()
+        key.append(contentsOf: name.unicodeScalars.filter { !$0.properties.isDefaultIgnorableCodePoint })
+        return String(key).uppercased().lowercased().decomposedStringWithCanonicalMapping
+    }
+
+    /// The names the engine may derive from an archive's own name (`GetDefaultName2`,
+    /// DefaultName.cpp): one extension off per level it opens (`Library.tar.001` gives `Library`),
+    /// then what the format adds (`.tar` for `tgz`, `~.swf` for a compressed `swf`) or `~` when there
+    /// is no dot, then the spaces at the end off.
+    static func possibleFolderNames(_ archiveName: String) -> Set<String> {
+        func trimmed(_ name: String) -> String {
+            var scalars = name.unicodeScalars
+            while let last = scalars.last, last == " " || last == "\t" { scalars.removeLast() }
+            return String(scalars)
+        }
+        var names: Set<String> = []
+        var stem = archiveName
+        while true {
+            for form in [stem, trimmed(stem)] {
+                for suffix in ["", "~", ".tar", "~.swf"] {
+                    names.insert(ArchiveNaming.correctFileSystemName(trimmed(form + suffix)))
+                }
+            }
+            guard let dot = stem.unicodeScalars.lastIndex(of: "."), dot != stem.startIndex else { return names }
+            stem = String(stem[..<dot])
+        }
     }
 
     // MARK: - Switches
@@ -376,18 +539,22 @@ struct URLCommandPolicy {
 
     /// Absolute, no `.` or `..` component, no empty component, no line break. `..` is refused
     /// outright rather than standardised away: the extensions never produce one.
+    /// By bytes: a `/` or `.` with a combining mark after it is one Swift `Character`.
     static func isCleanAbsolutePath(_ path: String) -> Bool {
-        guard path.hasPrefix("/"), !path.contains("\n"), !path.contains("\r"),
-              !path.contains("\0") else { return false }
-        if path == "/" { return true }
-        var components = path.dropFirst().split(separator: "/", omittingEmptySubsequences: false)
-        if components.last == "" { components.removeLast() }       // one trailing slash
-        return components.allSatisfy { !$0.isEmpty && $0 != "." && $0 != ".." }
+        let bytes = Array(path.utf8)
+        guard bytes.first == UInt8(ascii: "/"), !bytes.contains(where: { $0 == 0 || $0 == 10 || $0 == 13 })
+        else { return false }
+        if bytes.count == 1 { return true }
+        var components = bytes.dropFirst().split(separator: UInt8(ascii: "/"), omittingEmptySubsequences: false)
+        if components.last?.isEmpty == true { components.removeLast() }       // one trailing slash
+        return components.allSatisfy { !$0.isEmpty && !$0.elementsEqual(".".utf8) && !$0.elementsEqual("..".utf8) }
     }
 
     struct FileInfo {
         /// `lstat`: the item itself is a directory.
         var isDirectory: Bool
+        /// `lstat`: the item itself is a symbolic link.
+        var isLink: Bool
         /// `stat`: the item, following a link, is a directory.
         var followsToDirectory: Bool
     }
@@ -397,7 +564,8 @@ struct URLCommandPolicy {
         guard lstat(path, &l) == 0 else { return nil }
         var s = stat()
         let follows = stat(path, &s) == 0 && (s.st_mode & S_IFMT) == S_IFDIR
-        return FileInfo(isDirectory: (l.st_mode & S_IFMT) == S_IFDIR, followsToDirectory: follows)
+        return FileInfo(isDirectory: (l.st_mode & S_IFMT) == S_IFDIR, isLink: (l.st_mode & S_IFMT) == S_IFLNK,
+                        followsToDirectory: follows)
     }
 
     /// `realpath(3)`, nil when the path cannot be resolved.
@@ -427,13 +595,26 @@ struct URLCommandPolicy {
         return real
     }
 
+    /// Whether a protected folder lies somewhere below the resolved path.
+    func containsProtected(_ resolved: String) -> Bool {
+        let prefix = resolved == "/" ? "/" : resolved + "/"
+        return protectedRoots.contains { $0.hasPrefix(prefix) }
+    }
+
+    private var home: String { resolvedHome ?? Self.realPath(homeDirectory) ?? homeDirectory }
+
+    private var protectedRoots: [String] {
+        Self.protectedSystemRoots + [(home as NSString).appendingPathComponent("Library")]
+    }
+
     /// Whether a resolved path is in `~/Library` (outside its document folders) or a system folder.
     func isProtected(_ resolved: String) -> Bool {
         func isInside(_ path: String, _ root: String) -> Bool {
-            path == root || path.hasPrefix(root.hasSuffix("/") ? root : root + "/")
+            // `hasPrefix` misses a name after the "/" that starts with a combining mark.
+            path == root || path.hasPrefix(root + "/") || path.utf8.starts(with: (root + "/").utf8)
         }
         for root in Self.protectedSystemRoots where isInside(resolved, root) { return true }
-        let home = Self.realPath(homeDirectory) ?? homeDirectory
+        let home = self.home
         let library = (home as NSString).appendingPathComponent("Library")
         guard isInside(resolved, library) else { return false }
         for folder in Self.documentFoldersInLibrary

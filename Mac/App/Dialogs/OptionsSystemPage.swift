@@ -9,8 +9,8 @@
 // application column, no extra buttons, no note. Associating calls
 // NSWorkspace.setDefaultApplication(at:toOpen:),
 // which shows the system's own confirmation and answers asynchronously; releasing a type hands it
-// back to the application that owned it when the page was opened, because macOS has no API to
-// remove a default handler.
+// back to the application that owned it before (`Settings.previousTypeOwners`), else to another one
+// that opens it, because macOS has no API to remove a default handler (`AssociationRelease`).
 
 import Cocoa
 import UniformTypeIdentifiers
@@ -40,7 +40,7 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
         var utType: UTType?
         /// Handler that owns the type right now.
         var ownerURL: URL?
-        /// Handler that owned it when the page was loaded (restored by "release").
+        /// Handler that owned it when the page was loaded.
         var originalOwnerURL: URL?
         /// State when the page was loaded (kExtState_7Zip vs kExtState_Clear/Other).
         var originalIsOurs = false
@@ -82,7 +82,7 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
         table.onKey = { [weak self] chars in
             guard let self else { return false }
             switch chars {
-            // NM_RETURN (SystemPage.cpp:369-373): ChangeState(0) on the selection, else every row.
+            // NM_RETURN (SystemPage.cpp:369-373): ChangeState(0) on the selection.
             case "\r", "\u{3}": self.toggleSelectedRows(nil)
             case " ": self.toggleSelectedRows(nil)
             case "+", "=": self.setSelected(nil)
@@ -150,6 +150,21 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
         return image
     }
 
+    /// Who gets the type when it is released. Never this app, nor another copy of it.
+    private static func releaseOwner(_ row: Row) -> URL? {
+        guard let type = row.utType else { return nil }
+        let workspace = NSWorkspace.shared
+        let remembered = Settings.previousTypeOwners[row.type.ext]
+            .flatMap { workspace.urlForApplication(withBundleIdentifier: $0) }
+        return AssociationRelease.newOwner(remembered: remembered,
+                                           candidates: workspace.urlsForApplications(toOpen: type),
+                                           isOurs: isAnyCopyOfUs)
+    }
+
+    private static func isAnyCopyOfUs(_ url: URL) -> Bool {
+        isOurs(url, ourURL: Bundle.main.bundleURL) || Bundle(url: url)?.bundleIdentifier == ourBundleID
+    }
+
     private static func isOurs(_ url: URL?, ourURL: URL) -> Bool {
         guard let url else { return false }
         return url.standardizedFileURL == ourURL.standardizedFileURL
@@ -179,7 +194,7 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
 
     /// Who would own the type after Apply.
     private func pendingOwner(_ row: Row) -> URL? {
-        row.wantsOurs ? Bundle.main.bundleURL : (row.originalIsOurs ? nil : row.originalOwnerURL)
+        row.wantsOurs ? Bundle.main.bundleURL : (row.originalIsOurs ? Self.releaseOwner(row) : row.originalOwnerURL)
     }
 
     // MARK: Table
@@ -218,10 +233,9 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
         }
     }
 
-    private var targetRowIndices: [Int] {
-        let selected = table.selectedRowIndexes
-        return selected.isEmpty ? Array(rows.indices) : Array(selected)
-    }
+    /// Windows takes every row when none is selected; here that is none (docs/DECISIONS.md), as `*`
+    /// selects them all.
+    private var targetRowIndices: [Int] { Array(table.selectedRowIndexes) }
 
     /// NM_CLICK (SystemPage.cpp:375-396): with no modifier key (`uKeyFlags == 0`), a click on a
     /// state column (`iSubItem` 1-2; here the one "user" column) toggles that row alone.
@@ -252,14 +266,19 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
 
     private func setRows(_ indices: [Int], ours: Bool) {
         var touched = false
+        var refused = false
         for i in indices where rows[i].wantsOurs != ours {
             // A type macOS cannot name is not associable.
             guard rows[i].utType != nil else { continue }
-            // Releasing needs a previous owner: macOS has no "remove default handler" API.
-            if !ours && rows[i].originalIsOurs && rows[i].originalOwnerURL == nil { continue }
+            // Nobody else opens the type, so it stays ours.
+            if !ours && rows[i].originalIsOurs && Self.releaseOwner(rows[i]) == nil {
+                refused = true
+                continue
+            }
             rows[i].wantsOurs = ours
             touched = true
         }
+        if refused { NSSound.beep() }
         guard touched else { return }
         table.reloadData(forRowIndexes: IndexSet(indices),
                          columnIndexes: IndexSet(integersIn: 0..<table.numberOfColumns))
@@ -294,9 +313,17 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
         var firstError: Error?
         let lock = NSLock()
 
+        // Remembered before the first request: the page is loaded again after every apply.
+        var previousOwners = Settings.previousTypeOwners
+        for row in changedRows where row.wantsOurs {
+            guard let owner = row.originalOwnerURL, !Self.isAnyCopyOfUs(owner),
+                  let id = Bundle(url: owner)?.bundleIdentifier else { continue }
+            previousOwners[row.type.ext] = id
+        }
+        if previousOwners != Settings.previousTypeOwners { Settings.previousTypeOwners = previousOwners }
+
         for row in changedRows {
-            guard let ut = row.utType,
-                  let target = row.wantsOurs ? Bundle.main.bundleURL : row.originalOwnerURL else { continue }
+            guard let ut = row.utType, let target = pendingOwner(row) else { continue }
             group.enter()
             workspace.setDefaultApplication(at: target, toOpen: ut) { error in
                 if let error {

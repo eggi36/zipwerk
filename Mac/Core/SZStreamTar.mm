@@ -8,6 +8,7 @@
 //   tar->OpenSeq(binder.in)    <--pipe--   outer->Extract(item 0) -> GetStream() = binder.out
 //   tar->GetProperty(i, ...)  (reads one header, skipping the previous item's data)
 //   ... until E_INVALIDARG (end of archive), an error, `entry` says stop, or checkBreak
+//   after the end of the archive: reads the pipe to its end, for the outer level's CRC
 //   release binder.in  -> CloseRead: the writer's next Write returns "writing was cut"
 //                                          Extract returns; the callback drops binder.out
 //   join
@@ -18,6 +19,7 @@
 
 #import "SZCodecs.h"
 #import "SZError.h"
+#import "SZLang.h"
 #import "Internal/SZBridgeUtils.h"
 
 #include <atomic>
@@ -65,8 +67,9 @@ public:
   CMyComPtr<ISequentialOutStream> OutStream;
   BOOL (^CheckBreak)(void);
   std::atomic<bool> *Stop;
+  Int32 OpRes;        ///< the outer item's operation result; read after the worker has ended
 
-  CPipeExtractCallback(): CheckBreak(nil), Stop(NULL) {}
+  CPipeExtractCallback(): CheckBreak(nil), Stop(NULL), OpRes(NArchive::NExtract::NOperationResult::kOK) {}
 
   HRESULT Poll()
   {
@@ -107,9 +110,50 @@ Z7_COM7F_IMF(CPipeExtractCallback::PrepareOperation(Int32))
   return S_OK;
 }
 
-Z7_COM7F_IMF(CPipeExtractCallback::SetOperationResult(Int32))
+Z7_COM7F_IMF(CPipeExtractCallback::SetOperationResult(Int32 opRes))
 {
+  if (OpRes == NArchive::NExtract::NOperationResult::kOK)
+    OpRes = opRes;
   return S_OK;
+}
+
+/// The pipe as the tar handler reads it; keeps the start of the first header.
+Z7_CLASS_IMP_NOQIB_1(
+  CTarInStream
+  , ISequentialInStream
+)
+  Byte _start[262];
+  size_t _size;
+public:
+  CMyComPtr<ISequentialInStream> Stream;
+  CTarInStream(): _size(0) {}
+  bool HasTarMagic() const { return _size == sizeof(_start) && memcmp(_start + 257, "ustar", 5) == 0; }
+};
+
+Z7_COM7F_IMF(CTarInStream::Read(void *data, UInt32 size, UInt32 *processedSize))
+{
+  UInt32 processed = 0;
+  const HRESULT res = Stream->Read(data, size, &processed);
+  if (_size < sizeof(_start))
+  {
+    const size_t n = MyMin((size_t)processed, sizeof(_start) - _size);
+    memcpy(_start + _size, data, n);
+    _size += n;
+  }
+  if (processedSize)
+    *processedSize = processed;
+  return res;
+}
+
+/// What the sequential tar handler ran into (kpidErrorFlags), as an operation result.
+Int32 TarError(IInArchive *tar)
+{
+  NWindows::NCOM::CPropVariant prop;
+  if (tar->GetArchiveProperty(kpidErrorFlags, &prop) != S_OK || prop.vt != VT_UI4 || prop.ulVal == 0)
+    return NArchive::NExtract::NOperationResult::kOK;
+  return (prop.ulVal & kpv_ErrorFlags_UnexpectedEnd)
+      ? NArchive::NExtract::NOperationResult::kUnexpectedEnd
+      : NArchive::NExtract::NOperationResult::kHeadersError;
 }
 
 int FormatIndexNamed(NSString *name)
@@ -146,6 +190,7 @@ int FormatIndexNamed(NSString *name)
   }
 
   BOOL sawTar = NO;
+  Int32 opRes = NArchive::NExtract::NOperationResult::kOK;
   NSString *message = nil;
   const HRESULT hr = SZRunCatching(&message, [&]() -> HRESULT
   {
@@ -180,6 +225,10 @@ int FormatIndexNamed(NSString *name)
     CMyComPtr<ISequentialInStream> pipeIn;
     CMyComPtr<ISequentialOutStream> pipeOut;
     binder.CreateStreams2(pipeIn, pipeOut);
+    CTarInStream *tarInSpec = new CTarInStream;
+    CMyComPtr<ISequentialInStream> tarIn = tarInSpec;
+    tarInSpec->Stream = pipeIn;
+    pipeIn.Release();
 
     std::atomic<bool> stop(false);
     CPipeExtractCallback *callbackSpec = new CPipeExtractCallback;
@@ -190,22 +239,25 @@ int FormatIndexNamed(NSString *name)
     callbackSpec->Stop = &stop;
 
     IInArchive *outerRaw = outer;
-    std::thread writer([outerRaw, callbackSpec]()
+    HRESULT outerRes = S_OK;     // the worker's; read after join
+    std::thread writer([outerRaw, callbackSpec, &outerRes]()
     {
       try
       {
         const UInt32 index = 0;
-        outerRaw->Extract(&index, 1, 0, callbackSpec);
+        outerRes = outerRaw->Extract(&index, 1, 0, callbackSpec);
       }
-      catch (...) {}
+      catch (...) { outerRes = E_FAIL; }
       // However Extract ended, the pipe is closed for writing, so the reader sees its end.
       callbackSpec->OutStream.Release();
     });
 
     HRESULT res = S_OK;
+    Int32 tarRes = NArchive::NExtract::NOperationResult::kOK;
+    bool atEnd = false, noHeader = false;
     try
     {
-      res = tarSeq->OpenSeq(pipeIn);
+      res = tarSeq->OpenSeq(tarIn);
       for (UInt32 i = 0; res == S_OK; i++)
       {
         if (stop.load() || (checkBreak && checkBreak()))
@@ -216,10 +268,38 @@ int FormatIndexNamed(NSString *name)
         NWindows::NCOM::CPropVariant pathProp;
         const HRESULT r = tar->GetProperty(i, kpidPath, &pathProp);
         if (r == E_INVALIDARG)          // CHandler::SkipTo: no more headers
+        {
+          const Int32 tarError = TarError(tar);
+          if (i != 0)
+          {
+            tarRes = tarError;
+            atEnd = (tarRes == NArchive::NExtract::NOperationResult::kOK);
+          }
+          else if (tarError == NArchive::NExtract::NOperationResult::kHeadersError)
+          {
+            // Not worth reading on: a tar whose first header is damaged, or no tar at all.
+            if (tarInSpec->HasTarMagic())
+              tarRes = tarError;
+            else
+              res = S_FALSE;
+          }
+          else
+          {
+            // An empty tar, or a stream that ends inside the first header: cut off, if the outer
+            // level says so, else no tar.
+            atEnd = true;
+            noHeader = tarError != NArchive::NExtract::NOperationResult::kOK;
+          }
           break;
+        }
         if (r != S_OK)
         {
-          res = (i == 0) ? S_FALSE : S_OK; // a stream that is not tar, or a truncated one
+          if (i == 0)
+            res = S_FALSE;              // a stream that is not tar
+          else if (r == S_FALSE)
+            tarRes = NArchive::NExtract::NOperationResult::kUnexpectedEnd;
+          else
+            res = r;
           break;
         }
         sawTar = YES;
@@ -243,6 +323,23 @@ int FormatIndexNamed(NSString *name)
           break;
         }
       }
+      // The outer level checks its CRC and its length at the end of its stream, which lies behind
+      // the tar's last record.
+      if (atEnd)
+      {
+        Byte buf[1 << 12];
+        UInt32 processed = 0;
+        do
+        {
+          if (stop.load() || (checkBreak && checkBreak()))
+          {
+            stop.store(true);
+            break;
+          }
+          res = tarIn->Read(buf, sizeof(buf), &processed);
+        }
+        while (res == S_OK && processed != 0);
+      }
     }
     catch (...)
     {
@@ -250,22 +347,46 @@ int FormatIndexNamed(NSString *name)
       tar->Close();
       tar.Release();
       tarSeq.Release();
-      pipeIn.Release();
+      tarIn.Release();
       writer.join();
       throw;
     }
-    stop.store(true);
+    const bool stopped = stop.exchange(true);
     // Close the read side: the tar handler holds the pipe through _seqStream, and our reference
     // is the other; with both gone CBinderInStream's destructor unblocks the writer.
     tar->Close();
     tarSeq.Release();
     tar.Release();
-    pipeIn.Release();
+    tarIn.Release();
     writer.join();
     outer->Close();
-    return sawTar ? S_OK : res;
+    if (stopped)
+      return sawTar ? S_OK : res;
+    // The outer level's own verdict first: a cut stream is also a cut tar. A read error or missing
+    // memory there is not the archive's fault; the other codes say only that the reading stopped.
+    if (callbackSpec->OpRes == NArchive::NExtract::NOperationResult::kOK && outerRes != S_OK
+        && outerRes != S_FALSE && outerRes != E_ABORT && outerRes != k_My_HRESULT_WritingWasCut)
+      return outerRes;
+    opRes = callbackSpec->OpRes != NArchive::NExtract::NOperationResult::kOK ? callbackSpec->OpRes : tarRes;
+    if (opRes != NArchive::NExtract::NOperationResult::kOK)
+      return S_OK;
+    if (res == S_OK && outerRes == S_FALSE)
+    {
+      opRes = NArchive::NExtract::NOperationResult::kDataError;
+      return S_OK;
+    }
+    return res == S_OK && noHeader ? S_FALSE : res;
   });
 
+  if (hr == S_OK && opRes != NArchive::NExtract::NOperationResult::kOK)
+  {
+    // IDS_EXTRACT_MSG_UNSUPPORTED_METHOD 3721 ... IDS_EXTRACT_MSG_WRONG_PSW_CLAIM 3729 stand in the
+    // order of the operation results.
+    if (error)
+      *error = [SZErrors errorWithCode:SZErrorCodeEngine
+                               message:[SZLang.shared stringForID:(uint32_t)(3720 + opRes) fallback:@"Data error"]];
+    return NO;
+  }
   if (hr == S_OK)
     return YES;
   if (error)

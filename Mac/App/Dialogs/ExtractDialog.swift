@@ -415,7 +415,7 @@ final class ExtractDialog: NSObject, NSTextFieldDelegate {
         // The combo's text: choosing a history entry puts it there, and an edit after the choice
         // must win (Windows reads GetLBText only because CBN_SELCHANGE comes before the text).
         var path = pathCombo.stringValue.trimmingCharacters(in: .whitespaces)
-        path = CompressDialogController.expandingTilde(path)          // "~/..." is the home folder
+        path = CompressArchiveName.expandingTilde(path)          // "~/..." is the home folder
         path = Self.normalizeDirPathPrefix(path)
 
         let splitDest = nameEnableBox.state == .on

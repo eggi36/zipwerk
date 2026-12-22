@@ -97,7 +97,7 @@ extension MainWindowController {
         // none); NSString's path methods drop it, so it is remembered here.
         let wantsFolder = destination.hasSuffix("/") || folderName != nil
         destination = (destination as NSString).expandingTildeInPath
-        if !(destination as NSString).isAbsolutePath {
+        if !destination.hasPrefix("/") {      // isAbsolutePath is true for "~name" as well
             // relative paths are resolved against the source file-system folder
             let base = sourceSnapshot.isFileSystem ? sourceSnapshot.fullPath : sourceSnapshot.fileSystemPath
             destination = (base as NSString).appendingPathComponent(destination)
@@ -243,7 +243,8 @@ extension PanelViewController {
     /// name the rows itself -- Open Outside of several archive members, one at a time.
     func operationContext(rowIndices: [Int]) -> OperationContext? {
         guard let snapshot, let folder = currentFolderForContext() else { return nil }
-        let picked = rowIndices.filter { $0 >= 0 && $0 < rows.count }.map { rows[$0] }
+        let items = pick(rowIndices.filter { $0 >= 0 && $0 < rows.count })
+        let picked = items.rows
         let window = hostWindow
         let controller = window?.windowController as? MainWindowController
         return OperationContext(folder: folder,
@@ -255,6 +256,7 @@ extension PanelViewController {
                                 paths: snapshot.isFileSystem ? picked.map { $0.fullPath } : [],
                                 folderPath: snapshot.isFileSystem ? snapshot.fullPath : "",
                                 otherPanelPath: controller?.otherPanel(of: self)?.snapshot?.fullPath,
-                                window: window)
+                                window: window,
+                                items: items)
     }
 }

@@ -89,7 +89,10 @@ acquire_app_lock() {
 }
 
 if [ "$NO_UI" = 0 ]; then
-  trap release_app_lock EXIT INT TERM
+  trap release_app_lock EXIT
+  # Exit, not only clean up: bash would carry on with the next step, without the lock.
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
   acquire_app_lock || exit 3
 fi
 

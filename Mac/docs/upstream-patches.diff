@@ -370,7 +370,7 @@ index 8299902..42ebd40 100644
    if (Callback)
      return Callback->SetCompleted(completeValue);
 diff --git a/CPP/7zip/UI/Common/ArchiveExtractCallback.cpp b/CPP/7zip/UI/Common/ArchiveExtractCallback.cpp
-index d901b15..cac22d3 100644
+index d901b15..0ad2a5d 100644
 --- a/CPP/7zip/UI/Common/ArchiveExtractCallback.cpp
 +++ b/CPP/7zip/UI/Common/ArchiveExtractCallback.cpp
 @@ -28,6 +28,18 @@
@@ -401,7 +401,7 @@ index d901b15..cac22d3 100644
  
  static const char * const kOfficeExtensions =
    " doc dot wbk"
-@@ -166,6 +178,30 @@ bool Is_ZoneId_StreamName(const wchar_t *s)
+@@ -166,6 +178,49 @@ bool Is_ZoneId_StreamName(const wchar_t *s)
    return StringsAreEqualNoCase_Ascii(s2, k_ZoneId_StreamName_With_Colon_Prefix + 1);
  }
  
@@ -424,7 +424,26 @@ index d901b15..cac22d3 100644
 +
 +bool WriteZoneFile_To_BaseFile(CFSTR fileName, const CByteBuffer &buf)
 +{
-+  return setxattr(fileName, k_Quarantine_XattrName, buf, buf.Size(), 0, XATTR_NOFOLLOW) == 0;
++  if (setxattr(fileName, k_Quarantine_XattrName, buf, buf.Size(), 0, XATTR_NOFOLLOW) == 0)
++    return true;
++  // An extracted file without write permission for its owner (its mode is set before this call)
++  // takes no attribute: give the permission for the moment it needs.
++  const int error = errno;
++  struct stat st;
++  if ((error != EACCES && error != EPERM)
++      || lstat(fileName, &st) != 0
++      || S_ISLNK(st.st_mode)
++      || (st.st_mode & S_IWUSR) != 0
++      || chmod(fileName, (st.st_mode & 07777) | S_IWUSR) != 0)
++  {
++    errno = error;
++    return false;
++  }
++  const bool res = setxattr(fileName, k_Quarantine_XattrName, buf, buf.Size(), 0, XATTR_NOFOLLOW) == 0;
++  const int error2 = errno;
++  chmod(fileName, st.st_mode & 07777);
++  errno = error2;
++  return res;
 +}
 +
 +#else
@@ -432,7 +451,7 @@ index d901b15..cac22d3 100644
  void ReadZoneFile_Of_BaseFile(CFSTR fileName, CByteBuffer &buf)
  {
    buf.Free();
-@@ -196,6 +232,8 @@ bool WriteZoneFile_To_BaseFile(CFSTR fileName, const CByteBuffer &buf)
+@@ -196,6 +251,8 @@ bool WriteZoneFile_To_BaseFile(CFSTR fileName, const CByteBuffer &buf)
    return file.WriteFull(buf, buf.Size());
  }
  
@@ -441,7 +460,7 @@ index d901b15..cac22d3 100644
  #endif
  
  
-@@ -313,7 +351,7 @@ CArchiveExtractCallback::CArchiveExtractCallback():
+@@ -313,7 +370,7 @@ CArchiveExtractCallback::CArchiveExtractCallback():
  
  void CArchiveExtractCallback::InitBeforeNewArchive()
  {
@@ -450,7 +469,20 @@ index d901b15..cac22d3 100644
    ZoneBuf.Free();
  #endif
  }
-@@ -2074,7 +2112,7 @@ HRESULT CArchiveExtractCallback::CloseFile()
+@@ -529,6 +586,12 @@ void CArchiveExtractCallback::CreateComplexDirectory(
+       {
+         if (isFinalDir)
+           _dirAttrib_wasSet = true;
++#if defined(__APPLE__) && !defined(Z7_SFX) // com.apple.quarantine (Mac/docs/upstream-patches.md)
++        // An app bundle is opened by its folder, so a folder that this run made is marked like
++        // the files in it. SetDirsTimes() restores the folder's time later.
++        if (ZoneBuf.Size() != 0 && ZoneMode != NExtract::NZoneIdMode::kOffice)
++          WriteZoneFile_To_BaseFile(fullPath, ZoneBuf);
++#endif
+         // printf("\n mkdir OK\n");
+         // need_SetAttrib = false;
+       }
+@@ -2074,7 +2137,7 @@ HRESULT CArchiveExtractCallback::CloseFile()
    _curSize = processedSize;
    _curSize_Defined = true;
  
@@ -459,8 +491,21 @@ index d901b15..cac22d3 100644
    if (ZoneBuf.Size() != 0
        && !_item.IsAltStream)
    {
-@@ -2201,6 +2239,256 @@ static bool CheckLinkPath_in_FS(
+@@ -2155,6 +2218,8 @@ HRESULT CArchiveExtractCallback::CloseFile()
  
+ #ifdef SUPPORT_LINKS
+ 
++#ifndef __APPLE__ // macOS uses Apple_CheckLinkPath_in_FS below (Mac/docs/upstream-patches.md)
++
+ static bool CheckLinkPath_in_FS_for_pathParts(const FString &path, const UStringVector &v)
+ {
+   FString path2 = path;
+@@ -2199,8 +2264,260 @@ static bool CheckLinkPath_in_FS(
+   return CheckLinkPath_in_FS_for_pathParts(path, v);
+ }
+ 
++#endif // __APPLE__
++
  static const unsigned k_DangLevel_MAX_for_Link_over_Link = 9;
  
 +#ifdef __APPLE__
@@ -716,7 +761,7 @@ index d901b15..cac22d3 100644
  HRESULT CArchiveExtractCallback::CreateHardLink2(
      const FString &newFilePath, const FString &existFilePath, bool &link_was_Created) const
  {
-@@ -2362,8 +2650,13 @@ static HRESULT SetLink2(const CArchiveExtractCallback &callback,
+@@ -2362,8 +2679,13 @@ static HRESULT SetLink2(const CArchiveExtractCallback &callback,
      if (isDang)
        message = "Dangerous link path was ignored";
      else if (level <= k_DangLevel_MAX_for_Link_over_Link
@@ -730,7 +775,7 @@ index d901b15..cac22d3 100644
        message = "Dangerous link via another link was ignored";
      if (message)
         return callback.SendMessageError2(0, // errorCode
-@@ -3125,6 +3418,9 @@ bool CFiTimesCAM::SetLinkFileTime_to_FS(CFSTR path) const
+@@ -3125,6 +3447,9 @@ bool CFiTimesCAM::SetLinkFileTime_to_FS(CFSTR path) const
  
  HRESULT CArchiveExtractCallback::SetPostLinks() const
  {
@@ -740,7 +785,7 @@ index d901b15..cac22d3 100644
    FOR_VECTOR (i, _postLinks)
    {
      const CPostLink &link = _postLinks[i];
-@@ -3132,6 +3428,9 @@ HRESULT CArchiveExtractCallback::SetPostLinks() const
+@@ -3132,6 +3457,9 @@ HRESULT CArchiveExtractCallback::SetPostLinks() const
      RINOK(SetLink2(*this, link, linkWasSet))
      if (linkWasSet)
      {
@@ -773,10 +818,10 @@ index 0bfd582..391b1e1 100644
  #else
       UNUSED_VAR(zoneMode)
 diff --git a/CPP/7zip/UI/Common/Extract.cpp b/CPP/7zip/UI/Common/Extract.cpp
-index ca56f72..3a5fffa 100644
+index ca56f72..9edc860 100644
 --- a/CPP/7zip/UI/Common/Extract.cpp
 +++ b/CPP/7zip/UI/Common/Extract.cpp
-@@ -32,6 +32,10 @@ static void SetErrorMessage(const char *message,
+@@ -32,6 +32,34 @@ static void SetErrorMessage(const char *message,
    s += fs2us(path);
  }
  
@@ -784,10 +829,34 @@ index ca56f72..3a5fffa 100644
 +// ArchiveExtractCallback.cpp: whether a censor entry matches the item, and if so, include or exclude.
 +bool CensorNode_CheckPath2(const NWildcard::CCensorNode &node, const CReadArcItem &item, bool &include);
 +#endif
++
++#if defined(__APPLE__) && !defined(Z7_SFX)
++// A folder that macOS opens or loads as one item, by the extension of its name.
++static bool IsBundleDirPath(const FString &dirPrefix)
++{
++  FString path = dirPrefix;
++  while (!path.IsEmpty() && IS_PATH_SEPAR(path.Back()))
++    path.DeleteBack();
++  const UString name = fs2us(path.Ptr((unsigned)(path.ReverseFind_PathSepar() + 1)));
++  const int dot = name.ReverseFind_Dot();
++  if (dot < 0)
++    return false;
++  static const char * const kExts[] =
++  {
++      "app", "appex", "action", "bundle", "component", "driver", "framework", "kext"
++    , "mdimporter", "mpkg", "pkg", "plugin", "prefpane", "qlgenerator", "saver", "service"
++    , "systemextension", "vst", "vst3", "workflow", "xpc"
++  };
++  for (unsigned i = 0; i < Z7_ARRAY_SIZE(kExts); i++)
++    if (StringsAreEqualNoCase_Ascii(name.Ptr((unsigned)(dot + 1)), kExts[i]))
++      return true;
++  return false;
++}
++#endif
  
  static HRESULT DecompressArchive(
      CCodecs *codecs,
-@@ -132,6 +136,17 @@ static HRESULT DecompressArchive(
+@@ -132,6 +160,17 @@ static HRESULT DecompressArchive(
          continue;
        #endif
        
@@ -805,7 +874,45 @@ index ca56f72..3a5fffa 100644
        if (elimIsPossible)
        {
          const UString &s =
-@@ -453,7 +468,7 @@ HRESULT Extract(
+@@ -193,6 +232,10 @@ static HRESULT DecompressArchive(
+   // outDir = GetCorrectFullFsPath(outDir);
+   #endif
+ 
++#if defined(__APPLE__) && !defined(Z7_SFX)
++  const bool outDirIsNew = !outDir.IsEmpty() && !NFind::DoesDirExist(outDir);
++#endif
++
+   if (outDir.IsEmpty())
+     outDir = "." STRING_PATH_SEPARATOR;
+   /*
+@@ -207,6 +250,26 @@ static HRESULT DecompressArchive(
+     return res;
+   }
+ 
++#if defined(__APPLE__) && !defined(Z7_SFX) // com.apple.quarantine (Mac/docs/upstream-patches.md)
++  // The output folder is marked like the folders inside it when this run made it, when it stands for
++  // the archive's root folder ("Eliminate duplication of root folder", Foo.app.zip -> Foo.app), or
++  // when it is an app or another bundle (a zip that holds "Contents/..." itself): the caller may
++  // have created it just before. One that already holds something is the user's own and stays as
++  // it is.
++  if ((outDirIsNew || elimIsPossible || IsBundleDirPath(outDir))
++      && !options.TestMode && !options.StdOutMode
++      && ecs->ZoneBuf.Size() != 0
++      && ecs->ZoneMode != NExtract::NZoneIdMode::kOffice)
++  {
++    NFind::CEnumerator enumerator;
++    enumerator.SetDirPrefix(outDir);
++    NFind::CDirEntry entry;
++    bool found = true;
++    if (enumerator.Next(entry, found) && !found)
++      WriteZoneFile_To_BaseFile(outDir, ecs->ZoneBuf);
++  }
++#endif
++
+   ecs->Init(
+       options.NtOptions,
+       options.StdInMode ? &wildcardCensor : NULL,
+@@ -453,7 +516,7 @@ HRESULT Extract(
        continue;
      }
  

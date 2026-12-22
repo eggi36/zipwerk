@@ -28,10 +28,8 @@ extension PanelViewController {
                   reportErrors: Bool = true,
                   completion: ((Bool) -> Void)? = nil) {
         var target = path
-        var mask: String? = nil
-        let last = (path as NSString).lastPathComponent
-        if PanelMask.containsWildcard(last) {
-            mask = last
+        let mask = PanelMask.selectionMask(inPath: path)
+        if mask != nil {
             target = (path as NSString).deletingLastPathComponent
             if target.isEmpty { target = "/" }
         }
@@ -245,8 +243,8 @@ extension PanelViewController {
             return
         }
         if snap.isArchive {
-            for index in indices {
-                guard let context = operationContext(rowIndices: [index]) else { continue }
+            // All of them first: the list may be loaded again while an item is extracted.
+            for context in indices.compactMap({ operationContext(rowIndices: [$0]) }) {
                 ItemOpenCommands.openOutside(context: context)
             }
             return

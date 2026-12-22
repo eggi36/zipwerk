@@ -37,6 +37,14 @@ struct RGB: Hashable, CustomStringConvertible {
         abs(r - other.r) <= tolerance && abs(g - other.g) <= tolerance && abs(b - other.b) <= tolerance
     }
 
+    init(r: Int, g: Int, b: Int) { (self.r, self.g, self.b) = (r, g, b) }
+
+    /// `color` must be in an RGB colour space.
+    init(_ color: NSColor) {
+        func byte(_ v: CGFloat) -> Int { Int((v * 255).rounded()) }
+        self.init(r: byte(color.redComponent), g: byte(color.greenComponent), b: byte(color.blueComponent))
+    }
+
     static let highlight = RGB(r: 0, g: 120, b: 212)
     static let white = RGB(r: 255, g: 255, b: 255)
 }
@@ -350,6 +358,16 @@ final class SelColorsTests: AppHostTestCase {
     /// switch the app's language).
     private func auditTables(in window: NSWindow, _ name: String) {
         guard let content = window.contentView else { return }
+        // The fill and the text colour AppKit gives an emphasized selection with this Mac's accent
+        // colour. White on some accents (orange, yellow, green, pink) is below 4.5 by Apple's own
+        // choice, so there the text only has to be as readable as AppKit's.
+        var fill = NSColor.black, fillText = NSColor.white
+        window.effectiveAppearance.performAsCurrentDrawingAppearance {
+            fill = NSColor.selectedContentBackgroundColor.usingColorSpace(.sRGB) ?? fill
+            fillText = NSColor.alternateSelectedControlTextColor.usingColorSpace(.sRGB) ?? fillText
+        }
+        let accent = RGB(fill)
+        let accentContrast = min(4.5, accent.contrast(RGB(fillText)) - 0.2)
         for table in tables(in: content) where !table.isHiddenOrHasHiddenAncestor && table.numberOfRows > 0 {
             var measured = 0, onAccent = 0
             for r in 0..<min(table.numberOfRows, 3) {
@@ -374,11 +392,12 @@ final class SelColorsTests: AppHostTestCase {
                                 rect.size.width = width
                             }
                             guard let m = ContrastProbe.measure(table, rect) else { continue }
-                            if emphasized {           // the emphasized selection is the accent colour
+                            let isOnAccent = emphasized && m.background.isClose(to: accent)
+                            if emphasized {
                                 measured += 1
-                                if m.background.b > m.background.r + 60 { onAccent += 1 }
+                                if isOnAccent { onAccent += 1 }
                             }
-                            XCTAssertGreaterThanOrEqual(m.ratio, 4.5,
+                            XCTAssertGreaterThanOrEqual(m.ratio, isOnAccent ? accentContrast : 4.5,
                                 "\(name) row \(r) '\(text)' \(emphasized ? "emphasized" : "unemphasized"): \(m.text) on \(m.background)")
                         }
                     }

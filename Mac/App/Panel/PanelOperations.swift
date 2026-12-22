@@ -158,28 +158,29 @@ extension PanelViewController {
     }
 
     private func renameWithDialog(_ index: Int) {
-        let old = rows[index].name
+        let items = pick([index])                            // the list may be loaded again behind the dialog
         guard let name = ComboDialog.run(title: Lang.text(545, "Rename"), label: Lang.text(1004, "Name"),
-                                         value: old, strings: [], parent: view.window,
+                                         value: items.rows[0].name, strings: [], parent: view.window,
                                          confirm: Lang.text(545, "Rename")) else { return }
-        performRename(index: index, to: name)
+        performRename(items, to: name)
     }
 
     /// OnEndLabelEdit (PanelListNotify.cpp:549+): empty or unchanged is ignored, a relative path
     /// moves the item into a sub-folder (CorrectFsPath), errors report IDS_ERROR_RENAMING 6009.
     func performRename(index: Int, to newName: String) {
         guard index >= 0, index < rows.count else { return }
-        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let old = rows[index].name
-        guard !trimmed.isEmpty, trimmed != old else { reload(); return }
+        performRename(pick([index]), to: newName)
+    }
+
+    private func performRename(_ items: PickedItems, to newName: String) {
+        let row = items.rows[0]
+        guard let trimmed = PanelRules.newName(typed: newName, old: row.name) else { reload(); return }
         let last = (trimmed as NSString).lastPathComponent
         guard last != ".", last != ".." else {               // IsCorrectFsName
             showError(message: Lang.text(6009, "Error renaming file or folder"))
             reload()                                         // the timer left the list alone meanwhile
             return
         }
-        let row = rows[index]
-        let items = pick([index])
         var options = OperationRunner.Options(title: Lang.text(6006, "Renaming"))
         options.mainTitle = Lang.text(6009, "Error renaming file or folder")
         options.initialStatus = .renaming
@@ -376,7 +377,8 @@ extension PanelViewController {
         defer { try? FileManager.default.removeItem(atPath: temp) }
         let outcome = copyItemsOut(items, to: temp + "/", move: false)
         guard outcome != .failed else { return false }
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: temp)) ?? []
+        let names = PromisedFile.withoutCompanions((try? PromisedFile.names(in: temp)) ?? [],
+                                                   items: Set(items.rows.map { $0.name }))
         if move, outcome != .complete || names.count != items.rows.count {
             showUnsupportedOperation()                      // the progress window named the items that failed
             return false

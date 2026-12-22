@@ -244,9 +244,10 @@ final class GModeTests: AppHostTestCase {
     /// opened the file manager or something is still on screen or still to run.
     func testQuitDecision() {
         func quit(_ launched: Bool = true, running: Int = 0, queued: Int = 0, drained: Bool = true,
-                  fm: Int = 0, modal: Bool = false, visible: Int = 0) -> Bool {
+                  fm: Int = 0, modal: Bool = false, visible: Int = 0, mail: Bool = false) -> Bool {
             GMode.shouldQuit(launchedForCommand: launched, running: running, queued: queued,
-                             launchDrained: drained, fileManagerWindows: fm, modal: modal, visibleWindows: visible)
+                             launchDrained: drained, fileManagerWindows: fm, modal: modal, visibleWindows: visible,
+                             mailPending: mail)
         }
         XCTAssertTrue(quit())
         XCTAssertFalse(quit(false), "a running file manager never quits after a command")
@@ -256,6 +257,39 @@ final class GModeTests: AppHostTestCase {
         XCTAssertFalse(quit(fm: 1), "Open archive keeps the app")
         XCTAssertFalse(quit(modal: true))
         XCTAssertFalse(quit(visible: 1))
+        XCTAssertFalse(quit(mail: true), "the mail composer does not have the archive yet")
+    }
+
+    /// A command that launched the app must not occupy the main queue: its dialogs get their
+    /// answers through it (CompressDialog's "is that name an archive already?").
+    func testAQueuedCommandLeavesTheMainQueueFree() {
+        var answered = false
+        var finished = false
+        GMode.resetForTesting(queued: [{ [self] in
+            DispatchQueue.main.async { answered = true }
+            spin(0.3)
+            XCTAssertTrue(answered, "a main-queue block waits until the command ends")
+            finished = true
+        }])
+        GMode.launchDidFinish()
+        XCTAssertFalse(finished, "the launch event is answered first")
+        _ = waitUntil("the queued command") { finished }
+    }
+
+    /// An archive on its way to the mail composer holds the quit until the service answers.
+    func testMailHandoffHoldsTheQuit() throws {
+        let service = NSSharingService(title: "test", image: NSImage(), alternateImage: nil) {}
+        let handoff = MailHandoff.begin(service)
+        XCTAssertTrue(MailHandoff.isPending)
+        XCTAssertFalse(GMode.shouldQuit)
+        handoff.sharingService(service, didShareItems: [])
+        XCTAssertFalse(MailHandoff.isPending)
+
+        let timeout = MailHandoff.timeout
+        defer { MailHandoff.timeout = timeout }
+        MailHandoff.timeout = 0.1
+        MailHandoff.begin(service)
+        _ = waitUntil("the timeout") { !MailHandoff.isPending }
     }
 
     /// Which URLs make the app a 7zG process: commands and their error reports, not the settings

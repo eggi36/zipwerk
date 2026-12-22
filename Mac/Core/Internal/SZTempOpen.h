@@ -43,6 +43,8 @@ struct CSZVirtFile
   }
 };
 
+class CSZLimitedBufStream;      // SZTempOpen.mm
+
 /// CVirtFileSystem: an IFolderArchiveExtractCallback that also answers
 /// IFolderExtractToStreamCallback, so CArchiveExtractCallback writes into memory instead of
 /// into files (ArchiveExtractCallback.cpp:366-374, 1930-1947). FlushToDisk() then writes the
@@ -80,7 +82,8 @@ public:
   /// CVirtFileSystem::MaxTotalAllocSize: above this the run gives up on memory and fails with
   /// E_OUTOFMEMORY, and the caller retries straight to disk.
   UInt64 MaxTotalAllocSize;
-  UInt64 TotalAllocSize;
+  UInt64 TotalAllocSize;       ///< bytes of the files that are finished
+  bool LimitExceeded;          ///< the run failed because of MaxTotalAllocSize
   UInt32 NumErrors;
   Int32 FirstBadOpRes;
   /// Where FlushToDisk writes (slash-terminated).
@@ -96,10 +99,12 @@ public:
   CSZVirtFileSystem():
       MaxTotalAllocSize((UInt64)1 << 22),
       TotalAllocSize(0),
+      LimitExceeded(false),
       NumErrors(0),
       FirstBadOpRes(NArchive::NExtract::NOperationResult::kOK),
       ZoneMode(0),
-      _curSpec(NULL) {}
+      _curSpec(NULL),
+      _curIsSkipped(false) {}
 
   IProgress *AsProgress() { return static_cast<IFolderArchiveExtractCallback *>(this); }
 
@@ -107,7 +112,8 @@ public:
   HRESULT FlushToDisk();
 
 private:
-  CDynBufSeqOutStream *_curSpec;
+  CSZLimitedBufStream *_curSpec;
+  bool _curIsSkipped;
   CMyComPtr<ISequentialOutStream> _curStream;
 };
 

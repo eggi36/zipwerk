@@ -321,12 +321,13 @@ final class WinMessageBoxWindow: NSWindow {
     }
 
     /// Ctrl+C in a Windows message box: the caption, the text and the buttons between dashed lines.
-    func copyAsText() {
+    /// `pasteboard` is a private one in the tests, which leave the user's clipboard alone.
+    func copyAsText(to pasteboard: NSPasteboard = .general) {
         let rule = String(repeating: "-", count: 27)
         let buttons = boxButtons.results.map { boxButtons.title(of: $0) + "   " }.joined()
         let text = [rule, caption, rule, message, rule, buttons, rule, ""].joined(separator: "\r\n")
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
     }
 
     /// Whatever closed it, a box that is gone must not keep its modal session (DialogWindow.close).

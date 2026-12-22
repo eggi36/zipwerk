@@ -40,6 +40,13 @@ struct ToolsPanelItems {
 
     var names: [String] { items.map { $0.name } }
     var fullPaths: [String] { items.map { $0.path.isEmpty ? folderPath + $0.name : $0.path } }
+    /// GetFsPath() + GetItemPrefix(index) of the only item, with a trailing "/": not `folderPath`
+    /// for an item of a sub-folder in the flat view.
+    var itemFolderPath: String {
+        guard let path = fullPaths.first else { return folderPath }
+        let folder = (path as NSString).deletingLastPathComponent
+        return folder.hasSuffix("/") ? folder : folder + "/"
+    }
 }
 
 enum ToolsPanelAccess {
@@ -149,21 +156,16 @@ extension MainWindowController {
             // fl.Password of the level the panel shows, and the answer kept for it afterwards
             // (requests.md, navgaps -> tools; 7zFM's CopyTo writes fl.Password back).
             options.password = panel.rememberedPassword
-            let folderPath = items.folderPath
-            let names = Set(items.names)
-            var askedPassword: String?
-            defer { if let askedPassword { panel.rememberedPassword = askedPassword } }
-            result = OperationRunner.run(options) { runner in
-                defer { if runner.passwordWasAsked, !runner.passwordIsDoubtful { askedPassword = runner.password } }
-                let folder = try SZFolder.folder(forPath: folderPath, passwordDelegate: nil)
-                try folder.loadItems()
-                var indexes: [NSNumber] = []
-                for i in 0..<folder.itemCount where names.contains(folder.nameOfItem(at: i)) {
-                    indexes.append(NSNumber(value: i))
-                }
-                return try SZHasher.hash(itemsIn: folder, at: indexes, methods: [method],
-                                         progress: runner)
+            // The folder the panel shows (flat or not, opened as whatever type), as Test uses it.
+            var results: SZHashResults?
+            let picked = panel.pick(panel.operatedRowIndices())
+            let outcome = panel.runFolderOperation(options, items: picked) { folder, engineIndices, runner in
+                defer { PanelViewController.rememberPassword(of: runner, in: folder) }
+                results = try SZHasher.hash(itemsIn: folder, at: engineIndices, methods: [method],
+                                            progress: runner)
             }
+            guard case .success = outcome, let results else { return }
+            result = .success(results)
         }
 
         switch result {
@@ -190,7 +192,7 @@ extension MainWindowController {
             return
         }
         let sourcePath = items.fullPaths[0]
-        var destination = items.folderPath
+        var destination = items.itemFolderPath
         let panels = ToolsPanelAccess.panels(in: toolsWindow)
         if panels.count > 1, let other = panels.first(where: { $0 !== panel }),
            let snapshot = other.snapshot, snapshot.isFileSystem {
@@ -265,7 +267,7 @@ extension MainWindowController {
             ToolsAlerts.error(Lang.text(7404, "Cannot detect file as split file"), toolsWindow)
             return
         }
-        let sourceDirectory = String(items.folderPath.dropLast())      // without the trailing "/"
+        let sourceDirectory = String(items.itemFolderPath.dropLast())  // without the trailing "/"
         let names = SZSplitFile.volumeNames(forFirstVolume: row.name, in: sourceDirectory)
         guard names.count > 1 else {
             ToolsAlerts.error(Lang.text(7405, "Cannot find more than one part of split file"), toolsWindow)
@@ -286,12 +288,12 @@ extension MainWindowController {
         let outputName = SZSplitFile.combinedName(forFirstVolume: row.name)
         var info = outputName + "\n\n"
         info += "\(Lang.text(1032, "Files")): \(names.count)    ( \(Formatting.size(total)) bytes )\n"
-        info += items.folderPath
+        info += items.itemFolderPath
         for name in names.prefix(2) { info += "\n  " + name }
         if names.count > 3 { info += "\n  ..." }
         if names.count > 2 { info += "\n  " + names[names.count - 1] }
 
-        var destination = items.folderPath
+        var destination = items.itemFolderPath
         let panels = ToolsPanelAccess.panels(in: toolsWindow)
         if panels.count > 1, let other = panels.first(where: { $0 !== panel }),
            let snapshot = other.snapshot, snapshot.isFileSystem {
@@ -339,14 +341,14 @@ extension MainWindowController {
             }
             return
         }
-        var anotherPath = items.folderPath
+        var anotherPath = items.itemFolderPath
         let panels = ToolsPanelAccess.panels(in: toolsWindow)
         if panels.count > 1, let other = panels.first(where: { $0 !== panel }),
            let snapshot = other.snapshot, snapshot.isFileSystem {
             anotherPath = snapshot.fullPath
         }
         let created = LinkDialog.run(currentDirPrefix: items.folderPath,
-                                    filePath: items.folderPath + row.name,
+                                    filePath: items.itemFolderPath + row.name,
                                     anotherPath: anotherPath, parent: toolsWindow)
         if created {
             // RefreshTitleAlways + a panel refresh (the Link column may be visible).
