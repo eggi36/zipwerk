@@ -469,13 +469,28 @@ enum ArchivePreviewBuilder {
 
     // MARK: archive properties (01 §3.11: one block per level)
 
-    /// Some level's kpidErrorFlags say that items may be missing from the listing:
-    /// kpv_ErrorFlags_HeadersError, _UnavailableStart or _UnexpectedEnd (PropID.h).
+    /// Some level says that items may be missing from the listing: by its kpidErrorFlags
+    /// (kpv_ErrorFlags_HeadersError, _UnavailableStart or _UnexpectedEnd, PropID.h), or because a
+    /// volume that lists items of its own is missing.
     static func isCutOff(_ archive: SZArchive) -> Bool {
         guard let props = archive.arcProps else { return false }
         return (0..<props.levelCount).contains { level in
-            (number(props.property(atLevel: level, propID: .errorFlags)) ?? 0) & (1 << 1 | 1 << 3 | 1 << 5) != 0
+            let flags = number(props.property(atLevel: level, propID: .errorFlags)) ?? 0
+            return flags & (1 << 1 | 1 << 3 | 1 << 5) != 0 || isVolumeMissing(props, level: level)
         }
+    }
+
+    /// RAR and CAB list every volume's own items, and their kpidError has one meaning: a volume could
+    /// not be opened. RAR reads on from the volume it was given, so a kpidVolumeIndex above 0 means
+    /// that the ones before it were not read. Other formats are left out on purpose: a zip lists all
+    /// items from its last volume whichever others are missing, and an ISO's kpidError is also set
+    /// for harmless header faults.
+    private static func isVolumeMissing(_ props: SZArcProps, level: Int) -> Bool {
+        let type = props.displayString(atLevel: level, propID: .type)
+        let isRar = type == "Rar" || type == "Rar5"
+        guard isRar || type == "Cab" else { return false }
+        if !props.displayString(atLevel: level, propID: .error).isEmpty { return true }
+        return isRar && (number(props.property(atLevel: level, propID: .volumeIndex)) ?? 0) > 0
     }
 
     static func readArchiveProperties(_ archive: SZArchive, into summary: inout ArchivePreviewSummary) {

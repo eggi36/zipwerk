@@ -577,3 +577,147 @@ final class ArchivePreviewStreamedTarTests: XCTestCase {
         XCTAssertEqual(preview.root.children.count, 1)
     }
 }
+
+// MARK: - folder sizes of a volume set (minimal volumes built here: macOS has no tool for them)
+
+final class ArchivePreviewVolumeTests: XCTestCase {
+
+    private var work = ""
+
+    override func setUpWithError() throws {
+        work = (NSTemporaryDirectory() as NSString).appendingPathComponent("ql-volumes-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(atPath: work, withIntermediateDirectories: true)
+    }
+
+    override func tearDown() {
+        try? FileManager.default.removeItem(atPath: work)
+    }
+
+    private func file(_ name: String) -> String { (work as NSString).appendingPathComponent(name) }
+
+    private func le16(_ v: Int) -> [UInt8] { [UInt8(v & 0xFF), UInt8(v >> 8 & 0xFF)] }
+    private func le32(_ v: Int) -> [UInt8] { le16(v & 0xFFFF) + le16(v >> 16 & 0xFFFF) }
+
+    private func crc32(_ bytes: [UInt8]) -> Int {
+        var crc: UInt32 = 0xFFFF_FFFF
+        for byte in bytes {
+            crc ^= UInt32(byte)
+            for _ in 0..<8 { crc = crc & 1 != 0 ? crc >> 1 ^ 0xEDB8_8320 : crc >> 1 }
+        }
+        return Int(~crc)
+    }
+
+    /// A RAR5 volume holding d/<name> with `size` stored bytes (every number below 128: one-byte vints).
+    private func rar5(volume: UInt8, name: String, size: Int, more: Bool) -> Data {
+        func block(_ body: [UInt8]) -> [UInt8] {
+            let sized = [UInt8(body.count)] + body
+            return le32(crc32(sized)) + sized
+        }
+        let path = Array("d/\(name)".utf8)
+        var out: [UInt8] = [0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x01, 0x00]
+        out += block([1, 0, 3, volume])                                     // main: volume, with a number
+        out += block([2, 2, UInt8(size), 0, UInt8(size), 0, 0, 1, UInt8(path.count)] + path)
+        out += [UInt8](repeating: 0, count: size)
+        out += block([5, 0, more ? 1 : 0])                                  // end: more volumes follow
+        return Data(out)
+    }
+
+    /// The same as a RAR4 volume.
+    private func rar4(volume: Int, name: String, size: Int, more: Bool) -> Data {
+        func block(_ type: UInt8, _ flags: Int, _ body: [UInt8]) -> [UInt8] {
+            let header = [type] + le16(flags) + le16(7 + body.count) + body
+            return le16(crc32(header) & 0xFFFF) + header
+        }
+        let path = Array("d\\\(name)".utf8)
+        var out: [UInt8] = [0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x00]
+        out += block(0x73, 0x11 | (volume == 0 ? 0x100 : 0), [UInt8](repeating: 0, count: 6))
+        out += block(0x74, 0x8000, le32(size) + le32(size) + [2] + le32(0) + le32(0x5A21_0000)
+            + [20, 0x30] + le16(path.count) + le32(0x20) + path)
+        out += [UInt8](repeating: 0, count: size)
+        out += block(0x7B, 0x4008 | (more ? 1 : 0), le16(volume))
+        return Data(out)
+    }
+
+    /// A cabinet of a set, holding d\<name> in a stored folder of its own.
+    private func cab(number: Int, name: String, size: Int, previous: String?, next: String?) -> Data {
+        var links: [UInt8] = []
+        for link in [previous, next].compactMap({ $0 }) { links += Array(link.utf8) + [0, 0] }
+        let entry = le32(size) + le32(0) + le16(0) + le16(0x5A21) + le16(0) + le16(0x20)
+            + Array("d\\\(name)".utf8) + [0]
+        let files = 36 + links.count + 8
+        let data = files + entry.count
+        let flags = (previous == nil ? 0 : 1) | (next == nil ? 0 : 2)
+        var out = Array("MSCF".utf8) + le32(0) + le32(data + 8 + size) + le32(0) + le32(files) + le32(0)
+        out += [3, 1] + le16(1) + le16(1) + le16(flags) + le16(7) + le16(number) + links
+        out += le32(data) + le16(1) + le16(0) + entry
+        out += le32(0) + le16(size) + le16(size) + [UInt8](repeating: 0, count: size)
+        return Data(out)
+    }
+
+    /// The whole set has its folder's size; a volume without the others has none, first or last.
+    private func check(_ type: String, _ volumes: [(name: String, data: Data)], line: UInt = #line) throws {
+        for volume in volumes { try volume.data.write(to: URL(fileURLWithPath: file(volume.name))) }
+        let whole = ArchivePreviewBuilder.build(path: file(volumes[0].name))
+        XCTAssertEqual(whole.summary.types, [type], line: line)
+        XCTAssertEqual(whole.status, .complete, line: line)
+        XCTAssertEqual(whole.summary.files, 2, line: line)
+        XCTAssertNil(whole.summary.warning, line: line)
+        XCTAssertEqual(whole.root.children.first?.size, 150, line: line)
+
+        for volume in volumes {
+            for other in volumes where other.name != volume.name {
+                try FileManager.default.removeItem(atPath: file(other.name))
+            }
+            let alone = ArchivePreviewBuilder.build(path: file(volume.name))
+            XCTAssertEqual(alone.summary.types, [type], volume.name, line: line)
+            XCTAssertEqual(alone.summary.files, 1, volume.name, line: line)
+            XCTAssertEqual(alone.root.children.first?.name, "d", volume.name, line: line)
+            XCTAssertNil(alone.root.children.first?.size, volume.name, line: line)
+            for other in volumes { try other.data.write(to: URL(fileURLWithPath: file(other.name))) }
+        }
+    }
+
+    func testRar5VolumeAloneHasNoFolderSizes() throws {
+        try check("Rar5", [("set.part1.rar", rar5(volume: 0, name: "a.bin", size: 100, more: true)),
+                           ("set.part2.rar", rar5(volume: 1, name: "b.bin", size: 50, more: false))])
+    }
+
+    func testRar4VolumeAloneHasNoFolderSizes() throws {
+        try check("Rar", [("set.part1.rar", rar4(volume: 0, name: "a.bin", size: 100, more: true)),
+                          ("set.part2.rar", rar4(volume: 1, name: "b.bin", size: 50, more: false))])
+    }
+
+    func testCabinetAloneHasNoFolderSizes() throws {
+        try check("Cab", [("set1.cab", cab(number: 0, name: "a.bin", size: 100, previous: nil, next: "set2.cab")),
+                          ("set2.cab", cab(number: 1, name: "b.bin", size: 50, previous: "set1.cab", next: nil))])
+    }
+
+    /// A zip's last volume lists the whole set, so its sums are right without the others.
+    func testLastVolumeOfAZipKeepsFolderSizes() throws {
+        try FileManager.default.createDirectory(atPath: file("d"), withIntermediateDirectories: true)
+        var generator = SystemRandomNumberGenerator()
+        for i in 0..<5 {
+            let bytes = (0..<20_000).map { _ in UInt8.random(in: 0...255, using: &generator) }
+            try Data(bytes).write(to: URL(fileURLWithPath: file("d/f\(i).bin")))
+        }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
+        process.arguments = ["-q", "-r", "-s", "64k", "set.zip", "d"]
+        process.currentDirectoryURL = URL(fileURLWithPath: work)
+        try process.run()
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationStatus, 0)
+
+        let first = file("set.z01"), firstAlone = file("alone.z01")
+        try FileManager.default.moveItem(atPath: first, toPath: firstAlone)
+        let last = ArchivePreviewBuilder.build(path: file("set.zip"))
+        XCTAssertEqual(last.summary.files, 5)
+        XCTAssertNotNil(last.summary.warning, "the missing volume is still named")
+        XCTAssertEqual(last.root.children.first?.size, 100_000)
+
+        // The first volume has no central directory: only what its local headers say.
+        let part = ArchivePreviewBuilder.build(path: firstAlone)
+        XCTAssertLessThan(part.summary.files, 5)
+        XCTAssertNil(part.root.children.first?.size)
+    }
+}
