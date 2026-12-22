@@ -483,9 +483,21 @@ suite_ended() {
     | grep -qE "^Test Suite '(All|Selected) tests' (passed|failed) at "
 }
 
+# The outcome in the log of a run that has ended: 0 only when it passed, no test process died on the
+# way (such a test has no "failed" line) and xcodebuild reports no failure of its own.
+log_outcome() {
+  if grep -E "^Test Suite '(All|Selected) tests' (passed|failed) at " "$1" | tail -1 | grep -q "' passed at " \
+      && ! grep -qE "^Test Case .* failed \(|^Restarting after |^Testing failed:|^\*\* TEST .*FAILED \*\*" "$1"; then
+    echo 0
+  else
+    echo 65
+  fi
+}
+
 # xcodebuild can stay up for hours after its last test (2026-12-22: nearly four). Run in the
 # background next to it: once the log says that the run ended and nothing has been written for
-# EXIT_GRACE seconds, stop that xcodebuild, found by its result bundle path, and leave a marker.
+# EXIT_GRACE seconds, stop that xcodebuild, found by its result bundle path. The
+# marker <bundle>.hung holds the outcome, read before the stop can add lines of its own to the log.
 watch_for_hang() {
   local log="$1" bundle="$2" pids age
   while kill -0 $$ 2>/dev/null; do
@@ -495,7 +507,7 @@ watch_for_hang() {
     [ "$age" -ge "$EXIT_GRACE" ] || continue
     pids="$(pgrep -f -- "-resultBundlePath $bundle" || true)"
     [ -n "$pids" ] || return 0
-    : >"$bundle.hung"
+    log_outcome "$log" >"$bundle.hung"
     # shellcheck disable=SC2086
     kill -TERM $pids 2>/dev/null
     sleep 15
@@ -506,8 +518,7 @@ watch_for_hang() {
 }
 
 # run_xcodebuild <log> <bundle> <arguments...>: xcodebuild into the log, under watch_for_hang.
-# Returns its exit code; for one that had to be stopped after its tests, the outcome in the log:
-# 0 only when the run passed and no test process died on the way (such a test has no "failed" line).
+# Returns its exit code, or log_outcome's for one that had to be stopped after its tests.
 run_xcodebuild() {
   local log="$1" bundle="$2" rc=0 watcher
   shift 2
@@ -519,13 +530,9 @@ run_xcodebuild() {
   kill "$watcher" 2>/dev/null || true
   wait "$watcher" 2>/dev/null || true
   if [ -e "$bundle.hung" ]; then
+    rc="$(cat "$bundle.hung")"
     rm -f "$bundle.hung"
     echo "   xcodebuild did not exit after its last test and was stopped; the result is the log's ($log)" >&2
-    rc=65
-    if grep -E "^Test Suite '(All|Selected) tests' (passed|failed) at " "$log" | tail -1 | grep -q "' passed at " \
-        && ! grep -qE "^Test Case .* failed \(|^Restarting after " "$log"; then
-      rc=0
-    fi
   fi
   return "$rc"
 }
