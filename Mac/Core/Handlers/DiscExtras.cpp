@@ -340,28 +340,33 @@ UInt64 CDiscHandler::ItemSize(unsigned index) const
 
 bool CDiscHandler::IsItemCut(const CItem &item) const
 {
+  if (item.Kind == 2)
+  {
+    // Every sector of the file must lie in what the image holds of some track.
+    const CXaFile &f = XaFiles[item.Index];
+    UInt64 pos = f.Lba;
+    const UInt64 end = pos + f.NumSectors();
+    while (pos < end)
+    {
+      UInt64 next = pos;
+      for (unsigned i = 0; i < Tracks.Size(); i++)
+      {
+        const CTrack &t = Tracks[i];
+        if (pos >= t.Lba && t.Lba + t.Stored > next)
+          next = t.Lba + t.Stored;
+      }
+      if (next == pos)
+        return true;
+      pos = next;
+    }
+    return false;
+  }
   for (unsigned i = 0; i < Tracks.Size(); i++)
   {
     const CTrack &t = Tracks[i];
-    if (!t.IsCut())
-      continue;
-    switch (item.Kind)
-    {
-      case 0:
-        if (item.Index == i)
-          return true;
-        break;
-      case 1:
-        if (!t.Audio && t.Session <= SessionIsos[item.Index].Session)
-          return true;
-        break;
-      default:
-      {
-        const CXaFile &f = XaFiles[item.Index];
-        if (f.Lba < t.Lba + t.NumSectors && (UInt64)f.Lba + f.NumSectors() > t.Lba + t.Stored)
-          return true;
-      }
-    }
+    if (t.IsCut() && (item.Kind == 0 ? item.Index == i
+        : !t.Audio && t.Session <= SessionIsos[item.Index].Session))
+      return true;
   }
   return false;
 }

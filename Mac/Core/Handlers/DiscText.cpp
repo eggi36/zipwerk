@@ -249,6 +249,14 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
         e.Index0 = frames;
         e.HasIndex0 = true;
       }
+      const unsigned source = file < 0 || !fileIsBinary ? 0xFFFF : (unsigned)file;
+      if (idx == 1 && e.Track.SourceIndex != source)
+      {
+        // INDEX 00 in the previous FILE, INDEX 01 in this one (EAC, "gaps appended to the previous
+        // track"): the track starts here, and the rest of the old file is the previous track's.
+        e.Track.SourceIndex = source;
+        e.HasIndex0 = false;
+      }
       if (idx == 1 || (idx == 0 && !e.HasStart))
       {
         e.StartFrame = frames;
@@ -313,9 +321,12 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
     if (i == 0)
     {
       // An audio disc's file starts at LBA 0, and INDEX 01 behind it is hidden audio. A data track
-      // is addressed from its INDEX 01.
+      // is addressed from its INDEX 01. PREGAP comes on top of the 2 seconds every disc starts
+      // with: EAC writes "PREGAP 00:00:32" for a disc whose track 1 starts at LBA 32 (libmirage
+      // stacks them too). Only "PREGAP 00:02:00" exactly is taken for those 2 seconds written out.
+      e.Track.Pregap = (UInt64)kPregap + (e.Pregap == kPregap ? 0 : e.Pregap);
       if (e.Track.Audio)
-        e.Track.Pregap = (UInt64)e.StartFrame + (e.Pregap > kPregap ? e.Pregap : kPregap);
+        e.Track.Pregap += e.StartFrame;
     }
     else if (entries[i - 1].Track.SourceIndex != src)
       e.Track.Pregap += e.StartFrame;

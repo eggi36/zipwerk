@@ -174,6 +174,41 @@ static bool TypeToTrack(const AString &type, CTrack &t)
   return true;
 }
 
+// The disc address in the header of a raw data track's first sector (BCD MSF, 2 seconds ahead of
+// the LBA), if that sector has the sync pattern and a valid address.
+static HRESULT ReadSectorLba(IInStream *stream, const CTrack &t, Int64 &lba, bool &found)
+{
+  found = false;
+  lba = 0;
+  if (t.Audio || t.SectorSize != kRawSize || t.NumSectors == 0)
+    return S_OK;
+  Byte h[16];
+  RINOK(InStream_SeekSet(stream, t.Offset))
+  size_t size = sizeof(h);
+  const HRESULT res = ReadStream(stream, h, &size);
+  if (res == S_FALSE)                    // a damaged hunk
+    return S_OK;
+  RINOK(res)
+  if (size != sizeof(h) || h[0] != 0 || h[11] != 0)
+    return S_OK;
+  for (unsigned i = 1; i < 11; i++)
+    if (h[i] != 0xFF)
+      return S_OK;
+  unsigned v[3];
+  for (unsigned i = 0; i < 3; i++)
+  {
+    const unsigned b = h[12 + i];
+    if ((b >> 4) > 9 || (b & 15) > 9)
+      return S_OK;
+    v[i] = (b >> 4) * 10 + (b & 15);
+  }
+  if (v[1] >= 60 || v[2] >= 75)
+    return S_OK;
+  lba = (Int64)((v[0] * 60 + v[1]) * 75 + v[2]) - kPregap;
+  found = true;
+  return S_OK;
+}
+
 HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback * /* callback */)
 {
   Byte h[124];
@@ -236,7 +271,7 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback * /* callba
   // The CD track list, if any: the metadata chain, entries tagged CHT2 / CHTR.
   UInt64 meta = metaOffset;
   UInt32 frameOffset = 0;
-  UInt32 postgap = 0;                // the previous track's: on the disc, not in the image
+  UInt64 nextLba = 0;
   for (unsigned guard = 0; meta != 0 && guard < 256; guard++)
   {
     if (meta + 16 > fileSize)
@@ -269,20 +304,24 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback * /* callba
         t.SourceIndex = 0;
         t.Offset = (UInt64)frameOffset * kFrameSize;
         t.NumSectors = n;
-        AString value;
-        UInt32 pregap = 0;
-        if (Field(s, "PREGAP:", value))
-          pregap = ConvertStringToUInt32(value, &end);
-        t.Pregap = (UInt64)pregap + postgap;
-        // "PGTYPE:VAUDIO": the pregap is stored, as the first of the track's frames.
-        if (pregap <= n && Field(s, "PGTYPE:", value) && value.IsPrefixedBy("V"))
+        // Where the track lies on the disc. PREGAP does not tell: chdman wrote "PREGAP:150
+        // PGTYPE:MODE1" alike for a pregap that is stored (at the end of the previous track's
+        // frames, or at the start of this track's) and for one that is not in the image; the "V"
+        // that marks a stored one came with the v5 files. A raw data sector carries its address.
+        t.Lba = nextLba;
+        t.LbaKnown = true;
+        Int64 lba;
+        bool found;
+        RINOK(ReadSectorLba(chd, t, lba, found))
+        if (found && lba < 0 && nextLba == 0 && (UInt64)-lba < n)
         {
-          t.Offset += (UInt64)pregap * kFrameSize;
-          t.NumSectors = n - pregap;
+          // The first track's own pregap, before LBA 0.
+          t.Offset += (UInt64)-lba * kFrameSize;
+          t.NumSectors -= (UInt64)-lba;
         }
-        postgap = 0;
-        if (Field(s, "POSTGAP:", value))
-          postgap = ConvertStringToUInt32(value, &end);
+        else if (found && lba > 0 && (UInt64)lba > nextLba)
+          t.Lba = (UInt64)lba;
+        nextLba = t.Lba + t.NumSectors;
         Tracks.Add(t);
         frameOffset += n + ((n + kTrackPadding - 1) / kTrackPadding * kTrackPadding - n);
       }

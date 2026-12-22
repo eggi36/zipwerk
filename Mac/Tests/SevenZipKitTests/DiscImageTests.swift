@@ -1099,18 +1099,83 @@ final class DiscImageTests: XCTestCase {
         try write(nrg, "movie.nrg")
         try check("movie.nrg")
 
-        // CHD: the pregap stored in the track's frames (PGTYPE:V...), or only counted
+        // CHD v4, where chdman wrote PREGAP:150 PGTYPE:MODE1 in all three cases: stored at the end of
+        // track 1's frames (one .bin), at the start of track 2's (a .bin per track), or not at all
         func frames(_ raw: Data) -> Data {
             var out = Data()
             for f in 0..<(raw.count / 2352) { out += raw.subdata(in: (f * 2352)..<((f + 1) * 2352)) + Data(count: 96) }
             return out + Data(count: (4 - raw.count / 2352 % 4) % 4 * 2448)
         }
-        let one = "TRACK:1 TYPE:MODE2_RAW SUBTYPE:NONE FRAMES:\(first) PREGAP:0 PGTYPE:MODE1 PGSUB:NONE POSTGAP:0"
-        for (name, second, pgType) in [("stored.chd", pregap + track2, "VMODE2_RAW"), ("left-out.chd", track2, "MODE2_RAW")] {
-            let two = "TRACK:2 TYPE:MODE2_RAW SUBTYPE:NONE FRAMES:\(second.count / 2352) PREGAP:150 PGTYPE:\(pgType) PGSUB:NONE POSTGAP:0"
-            try write(chd(frames(track1) + frames(second), hunkBytes: 8 * 2448, metadata: [("CHT2", one), ("CHT2", two)]), name)
+        var addressed = Data()                          // the pregap's sectors with their addresses
+        for lba in first..<movieLba { addressed += xaSector(lba, form2: true, Data()) }
+        for (name, one, two) in [("single.chd", track1 + addressed, track2), ("single-empty.chd", track1 + pregap, track2),
+                                 ("per-track.chd", track1, addressed + track2), ("per-track-empty.chd", track1, pregap + track2),
+                                 ("left-out.chd", track1, track2)] {
+            func meta(_ n: Int, _ raw: Data, _ gap: Int) -> (String, String) {
+                ("CHT2", "TRACK:\(n) TYPE:MODE2_RAW SUBTYPE:NONE FRAMES:\(raw.count / 2352) PREGAP:\(gap) PGTYPE:MODE1 PGSUB:NONE POSTGAP:0")
+            }
+            try write(chd(frames(one) + frames(two), hunkBytes: 8 * 2448, metadata: [meta(1, one, 0), meta(2, two, 150)]), name)
             try check(name)
         }
+
+        // The movie runs to the end of the image: cut there, it is an error, not zeros.
+        let whole = track1 + pregap + movie
+        try write(whole, "whole.bin")
+        try check2("whole.bin", cut: false)
+        try write(whole.dropLast(2352), "cut-movie.bin")
+        try check2("cut-movie.bin", cut: true)
+        func check2(_ name: String, cut: Bool) throws {
+            let r = try tryExtract(path(name)).result
+            XCTAssertEqual(r.errorCount, cut ? 1 : 0, "\(name): \(r.messages)")
+            XCTAssertEqual(r.firstFailure, cut ? .unexpectedEnd : .OK, name)
+        }
+    }
+
+    /// The gap of track 2 at the end of track 1's file (INDEX 00 there, INDEX 01 in the next FILE), as
+    /// EAC writes it.
+    func testCueWithTheGapInThePreviousFile() throws {
+        let gap = Data(repeating: 0x33, count: 2352 * 4)
+        try write(audio + gap, "a1.bin")
+        try write(audio, "a2.bin")
+        try write(Data("""
+            FILE "a1.bin" BINARY
+              TRACK 01 AUDIO
+                INDEX 01 00:00:00
+              TRACK 02 AUDIO
+                INDEX 00 00:00:10
+            FILE "a2.bin" BINARY
+                INDEX 01 00:00:00
+            """.utf8), "gap.cue")
+        let out = try extract(path("gap.cue"))
+        XCTAssertEqual(data(out, "Track01.wav").dropFirst(44), audio + gap)
+        XCTAssertEqual(data(out, "Track02.wav").dropFirst(44), audio)
+    }
+
+    /// PREGAP on an audio track 1 lies on top of the disc's first 2 seconds; written as exactly
+    /// 2 seconds it means those. (Seen in the second session's address.)
+    func testPregapOfTheFirstAudioTrack() throws {
+        try write(audio, "p1.bin")
+        try write(rawMode1(iso), "p2.bin")
+        for (pregap, extra) in [("", 0), ("PREGAP 00:02:00\n", 0), ("PREGAP 00:00:32\n", 32)] {
+            try write(Data(("FILE \"p1.bin\" BINARY\n  TRACK 01 AUDIO\n" + pregap + "INDEX 01 00:00:00\nREM SESSION 02\n"
+                + "FILE \"p2.bin\" BINARY\n  TRACK 02 MODE1/2352\n    INDEX 01 00:00:00\n").utf8), "p.cue")
+            let session = try XCTUnwrap(try list(path("p.cue")).first { $0.name == "Session2.iso" })
+            XCTAssertEqual(session.size, UInt64((extra + 10 + 11400) * 2048 + iso.count), pregap)
+        }
+    }
+
+    /// A DVD's .mds gives the track length where a CD's points to its extra block.
+    func testMdsOfADvdReportsACutDataFile() throws {
+        var mds = Data("MEDIA DESCRIPTOR".utf8) + Data([1, 3]) + le16(0x10) + le16(1) + zeros(4) + le16(0)
+        mds += zeros(8) + le32(0) + zeros(24) + le32(0) + zeros(12) + le32(0x58) + le32(0)
+        mds += le32(0) + le32(iso.count / 2048) + le16(1) + Data([1, 0]) + le16(1) + le16(1) + le32(0) + le32(0x70)
+        mds += Data([0x02, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]) + le32(iso.count / 2048) + le16(2048)
+        mds += zeros(18) + le32(0) + le64(0) + le32(1) + le32(0) + zeros(24)
+        try write(mds, "dvd.mds")
+        try write(iso, "dvd.mdf")
+        XCTAssertEqual(data(try extract(path("dvd.mds")), "dvd.iso"), iso)
+        try write(iso.prefix(iso.count / 2), "dvd.mdf")
+        XCTAssertEqual(try tryExtract(path("dvd.mds")).result.firstFailure, .unexpectedEnd)
     }
 
     /// A CloneCD image of two sessions: the .img holds them one after the other, without the
