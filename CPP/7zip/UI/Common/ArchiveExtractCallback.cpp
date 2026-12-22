@@ -2278,9 +2278,6 @@ accepted when its location and its target, resolved through the links that
 exist now, stay inside the output folder. The level <= 5 rules in SetLink2
 still make every relative link at least as deep as it looks, so a link
 created later cannot move a target that was checked here out of the folder.
-An item with an absolute path (kAbsPaths) is judged by the same rule, although it is not written
-into the output folder: that mode may write anywhere anyway, and upstream's rule would look for the
-target of its hard link from the current folder, not from the output folder as SetLink2 does.
 */
 static bool Apple_PathResolvesInside(const AString &rootReal, const AString &path)
 {
@@ -2400,77 +2397,6 @@ static bool Apple_CheckLinkPath_in_FS(
   return Apple_PathResolvesInside(rootReal, target);
 }
 
-/*
-Whether following `path` (relative to rootReal) on disk comes back to a link it has already
-followed, with the same path left to go: a -> a, or a -> b with b -> a. Such a link leads
-nowhere. ELOOP alone does not tell that: a chain with more links than the kernel follows gives it
-too, and leads out once a part of it is opened by its real path. Every link must lie inside
-rootReal; anything else (an error, a step out of the folder, a very long chain) is no proof.
-*/
-static bool Apple_IsLinkLoop(const AString &rootReal, const AString &path)
-{
-  AString dir = rootReal;
-  if (dir.Back() == '/')
-    dir.DeleteBack();
-  const unsigned rootLen = dir.Len();
-  AString rest = path;
-  AStringVector seen;
-  while (!rest.IsEmpty())
-  {
-    AString part;
-    const int slash = rest.Find('/');
-    if (slash < 0)
-    {
-      part = rest;
-      rest.Empty();
-    }
-    else
-    {
-      part = rest.Left((unsigned)slash);
-      rest.DeleteFrontal((unsigned)slash + 1);
-    }
-    if (part.IsEmpty() || part == ".")
-      continue;
-    if (part == "..")
-    {
-      if (dir.Len() <= rootLen)
-        return false;
-      dir.DeleteFrom((unsigned)dir.ReverseFind('/'));
-      continue;
-    }
-    AString item = dir;
-    item.Add_Char('/');
-    item += part;
-    struct stat st;
-    if (lstat(item.Ptr(), &st) != 0)
-      return false;
-    if (!S_ISLNK(st.st_mode))
-    {
-      dir = item;
-      continue;
-    }
-    AString state = item;
-    state.Add_LF();
-    state += rest;
-    FOR_VECTOR (i, seen)
-      if (seen[i] == state)
-        return true;
-    if (seen.Size() >= 100)
-      return false;
-    seen.Add(state);
-    char target[PATH_MAX];
-    const ssize_t len = readlink(item.Ptr(), target, sizeof(target) - 1);
-    if (len <= 0 || target[0] == '/')
-      return false;
-    target[len] = 0;
-    AString next (target);
-    next.Add_Char('/');
-    next += rest;
-    rest = next;
-  }
-  return false;
-}
-
 // The folder a relative link's target is relative to, as SetLink2 computes it; empty for an
 // absolute link.
 static UString Apple_RelativePathPrefix(const CPostLink &postLink)
@@ -2500,7 +2426,7 @@ leads out of the output folder after all (a -> z/ext/x checked before z -> sub, 
 an existing link out; or a -> z/../x before z -> . at -snld6..9) is removed. Repeat until
 nothing changes, since a removed link can change what others resolve to. It runs when
 SetPostLinks ends in any way, a cancel or an error included, and a message that answers
-E_ABORT (the user cancelled) does not stop it. A proven loop (a -> a) leads nowhere and stays.
+E_ABORT (the user cancelled) does not stop it.
 */
 static void Apple_RecheckPostLinks(const CArchiveExtractCallback &callback,
     const CObjectVector<CPostLink> &postLinks, const CBoolVector &wasSet)
@@ -2528,8 +2454,6 @@ static void Apple_RecheckPostLinks(const CArchiveExtractCallback &callback,
         continue;
       const CPostLink &link = postLinks[links[k]];
       if (Apple_CheckLinkPath_in_FS(rootReal, callback._dirPathPrefix_Full, link, Apple_RelativePathPrefix(link)))
-        continue;
-      if (Apple_IsLinkLoop(rootReal, us2fs(MakePathFromParts(link.item_PathParts))))
         continue;
       done[k] = true;
       again = true;

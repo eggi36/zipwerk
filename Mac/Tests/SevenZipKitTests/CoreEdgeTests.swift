@@ -421,11 +421,12 @@ final class CoreEdgeTests: XCTestCase {
 
     // MARK: - links
 
-    private func extract(_ archive: String, _ pathMode: SZExtractPathMode = .fullPaths, to out: String = "out") throws -> SZExtractResult {
+    private func extract(_ archive: String, _ pathMode: SZExtractPathMode = .fullPaths, to out: String = "out",
+                         overwrite: SZOverwriteMode = .overwrite) throws -> SZExtractResult {
         let options = SZExtractOptions()
         options.outputDirectory = path(out)
         options.outDirMode = .direct
-        options.overwriteMode = .overwrite
+        options.overwriteMode = overwrite
         options.pathMode = pathMode
         return try offMain {
             try XCTUnwrap(SZArchiveExtractor.extractArchives(at: [self.path(archive)], options: options, progress: nil))
@@ -445,13 +446,31 @@ final class CoreEdgeTests: XCTestCase {
 
     private func target(_ name: String) -> String? { try? fm.destinationOfSymbolicLink(atPath: path(name)) }
 
-    func testLinksThatRunInACircleAreKept() throws {
-        let links = ["self": "self", "a": "b", "b": "a", "sub/c": "d", "sub/d": "c"]
-        for (name, target) in links { try link("src/" + name, target) }
+    /// A circle leads nowhere, and no short proof tells it from a chain that leads out: it is broken up.
+    func testLinksThatRunInACircleAreRemoved() throws {
+        for (name, target) in ["self": "self", "a": "b", "b": "a", "sub/c": "d", "sub/d": "c"] { try link("src/" + name, target) }
         try tar("loop.tar", in: "src", ["self", "a", "b", "sub/c", "sub/d"])
         let result = try extract("loop.tar")
-        XCTAssertTrue(result.isOK, "\(result.messages)")
-        for (name, target) in links { XCTAssertEqual(self.target("out/" + name), target) }
+        XCTAssertTrue(result.messages.contains { $0.contains("Dangerous link via another link was removed") }, "\(result.messages)")
+        XCTAssertNil(target("out/self"))
+        XCTAssertFalse(target("out/a") != nil && target("out/b") != nil)
+        XCTAssertFalse(target("out/sub/c") != nil && target("out/sub/d") != nil)
+    }
+
+    /// Two items `a`: the harmless one does not vouch for the one that was renamed and leads out.
+    func testALinkRenamedNextToACircleIsRemoved() throws {
+        try write("secret", "outside/x")
+        try link("out/sub/ext", path("outside"))
+        try link("one/a", "a")
+        try link("two/a", "z/ext/x")
+        try link("two/z", "sub")
+        try tar("twice.tar", in: "one", ["a", "-C", path("two"), "a", "z"])
+        let result = try extract("twice.tar", overwrite: .rename)
+        XCTAssertTrue(result.messages.contains { $0.contains("Dangerous link via another link was removed") }, "\(result.messages)")
+        XCTAssertEqual(target("out/z"), "sub")
+        for name in try fm.contentsOfDirectory(atPath: path("out")) {
+            XCTAssertNotEqual(target("out/" + name), "z/ext/x", name)
+        }
     }
 
     /// More links than the kernel follows give ELOOP as well, but this chain leads out of the folder
