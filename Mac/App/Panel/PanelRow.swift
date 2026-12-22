@@ -139,4 +139,10 @@ struct PickedItems {
     let archiveUpdateCount: Int
     /// `PanelItemLookup.repeatedPaths`: an archive can hold two items of one path.
     let ambiguous: Set<String>
+
+    /// The item at `position` alone.
+    func only(_ position: Int) -> PickedItems {
+        PickedItems(rows: [rows[position]], firstRow: firstRow, folderPath: folderPath,
+                    archiveUpdateCount: archiveUpdateCount, ambiguous: ambiguous.intersection([rows[position].relativePath]))
+    }
 }

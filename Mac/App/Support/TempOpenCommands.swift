@@ -18,7 +18,7 @@ enum ItemOpenCommands {
     /// inside an archive goes through the temp folder (OpenItemInArchive with editMode).
     static func open(useEditor: Bool) {
         guard let context = ActiveContext.current() else { return }
-        guard let index = context.indices.first, let name = context.names.first else { return }
+        guard let name = context.names.first else { return }
 
         if context.isFileSystem {
             guard let path = context.paths.first else { return }
@@ -36,7 +36,7 @@ enum ItemOpenCommands {
             return
         }
         guard context.isArchive else { return }
-        openInsideArchive(context: context, index: index, name: name, editMode: useEditor)
+        openInsideArchive(context: context, name: name, editMode: useEditor)
     }
 
     /// IDM_OPEN_OUTSIDE 542: hand the item to the system default application. A folder inside an
@@ -50,7 +50,7 @@ enum ItemOpenCommands {
     /// Open Outside for the first item of an explicit context -- the panel builds one per
     /// operated row (OpenSelectedItems(false) opens every one, PanelItems.cpp:1096-1136).
     static func openOutside(context: OperationContext) {
-        guard let index = context.indices.first, let name = context.names.first else { return }
+        guard let name = context.names.first else { return }
 
         if context.isFileSystem {
             guard let path = context.paths.first else { return }
@@ -65,7 +65,7 @@ enum ItemOpenCommands {
             return
         }
         guard context.isArchive else { return }
-        openInsideArchive(context: context, index: index, name: name, editMode: false,
+        openInsideArchive(context: context, name: name, editMode: false,
                           useSystemDefault: true)
     }
 
@@ -89,8 +89,8 @@ enum ItemOpenCommands {
 
         // Both items into one temp folder pair, then run the tool on the two paths.
         var extracted: [SZTempFile] = []
-        for index in context.indices {
-            guard let file = extractToTemp(context: context, index: index, editMode: false) else {
+        for position in context.indices.indices {
+            guard let file = extractToTemp(context: context, position: position) else {
                 for file in extracted { SZTempOpen.removeTemporaryDirectory(atPath: file.directoryPath) }
                 return
             }
@@ -120,14 +120,14 @@ enum ItemOpenCommands {
 
     // MARK: - inside an archive
 
-    private static func openInsideArchive(context: OperationContext, index: Int, name: String,
+    private static func openInsideArchive(context: OperationContext, name: String,
                                           editMode: Bool, useSystemDefault: Bool = false) {
         // Step 3: a read-only archive cannot take an edit back, so warn before starting.
         if editMode, context.folder.isReadOnly {
             WinMessageBox.run(Lang.format(Lang.text(3010, "Cannot update file '{0}'"), name),
                               icon: .error, owner: context.window)
         }
-        guard let file = extractToTemp(context: context, index: index, editMode: editMode) else { return }
+        guard let file = extractToTemp(context: context) else { return }
 
         if file.isDirectory {
             // OpenFolderExternal: show the extracted subtree in Finder.
@@ -176,17 +176,22 @@ enum ItemOpenCommands {
     /// Step 2 of OpenItemInArchive, under the Progress dialog (WaitMode: no dialog for a small
     /// item that finishes in under 500 ms).
     /// Quick Look inside an archive (PanelArchivePreview.swift): the item in a temp folder.
-    static func extractForPreview(context: OperationContext, index: Int) -> SZTempFile? {
-        extractToTemp(context: context, index: index, editMode: false)
+    static func extractForPreview(context: OperationContext) -> SZTempFile? {
+        extractToTemp(context: context)
     }
 
-    private static func extractToTemp(context: OperationContext, index: Int, editMode: Bool) -> SZTempFile? {
+    /// `position` counts in `context.indices`. The item is looked up when the work starts: the archive
+    /// can have been changed since the context was made (several items opened one after the other).
+    private static func extractToTemp(context: OperationContext, position: Int = 0) -> SZTempFile? {
         var runnerOptions = OperationRunner.Options(title: Lang.text(3300, "Extracting"))
         runnerOptions.initialStatus = .extracting
         runnerOptions.isStartedByUser = false               // opening an item / Quick Look
         runnerOptions.parentWindow = context.window
         runnerOptions.titleFileName = context.displayPath
 
+        guard position < context.indices.count else { return nil }
+        let picked = context.items?.only(position)
+        let listedIndex = context.indices[position]
         let folder = context.folder
         let archivePath = ExtractCommands.realFileSystemPath(context.displayPath)
         // WriteZone: an item opened from an archive is treated as mode kAll on Windows
@@ -201,6 +206,7 @@ enum ItemOpenCommands {
             parking.waitUntilParked()
             defer { parking.release() }       // the work is over: the queues are free
             defer { PanelViewController.rememberPassword(of: runner, in: folder) }
+            let index = try picked.map { try PanelViewController.engineIndices(of: $0, in: folder)[0] } ?? listedIndex
             let levels = folder.arcProps?.levelCount ?? 1
             return try SZTempOpen.extractItem(at: index, of: folder, archiveFilePath: archivePath,
                                               archiveLevelCount: levels, zoneMode: zoneMode,

@@ -38,6 +38,9 @@ struct OperationContext {
     let otherPanelPath: String?
     /// The window the command should present sheets on.
     weak var window: NSWindow?
+    /// The rows of `indices`, in the same order, for a command whose work can start after the list
+    /// has changed. Nil when the context does not come from a panel's list.
+    var items: PickedItems?
 }
 
 /// Implemented by the panel scope, consumed by the command scopes.
