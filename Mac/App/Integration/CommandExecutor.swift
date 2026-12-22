@@ -249,7 +249,7 @@ enum CommandExecutor {
         if let password = command.password { options.password = password }
         if let hint = command.formatHint, !hint.isEmpty { options.formatHint = hint }
         options.excludedFormats = command.excludedFormats                       // -stx
-        options.itemSpecs = command.itemSpecs.map(bridgeSpec)                   // names, -i, -x
+        options.itemSpecs = command.extractSpecs.map(bridgeSpec)                // names, -i, -x
         options.hashDirectory = command.hashDirectory                           // -shd
         if let limit = command.memoryLimit { options.memoryLimit = limit }      // -smemx
         // `-scrc[method]` on `x`/`t`: the engine hashes the *extracted* data and the digests are
@@ -340,6 +340,7 @@ enum CommandExecutor {
 
     /// `t -thash`: `SZHasher.verifyChecksumFile` per listed file (api/tools.md section 2).
     /// `filesDirectory` is `-shd`: where the listed files are, nil = beside the checksum file.
+    /// Of several checksum files, one that cannot be read counts as failed and the rest are verified.
     private static func verifyChecksumFiles(_ paths: [String], filesDirectory: String?,
                                             parentWindow: NSWindow?) -> SevenZipExitCode {
         var runnerOptions = OperationRunner.Options(title: Lang.text(3302, "Testing"))
@@ -347,8 +348,16 @@ enum CommandExecutor {
         runnerOptions.parentWindow = parentWindow
         runnerOptions.waitMode = false
 
-        let result = OperationRunner.run(runnerOptions) { runner -> [SZChecksumVerification] in
-            try paths.map { try SZHasher.verifyChecksumFile(at: $0, filesDirectory: filesDirectory, progress: runner) }
+        let result = OperationRunner.run(runnerOptions) { runner -> [(text: String, succeeded: Bool)] in
+            try paths.map { path in
+                do {
+                    let verification = try SZHasher.verifyChecksumFile(at: path, filesDirectory: filesDirectory,
+                                                                       progress: runner)
+                    return (verification.text, verification.succeeded)
+                } catch where paths.count > 1 && (error as NSError).code != SZError.Code.cancelled.rawValue {
+                    return (path + "\n" + error.localizedDescription, false)
+                }
+            }
         }
         switch result {
         case .success(let verifications):

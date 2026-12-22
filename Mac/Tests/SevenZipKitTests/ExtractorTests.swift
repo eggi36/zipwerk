@@ -173,7 +173,7 @@ final class ExtractorTests: XCTestCase {
             let dest = tempDir("items")
             let o = options(dest)
             o.pathMode = .fullPaths
-            o.itemSpecs = command.itemSpecs.map {
+            o.itemSpecs = command.extractSpecs.map {
                 SZPathSpec.spec(path: $0.path, include: $0.include,
                                 recursedType: SZRecursedType(rawValue: $0.recursedType.rawValue) ?? .nonRecursed,
                                 wildcardMatching: $0.wildcardMatching, markMode: .fileOrDir)
@@ -188,7 +188,30 @@ final class ExtractorTests: XCTestCase {
         XCTAssertEqual(try extracted(["sub/big.txt", "notes.md"]), ["notes.md", "sub/big.txt"])
         XCTAssertEqual(try extracted(["*.txt", "-r"]), ["readme.txt", "sub/big.txt", "sub/deep/inner.txt"])
         XCTAssertEqual(try extracted(["-xr!*.txt"]), ["notes.md"])
-        XCTAssertEqual(try extracted(["/readme.txt"]), [], "an absolute name selects nothing")
+        XCTAssertEqual(try extracted(["/readme.txt"]), [], "no item has an absolute name; 7zz: No files to process")
+        // An empty list file is not "no names": it does not stand for everything.
+        let empty = tempDir("list") + "/empty.txt"
+        try "".write(toFile: empty, atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try extracted(["@" + empty]))
+        XCTAssertThrowsError(try extracted(["-i@" + empty]))
+        XCTAssertEqual(try extracted(["@" + empty, "-x!notes.md"]), [])
+        XCTAssertEqual(try extracted(["@" + empty, "notes.md"]), ["notes.md"])
+    }
+
+    /// Test on two selected checksum files: both are verified, also when the first is good.
+    func testEverySelectedChecksumFileIsVerified() throws {
+        let dir = tempDir()
+        try "hello 7-zip\n".write(toFile: dir + "/data", atomically: true, encoding: .utf8)
+        let good = SHA256.hash(data: Data("hello 7-zip\n".utf8)).map { String(format: "%02x", $0) }.joined()
+        let files = [dir + "/a.sha256", dir + "/b.sha256"]
+        try "\(good)  data\n".write(toFile: files[0], atomically: true, encoding: .utf8)
+        try "\(String(repeating: "0", count: 64))  data\n".write(toFile: files[1], atomically: true, encoding: .utf8)
+        let command = try SevenZipArguments.parse(CommandURL.checksumTestArguments(paths: files))
+        XCTAssertEqual(command.resolvedArchivePaths, files)
+        XCTAssertFalse(command.hasItemNames)
+        XCTAssertEqual(try command.resolvedArchivePaths.map {
+            try SZHasher.verifyChecksumFile(at: $0, filesDirectory: nil, progress: nil).succeeded
+        }, [true, false])
     }
 
     /// `t -thash sums.sha256 <name>`: only the named file is checked.

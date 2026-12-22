@@ -892,18 +892,13 @@ HRESULT CSZExtractUICallback::Open_CryptoGetTextPassword(BSTR *password)
       excludedFormats.AddToUniqueSorted(indices[0]);
     }
 
-    // The item censor (ArchiveCommandLine.cpp:574-591, :1663). Without an include entry it is
+    // The item censor (ArchiveCommandLine.cpp:574-591, :1663). Without entries it is
     // "everything inside the archive": one include item "*", which makes
     // CCensorNode::AreAllAllowed() true so DecompressArchive skips per-item filtering.
     NWildcard::CCensor censor;
-    bool thereIsInclude = false;
     for (SZPathSpec *spec in options.itemSpecs)
-    {
       SZAddSpecToCensor(censor, spec);
-      if (spec.include)
-        thereIsInclude = true;
-    }
-    if (!thereIsInclude)
+    if (options.itemSpecs.count == 0)
       censor.AddPreItem_Wildcard();
     if (options.excludeMacMetadata)
       MacMetadata_AddExcludes(censor);   // -xr!__MACOSX -xr!._* -xr!.DS_Store (MacMetadataFiles.h)

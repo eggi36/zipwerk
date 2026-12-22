@@ -420,6 +420,14 @@ struct SevenZipCommandLine: Equatable {
         return out + excludeSpecs
     }
 
+    /// A name after the archive name or an `-i` was given, be it an empty list file.
+    var hasItemNames = false
+
+    /// `itemSpecs` for `x`, `e` and `t`, with the `*` that stands for "no names given" (:574-591).
+    var extractSpecs: [SevenZipPathSpec] {
+        hasItemNames ? itemSpecs : itemSpecs + [SevenZipPathSpec(path: "*", include: true)]
+    }
+
     /// The archive censor (`options.arcCensor`, :1670-1701): `-ai`, then the archive name with
     /// `nopArc` (never recursed, :1671-1676), then `-ax`.
     var archiveSpecs: [SevenZipPathSpec] {
@@ -751,6 +759,11 @@ enum SevenZipArguments {
             } else {
                 oldName = token
             }
+        }
+        out.hasItemNames = nextIndex < nonSwitch.count || parser["i"].thereIs
+        if command.isFromExtractGroup, out.extractSpecs.isEmpty {
+            // Only empty list files. Upstream's text for a censor with nothing in it (:1667-1668).
+            throw SevenZipArgumentError("Cannot use absolute pathnames for this command")
         }
         if let oldName {
             // ":624": an odd number of names is a user error, not a silent drop.

@@ -278,6 +278,12 @@ enum CommandURL {
         (kind.needsNoArchiveName ? ["-an"] : []) + paths.map { kind.switchPrefix + "w-!" + $0 }
     }
 
+    /// `t -thash` for these checksum files: they are all archives. Positional names after the first
+    /// would select items in it.
+    static func checksumTestArguments(paths: [String]) -> [String] {
+        ["t", "-thash"] + inlineSelectionArguments(paths: paths, kind: .archives)
+    }
+
     /// One UTF-8 path per line, LF-separated, in a uniquely named file (`7zL-<uuid>.txt`).
     static func writeListFile(paths: [String], in directory: String) -> String? {
         let name = "7zL-\(UUID().uuidString).txt"
