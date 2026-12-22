@@ -103,7 +103,7 @@ final class Fix112UITests: SevenZipUITestCase {
         XCTAssertNil(values[SettingsDomain.Key.showDots])
         XCTAssertNil(values["FM.Columns.FSFolder"])
         XCTAssertEqual(values["FM.FirstLaunchIntegration"] as? Bool, true, "the first-launch marker is kept")
-        again.terminate()
+        TestShard.terminate(again)
         XCTAssertTrue(again.wait(for: .notRunning, timeout: 30))
     }
 }

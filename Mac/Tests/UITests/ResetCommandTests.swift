@@ -28,6 +28,9 @@ final class ResetCommandTests: XCTestCase {
     override func setUpWithError() throws {
         try super.setUpWithError()
         continueAfterFailure = false
+        // Never next to the user's own copy: `XCUIApplication` attaches to and terminates by bundle
+        // identifier.
+        TestShard.assertOnlyTestBuildRuns("before \(name)")
         scratch = URL(fileURLWithPath: NSTemporaryDirectory())
             .appendingPathComponent("resetcmd-ui-\(UUID().uuidString)")
         stateDirectory = scratch.appendingPathComponent("state")
@@ -36,7 +39,7 @@ final class ResetCommandTests: XCTestCase {
 
     override func tearDown() {
         if let app {
-            app.terminate()
+            TestShard.terminate(app)
             // Wait for it, so the next test does not attach to this one's instance.
             _ = waitFor(timeout: 15) { app.state == .notRunning }
         }
@@ -49,16 +52,12 @@ final class ResetCommandTests: XCTestCase {
 
     /// `launchEnvironment` is the only way an XCUITest can hand the app an environment, and it is
     /// exactly what the contract asks the app to honour.
-    private func launchApp(testSupport: Bool = true, seed: [String: Any]? = nil) -> XCUIApplication {
+    private func launchApp(testSupport: Bool = true) -> XCUIApplication {
         let application = XCUIApplication()
         var environment = ["SZ_DISABLE_ANIMATIONS": "1", "SZ_STATE_DIR": stateDirectory.path,
+                           "SEVENZIP_DEFAULTS_SUITE": settingsDomain(),
                            TestShard.urlTokenVariable: TestShard.urlToken]
         if testSupport { environment["SZ_TEST_SUPPORT"] = "1" }
-        if let seed {
-            let path = scratch.appendingPathComponent("seed-launch.plist")
-            try? (seed as NSDictionary).write(to: path)
-            environment["SEVENZIP_DEFAULTS_SUITE"] = path.path
-        }
         application.launchEnvironment = environment
         application.launchArguments = SevenZipApp.englishArguments
         // `XCUIApplication.launch()` *attaches* to an instance that is already running instead of
@@ -67,9 +66,10 @@ final class ResetCommandTests: XCTestCase {
         // where "0" was expected). The harness's own `launch()` does the same thing for the same
         // reason -- see `ai/api/harness.md` section 1a.
         if application.state != .notRunning {
-            application.terminate()
+            TestShard.terminate(application)
             _ = waitFor(timeout: 15) { application.state == .notRunning }
         }
+        TestShard.assertOnlyTestBuildRuns("before launching")
         application.launch()
         app = application
         XCTAssertTrue(application.windows.firstMatch.waitForExistence(timeout: 30), "no window")
@@ -80,6 +80,14 @@ final class ResetCommandTests: XCTestCase {
                            "the app under test did not start with SZ_TEST_SUPPORT=1")
         }
         return application
+    }
+
+    /// The settings domain of the next launch: a fresh plist in `scratch`, English strings. The resets
+    /// write into the app's domain and `defaults=` replaces it, so it must never be the user's.
+    private func settingsDomain() -> String {
+        let path = seedFile(["Lang": "-"], named: "domain-\(UUID().uuidString).plist")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: path), "no settings domain at \(path)")
+        return path
     }
 
     private var window: XCUIElement { app.windows.firstMatch }
@@ -375,17 +383,19 @@ final class ResetCommandTests: XCTestCase {
             ? tiny : Bundle(for: Self.self).resourceURL!.appendingPathComponent("Fixtures/test.7z").path
 
         func cycle(animationsDisabled: Bool, rounds: Int) -> [TimeInterval] {
-            app?.terminate()
+            if let app { TestShard.terminate(app) }
             let application = XCUIApplication()
             var environment = ["SZ_TEST_SUPPORT": "1", "SZ_STATE_DIR": stateDirectory.path,
+                               "SEVENZIP_DEFAULTS_SUITE": settingsDomain(),
                                TestShard.urlTokenVariable: TestShard.urlToken]
             if animationsDisabled { environment["SZ_DISABLE_ANIMATIONS"] = "1" }
             application.launchEnvironment = environment
             application.launchArguments = SevenZipApp.englishArguments
             if application.state != .notRunning {
-                application.terminate()
+                TestShard.terminate(application)
                 _ = waitFor(timeout: 15) { application.state == .notRunning }
             }
+            TestShard.assertOnlyTestBuildRuns("before launching")
             application.launch()
             app = application
             XCTAssertTrue(application.windows.firstMatch.waitForExistence(timeout: 30))
@@ -450,13 +460,14 @@ final class ResetCommandTests: XCTestCase {
         var relaunches: [TimeInterval] = []
         for _ in 0..<3 {
             let started = Date()
-            app.terminate()
+            TestShard.terminate(app)
             let application = XCUIApplication()
             application.launchEnvironment = ["SZ_TEST_SUPPORT": "1",
                                             "SZ_DISABLE_ANIMATIONS": "1",
                                             "SZ_STATE_DIR": stateDirectory.path,
                                             "SEVENZIP_DEFAULTS_SUITE": seed]
             application.launchArguments = SevenZipApp.englishArguments
+            TestShard.assertOnlyTestBuildRuns("before launching")
             application.launch()
             app = application
             XCTAssertTrue(application.windows.firstMatch.tables.firstMatch
