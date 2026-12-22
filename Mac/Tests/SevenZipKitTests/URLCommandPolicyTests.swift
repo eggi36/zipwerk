@@ -279,6 +279,54 @@ final class URLCommandPolicyTests: XCTestCase {
                       "a target with nothing protected below it takes any archive")
     }
 
+    /// The policy reads a `*` as the extraction does (`ExtractTarget`), and a folder per archive
+    /// that is a link to the home folder is above ~/Library like the home folder itself.
+    func testAsteriskFoldersAndLinksToTheHomeFolder() throws {
+        let fm = FileManager.default
+        func argv(_ verb: String, _ paths: [String]) throws -> [String] {
+            for path in paths {
+                try fm.createDirectory(atPath: (path as NSString).deletingLastPathComponent,
+                                       withIntermediateDirectories: true)
+                XCTAssertTrue(fm.createFile(atPath: path, contents: Data("x".utf8)))
+            }
+            let sel = FinderSelection(paths: paths, directoryFlags: paths.map { _ in false })
+            return try XCTUnwrap(FinderMenuModel.command(verb: verb, selection: sel)).argv(for: sel.paths).argv
+        }
+        func folder(_ name: String, linking link: String) throws -> String {
+            let path = downloads + "/" + name
+            try fm.createDirectory(atPath: path, withIntermediateDirectories: false)
+            try fm.createSymbolicLink(atPath: path + "/" + link, withDestinationPath: home)
+            return path
+        }
+
+        let one = try folder("one", linking: "foo")
+        assertRefused(try argv("SevenZipExtractTo", [one + "/foo.zip", one + "/bar.zip"]), "`*` becomes foo")
+        assertRefused(try argv("SevenZipExtractTo", [one + "/foo.zip"]), "foo/ is the home folder")
+        assertAllowed(try argv("SevenZipExtractTo", [one + "/baz.zip", one + "/bar.zip"]), "neither is foo")
+        assertRefused(try argv("SevenZipExtractTo", [one + "/foo.tar.001", one + "/bar.zip"]),
+                      "the engine opens two levels and takes both extensions off")
+
+        let two = try folder("two", linking: "*")
+        let here = try argv("SevenZipExtractHere", [two + "/*/doc.zip", two + "/bar.zip"])
+        XCTAssertEqual(here[1], "-o" + two + "/*/")
+        assertRefused(here, "the folder `*` is the home folder")
+        assertRefused(try argv("SevenZipExtractTo", [two + "/*.zip"]), "its own sub-folder is `*`")
+        assertRefused(try argv("SevenZipExtractTo", [two + "/*.zip", two + "/bar.zip"]), "one of two")
+
+        assertAllowed(try argv("SevenZipExtractHere", [home + "/*/a.zip"]), "a real folder `*` in the home folder")
+        assertAllowed(try argv("SevenZipExtractTo", [home + "/*/a.zip", home + "/*/b.zip"]), "a folder per archive in it")
+    }
+
+    func testPossibleFolderNames() {
+        let names = URLCommandPolicy.possibleFolderNames("Library.tar.001")
+        XCTAssertTrue(names.isSuperset(of: ["Library.tar", "Library"]), "\(names)")
+        XCTAssertTrue(URLCommandPolicy.possibleFolderNames("a.tgz").isSuperset(of: ["a", "a.tar"]))
+        XCTAssertTrue(URLCommandPolicy.possibleFolderNames("a").contains("a~"))
+        XCTAssertTrue(URLCommandPolicy.possibleFolderNames("a .zip").contains("a"))
+        XCTAssertTrue(URLCommandPolicy.possibleFolderNames(".zip").contains(".zip~"))
+        XCTAssertFalse(URLCommandPolicy.possibleFolderNames("...zip").contains(".."))
+    }
+
     func testSymbolicLinkEscapeIsRefused() {
         // "Extract to evil/" is the menu's own shape for evil.7z, but evil/ links to LaunchAgents.
         let sel = selection(["evil.7z"])

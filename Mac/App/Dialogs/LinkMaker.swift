@@ -41,14 +41,20 @@ enum LinkMaker {
         }
     }
 
-    /// Whether the link would take the place of its own target: the same path or one below it, or
-    /// the same item under another spelling, through a link or as another hard link.
+    /// Whether the link would take the place of its own target or of a folder on the way to it: the
+    /// same item, also under another spelling, through a link or as another hard link.
     static func isSameItem(_ path: String, _ target: String) -> Bool {
-        let place = (path as NSString).standardizingPath, goal = (target as NSString).standardizingPath
-        if goal == place || goal.hasPrefix(place + "/") { return true }
         var link = stat(), item = stat()
-        guard lstat(path, &link) == 0 else { return false }
-        if lstat(target, &item) == 0, item.st_dev == link.st_dev, item.st_ino == link.st_ino { return true }
+        guard lstat(path, &link) == 0 else {
+            let place = (path as NSString).standardizingPath, goal = (target as NSString).standardizingPath
+            return goal == place || goal.hasPrefix(place + "/")
+        }
+        var prefix = target.hasPrefix("/") ? "/" : ""
+        for component in target.split(separator: "/") {
+            prefix += component
+            if lstat(prefix, &item) == 0, item.st_dev == link.st_dev, item.st_ino == link.st_ino { return true }
+            prefix += "/"
+        }
         return stat(target, &item) == 0 && item.st_dev == link.st_dev && item.st_ino == link.st_ino
     }
 

@@ -5,7 +5,7 @@
 // folder or an archive can have a "*" in its name: "Extract Here" in "/A*B/" wrote to "/AfooB/".
 // So it is decided here which "*" are names and which one stands for the archive.
 //
-// Foundation only: the app and the unit tests share it.
+// Foundation only: the app, the extensions (URLCommandPolicy) and the unit tests share it.
 
 import Foundation
 

@@ -706,6 +706,7 @@ targets:
       # finder scope: the pure-Foundation command layer the extension shares with the app, so the
       # menu, the naming rules and the URL transport cannot drift (ai/api/finder.md).
       - path: App/Integration/ArchiveNaming.swift
+      - path: App/Integration/ExtractTarget.swift
       - path: App/Integration/ArgumentGrammar.swift
       - path: App/Integration/CommandURL.swift
       - path: App/Integration/FinderMenuModel.swift
@@ -768,6 +769,7 @@ targets:
           - "Compress/*.lproj/**"
           - "*.entitlements"
       - path: App/Integration/ArchiveNaming.swift
+      - path: App/Integration/ExtractTarget.swift
       - path: App/Integration/ArgumentGrammar.swift
       - path: App/Integration/CommandURL.swift
       - path: App/Integration/FinderMenuModel.swift
@@ -808,6 +810,7 @@ targets:
           - "Extract/*.lproj/**"
           - "*.entitlements"
       - path: App/Integration/ArchiveNaming.swift
+      - path: App/Integration/ExtractTarget.swift
       - path: App/Integration/ArgumentGrammar.swift
       - path: App/Integration/CommandURL.swift
       - path: App/Integration/FinderMenuModel.swift

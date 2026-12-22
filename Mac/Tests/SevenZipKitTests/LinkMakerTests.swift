@@ -43,8 +43,21 @@ final class LinkMakerTests: XCTestCase {
         try fm.createDirectory(atPath: path("v1/sub"), withIntermediateDirectories: true)
         try fm.createSymbolicLink(atPath: path("current"), withDestinationPath: "v1")
         XCTAssertThrowsError(try create("current", to: "current/sub", hard: false))
+        // the same way through an alias of the parent folder
+        try fm.createSymbolicLink(atPath: path("parent"), withDestinationPath: root)
+        XCTAssertThrowsError(try create("current", to: "parent/current/sub", hard: false))
+        XCTAssertThrowsError(try create("parent/current", to: "current/sub", hard: false))
         XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: path("current")), "v1")
         try create("current", to: "v1/sub", hard: false)
+        XCTAssertThrowsError(try create("new", to: "new/sub", hard: false), "nothing there yet")
+    }
+
+    func testATargetBelowTheLinkInAnotherCaseIsRefused() throws {
+        try fm.createDirectory(atPath: path("v1/sub"), withIntermediateDirectories: true)
+        try fm.createSymbolicLink(atPath: path("current"), withDestinationPath: "v1")
+        try XCTSkipUnless(fm.fileExists(atPath: path("CURRENT")), "a case-sensitive volume")
+        XCTAssertThrowsError(try create("current", to: "Current/sub", hard: false))
+        XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: path("current")), "v1")
     }
 
     func testAFailedLinkLeavesWhatWasThere() throws {

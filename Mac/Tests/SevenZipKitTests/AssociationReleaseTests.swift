@@ -28,8 +28,7 @@ final class AssociationReleaseTests: XCTestCase {
     }
 
     func testTheOwnersAreStoredByExtension() {
-        let before = Settings.previousTypeOwners
-        defer { Settings.previousTypeOwners = before }
+        _ = useIsolatedSettings()
         Settings.previousTypeOwners = ["zip": "com.example.archiver"]
         XCTAssertEqual(Settings.previousTypeOwners, ["zip": "com.example.archiver"])
         Settings.previousTypeOwners = [:]

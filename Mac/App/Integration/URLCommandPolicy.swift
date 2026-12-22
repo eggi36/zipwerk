@@ -317,24 +317,66 @@ struct URLCommandPolicy {
     }
 
     /// Why extracting `archives` into `output` could write into a protected folder; nil when it
-    /// cannot. A last component `*` stands for a folder named after each archive.
+    /// cannot. `ExtractTarget` decides, as it does for the extraction itself, whether a `*` is a name
+    /// or stands for a folder per archive. It reads the first archive's folder, and the executor
+    /// sorts the archives, so the answer for every archive folder counts.
     private func extractionReason(output: String, archives: [String]) -> String? {
-        var folder = output
-        while folder.count > 1, folder.hasSuffix("/") { folder.removeLast() }
-        if (folder as NSString).lastPathComponent == "*" {
-            folder = (folder as NSString).deletingLastPathComponent
+        var unique = Set<String>()
+        let archives = archives.filter { unique.insert($0).inserted }
+        var folders = Set<String>()
+        var targets: [ExtractTarget] = []
+        for archive in archives where folders.insert(ArchiveNaming.directoryPrefix(archive)).inserted {
+            guard let target = ExtractTarget.resolve(output, archives: [archive] + archives.filter { $0 != archive })
+            else { return "ambiguous target" }
+            if !targets.contains(target) { targets.append(target) }
+        }
+
+        for target in targets {
+            if target.mode == .direct {
+                if let reason = folderReason(target.directory, archives: archives) { return reason }
+                continue
+            }
+            var parents = Set<String>()
             for archive in archives {
-                let name = ArchiveNaming.subfolderNameForExtract(ArchiveNaming.lastComponent(archive))
-                guard let real = resolvedPath((folder as NSString).appendingPathComponent(name)),
-                      !isProtected(real) else { return "target in a protected folder" }
+                for name in Self.possibleFolderNames(ArchiveNaming.lastComponent(archive)) {
+                    var folder = target.mode == .addArchiveName
+                        ? target.directory + name
+                        : target.directory.replacingOccurrences(of: "*", with: name)
+                    while folder.count > 1, folder.hasSuffix("/") { folder.removeLast() }
+                    if let reason = folderReason(folder, archives: [archive]) { return reason }
+                    parents.insert((folder as NSString).deletingLastPathComponent)
+                }
+            }
+            for parent in parents {
+                if let reason = folderReason(parent, archives: archives) { return reason }
             }
         }
+        return nil
+    }
+
+    /// The rule for one folder: not in a protected one, and above one only for archives in it.
+    private func folderReason(_ folder: String, archives: [String]) -> String? {
         guard let real = resolvedPath(folder) else { return "unresolvable target" }
+        if isProtected(real) { return "target in a protected folder" }
         guard containsProtected(real) else { return nil }
         let allInside = archives.allSatisfy {
             resolvedPath(($0 as NSString).deletingLastPathComponent) == real
         }
         return allInside ? nil : "target above a protected folder, archive from elsewhere"
+    }
+
+    /// The names the engine may give an archive's folder (`GetDefaultName2`, DefaultName.cpp). It
+    /// takes one extension off per level it opens (`Library.tar.001` gives `Library`), adds `.tar`
+    /// for `tgz` and the like, and `~` to a name without a dot.
+    static func possibleFolderNames(_ archiveName: String) -> Set<String> {
+        var names: Set<String> = [ArchiveNaming.subfolderNameForExtract(archiveName)]
+        var stem = archiveName
+        while true {
+            while let last = stem.last, last == " " || last == "\t" { stem.removeLast() }
+            for suffix in ["", "~", ".tar"] { names.insert(ArchiveNaming.correctFileSystemName(stem + suffix)) }
+            guard let dot = stem.lastIndex(of: "."), dot != stem.startIndex else { return names }
+            stem = String(stem[..<dot])
+        }
     }
 
     // MARK: - Switches
