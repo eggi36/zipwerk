@@ -62,11 +62,10 @@ final class NewWindowUITests: SevenZipUITestCase {
     }
 
     /// A Finder double-click of `files`: the open-documents event, aimed at this shard's bundle.
-    private func sendOpen(_ files: [String], environment: [String: String] = [:]) throws -> Bool {
+    private func sendOpen(_ files: [String]) throws -> Bool {
         let url = try appURL()
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.addsToRecentItems = false
-        configuration.environment = environment
         return deliver { done in
             NSWorkspace.shared.open(files.map { URL(fileURLWithPath: $0) }, withApplicationAt: url,
                                     configuration: configuration) { _, error in done(error) }

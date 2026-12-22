@@ -79,15 +79,6 @@ final class RecheckTests: AppHostTestCase {
         return c
     }
 
-    // MARK: - §2 main window chrome
-
-    private static func find<T: NSView>(_ type: T.Type, in view: NSView?) -> T? {
-        guard let view else { return nil }
-        if let v = view as? T { return v }
-        for sub in view.subviews { if let v = find(type, in: sub) { return v } }
-        return nil
-    }
-
     // MARK: - §5 progress window
 
     func testProgressSizesUseConvertSizeToString() {
@@ -256,12 +247,30 @@ final class RecheckTests: AppHostTestCase {
 
     /// Esc closes About, which has no Cancel button (DefDlgProc -> IDCANCEL).
     func testEscapeClosesAbout() {
-        var closed = false
-        let appeared = ModalProbe.present(timeout: 30, { AboutDialog.show(parent: nil); closed = true }) { window in
-            window.cancelOperation(nil)
+        // Not ModalProbe, which ends the session itself: here only Esc may end it, and the deadline
+        // that keeps a dead Esc from hanging the run is a failure.
+        let usedSheets = DialogKit.usesSheets
+        DialogKit.usesSheets = false
+        defer { DialogKit.usesSheets = usedSheets }
+        var sentEscape = false, timedOut = false
+        let deadline = Date().addingTimeInterval(10)
+        let timer = Timer(timeInterval: 0.02, repeats: true) { _ in
+            guard let window = NSApp.modalWindow else { return }
+            if !sentEscape, window.isVisible {
+                sentEscape = true
+                window.cancelOperation(nil)
+            } else if Date() > deadline {
+                timedOut = true
+                window.close()
+                NSApp.stopModal()
+            }
         }
-        XCTAssertTrue(appeared)
-        XCTAssertTrue(wait(for: "About closed by Esc", timeout: 5) { closed })
+        for mode: RunLoop.Mode in [.modalPanel, .default] { RunLoop.main.add(timer, forMode: mode) }
+        AboutDialog.show(parent: nil)
+        timer.invalidate()
+        XCTAssertTrue(sentEscape, "About never came up")
+        XCTAssertFalse(timedOut, "Esc did not close About")
+        XCTAssertNil(NSApp.modalWindow)
     }
 
     /// CW_USEDEFAULT: 1440 x 753 at the work area's top-left cascade slot for a 1920 x 1032 area.

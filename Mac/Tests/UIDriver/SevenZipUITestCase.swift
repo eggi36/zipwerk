@@ -12,9 +12,8 @@
 //   * a `path:` / `formatHint:` argv (7zG mode, an archive on the command line);
 //   * extra `arguments:` or `environment:` -- a process's environment cannot be changed once it
 //     runs, so a test that needs `SZ_OPSINFRA_DEMO` needs its own process;
-//   * an app that does not implement the contract yet, which `testSupportIsImplemented` reports.
-//     Until `mac/resetcmd` merges that is *every* app, so the suite behaves exactly as before and
-//     stays green; what changes then is only the time it takes.
+//   * an app that does not implement the contract, which `testSupportIsImplemented` reports (one
+//     built or launched without the test support): the suite then relaunches for every test.
 //
 // Settings hygiene is unchanged: every launch and every reset hands the app one property-list file
 // as its whole preferences domain (`SettingsSeed` / `SettingsSeedFile`), so a test can neither read
@@ -131,18 +130,6 @@ open class SevenZipUITestCase: XCTestCase {
                        environment: [String: String] = [:]) -> XCUIElement {
         sevenZip.prepare(seed: seed, path: path, formatHint: formatHint,
                          arguments: arguments, environment: environment)
-    }
-
-    /// Launch a process of its own, whatever the class's reuse policy is -- for a test that asserts
-    /// something about startup itself.
-    @discardableResult
-    public func launchFreshProcess(seed: SettingsSeed = .clean,
-                                   path: String? = nil,
-                                   formatHint: String? = nil,
-                                   arguments: [String] = [],
-                                   environment: [String: String] = [:]) -> XCUIElement {
-        sevenZip.launch(seed: seed, path: path, formatHint: formatHint,
-                        arguments: arguments, environment: environment)
     }
 
     /// Screenshot into `Mac/build/screenshots/<screenshotPrefix>-<name>.png`.

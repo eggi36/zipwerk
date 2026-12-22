@@ -89,7 +89,7 @@ final class DlgFeelSnapshots: AppHostTestCase {
             }
             let size = window.contentView?.bounds.size ?? .zero
             print("DLGFEEL \(name) content=\(Int(size.width))x\(Int(size.height)) resizable=\(window.styleMask.contains(.resizable))")
-            DlgSnap.write(window, name, paired: self.paired)
+            XCTAssertNotNil(DlgSnap.write(window, name, paired: self.paired), "\(name) was not rendered")
         }
         XCTAssertTrue(appeared, "\(name) never came up")
     }
@@ -198,17 +198,17 @@ final class DlgFeelSnapshots: AppHostTestCase {
         snap("memory") { _ = MemoryUseDialog.run(memory, parent: nil) }
         let progress = ProgressDialog(title: Lang.text(3300, "Extracting"), showCompressionInfo: false)
         progress.window.setContentSize(progress.window.contentMinSize)
-        DlgSnap.write(progress.window, "progress", paired: paired)
+        XCTAssertNotNil(DlgSnap.write(progress.window, "progress", paired: paired), "progress was not rendered")
     }
 
     func testOptions() {
         let controller = OptionsWindowController.shared
         guard let window = controller.window else { return XCTFail("no Options window") }
-        _ = ModalProbe.present({ OptionsWindowController.showOptions() }) { _ in }
+        XCTAssertTrue(ModalProbe.present({ OptionsWindowController.showOptions() }) { _ in }, "Options never came up")
         for index in 0..<controller.pageCount {
             controller.selectPage(index)
             window.contentView?.layoutSubtreeIfNeeded()
-            DlgSnap.write(window, "options-\(index)", paired: paired)
+            XCTAssertNotNil(DlgSnap.write(window, "options-\(index)", paired: paired), "page \(index) was not rendered")
         }
         ModalProbe.close(window)
     }

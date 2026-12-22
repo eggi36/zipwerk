@@ -138,7 +138,8 @@ final class RecheckDialogKeysProbe: AppHostTestCase {
             }
             ModalProbe.close(window)
         }
-        let path = (TestPaths.repoRoot ?? "/tmp") + "/Mac/build/recheck/out/dialog-keys.txt"
-        try out.write(toFile: path, atomically: true, encoding: .utf8)
+        let directory = (TestPaths.repoRoot ?? "/tmp") + "/Mac/build/recheck/out"
+        try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+        try out.write(toFile: directory + "/dialog-keys.txt", atomically: true, encoding: .utf8)
     }
 }

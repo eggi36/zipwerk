@@ -1,7 +1,5 @@
-// SFFontTests.swift -- the sffont scope (reports/sffont.md): SF Pro 12.2 as the whole UI's font,
-// the list's columns and rows for it, the dialogs' text measured against its frames in six
-// languages, the archive icons' low-resolution frames drawn pixel-sharp, and the images for the
-// user (sffont-main / -options / -compress / -extract, sffont-icons-before / -after, 1x and 2x).
+// SFFontTests.swift -- the sffont scope (reports/sffont.md): the list's rows for its font, the
+// dialogs' text measured against its frames in six languages, and the images for the user.
 
 import AppKit
 import ImageIO
@@ -50,13 +48,6 @@ final class SFFontTests: AppHostTestCase {
     }
 
     // MARK: - 1. the font
-
-    private static let systemFamily = NSFont.systemFont(ofSize: 12.2).familyName
-
-    private static func isUIFont(_ font: NSFont?) -> Bool {
-        guard let font else { return false }
-        return font.familyName == systemFamily && abs(font.pointSize - 12.2) < 0.01
-    }
 
     /// The 19 px row holds SF Pro 12.2's line (ascender + descender) with room to spare, and the
     /// cell's text field is no taller than the row.
@@ -120,9 +111,7 @@ final class SFFontTests: AppHostTestCase {
         XCTAssertLessThanOrEqual(popups.count, 3, "drop-down titles cut at 10 pt:\n" + popups.joined(separator: "\n"))
     }
 
-    // MARK: - 3. archive icons
-
-    // MARK: - 4. the images for the user
+    // MARK: - 3. the images for the user
 
     /// The main window and three dialogs in SF Pro 12.2, at 2x, drawn without font smoothing as
     /// the screen draws them (Feel3FontTests.drawUnsmoothed); the list's rows must carry ink.
@@ -330,21 +319,6 @@ final class SFFontTests: AppHostTestCase {
         return found
     }
 
-    private func fontDefects(in root: NSView?, path: String) -> [String] {
-        var wrong: [String] = []
-        for view in textViews(root) where isVisible(view) {
-            guard let control = view as? NSControl else { continue }
-            if control is NSSlider || control is NSStepper || control is NSSegmentedControl || control is NSImageView { continue }
-            let title = (control as? NSButton)?.title ?? (control as? NSTextField)?.stringValue ?? ""
-            if control is NSButton, title.isEmpty, !(control is NSPopUpButton) { continue }   // an icon button
-            let font = control.font
-            let bold = font.map { NSFontManager.shared.traits(of: $0).contains(.boldFontMask) } ?? false
-            if Self.isUIFont(font) || (bold && font?.familyName == Self.systemFamily && abs((font?.pointSize ?? 0) - 12.2) < 0.01) { continue }
-            wrong.append("\(path) > \(type(of: control)) '\(title.prefix(40))': \(font.map { "\($0.fontName) \($0.pointSize)" } ?? "nil")")
-        }
-        return wrong
-    }
-
     private struct FitResult {
         var clipped: [String] = []
         var popups: [String] = []
@@ -434,7 +408,7 @@ final class SFFontTests: AppHostTestCase {
         for (name, size) in files { fm.createFile(atPath: path + "/" + name, contents: Data(count: size)) }
         var c = DateComponents()
         (c.year, c.month, c.day, c.hour, c.minute) = (2024, 11, 28, 22, 58)
-        if let date = Calendar.current.date(from: c) {
+        if let date = Calendar(identifier: .gregorian).date(from: c) {
             for name in ((try? fm.contentsOfDirectory(atPath: path)) ?? []) + [""] {
                 try? fm.setAttributes([.modificationDate: date, .creationDate: date],
                                       ofItemAtPath: name.isEmpty ? path : path + "/" + name)

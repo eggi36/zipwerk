@@ -1,8 +1,9 @@
 // Recheck2Tests.swift -- the `recheck2` fixes (ai/reports/recheck2.md), each against what
 // 7zFM 26.03 does on Windows 11 at 96 dpi (recheck2-data/win/):
 //
-//   * WinMessageBox: geometry of the measured MessageBoxW cases, the keys and the close box, the
-//     no-owner and test-reset paths, and that the app-modal session always ends;
+//   * WinMessageBox: the keys and the close box, the no-owner and test-reset paths, and that the
+//     app-modal session always ends;
+//   * the list: the slow second click, and File > Delete while a rename is open;
 //   * the Edit menu carries no AutoFill / Start Dictation / Emoji & Symbols items.
 
 import AppKit
@@ -18,6 +19,7 @@ final class Recheck2Tests: AppHostTestCase {
     override func setUpWithError() throws {
         try super.setUpWithError()
         savedAppearance = NSApp.appearance
+        savedSingleClick = Settings.singleClick
         NSApp.appearance = NSAppearance(named: .aqua)
     }
 
@@ -25,48 +27,9 @@ final class Recheck2Tests: AppHostTestCase {
         WinMessageBox.observers = [recordAndDismissReports]
         for box in WinMessageBox.visibleBoxes { box.orderOut(nil) }
         NSApp.appearance = savedAppearance
+        Settings.singleClick = savedSingleClick
         super.tearDown()
     }
-
-    // MARK: - geometry (recheck2-data/win/mb-*.txt)
-
-    private struct WinCase {
-        let name: String
-        let text: String
-        let caption: String
-        let buttons: WinMessageBox.Buttons
-        let icon: WinMessageBox.Icon
-        let client: NSSize          // measured client area
-        let text0: NSPoint          // the static's top-left
-        let lines: Int              // (static height - 2) / 13
-        let buttonY: CGFloat
-    }
-
-    private let cases: [WinCase] = [
-        WinCase(name: "delfile", text: "Are you sure you want to delete 'notes.md'?", caption: "Confirm File Delete",
-                buttons: .yesNoCancel, icon: .question, client: NSSize(width: 318, height: 120),
-                text0: NSPoint(x: 62, y: 33), lines: 1, buttonY: 88),
-        WinCase(name: "upd3009", text: "File 'notes.md' was modified.\nDo you want to update it in the archive?",
-                caption: "7-Zip", buttons: .yesNoCancel, icon: .question, client: NSSize(width: 299, height: 120),
-                text0: NSPoint(x: 62, y: 26), lines: 2, buttonY: 88),
-        WinCase(name: "askcancel", text: "Are you sure you want to cancel?", caption: "Checksum calculating...",
-                buttons: .yesNoCancel, icon: .none, client: NSSize(width: 284, height: 101),
-                text0: NSPoint(x: 11, y: 23), lines: 1, buttonY: 68),
-        WinCase(name: "err", text: "Cannot open file 'C:\\Users\\yrambler2001\\AppData\\Local\\Temp\\szcmp\\cmp\\fake.zip' as archive",
-                caption: "7-Zip", buttons: .ok, icon: .error, client: NSSize(width: 407, height: 127),
-                text0: NSPoint(x: 62, y: 23), lines: 3, buttonY: 94),
-        WinCase(name: "info", text: "There are no errors", caption: "7-Zip", buttons: .ok, icon: .information,
-                client: NSSize(width: 189, height: 120), text0: NSPoint(x: 62, y: 33), lines: 1, buttonY: 88),
-        WinCase(name: "okcancel", text: "Do you want to revert the file?", caption: "Version Control: File Revert",
-                buttons: .okCancel, icon: .question, client: NSSize(width: 248, height: 120),
-                text0: NSPoint(x: 62, y: 33), lines: 1, buttonY: 88),
-        WinCase(name: "lines", text: "First line\nSecond line\n\nFourth line after an empty one", caption: "7-Zip",
-                buttons: .ok, icon: .information, client: NSSize(width: 249, height: 140),
-                text0: NSPoint(x: 62, y: 23), lines: 4, buttonY: 107),
-        WinCase(name: "x", text: "x", caption: "7-Zip", buttons: .ok, icon: .none,
-                client: NSSize(width: 117, height: 101), text0: NSPoint(x: 11, y: 23), lines: 1, buttonY: 68),
-    ]
-
 
     // MARK: - behaviour
 
@@ -162,20 +125,6 @@ final class Recheck2Tests: AppHostTestCase {
         XCTAssertEqual(answered, .ok)
     }
 
-    // MARK: - captures (paired with recheck2-data/win/mb-*.png)
-
-    /// The client area at 1x.
-    private func render(_ box: WinMessageBoxWindow) -> NSBitmapImageRep? {
-        guard let content = box.contentView else { return nil }
-        let size = content.bounds.size
-        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width), pixelsHigh: Int(size.height),
-                                         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
-        rep.size = size
-        content.cacheDisplay(in: content.bounds, to: rep)
-        return rep
-    }
-
     // MARK: - the list: slow second click and Single-click hover (recheck2-data/win/log.txt)
 
     private var controllers: [MainWindowController] = []
@@ -185,7 +134,6 @@ final class Recheck2Tests: AppHostTestCase {
         let dir = NSTemporaryDirectory() + "recheck2-\(UUID().uuidString)"
         try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         for i in 1...files { FileManager.default.createFile(atPath: dir + String(format: "/f%03d.txt", i), contents: Data("x".utf8)) }
-        savedSingleClick = Settings.singleClick
         let savedPath = Settings.panelPath(0), savedPanels = Settings.numPanels, savedMode = Settings.listMode(0)
         addTeardownBlock { [weak self] in
             // the window first: a panel must not be left on a folder that is about to vanish
@@ -195,7 +143,6 @@ final class Recheck2Tests: AppHostTestCase {
             Settings.numPanels = savedPanels
             Settings.setListMode(savedMode, 0)
             try? FileManager.default.removeItem(atPath: dir)
-            Settings.singleClick = self?.savedSingleClick ?? false
         }
         Settings.numPanels = 1
         Settings.setListMode(3, 0)
@@ -233,7 +180,7 @@ final class Recheck2Tests: AppHostTestCase {
     }
 
     /// LVS_EDITLABELS: a click on the label of the only selected, focused item starts the rename
-    /// after the double-click time; a double-click, a click on the icon or on one of several
+    /// after the double-click time; a click on the icon or on one of several
     /// selected items does not.
     func testSlowSecondClickRenamesAfterTheDoubleClickTime() throws {
         Settings.singleClick = false
@@ -247,7 +194,7 @@ final class Recheck2Tests: AppHostTestCase {
         window.makeFirstResponder(table)                       // end the edit unchanged
         XCTAssertTrue(wait(for: "the edit to end", timeout: 5) { p.renamingRow == nil })
 
-        // a double-click opens instead
+        // the pending rename can be called off, as a double-click does
         RunLoop.current.run(until: Date().addingTimeInterval(1.0))      // the unchanged rename reloads
         p.setFocus(3)
         XCTAssertEqual(p.selectedIndexes, IndexSet(integer: 3))

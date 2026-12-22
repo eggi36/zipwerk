@@ -265,8 +265,8 @@ final class MacFilesPanelTests: AppHostTestCase {
     }
 
     /// Every row stays in a drag (an archive-to-archive drop takes all of them across); only the
-    /// promise written for Finder leaves the Mac files out: `__MACOSX` next to Foo writes nothing,
-    /// Foo comes without its .DS_Store, and `__MACOSX` dragged alone is written.
+    /// promise written for Finder leaves the Mac files out, and only those inside a promised item: Foo
+    /// comes without its .DS_Store, the promised `__MACOSX` next to it is written whole.
     func testDragOutLeavesMacFilesOutOnlyInThePromise() throws {
         Settings.extractExcludeMacMetadata = true
         let archive = try finderZip()

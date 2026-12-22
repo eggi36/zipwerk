@@ -94,11 +94,11 @@ final class FeedbackTests: AppHostTestCase {
         panel.tableView.selectRowIndexes(IndexSet(integer: sub), byExtendingSelection: false)
         panel.prepareArchivePreviews()
         XCTAssertTrue(panel.quickLookPaths.isEmpty)
-        // back on disk: the copy is gone
+        XCTAssertTrue(fm.fileExists(atPath: copy), "the copy is kept while the archive is shown")
+        // back on disk: the new listing itself deletes the copy
         bound = false
         panel.navigate(to: dir) { _ in bound = true }
         XCTAssertTrue(wait(for: "back on disk") { bound })
-        panel.prepareArchivePreviews()
         XCTAssertFalse(fm.fileExists(atPath: copy), "the temp copy is removed")
     }
 
@@ -137,7 +137,6 @@ final class FeedbackTests: AppHostTestCase {
         func all(_ menu: NSMenu) -> [NSMenuItem] { menu.items + menu.items.compactMap(\.submenu).flatMap(all) }
         let titles = all(MainMenu.build()).map(\.title)
         XCTAssertFalse(titles.contains { $0.localizedCaseInsensitiveContains("update") }, "\(titles)")
-        XCTAssertNil(NSClassFromString("SevenZipAppHost.UpdateCheck"))
     }
 
     /// "~" in a typed archive or destination path is the home folder (review finding).

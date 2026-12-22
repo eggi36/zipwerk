@@ -27,13 +27,14 @@ final class WinCompareDumpTests: AppHostTestCase {
 
     override func setUpWithError() throws {
         try super.setUpWithError()
+        // Before the skip: tearDown puts these back whether or not the test ran.
+        savedNumPanels = Settings.numPanels
+        savedPanelPaths = [Settings.panelPath(0), Settings.panelPath(1)]
+        savedAppearance = NSApp.appearance
         guard FileManager.default.fileExists(atPath: fixtures + "/arc.7z") else {
             throw XCTSkip("no wincompare fixture folder at \(fixtures)")
         }
         try FileManager.default.createDirectory(atPath: outDir, withIntermediateDirectories: true)
-        savedNumPanels = Settings.numPanels
-        savedPanelPaths = [Settings.panelPath(0), Settings.panelPath(1)]
-        savedAppearance = NSApp.appearance
         NSApp.appearance = NSAppearance(named: .aqua)
     }
 
@@ -220,9 +221,6 @@ final class WinCompareDumpTests: AppHostTestCase {
             save("ctx-\(tag).txt", WinCompareDump.menu(menu) { self.validate($0, panel) })
         }
         select(panel, [])
-        if panel.responds(to: NSSelectorFromString("makeBackgroundContextMenu")) {
-            // optional API
-        }
 
         // view modes
         for (mode, name) in [(0, "large"), (1, "small"), (2, "list")] {

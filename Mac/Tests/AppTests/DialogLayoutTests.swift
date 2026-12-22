@@ -253,7 +253,7 @@ final class DialogLayoutTests: AppHostTestCase {
         finishAudit("Comment / checksum")
     }
 
-    // MARK: - 4.13 Options (IDD_OPTIONS 2100), all seven pages
+    // MARK: - 4.13 Options (IDD_OPTIONS 2100), all six pages
 
     /// The Options window is not modal, so it is shown and each page selected directly instead of
     /// clicking a localized tab (which is what the XCUITest sweep had to do).

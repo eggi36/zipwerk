@@ -17,6 +17,7 @@ final class NativeLookTests: AppHostTestCase {
     private var savedNumPanels = 1
     private var savedPanelPath: String?
     private var savedAppearance: NSAppearance?
+    private var demoRoot: String?
 
     override func setUpWithError() throws {
         try super.setUpWithError()
@@ -50,6 +51,9 @@ final class NativeLookTests: AppHostTestCase {
         closeQuickLook()
         for controller in controllers { controller.closeDiscardingState() }
         controllers = []
+        // After the windows that show it.
+        if let demoRoot { try? FileManager.default.removeItem(atPath: demoRoot) }
+        demoRoot = nil
         Settings.setString(savedTheme, Settings.Key.theme)
         Settings.numPanels = savedNumPanels
         Settings.setPanelPath(savedPanelPath, 0)
@@ -75,6 +79,15 @@ final class NativeLookTests: AppHostTestCase {
         var done = false
         panel.navigate(to: folder) { _ in done = true }
         XCTAssertTrue(wait(for: "folder listed") { done && !panel.rows.isEmpty })
+    }
+
+    /// The showcase images' demo folder, built in the test's own scratch folder.
+    private func makeDemo() throws -> String {
+        let root = (TestPaths.artifacts as NSString).appendingPathComponent("nativelook-\(UUID().uuidString)")
+        demoRoot = root
+        let demo = root + "/Zipwerk Demo"
+        try ShowcaseDemo.make(in: demo)
+        return demo
     }
 
     /// A folder of plain files, `<scratch>/Apps` with a `Utilities` subfolder, for the tests that
@@ -218,12 +231,12 @@ final class NativeLookTests: AppHostTestCase {
     }
 
     func testRenderMacLook() throws {
-        try ShowcaseDemo.make()
+        let demo = try makeDemo()
         try SZCodecs.loadCodecs()
         for theme in [AppTheme.light, .dark] {
             Settings.theme = theme
             let controller = try openWindow()
-            show(controller, ShowcaseDemo.folder)
+            show(controller, demo)
             let panel = controller.focusedPanel
             if let row = panel.rows.firstIndex(where: { $0.name == "Project backup.7z" }) {
                 panel.tableView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
@@ -235,16 +248,15 @@ final class NativeLookTests: AppHostTestCase {
             Settings.numPanels = 2
             let two = try openWindow(panels: 2)
             two.window?.setContentSize(NSSize(width: 1100, height: 460))
-            show(two, ShowcaseDemo.folder)
+            show(two, demo)
             try writeWholeWindow(try XCTUnwrap(two.window), "two-panels-\(theme.rawValue)")
             for c in [controller, two] { c.closeDiscardingState() }
         }
     }
 
     func testRenderMacDialogs() throws {
-        try ShowcaseDemo.make()
+        let demo = try makeDemo()
         try SZCodecs.loadCodecs()
-        let demo = ShowcaseDemo.folder
         defer {
             while NSApp.modalWindow != nil { NSApp.abortModal() }
             if let w = OptionsWindowController.shared.window, w.isVisible { ModalProbe.close(w) }
@@ -739,11 +751,11 @@ final class NativeLookTests: AppHostTestCase {
     }
 
     func testRenderMacRemainingViews() throws {
-        try ShowcaseDemo.make()
+        let demo = try makeDemo()
         try SZCodecs.loadCodecs()
         Settings.theme = .light
         let controller = try openWindow()
-        show(controller, ShowcaseDemo.folder)
+        show(controller, demo)
         let panel = controller.focusedPanel
         let window = try XCTUnwrap(controller.window)
         for (mode, name) in [(0, "large-icons"), (1, "small-icons"), (2, "list")] {

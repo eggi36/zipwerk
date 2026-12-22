@@ -28,12 +28,14 @@ final class PanelGapsTests: AppHostTestCase {
     private var savedDiffPath = ""
     private var savedNumPanels = 1
     private var savedPanelPaths: [String?] = []
+    private var savedListModes: [Int] = []
 
     override func setUpWithError() throws {
         try super.setUpWithError()
         savedDiffPath = Settings.diffPath
         savedNumPanels = Settings.numPanels
         savedPanelPaths = [Settings.panelPath(0), Settings.panelPath(1)]
+        savedListModes = [Settings.listMode(0), Settings.listMode(1)]
     }
 
     override func tearDown() {
@@ -48,6 +50,7 @@ final class PanelGapsTests: AppHostTestCase {
         // deleted just above: the next class's MainWindowController would restore them, fail to
         // bind, and greet its test with an error sheet that queues every later sheet behind it.
         for (i, path) in savedPanelPaths.enumerated() { Settings.setPanelPath(path, i) }
+        for (i, mode) in savedListModes.enumerated() { Settings.setListMode(mode, i) }
         Settings.diffPath = savedDiffPath
         Settings.numPanels = savedNumPanels
         super.tearDown()
@@ -73,7 +76,7 @@ final class PanelGapsTests: AppHostTestCase {
         controller.window?.setContentSize(NSSize(width: 1200, height: 800))
         controller.showWindow(nil)
         controller.window?.layoutIfNeeded()
-        ActiveContext.register(controller)          // AppHostTestCase.tearDown puts the app's back
+        ActiveContext.register(controller)          // weak: it goes with the window
         return controller
     }
 
@@ -339,7 +342,9 @@ final class PanelGapsTests: AppHostTestCase {
         FileManager.default.createFile(atPath: right + "/other.txt", contents: Data("x".utf8))
         let log = left + "/diff.log"
         let tool = left + "/difftool.sh"
-        try "#!/bin/sh\nprintf '%s\\n' \"$1\" \"$2\" > \"\(log)\"\n".write(toFile: tool, atomically: true, encoding: .utf8)
+        // Written under another name first: the log is complete once it exists.
+        try ("#!/bin/sh\nprintf '%s\\n' \"$1\" \"$2\" > \"\(log).tmp\"\n"
+            + "mv \"\(log).tmp\" \"\(log)\"\n").write(toFile: tool, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool)
         Settings.diffPath = tool
 
@@ -356,12 +361,11 @@ final class PanelGapsTests: AppHostTestCase {
         let lines = try String(contentsOfFile: log, encoding: .utf8).split(separator: "\n").map(String.init)
         XCTAssertEqual(lines, [left + "/notes.txt", right + "/other.txt"])
 
-        // The other panel's selection is ".." only: same relative path in its folder.
+        // Nothing is selected in the other panel: same relative path in its folder.
         controller.panels[1].setFocus(0)
         controller.panels[1].setSelectedIndexes(IndexSet())
-        if controller.panels[1].diffSelectedRowIndices().count != 1 {
-            XCTAssertEqual(controller.diffRequest(), .paths(left + "/notes.txt", right + "/notes.txt"))
-        }
+        XCTAssertEqual(controller.panels[1].diffSelectedRowIndices(), [], "nothing is selected there")
+        XCTAssertEqual(controller.diffRequest(), .paths(left + "/notes.txt", right + "/notes.txt"))
 
         // An archive on either side: MessageBox_Error_UnsupportOperation.
         navigate(controller.panels[1], to: right + "/arc.zip")

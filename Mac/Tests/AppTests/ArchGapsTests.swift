@@ -19,7 +19,8 @@ private final class AlertAnswerer {
     private(set) var seen: [String] = []
     private let answer: (String) -> String
     private var timer: Timer?
-    private var handled = Set<ObjectIdentifier>()
+    /// The windows themselves, not their addresses: a freed box's address can be the next one's.
+    private var handled: [NSWindow] = []
 
     init(answer: @escaping (String) -> String) { self.answer = answer }
 
@@ -33,13 +34,13 @@ private final class AlertAnswerer {
 
     private func tick() {
         guard let window = NSApp.modalWindow, window.isVisible,
-              !handled.contains(ObjectIdentifier(window)) else { return }
+              !handled.contains(where: { $0 === window }) else { return }
         let texts = Self.views(of: NSTextField.self, in: window.contentView).map(\.stringValue)
         let buttons = Self.views(of: NSButton.self, in: window.contentView)
         let text = texts.joined(separator: "\n")
         let title = answer(text)
         guard let button = buttons.first(where: { $0.title == title }) else { return }
-        handled.insert(ObjectIdentifier(window))
+        handled.append(window)
         seen.append(text)
         button.performClick(nil)
     }

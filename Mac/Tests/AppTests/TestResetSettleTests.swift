@@ -16,7 +16,7 @@
 //   2. a reset **always acknowledges** once its settle timeout expires, with a note that names the
 //      step that stalled -- so a test fails with a message instead of timing out with nothing.
 //
-// Both cases raise `settleTimeout` from 15 s to about a second so they cost a second, not fifteen.
+// Both cases lower `settleTimeout` from 15 s to about a second so they cost a second, not fifteen.
 
 import AppKit
 import XCTest

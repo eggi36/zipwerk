@@ -190,7 +190,7 @@ final class RecentArchivesTests: AppHostTestCase {
         XCTAssertEqual(asked, ["/Volumes/Macintosh HD", "/Volumes/Macintosh HD", "/Volumes/Gone"])
         Settings.setStringArray(["/Volumes/Macintosh HD" + file, file], RecentArchives.key)
         XCTAssertEqual(RecentArchives.available(in: table), [file])
-        // The real one: whatever /Volumes holds for the boot volume is a symlink to /.
+        // The real one, for a volume that does not exist.
         XCTAssertEqual(MountTable.readSymlink("/Volumes/zipwerk-no-such-volume"), nil)
     }
 

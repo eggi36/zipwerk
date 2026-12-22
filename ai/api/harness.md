@@ -155,7 +155,8 @@ and `sevenZip.lastPreparation` says which happened (`.reset(generation:)` / `.re
 * `seed: .keep` and `relaunch()` — their point is that the app quit and came back;
 * a `path:` / `formatHint:` argv (7zG command mode, an archive on the command line);
 * extra `arguments:` or `environment:` — a process's environment cannot be changed once it runs, so
-  a test that needs `SZ_OPSINFRA_DEMO` needs its own process. `launchFreshProcess(...)` forces one;
+  a test that needs `SZ_OPSINFRA_DEMO` needs its own process
+  (pass it to `launch(environment:)`);
 * an app that does not implement the contract yet — `sevenZip.testSupportIsImplemented` is a pure
   read (the main window's accessibility value is the reset generation), so nothing is sent to an app
   that would answer with an "Unsupported URL command" box. Until `mac/resetcmd` merges this is every
@@ -303,7 +304,7 @@ toolbar, toolbarButton("Extract"), toolbarButtonTitles
 menuBar, topLevelMenuTitles, menuBarItem("View")
 menuItem("View", "2 Panels"), menuItem("File", "CRC", "MD5")
 menuItem(selector: "viewTwoPanels:")        // language independent (AX id == selector)
-itemTitles(in: "File"), isMenuItemEnabled("File", "Open")
+itemTitles(in: "File")
 selectMenuItem("View", "2 Panels") -> Bool  // opens the menus and clicks
 closeOpenMenus()
 

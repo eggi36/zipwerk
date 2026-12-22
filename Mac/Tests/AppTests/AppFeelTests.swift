@@ -142,10 +142,10 @@ final class AppFeelTests: AppHostTestCase {
         XCTAssertEqual(added.count, 0)
     }
 
-    /// A Dock click with every window minimized brings the most recent one back instead of opening
-    /// one, as every Mac app does.
-    func testReopenFromTheDockRestoresAMinimizedWindow() throws {
-        let window = try XCTUnwrap(MainWindows.open().window)
+    /// A Dock click with every window minimized brings one back instead of opening one, as every Mac
+    /// app does. (Which one is not checked here.)
+    func testReopenFromTheDockRestoresAMinimizedWindow() {
+        MainWindows.open()
         let count = MainWindows.controllers.count
         for controller in MainWindows.controllers { controller.window?.miniaturize(nil) }
         XCTAssertTrue(wait(for: "every window minimized") {
@@ -156,7 +156,6 @@ final class AppFeelTests: AppHostTestCase {
             MainWindows.controllers.contains { $0.window?.isMiniaturized == false && $0.window?.isVisible == true }
         }, "the Dock click restored nothing")
         XCTAssertEqual(MainWindows.controllers.count, count, "restored, not opened")
-        _ = window
     }
 
     // MARK: - 2. the Finder extension

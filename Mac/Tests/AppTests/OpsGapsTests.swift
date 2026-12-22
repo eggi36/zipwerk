@@ -97,12 +97,8 @@ final class OpsGapsTests: AppHostTestCase {
             help.performClick(nil)
             let url = try XCTUnwrap(opened.last, "page \(index): Help opened nothing (it used to beep)")
             XCTAssertTrue(url.isFileURL, "page \(index): \(url)")
-            if expected[index].isEmpty {
-                XCTAssertTrue(url.path.hasSuffix("fm/plugins/index.htm"), url.path)
-            } else {
-                XCTAssertTrue(url.path.hasSuffix("fm/options.htm"), url.path)
-                XCTAssertEqual("#" + (url.fragment ?? ""), expected[index])
-            }
+            XCTAssertTrue(url.path.hasSuffix("fm/options.htm"), url.path)
+            XCTAssertEqual("#" + (url.fragment ?? ""), expected[index])
         }
     }
 
@@ -242,8 +238,7 @@ final class OpsGapsTests: AppHostTestCase {
         XCTAssertEqual(OperationRunner.failureMessage(for: wrongPassword), Lang.text(3729, "Wrong password"))
     }
 
-    /// The per-item texts are the lang-file strings SetExtractErrorMessage builds; a CRC failure in
-    /// a checksum file run through the panel's Test path shows "CRC Failed" (3723-family).
+    /// The Test button checks the files a checksum file lists only when every selected file is one.
     func testChecksumFilesAreRecognisedForTheTestButton() throws {
         XCTAssertTrue(ExtractCommands.areChecksumFiles(["/x/a.sha256", "/x/B.MD5"]))
         XCTAssertFalse(ExtractCommands.areChecksumFiles(["/x/a.sha256", "/x/a.7z"]))

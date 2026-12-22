@@ -34,8 +34,6 @@ import XCTest
 final class FinderContextMenuTests: XCTestCase {
 
     private let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
-    /// Whether this test opened Finder windows that tearDown must close.
-    private var droveFinder = false
     /// The running instances of **this build** (several copies carry the shipping identifier: this
     /// target's Debug app, the installed one).
     private static func ownInstances() -> [NSRunningApplication] {
@@ -96,9 +94,9 @@ final class FinderContextMenuTests: XCTestCase {
 
     override func tearDown() {
         TestShard.assertOnlyTestBuildRuns("after \(name)")
-        // Close what the commands opened (dialogs, archive windows) and the Finder windows.
+        // Close what the commands opened (dialogs, archive windows); `openContextMenu`'s teardown
+        // block has closed the Finder window.
         terminateSevenZip()
-        if droveFinder { finder.typeKey("w", modifierFlags: [.command, .option]) }   // not after a skip
         super.tearDown()
     }
 
@@ -126,15 +124,23 @@ final class FinderContextMenuTests: XCTestCase {
 
     // MARK: - Driving Finder
 
-    /// Reveals `path` in a fresh Finder window and right-clicks it.
+    /// Reveals `path` in a Finder window of its own and right-clicks it. The window is told from the
+    /// user's by its title, the test's unique folder (or the whole path, when Finder is set to show
+    /// that), and it is the only one that is closed.
     private func openContextMenu(on path: String) throws {
-        droveFinder = true
-        finder.activate()
-        finder.typeKey("w", modifierFlags: [.command, .option])
+        let folder = ((path as NSString).deletingLastPathComponent as NSString).lastPathComponent
+        let window = finder.windows
+            .matching(NSPredicate(format: "title == %@ OR title ENDSWITH %@", folder, "/" + folder)).firstMatch
+        // Runs before makeFolder's block deletes the folder under the window.
+        addTeardownBlock { [finder] in
+            guard window.exists else { return }
+            finder.activate()
+            window.typeKey("w", modifierFlags: .command)
+        }
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
         finder.activate()
         let name = (path as NSString).lastPathComponent
-        let item = finder.windows.firstMatch.descendants(matching: .any)
+        let item = window.descendants(matching: .any)
             .matching(NSPredicate(format: "value == %@", name)).firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 15), "Finder did not show \(name)")
         item.rightClick()

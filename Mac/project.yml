@@ -1095,10 +1095,9 @@ schemes:
     test:
       config: Debug
       # The app-hosted tests run inside a real 7-Zip process, which reads and writes its settings
-      # domain -- so it is pointed at a throwaway plist, exactly as every UI test is. The test
-      # bundle also calls setenv() before its first case (`AppHostTestCase.isolatedFromRealSettings`)
-      # because `NMacPrefs::ApplicationID()` re-reads the variable on every access; this makes the
-      # isolation hold from the app's very first read instead of from the first test.
+      # domain -- so it is pointed at a throwaway plist, exactly as every UI test is. Should
+      # the variable not arrive, the first test fails and sets it itself
+      # (`AppHostTestCase.isolatedFromRealSettings`), so the ones after it stay off the real settings.
       environmentVariables:
         SEVENZIP_DEFAULTS_SUITE: $(SRCROOT)/build/hostapp-defaults.plist
       targets:

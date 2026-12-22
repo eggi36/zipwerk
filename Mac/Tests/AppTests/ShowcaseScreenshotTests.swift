@@ -27,7 +27,7 @@ enum ShowcaseDemo {
 
     /// Build the folder from the fixtures: a few real archives (so icons and dialogs are genuine),
     /// two folders and some plain files, every date the same fixed moment.
-    static func make() throws {
+    static func make(in folder: String = Self.folder) throws {
         let fm = FileManager.default
         try? fm.removeItem(atPath: folder)
         for dir in ["Documents", "Photos", "Projects"] {
@@ -47,7 +47,7 @@ enum ShowcaseDemo {
         fm.createFile(atPath: folder + "/Documents/letter.txt", contents: Data("Hello".utf8))
         var c = DateComponents()
         (c.year, c.month, c.day, c.hour, c.minute) = (2026, 3, 14, 10, 30)
-        guard let date = Calendar.current.date(from: c) else { return }
+        guard let date = Calendar(identifier: .gregorian).date(from: c) else { return }
         let items = ((try? fm.subpathsOfDirectory(atPath: folder)) ?? []) + [""]
         for item in items {
             try? fm.setAttributes([.modificationDate: date, .creationDate: date],

@@ -53,10 +53,10 @@ final class QuickLookPreviewTests: AppHostTestCase {
         window.orderFrontRegardless()
         view.layoutSubtreeIfNeeded()
         let rows = min(view.outlineView.numberOfRows, 8)
-        wait(for: "rows of \(path)") {
+        XCTAssertTrue(wait(for: "rows of \(path)") {
             view.outlineView.layoutSubtreeIfNeeded()
             return (0..<rows).allSatisfy { view.outlineView.view(atColumn: 0, row: $0, makeIfNecessary: false) != nil }
-        }
+        }, "the rows of \(path) were not drawn")
         view.displayIfNeeded()
         if let shot { save(capture(view), shot + (dark ? "-dark" : "-light")) }
         return view
@@ -135,8 +135,12 @@ final class QuickLookPreviewTests: AppHostTestCase {
     func testRendersTheFourCasesLightAndDark() throws {
         for dark in [false, true] {
             render(TestPaths.fixture("test.7z"), dark: dark, shot: "7z")
-            render(TestPaths.fixture("test.zip"), dark: dark, shot: "zip")
-            render(TestPaths.fixture("test.tar.gz"), dark: dark, shot: "tar-gz")
+            // The 7z and the encrypted headers have tests of their own for what they list.
+            for (file, shot) in [("test.zip", "zip"), ("test.tar.gz", "tar-gz")] {
+                let view = render(TestPaths.fixture(file), dark: dark, shot: shot)
+                let names = (0..<view.outlineView.numberOfRows).compactMap { cellText(view, row: $0, column: .name) }
+                XCTAssertTrue(names.contains("readme.txt"), "\(file) lists \(names)")
+            }
             render(TestPaths.fixture("secret.7z"), dark: dark, shot: "encrypted-headers")
         }
     }
@@ -160,8 +164,8 @@ final class QuickLookPreviewTests: AppHostTestCase {
         XCTAssertTrue(text.contains("multi-volume"), text)
     }
 
-    /// The list is the panel's Details list: 19 pt rows, the 24 pt header, SF Pro 12.2 (tabular
-    /// digits in the number columns), sizes grouped by spaces, the panel's icons.
+    /// The list is the panel's Details list, a little denser: 22 pt rows, the panel's header, the
+    /// system font at its standard size, sizes grouped by spaces, dates whole.
     func testLooksLikeThePanel() throws {
         let view = render(TestPaths.fixture("test.7z"), dark: false)
         let outline = view.outlineView

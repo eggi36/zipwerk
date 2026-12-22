@@ -38,17 +38,19 @@ class AppHostTestCase: XCTestCase {
     /// TIGHT warnings collected by `audit(...)` -- printed, never failed on.
     private(set) var warnings: [String] = []
 
-    private var savedLanguageCode: String?
-    private var savedContextProvider: OperationContextProviding?
+    private var savedMainMenu: NSMenu?
+    private var savedServicesMenu: NSMenu?
+    private var savedWindowsMenu: NSMenu?
+    private var savedHelpMenu: NSMenu?
 
     /// The host app must not read or write the developer's preferences: it is a real 7-Zip process
     /// and it saves its window state, its column layout and its splitter ratio on the way out.
     ///
-    /// Two belts. The scheme's test action launches it with `SEVENZIP_DEFAULTS_SUITE` pointing at a
-    /// throwaway plist, which covers the app's own launch; and this runs before the first case and
-    /// calls `setenv` as well, because `NMacPrefs::ApplicationID()` re-reads the variable on every
-    /// access (MacPrefs.cpp:23-28) -- so even if the scheme's variable does not arrive, nothing a
-    /// test does afterwards can reach `io.github.eggi36.zipwerk`. Asserted, not assumed:
+    /// The scheme's test action launches it with `SEVENZIP_DEFAULTS_SUITE` pointing at a throwaway
+    /// plist, which covers the app from its launch on. When that variable does not arrive, setUp's
+    /// assertion fails the first test, and only then is this evaluated (in the assertion's message):
+    /// it calls `setenv`, and because `NMacPrefs::ApplicationID()` re-reads the variable on every
+    /// access (MacPrefs.cpp:23-28), nothing a later test does can reach `io.github.eggi36.zipwerk`.
     /// `HostTargetTests.testSettingsAreIsolatedFromTheRealDomain`.
     static let isolatedFromRealSettings: String = {
         if SZSettings.usesOverrideSuite { return SZSettings.applicationID }
@@ -124,8 +126,10 @@ class AppHostTestCase: XCTestCase {
         UserDefaults.standard.removeObject(forKey: "NSToolbar Configuration \(MainWindowController.macToolbarIdentifier)")
         defects = []
         warnings = []
-        savedLanguageCode = SZLang.shared.currentLanguageCode
-        savedContextProvider = ActiveContext.provider
+        savedMainMenu = NSApp.mainMenu
+        savedServicesMenu = NSApp.servicesMenu
+        savedWindowsMenu = NSApp.windowsMenu
+        savedHelpMenu = NSApp.helpMenu
         // Titles are asserted against the English resource text, exactly as the XCUITest suite
         // asserted them with `Lang = "-"` in the settings domain.
         useLanguage("-")
@@ -136,6 +140,30 @@ class AppHostTestCase: XCTestCase {
         // drives boxes itself sets its own observers and puts `recordAndDismissReports` back.
         recordedBoxes = []
         WinMessageBox.observers = [recordAndDismissReports]
+    }
+
+    override func tearDown() {
+        // Built-in English again, also for the plain XCTestCase classes of this target.
+        if !SZLang.shared.currentLanguageCode.isEmpty { useLanguage("-") }
+        // `MainMenu.build()` makes its Services, Window and Help menus NSApp's. A test that built a
+        // bar only to look at it leaves the bar on screen in place, so those go back to its menus.
+        if NSApp.mainMenu === savedMainMenu {
+            let built = NSApp.windowsMenu !== savedWindowsMenu
+            if NSApp.servicesMenu !== savedServicesMenu { NSApp.servicesMenu = savedServicesMenu }
+            if built { NSApp.windowsMenu = savedWindowsMenu }
+            if NSApp.helpMenu !== savedHelpMenu { NSApp.helpMenu = savedHelpMenu }
+            if built { restoreTimeMenu() }
+        }
+        super.tearDown()
+    }
+
+    /// `TimeMenuDelegate.shared` retitles the View > Time item it rebuilt last: make that the one
+    /// in the menu bar on screen again.
+    func restoreTimeMenu() {
+        let items = NSApp.mainMenu?.items.compactMap(\.submenu).flatMap(\.items) ?? []
+        guard let time = items.first(where: { $0.submenu?.delegate === TimeMenuDelegate.shared }),
+              let menu = time.submenu else { return }
+        TimeMenuDelegate.shared.rebuild(menu, popupItem: time)
     }
 
     struct RecordedBox {

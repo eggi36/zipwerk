@@ -96,23 +96,30 @@ final class WinCompareTests: AppHostTestCase {
     /// g_Timestamp_Show_UTC): 7zFM printed 18:09 at 18:09 CEST, the port printed 16:09.
     func testTimeMenuShowsLocalTime() {
         let savedUTC = Settings.timestampShowUTC
-        defer { Settings.timestampShowUTC = savedUTC }
+        defer {
+            Settings.timestampShowUTC = savedUTC
+            restoreTimeMenu()                           // `popup` below took its place
+        }
         Settings.timestampShowUTC = false
         let menu = NSMenu()
         let popup = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-        TimeMenuDelegate.shared.rebuild(menu, popupItem: popup)
-        let minute = menu.items.first { $0.tag == MainMenu.idmViewTime + 1 }?.title ?? ""
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.timeZone = TimeZone(secondsFromGMT: TimeZone.current.secondsFromGMT())
         f.dateFormat = "yyyy-MM-dd HH:mm"
-        let local = f.string(from: Date())
-        XCTAssertEqual(minute, local, "the minute-level example is local time")
+        // The minute may change while the menu is rebuilt: the time before or after it is right.
+        func assertExample(_ what: String, line: UInt = #line) {
+            let before = f.string(from: Date())
+            TimeMenuDelegate.shared.rebuild(menu, popupItem: popup)
+            let after = f.string(from: Date())
+            let minute = menu.items.first { $0.tag == MainMenu.idmViewTime + 1 }?.title ?? ""
+            XCTAssertTrue([before, after].contains(minute), "\(what): '\(minute)', not '\(before)'", line: line)
+        }
+        assertExample("the minute-level example is local time")
 
         Settings.timestampShowUTC = true
-        TimeMenuDelegate.shared.rebuild(menu, popupItem: popup)
         f.timeZone = TimeZone(secondsFromGMT: 0)
-        XCTAssertEqual(menu.items.first { $0.tag == MainMenu.idmViewTime + 1 }?.title, f.string(from: Date()))
+        assertExample("with View > Time > UTC it is UTC")
     }
 
     /// CascadedMenu: the context menu starts with one "7-Zip" submenu, then directly the File-menu
@@ -138,7 +145,7 @@ final class WinCompareTests: AppHostTestCase {
         Settings.cascadedMenu = false
         defer { Settings.cascadedMenu = nil }
         let flat = panel.makeItemContextMenu().items.map(\.title)
-        XCTAssertFalse(flat.contains("7-Zip"))
+        XCTAssertFalse(flat.contains(SevenZipBundle.productName), "\(flat)")
         XCTAssertTrue(flat.contains("Extract Here"), "\(flat)")
     }
 
@@ -161,7 +168,7 @@ final class WinCompareTests: AppHostTestCase {
         navigate(panel, to: scratch + "/test.7z")
         select(panel, ["readme.txt"])
         file.delegate?.menuNeedsUpdate?(file)
-        XCTAssertFalse(file.items.contains { $0.title == "7-Zip" }, "IsArcFolder: no 7-Zip commands")
+        XCTAssertFalse(file.items.contains { $0.title == SevenZipBundle.productName }, "IsArcFolder: no 7-Zip commands")
         navigate(panel, to: scratch)
         file.delegate?.menuNeedsUpdate?(file)
     }

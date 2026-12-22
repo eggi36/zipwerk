@@ -57,7 +57,7 @@ final class Feel3FontTests: AppHostTestCase {
         for (name, size) in files { fm.createFile(atPath: path + "/" + name, contents: Data(repeating: 0x61, count: size)) }
         var c = DateComponents()
         (c.year, c.month, c.day, c.hour, c.minute) = (2024, 1, 15, 10, 30)   // shown as 11:30, as listfeel's fixture
-        if let date = Calendar.current.date(from: c) {
+        if let date = Calendar(identifier: .gregorian).date(from: c) {
             for name in ((try? fm.contentsOfDirectory(atPath: path)) ?? []) + [""] {
                 try? fm.setAttributes([.modificationDate: date, .creationDate: date],
                                       ofItemAtPath: name.isEmpty ? path : path + "/" + name)

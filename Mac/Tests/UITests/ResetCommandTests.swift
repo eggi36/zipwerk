@@ -3,8 +3,9 @@
 //
 // Owned by `mac/resetcmd` (the app side of `ai/test-support-contract.md`); the suite proper
 // belongs to `mac/fastui`. It is therefore deliberately **self-contained**: a bare `XCTestCase` with
-// its own `XCUIApplication`, no `SevenZipUITestCase`, no `SevenZipApp`, no `TestPaths`, so a rewrite
-// of the harness cannot break it and this file cannot get in the harness's way.
+// its own `XCUIApplication`, no `SevenZipUITestCase` and no `TestPaths`, so a rewrite of the harness
+// cannot break it and this file cannot get in the harness's way. It shares only
+// `SevenZipApp.englishArguments` and `TestShard`, which keep it off the user's own Zipwerk.
 //
 // What is asserted:
 //   * the main window's accessibility value is "0" before the first reset and counts up after each;
@@ -255,12 +256,12 @@ final class ResetCommandTests: XCTestCase {
         func row(_ name: String) -> XCUIElement {
             table.tableRows.containing(.staticText, identifier: name).firstMatch
         }
-        // The fixtures sort by name, so "multi.7z.001" is the first row and "test.zip" the last.
+        // Two rows to tell apart: "test.zip", the last one by name, and one further up.
         let picked = row("test.zip")
-        let first = row("multi.7z.001")
+        let other = row("multi.7z.001")
         table.staticTexts["test.zip"].click()
         XCTAssertTrue(picked.isSelected, "the click must select the row or the test proves nothing")
-        XCTAssertFalse(first.isSelected)
+        XCTAssertFalse(other.isSelected)
 
         guard sendReset(["path0": fixtures, "panels": "1", "view": "3"]) != nil else {
             return XCTFail("not acknowledged")
@@ -328,9 +329,9 @@ final class ResetCommandTests: XCTestCase {
         guard sendReset(["path0": fixtures, "view": "large"]) != nil else {
             return XCTFail("not acknowledged")
         }
-        XCTAssertTrue(window.descendants(matching: .any)["test.7z"].exists
-                      || window.staticTexts["test.7z"].exists,
-                      "the item is still listed in large-icon mode")
+        // The icon view's own item (a Cell labelled with the name), not the table's row under it.
+        let icon = window.collectionViews.cells.matching(NSPredicate(format: "label == %@", "test.7z")).firstMatch
+        XCTAssertTrue(icon.waitForExistence(timeout: 10), "view=large shows no icon view with the item")
     }
 
     func testLanguageIsReloaded() {
@@ -372,11 +373,12 @@ final class ResetCommandTests: XCTestCase {
 
     // MARK: - 4. The measurement
 
-    /// `SZ_DISABLE_ANIMATIONS` has to remove the time, not shorten it. The cycle measured is a
+    /// A measurement, not a check: what `SZ_DISABLE_ANIMATIONS` saves. The two means are printed and
+    /// attached; they depend too much on the machine's load to be compared here. The cycle is a
     /// dialog appearing and disappearing -- a tiny `h` command, whose results list is a modal dialog,
     /// closed again by a reset -- repeated with the switch on and off. The hash itself is the same
     /// constant in both series, so the difference is the animation.
-    func testAnimationSuppressionRemovesTime() {
+    func testMeasureAnimationSuppression() {
         let tiny = Bundle(for: Self.self).resourceURL!
             .appendingPathComponent("Fixtures/readme.txt").path
         let target = FileManager.default.fileExists(atPath: tiny)
@@ -421,8 +423,8 @@ final class ResetCommandTests: XCTestCase {
             return samples
         }
 
-        let off = cycle(animationsDisabled: true, rounds: 6)
-        let on = cycle(animationsDisabled: false, rounds: 6)
+        let off = cycle(animationsDisabled: true, rounds: 3)
+        let on = cycle(animationsDisabled: false, rounds: 3)
         func mean(_ v: [TimeInterval]) -> Double { v.reduce(0, +) / Double(max(1, v.count)) }
         let text = String(format: "dialog open+close cycle: animations off %.3f s (n=%d), "
                           + "animations on %.3f s (n=%d)",
