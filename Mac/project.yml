@@ -47,7 +47,7 @@ settings:
       ONLY_ACTIVE_ARCH: NO
 # -----------------------------------------------------------------------------
 # fastui scope: a test-only copy of the app. Same sources and resources as the
-# 7-Zip target, minus the three app extensions (a test never loads them, and
+# 7-Zip target, minus the app extensions (a test never loads them, and
 # every build registers another copy with pluginkit), and with a bundle
 # identifier of its own.
 #

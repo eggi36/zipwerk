@@ -206,11 +206,12 @@ ui_token_end() { rm -f "$UITEST_TOKEN_FILE"; }
 PREFS_SAVED=0
 
 lock_owner() { cat "$APP_LOCK/owner" 2>/dev/null || echo "unknown"; }
-# True while the process that wrote `owner` is alive (whoever's it is: `kill -0` needs permission).
+# True while the run that wrote `owner` is alive. The command is checked too: the pid may have gone
+# to another process since.
 lock_owner_alive() {
   local pid
   pid="$(sed -n 's/.*pid \([0-9][0-9]*\).*/\1/p' "$APP_LOCK/owner" 2>/dev/null | head -1)"
-  [ -n "$pid" ] && ps -p "$pid" >/dev/null 2>&1
+  [ -n "$pid" ] && ps -p "$pid" -o command= 2>/dev/null | grep -qE '(^|[ /])(test|verify)\.sh( |$)'
 }
 
 acquire_app_lock() {

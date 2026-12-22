@@ -94,7 +94,7 @@ UPSTREAM_VERSION = 26.06     the 7-Zip engine (must equal MY_VERSION in C/7zVers
 ```
 
 - `Mac/Version.xcconfig` includes it for every target: `MARKETING_VERSION = $(PORT_VERSION)` is
-  `CFBundleShortVersionString` of the app, the framework and the three extensions (their
+  `CFBundleShortVersionString` of the app, the framework and the app extensions (their
   `Info.plist`s say `$(MARKETING_VERSION)`).
 - `CFBundleVersion` is the **build number**: `$BUILD_NUMBER` when set (CI), else the commit count of
   `HEAD`. `build.sh` and `test.sh` write it to `Mac/build/BuildNumber.xcconfig`, which the xcconfig

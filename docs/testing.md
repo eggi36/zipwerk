@@ -20,7 +20,8 @@ Mac/scripts/verify.sh                                    # clean build + every s
 Logs go to `Mac/build/test-<target>.log`, result bundles to `Mac/build/results-<target>.xcresult`.
 
 `-c Release` is for the unit tests: the app-hosted tests need `ENABLE_TESTABILITY`, which is a
-Debug setting, so `test.sh` refuses `-H` and `-s`, and `verify.sh` anything but `--no-ui`, in Release.
+Debug setting. In Release `test.sh` therefore refuses every run that includes them (`-H`, `-a`/`--all`,
+`-s`, and `-o`/`-t` aimed at `SevenZipAppTests`), and `verify.sh` runs only with `--no-ui`.
 
 ## The console cross-checks
 
