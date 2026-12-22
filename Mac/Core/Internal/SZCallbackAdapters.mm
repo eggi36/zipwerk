@@ -568,6 +568,8 @@ Z7_COM7F_IMF(CSZUpdateCallbackAdapter::OperationResult(Int32 opRes))
 Z7_COM7F_IMF(CSZUpdateCallbackAdapter::UpdateErrorMessage(const wchar_t *message))
 {
   NumErrors++;
+  if (message)
+    ErrorReason = SZStringFromUString(UString(message));
   CSZCallbackBase::ShowMessage(message);
   return CheckBreak();
 }

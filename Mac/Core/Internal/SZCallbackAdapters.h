@@ -185,6 +185,8 @@ public:
   /// PasswordIsDefined is already true the stored password is used without asking.
   bool AskPasswordForEncryption;
   /// The new archive and the place it goes to, once the engine has begun to move it.
+  /// The reason the engine gave for a failure (UpdateErrorMessage), not a warning about one file.
+  __strong NSString *ErrorReason = nil;
   FString MoveTempPath;
   FString MoveFinalPath;
   /// The archive that is updated. MoveArc_Start stops, with ArchiveWasChanged set, when its file was
