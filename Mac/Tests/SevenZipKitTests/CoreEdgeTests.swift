@@ -414,7 +414,7 @@ final class CoreEdgeTests: XCTestCase {
         let progress = FSProgressStub()
         XCTAssertThrowsError(try offMain {
             try folder.copyItems(named: ["a.txt"], fromFolderPath: self.path("add"), moveMode: false, progress: progress)
-        })
+        }) { XCTAssertEqual($0.localizedDescription, progress.messages.first, "one text, shown once") }
         XCTAssertEqual(progress.messages.count, 1, "\(progress.messages)")
         XCTAssertTrue(progress.messages.first?.contains("a.txt") ?? false, "\(progress.messages)")
         XCTAssertEqual(fm.contents(atPath: path("twice.zip")), data, "the archive is unchanged")

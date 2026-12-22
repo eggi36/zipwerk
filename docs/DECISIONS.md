@@ -64,6 +64,15 @@ apps, no `screencapture`) and the spec corrections in [`ai/requests.md`](../ai/r
   comparing that release with Zipwerk ("Korrekturen + Unterordner"); the two fixes that came with
   it (the archive's folder as the proposal, a path through a file refused) are parity fixes.
 
+## Names
+
+- **Names in archives are compared with case, unlike Windows** (2026-12-22). `g_CaseSensitive` is
+  true in our build, because clang predefines `TARGET_OS_IPHONE` as 0 and upstream tests it with
+  `#ifdef`. Setting it to false was tried and dropped: with folders such as `Foo` and `foo`,
+  *delete files after compression* deleted a file that was not chosen, and Delete and Rename in a
+  panel changed both. Masks typed in a panel ignore case, except in a file-system folder on a
+  case-sensitive volume.
+
 ## Original port
 
 - **yrambler2001/7zip-macos is compared feature by feature, not merged** (2026-12-20). Its history
