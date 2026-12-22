@@ -466,9 +466,12 @@ final class SevenZipKitTests: XCTestCase {
     // MARK: - Settings
 
     func testSettingsRoundTrip() throws {
-        let k = "Test.\(getpid())."
-        defer { for key in SZSettings.keys(withPrefix: k) { SZSettings.removeKey(key) } }
-        XCTAssertEqual(SZSettings.applicationID, "io.github.eggi36.zipwerk")
+        // Never the user's own domain: this test writes the working folder among other things.
+        XCTAssertEqual(SZSettingsDefaultApplicationID, "io.github.eggi36.zipwerk")
+        let suite = useIsolatedSettings()
+        XCTAssertEqual(SZSettings.applicationID, suite)
+        XCTAssertTrue(SZSettings.usesOverrideSuite)
+        let k = "Test."
 
         XCTAssertNil(SZSettings.string(forKey: k + "s"))
         SZSettings.setString("héllo/wörld", forKey: k + "s")
@@ -502,8 +505,6 @@ final class SevenZipKitTests: XCTestCase {
         XCTAssertEqual(Set(SZSettings.keys(withPrefix: k)), [k + "i", k + "b", k + "d", k + "a"])
 
         // the engine-side accessor (NWorkDir::CInfo) shares the domain
-        let original = SZWorkDirSettings.loadFromSettings()
-        defer { original.save() }
         let wd = SZWorkDirSettings()
         wd.mode = .specified
         wd.path = "/tmp/sz-work"

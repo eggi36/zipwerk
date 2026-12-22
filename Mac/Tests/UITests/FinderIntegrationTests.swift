@@ -142,7 +142,8 @@ final class FinderIntegrationTests: SevenZipUITestCase {
         app.launchEnvironment = ["SEVENZIP_UITEST": "1"]
             .merging(TestShard.environment(for: "FinderIntegrationTests")) { mine, _ in mine }
             .merging(seed.launchEnvironment) { _, new in new }
-        if app.state != .notRunning && app.state != .unknown { app.terminate() }
+        if app.state != .notRunning && app.state != .unknown { TestShard.terminate(app) }
+        TestShard.assertOnlyTestBuildRuns("before launching")
         app.launch()
 
         guard let dialog = sevenZip.waitForDialog(title: "Extract", timeout: 30) else {

@@ -88,7 +88,10 @@ open class SevenZipUITestCase: XCTestCase {
         // testreg: a test that made Launch Services start or message another copy fails here, by name.
         if (testRun?.totalFailureCount ?? 0) == 0 { TestShard.assertOnlyTestBuildRuns("after \(name)") }
         let failed = (testRun?.totalFailureCount ?? 0) > 0
-        if failed {
+        // With the user's own copy running, `sevenZip.app` may be that one: no picture of it, no query
+        // to it, and `SevenZipApp.terminate` leaves it alone.
+        let ours = TestShard.mayDriveTheApp
+        if failed, ours {
             _ = sevenZip?.screenshot("failure-" + Self.slug(name), prefix: screenshotPrefix, test: self)
         }
         // A failing test may have left a modal sheet up or the panels in a state a reset cannot
@@ -99,7 +102,7 @@ open class SevenZipUITestCase: XCTestCase {
         // failures per run, a menu item clicked at an undefined point ("Invalid parameter not
         // satisfying: point.x != INFINITY") and a column-header click that landed nowhere. So while
         // there is no reset, the lifecycle is exactly the one the suite had before this change.
-        let willReuse = Self.reusesTheApp && (sevenZip?.testSupportIsImplemented ?? false)
+        let willReuse = ours && Self.reusesTheApp && (sevenZip?.testSupportIsImplemented ?? false)
         if failed || !willReuse {
             sevenZip?.terminate()
             Self.instances[Self.key] = nil

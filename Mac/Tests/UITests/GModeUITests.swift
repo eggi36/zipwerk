@@ -43,7 +43,7 @@ final class GModeUITests: SevenZipUITestCase {
     private func stopTarget() {
         let app = target
         if app.state != .notRunning, app.state != .unknown {
-            app.terminate()
+            TestShard.terminate(app)
             _ = app.wait(for: .notRunning, timeout: 15)
         }
     }

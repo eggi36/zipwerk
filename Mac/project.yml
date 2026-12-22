@@ -936,6 +936,9 @@ targets:
       # the display settings it reads.
       - path: QuickLook/ArchivePreviewModel.swift
       - path: App/Integration/QuickLookPreferences.swift
+      # The layout audit of the app-hosted tests (plain AppKit), so that its own checks are tested
+      # without the app.
+      - path: Tests/AppTests/WindowAudit.swift
       - path: Tests/Fixtures
         type: folder
         buildPhase: resources

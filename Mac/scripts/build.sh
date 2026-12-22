@@ -136,6 +136,10 @@ say "== xcodebuild $ACTION ($CONFIG) -> $LOG"
 # shellcheck source=finderext-registration.sh
 . "$MAC/scripts/finderext-registration.sh"
 finderext_snapshot
+# Interrupted, the build must not leave Finder on a half-built copy.
+trap 'trap "" INT TERM; finderext_restore' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 set +e
 xcodebuild -project "$MAC/7-Zip.xcodeproj" "${SCHEME_ARGS[@]}" -configuration "$CONFIG" \
   -destination "platform=macOS,arch=$ARCH" \
@@ -143,6 +147,7 @@ xcodebuild -project "$MAC/7-Zip.xcodeproj" "${SCHEME_ARGS[@]}" -configuration "$
 RC=$?
 set -e
 finderext_restore
+trap - EXIT INT TERM
 # Show our own diagnostics (anything under Mac/) and the verdict.
 if [ "$QUIET" = 0 ]; then
   grep -E '(^|/)Mac/[^ ]*:[0-9]+:[0-9]+: (warning|error)|error:|\*\* BUILD' "$LOG" | grep -v 'CoreSimulator\|appintentsmetadataprocessor' | tail -40 || true

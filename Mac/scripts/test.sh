@@ -33,7 +33,12 @@
 # The app-launch lock (<worktrees>/.app-lock, override with SEVENZIP_APP_LOCK) is held while the
 # input shard runs: it waits up to 15 minutes, breaks a lock older than 30 minutes, and releases it
 # on any exit. The app saves its own settings when it quits, so io.github.eggi36.zipwerk is exported to
-# Mac/build/prefs-backup.plist, cleared (Lang forced to English) and imported back afterwards.
+# zipwerk-prefs-backup.plist in the repository's .git folder (one for all worktrees, and no clean
+# build deletes it), cleared (Lang forced to English) and put back exactly afterwards. A backup that
+# is still there at the start is from a run that was killed: the input shard then refuses to run
+# (exit 7) and says how to put the settings back.
+# Ctrl-C and TERM stop the whole run, after the same cleanup (exit 130 / 143). A TERM sent to this
+# script alone takes effect when the xcodebuild it is waiting for ends (bash defers the trap).
 # Screenshot attachments are exported from the result bundles into Mac/build/screenshots/.
 # A test that hangs is failed by XCTest rather than stalling the run (-test-timeouts-enabled).
 # Env: DEVELOPER_DIR (default /Applications/Xcode.app), XCODEBUILD_EXTRA, BUILD_NUMBER.
@@ -174,7 +179,7 @@ APP_LOCK="${SEVENZIP_APP_LOCK:-$(
   else echo "${TMPDIR:-/tmp}/7zip-app-lock"; fi)}"
 APP_LOCK_HELD=0
 LOCK_SCOPE="$(git -C "$ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
-PREFS_BACKUP="$MAC/build/prefs-backup.plist"
+PREFS_BACKUP="$(cd "$ROOT" && cd "$(git rev-parse --git-common-dir 2>/dev/null || echo Mac/build)" && pwd)/zipwerk-prefs-backup.plist"
 # sec113: a random URL secret for this run's UI tests, in a file next to the Debug test apps
 # (`uitest-url-token`). Debug builds read it (URLCommandTokenStore, #if DEBUG), the sandboxed runner
 # reads it through TestShard.urlToken; a Release build has no such code. Nothing is written into
@@ -279,16 +284,42 @@ end_input_shard() {
 save_prefs() {
   [ "$KEEP_PREFS" = 0 ] || return 0
   [ "$PREFS_SAVED" = 0 ] || return 0
-  defaults export "$APP_DOMAIN" "$PREFS_BACKUP" 2>/dev/null && PREFS_SAVED=1 || true
+  if [ -e "$PREFS_BACKUP" ]; then
+    echo "test.sh: an earlier run was killed before it put the settings of $APP_DOMAIN back." >&2
+    echo "         They are in $PREFS_BACKUP. To put them back:" >&2
+    echo "           defaults delete $APP_DOMAIN; defaults import $APP_DOMAIN '$PREFS_BACKUP' && rm '$PREFS_BACKUP'" >&2
+    echo "         To keep the settings as they are now, delete that file. Then run again." >&2
+    return 7
+  fi
+  # Nothing is cleared before the backup is complete and readable. (A domain that does not exist
+  # exports as an empty plist.) Under a temporary name until then: a file at PREFS_BACKUP always
+  # means "settings to put back".
+  # PREFS_SAVED first: a Ctrl-C right after the `mv` must still find that there is something to restore.
+  PREFS_SAVED=1
+  if ! defaults export "$APP_DOMAIN" "$PREFS_BACKUP.tmp" || ! plutil -lint -s "$PREFS_BACKUP.tmp" \
+      || ! mv "$PREFS_BACKUP.tmp" "$PREFS_BACKUP"; then
+    PREFS_SAVED=0
+    rm -f "$PREFS_BACKUP.tmp"
+    echo "test.sh: cannot back up the settings of $APP_DOMAIN to $PREFS_BACKUP; nothing was cleared." >&2
+    return 7
+  fi
   defaults delete "$APP_DOMAIN" >/dev/null 2>&1 || true
   defaults write "$APP_DOMAIN" Lang -string -      # English resource strings for the assertions
   echo "== preferences of $APP_DOMAIN backed up to $PREFS_BACKUP and cleared"
 }
 
 restore_prefs() {
-  [ "$PREFS_SAVED" = 1 ] || return 0
+  # The flag and the file stay until the import is done, so that a Ctrl-C in the middle makes
+  # cleanup do it again. No file: nothing was cleared yet, or everything is back already.
+  [ "$PREFS_SAVED" = 1 ] && [ -e "$PREFS_BACKUP" ] || return 0
+  # `defaults import` merges: without the delete, every key only the tests wrote (Lang = "-") stays.
+  defaults delete "$APP_DOMAIN" >/dev/null 2>&1 || true
+  if ! defaults import "$APP_DOMAIN" "$PREFS_BACKUP"; then
+    echo "test.sh: could not put the settings of $APP_DOMAIN back; they are in $PREFS_BACKUP" >&2
+    return 7
+  fi
+  rm -f "$PREFS_BACKUP"
   PREFS_SAVED=0
-  defaults import "$APP_DOMAIN" "$PREFS_BACKUP" 2>/dev/null || true
   echo "== preferences of $APP_DOMAIN restored from $PREFS_BACKUP"
 }
 
@@ -316,8 +347,29 @@ unregister_test_apps() {
 . "$MAC/scripts/finderext-registration.sh"
 finderext_snapshot
 
-cleanup() { ui_token_end; quit_test_processes; restore_prefs; release_app_lock; unregister_test_apps; finderext_restore; }
-trap cleanup EXIT INT TERM
+# The --shards targets that run in the background. Bash starts those with SIGINT ignored, so Ctrl-C
+# does not reach their xcodebuild: stop each subshell and what it runs.
+SHARD_PIDS=""
+stop_shards() {
+  local pid children
+  for pid in $SHARD_PIDS; do
+    children="$(pgrep -P "$pid" || true)"
+    # shellcheck disable=SC2086
+    kill -TERM "$pid" $children 2>/dev/null || true
+  done
+  SHARD_PIDS=""
+}
+
+# Runs once, on every way out, and is not itself interrupted by a second Ctrl-C.
+cleanup() {
+  trap '' INT TERM
+  stop_shards; ui_token_end; quit_test_processes; restore_prefs || true; release_app_lock
+  unregister_test_apps; finderext_restore
+}
+trap cleanup EXIT
+# A handler that only cleaned up would let bash carry on with the next target.
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 needs_input_shard() { printf '%s\n' $TARGETS | grep -qx "$UI_TARGET"; }
 
@@ -502,7 +554,7 @@ run_shard() {
 
 sharded_run() {
   build_for_testing || return $?
-  local concurrent=() target pids=() started
+  local concurrent=() target started
   for target in $TARGETS; do
     [ "$target" = "$UI_TARGET" ] && continue
     concurrent+=("$target")
@@ -515,11 +567,12 @@ sharded_run() {
     local batch=0
     for target in "${concurrent[@]}"; do
       run_shard "$target" &
-      pids+=($!)
+      SHARD_PIDS="$SHARD_PIDS $!"
       batch=$((batch + 1))
-      if [ "$batch" -ge "$JOBS" ]; then wait; batch=0; fi
+      if [ "$batch" -ge "$JOBS" ]; then wait; SHARD_PIDS=""; batch=0; fi
     done
     wait
+    SHARD_PIDS=""
     echo "   concurrent group: $(( $(date +%s) - started ))s wall clock"
     for target in "${concurrent[@]}"; do
       read -r rc elapsed <"$MAC/build/shard-$target.rc"
@@ -533,7 +586,7 @@ sharded_run() {
     echo "== running the input shard alone (it synthesizes keyboard and mouse events)"
     acquire_app_lock || return 3
     begin_input_shard || return $?
-    save_prefs
+    save_prefs || return $?
     run_shard "$UI_TARGET"
     read -r rc elapsed <"$MAC/build/shard-$UI_TARGET.rc"
     grep -E "Test Case .* (passed|failed)|Executed [0-9]+ tests|\*\* TEST" \
@@ -541,8 +594,10 @@ sharded_run() {
     export_screenshots "$MAC/build/results-$UI_TARGET.xcresult"
     tally "$UI_TARGET" "$MAC/build/test-$UI_TARGET.log" "$rc" "$elapsed"
     end_input_shard
-    restore_prefs
+    local restored=0
+    restore_prefs || restored=$?
     release_app_lock
+    return "$restored"
   fi
 }
 
@@ -555,9 +610,10 @@ else
     if [ "$t" = "$UI_TARGET" ]; then
       acquire_app_lock || exit 3
       begin_input_shard || exit $?
-      save_prefs
+      save_prefs || exit $?
       run_target "$t"
       end_input_shard
+      restore_prefs || FAILED=$?
     else
       run_target "$t"
     fi

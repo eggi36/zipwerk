@@ -217,6 +217,9 @@ final class PanelTests: SevenZipUITestCase {
         XCTAssertTrue(sevenZip.selectMenuItem("File", "Move to Trash"))
         XCTAssertTrue(waitFor("folder went to the Trash") { !panel.hasRow(named: "made-by-test") },
                       "a file-system delete to the Trash asks nothing (01 §3.11); listing: \(panel.names)")
+        // Out of the user's Trash again, into the scratch folder that teardown deletes.
+        app.typeKey("z", modifierFlags: .command)                       // Edit > Undo Move to Trash
+        XCTAssertTrue(panel.waitForRow(named: "made-by-test"), "listing: \(panel.names)")
     }
 
     /// Rename (F2) edits the name in place and refocuses the renamed row (01 §3.11).

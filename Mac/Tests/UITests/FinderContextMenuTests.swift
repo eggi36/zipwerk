@@ -237,14 +237,14 @@ final class FinderContextMenuTests: XCTestCase {
     // MARK: - Finder Sync menu (03 section 1.4)
 
     /// A1 "Open archive" -> the file manager opens the archive (`7zFM.exe "<file>"`): a window whose
-    /// title is the archive path with a trailing separator.
+    /// title is the archive's name (`MainWindowController.refreshTitle`).
     func testOpenArchiveFromFinderMenuOpensTheArchive() throws {
         try requireThisBuildsExtension("FinderSync")
         let zip = try makeZip()
         try openContextMenu(on: zip)
         try chooseSevenZip("Open archive")
         let app = try XCTUnwrap(runningSevenZip(), "no 7-Zip was started")
-        let window = app.windows.matching(NSPredicate(format: "title ENDSWITH 'probe.zip/'")).firstMatch
+        let window = app.windows.matching(NSPredicate(format: "title == 'probe.zip'")).firstMatch
         XCTAssertTrue(window.waitForExistence(timeout: 30), "7-Zip did not open the archive")
         attach("open-archive")
     }

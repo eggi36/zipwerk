@@ -97,6 +97,23 @@ public enum TestShard {
         }
     }
 
+    /// False while a copy that is not this shard's build runs under this shard's bundle identifier:
+    /// `XCUIApplication` would then attach to, drive or terminate that one.
+    public static var mayDriveTheApp: Bool {
+        !foreignInstances().contains { $0.bundleIdentifier == appBundleIdentifier }
+    }
+
+    /// The only way the tests terminate the app: does nothing, and says so, when the process it would
+    /// hit may be the user's (`mayDriveTheApp`). `test.sh` quits what is left of the test build, by
+    /// path. Not an XCTFail: tearDown calls it, after `assertOnlyTestBuildRuns` has failed the test.
+    public static func terminate(_ app: XCUIApplication) {
+        guard mayDriveTheApp else {
+            print("TestShard: not terminating \(appBundleIdentifier): \(describeForeignInstances() ?? "?") is running")
+            return
+        }
+        app.terminate()
+    }
+
     /// A readable list of `foreignInstances()` for a failure message; nil when there are none.
     public static func describeForeignInstances() -> String? {
         let found = foreignInstances()

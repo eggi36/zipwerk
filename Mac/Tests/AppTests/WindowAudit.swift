@@ -29,7 +29,8 @@
 //
 // An `NSScrollView` is a clipping boundary: its document view is meant to be larger and scrolled.
 // Hidden views and zero-sized views are skipped, as is anything inside an `NSTabView`'s unselected
-// pages (those views are not in the window at all, but a tab view keeps them around).
+// pages (those views are not in the window at all, but a tab view keeps them around); the selected
+// page is walked. The checks are tested in SevenZipKitTests/WindowAuditTests.swift.
 
 import AppKit
 
@@ -138,7 +139,13 @@ enum WindowAudit {
                 }
                 if let tight = tightText(child, path: childPath) { findings.append(tight) }
             }
-            if !isBoundary(child) {
+            if let tabs = child as? NSTabView {
+                // The page view itself may run past the window like the tab view (see above); its
+                // controls may not.
+                if let item = tabs.selectedTabViewItem, let page = item.view {
+                    walk(page, path: childPath + " > page " + quoted(item.label), content: content, findings: &findings)
+                }
+            } else if !isBoundary(child) {
                 walk(child, path: childPath, content: content, findings: &findings)
             }
         }
@@ -154,11 +161,10 @@ enum WindowAudit {
         }
     }
 
-    /// A scroll view's content is meant to run past the edge and be scrolled to; a tab view's
-    /// unselected pages are laid out off-screen; a menu is not part of the window.
+    /// A scroll view's content is meant to run past the edge and be scrolled to.
     private static func isBoundary(_ view: NSView) -> Bool {
         // A text field's subviews are its field editor's, laid out by AppKit while it edits.
-        view is NSScrollView || view is NSTabView || view is NSClipView || view is NSTextField
+        view is NSScrollView || view is NSClipView || view is NSTextField
     }
 
     /// Views that draw their own content and must not cover a sibling.
