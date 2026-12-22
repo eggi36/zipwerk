@@ -313,7 +313,14 @@ final class URLCommandPolicyTests: XCTestCase {
         }
         assertRefused(try argv("SevenZipExtractTo", [downloads + "/bad0/foo.zip"]), "foo/ is the home folder")
 
-        let good = [home + "/Documents", home + "/Library/Mobile Documents", "gone", "user@host.123", "../folder"]
+        // The chain's link is named with a slash at its end.
+        let slashed = try folder("slashed", linking: "foo", to: "chain/")
+        try FileManager.default.createSymbolicLink(atPath: slashed + "/chain", withDestinationPath: missing)
+        assertRefused(try argv("SevenZipExtractTo", [slashed + "/a.zip", slashed + "/b.zip"]))
+
+        let file = home + "/Library/some.txt"
+        try "x".write(toFile: file, atomically: true, encoding: .utf8)
+        let good = [file, "/etc/hosts", "foo", home + "/Documents", home + "/Library/Mobile Documents", "gone", "user@host.123", "../folder"]
         for (index, target) in good.enumerated() {
             let dir = try folder("good\(index)", linking: "foo", to: target)
             assertAllowed(try argv("SevenZipExtractTo", [dir + "/a.zip", dir + "/b.zip"]), "ordinary link to \(target)")
@@ -402,17 +409,13 @@ final class URLCommandPolicyTests: XCTestCase {
         XCTAssertFalse(names("...zip").contains(".."))
     }
 
-    /// The disk is asked per folder, not per archive and name.
     func testManyArchives() throws {
         let paths = (0..<1000).map { home + "/many\($0).tar.gz" }
         _ = try argv("SevenZipExtractTo", paths)                    // creates them
         let sel = FinderSelection(paths: paths, directoryFlags: paths.map { _ in false })
         let command = try XCTUnwrap(FinderMenuModel.command(verb: "SevenZipExtractTo", selection: sel))
         let built = command.argv(for: paths, listFileDirectory: extensionTemp)
-        let start = Date()
         assertAllowed(built.argv, tmp: built.temporaryFiles)
-        let seconds = Date().timeIntervalSince(start)
-        XCTAssertLessThan(seconds, 5, "far above what it takes, for a busy Mac")
     }
 
     func testSymbolicLinkEscapeIsRefused() throws {

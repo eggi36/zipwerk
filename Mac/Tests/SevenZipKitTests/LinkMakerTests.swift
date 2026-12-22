@@ -68,11 +68,22 @@ final class LinkMakerTests: XCTestCase {
         XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: path("current")), path("other/sub"))
     }
 
+    /// The same when nothing is at the link's place yet and the other link waits for it.
+    func testANewLinkThatClosesACircleIsRefused() throws {
+        try fm.createSymbolicLink(atPath: path("waiting"), withDestinationPath: "new")
+        for target in ["waiting", "waiting/sub"] {
+            XCTAssertThrowsError(try create("new", to: target, hard: false), target)
+        }
+        try create("new", to: "elsewhere", hard: false)
+        XCTAssertEqual(try names(), ["new", "waiting"])
+    }
+
     func testATargetBelowTheLinkInAnotherCaseIsRefused() throws {
         try fm.createDirectory(atPath: path("v1/sub"), withIntermediateDirectories: true)
         try fm.createSymbolicLink(atPath: path("current"), withDestinationPath: "v1")
         try XCTSkipUnless(fm.fileExists(atPath: path("CURRENT")), "a case-sensitive volume")
         XCTAssertThrowsError(try create("current", to: "Current/sub", hard: false))
+        XCTAssertThrowsError(try create("new", to: "NEW/sub", hard: false), "nothing there yet")
         XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: path("current")), "v1")
     }
 

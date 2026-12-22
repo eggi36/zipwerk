@@ -46,10 +46,16 @@ enum LinkMaker {
     /// link also needs every link its target goes through; more than 32 of them count as a loop.
     static func isSameItem(_ path: String, _ target: String, hard: Bool) -> Bool {
         var link = stat(), item = stat()
-        guard lstat(path, &link) == 0 else {
+        let exists = lstat(path, &link) == 0
+        // Nothing at `path` yet: it is known by its folder and its name.
+        let parent = (path as NSString).deletingLastPathComponent
+        let name = (path as NSString).lastPathComponent
+        if !exists {
             let place = (path as NSString).standardizingPath, goal = (target as NSString).standardizingPath
-            return goal == place || goal.hasPrefix(place + "/")
+            if goal == place || goal.hasPrefix(place + "/") { return true }
+            guard stat(parent, &link) == 0 else { return false }
         }
+        let options: String.CompareOptions = pathconf(parent, _PC_CASE_SENSITIVE) == 1 ? [] : .caseInsensitive
         var prefix = target.hasPrefix("/") ? "/" : ""
         var rest = Array(target.unicodeScalars.split(separator: "/").map(String.init).reversed())
         var links = 0
@@ -57,7 +63,7 @@ enum LinkMaker {
             let folder = prefix
             prefix += component
             if lstat(prefix, &item) == 0 {
-                if item.st_dev == link.st_dev, item.st_ino == link.st_ino { return true }
+                if exists, item.st_dev == link.st_dev, item.st_ino == link.st_ino { return true }
                 if !hard, item.st_mode & S_IFMT == S_IFLNK,
                    let next = try? FileManager.default.destinationOfSymbolicLink(atPath: prefix) {
                     links += 1
@@ -66,10 +72,14 @@ enum LinkMaker {
                     prefix = next.hasPrefix("/") ? "/" : folder
                     continue
                 }
+            } else if !exists, component.compare(name, options: options) == .orderedSame,
+                      stat(folder.isEmpty ? "." : folder, &item) == 0,
+                      item.st_dev == link.st_dev, item.st_ino == link.st_ino {
+                return true
             }
             prefix += "/"
         }
-        return stat(target, &item) == 0 && item.st_dev == link.st_dev && item.st_ino == link.st_ino
+        return exists && stat(target, &item) == 0 && item.st_dev == link.st_dev && item.st_ino == link.st_ino
     }
 
     private static func make(at path: String, hard: Bool, target: String, resolvedTarget: String) throws {

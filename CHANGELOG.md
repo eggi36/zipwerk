@@ -48,9 +48,10 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 - Extracting to a folder, or an archive, with `*` in its name no longer writes to a different
   folder, and folders and archives with `?` or `*` in their name open from Back, Favorites, the
   history and at launch.
-- Extract commands from Finder, a Service or a link also check for symbolic links that lead into a
-  protected folder such as `~/Library`, and the Services no longer extract into the home folder when
-  an archive comes from elsewhere.
+- Extract commands from Finder, a Service or a link that give each archive its own folder are
+  refused when a symbolic link beside those folders leads into a protected folder such as
+  `~/Library`, and the Services no longer extract into the home folder when an archive comes from
+  elsewhere.
 - CRC in the flat view of an archive computes the selected items; Link, Split and Combine use the
   item's real folder.
 - Dragging an item out of an archive never overwrites an existing file. Items whose names begin with

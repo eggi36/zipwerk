@@ -395,6 +395,10 @@ struct URLCommandPolicy {
             }
             let path = folder + "/" + name
             if type == DT_UNKNOWN, Self.fileInfo(path)?.isLink != true { errno = 0; continue }
+            // No folder can be made through a link to a file or through a loop.
+            var info = stat()
+            let status = stat(path, &info)
+            if status == 0 ? info.st_mode & S_IFMT != S_IFDIR : errno == ELOOP { errno = 0; continue }
             guard let real = Self.linkDestination(path), !isProtected(real), !containsProtected(real) else {
                 return "a link beside the target leads to a protected folder"
             }
@@ -408,7 +412,9 @@ struct URLCommandPolicy {
     private static func linkDestination(_ path: String, depth: Int = 0) -> String? {
         if let real = realPath(path) { return real }
         guard depth < 32 else { return nil }
+        // With a slash at the end lstat would follow a link that is the last component.
         var existing = path
+        while existing.utf8.count > 1, existing.utf8.last == UInt8(ascii: "/") { existing.unicodeScalars.removeLast() }
         var missing: [String] = []
         var st = stat()
         while existing != "/", lstat(existing, &st) != 0 {
