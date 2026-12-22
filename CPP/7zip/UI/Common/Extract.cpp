@@ -37,6 +37,30 @@ static void SetErrorMessage(const char *message,
 bool CensorNode_CheckPath2(const NWildcard::CCensorNode &node, const CReadArcItem &item, bool &include);
 #endif
 
+#if defined(__APPLE__) && !defined(Z7_SFX)
+// A folder that macOS opens or loads as one item, by the extension of its name.
+static bool IsBundleDirPath(const FString &dirPrefix)
+{
+  FString path = dirPrefix;
+  while (!path.IsEmpty() && IS_PATH_SEPAR(path.Back()))
+    path.DeleteBack();
+  const UString name = fs2us(path.Ptr((unsigned)(path.ReverseFind_PathSepar() + 1)));
+  const int dot = name.ReverseFind_Dot();
+  if (dot < 0)
+    return false;
+  static const char * const kExts[] =
+  {
+      "app", "appex", "action", "bundle", "component", "driver", "framework", "kext"
+    , "mdimporter", "mpkg", "pkg", "plugin", "prefpane", "qlgenerator", "saver", "service"
+    , "systemextension", "vst", "vst3", "workflow", "xpc"
+  };
+  for (unsigned i = 0; i < Z7_ARRAY_SIZE(kExts); i++)
+    if (StringsAreEqualNoCase_Ascii(name.Ptr((unsigned)(dot + 1)), kExts[i]))
+      return true;
+  return false;
+}
+#endif
+
 static HRESULT DecompressArchive(
     CCodecs *codecs,
     const CArchiveLink &arcLink,
@@ -208,6 +232,10 @@ static HRESULT DecompressArchive(
   // outDir = GetCorrectFullFsPath(outDir);
   #endif
 
+#if defined(__APPLE__) && !defined(Z7_SFX)
+  const bool outDirIsNew = !outDir.IsEmpty() && !NFind::DoesDirExist(outDir);
+#endif
+
   if (outDir.IsEmpty())
     outDir = "." STRING_PATH_SEPARATOR;
   /*
@@ -223,10 +251,12 @@ static HRESULT DecompressArchive(
   }
 
 #if defined(__APPLE__) && !defined(Z7_SFX) // com.apple.quarantine (Mac/docs/upstream-patches.md)
-  // "Eliminate duplication of root folder": the output folder stands for the archive's root folder
-  // (Foo.app.zip -> Foo.app), so it is marked as a folder that the run made. One that already
-  // holds something is the user's own and stays as it is.
-  if (elimIsPossible
+  // The output folder is marked like the folders inside it when this run made it, when it stands for
+  // the archive's root folder ("Eliminate duplication of root folder", Foo.app.zip -> Foo.app), or
+  // when it is an app or another bundle (a zip that holds "Contents/..." itself): the caller may
+  // have created it just before. One that already holds something is the user's own and stays as
+  // it is.
+  if ((outDirIsNew || elimIsPossible || IsBundleDirPath(outDir))
       && !options.TestMode && !options.StdOutMode
       && ecs->ZoneBuf.Size() != 0
       && ecs->ZoneMode != NExtract::NZoneIdMode::kOffice)

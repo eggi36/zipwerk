@@ -215,6 +215,44 @@ final class QuarantineExtractTests: UpdaterTestCase {
         XCTAssertNil(quarantine(of: used), "a folder with the user's own files")
     }
 
+    /// A zip that holds "Contents/..." itself, extracted to "Foo.app/" (created by the caller, as the
+    /// app does) or to a folder that is not there yet.
+    func testAnOutputFolderThatBecomesTheBundleIsMarked() throws {
+        let contents = (try tempDir("qcontents") as NSString).appendingPathComponent("Contents")
+        try FileManager.default.createDirectory(atPath: contents, withIntermediateDirectories: true)
+        try "x".write(toFile: contents + "/Info.plist", atomically: true, encoding: .utf8)
+        let archive = (try tempDir("qcontentsarc") as NSString).appendingPathComponent("Foo.app.7z")
+        let create = SZUpdateOptions(archivePath: archive)
+        create.formatName = "7z"
+        try update(create, [contents])
+        setQuarantine(archive)
+
+        for eliminate in [false, true] {
+            for (name, exists, marked) in [("Foo.app", true, true), ("Foo.app", false, true), ("Foo", false, true)] {
+                let out = path(try tempDir("qcontentsout"), name)
+                if exists { try SZArchiveExtractor.createOutputDirectory(out) }
+                let options = SZExtractOptions()
+                options.outputDirectory = out + "/"
+                options.outDirMode = .direct
+                options.overwriteMode = .overwrite
+                options.zoneIDMode = .all
+                options.eliminateDuplicateRoot = NSNumber(value: eliminate)
+                XCTAssertTrue(try offMain { Result { try SZArchiveExtractor.extractArchives(at: [archive], options: options, progress: nil) } }.get().isOK)
+                XCTAssertEqual(quarantine(of: out) == Self.value, marked, "\(name) exists: \(exists), -spe: \(eliminate)")
+            }
+        }
+        // An app that is there already is the user's own.
+        let used = path(try tempDir("qcontentsused"), "Foo.app")
+        try FileManager.default.createDirectory(atPath: used + "/Mine", withIntermediateDirectories: true)
+        let options = SZExtractOptions()
+        options.outputDirectory = used + "/"
+        options.outDirMode = .direct
+        options.overwriteMode = .overwrite
+        options.zoneIDMode = .all
+        XCTAssertTrue(try offMain { Result { try SZArchiveExtractor.extractArchives(at: [archive], options: options, progress: nil) } }.get().isOK)
+        XCTAssertNil(quarantine(of: used))
+    }
+
     /// Opening a folder from the panel puts it into a temp folder: everything in it is marked.
     func testAFolderOpenedFromTheArchiveIsMarkedThroughout() throws {
         let archive = try makeArchive(quarantined: true)
