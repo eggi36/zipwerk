@@ -493,6 +493,8 @@ extension PanelViewController {
         let paths = urls.map { $0.path }
         guard !paths.isEmpty else { return }
         let move = NSPasteboard.general.string(forType: PanelDragDrop.cutMarkerType) == "1"
+        let clipboard = NSPasteboard.general.changeCount
+        let sources = CutItems(paths: paths)
         let done: Bool
         if snap.isArchive {
             guard confirmCopyToArchive(move: move) else { return }
@@ -500,7 +502,10 @@ extension PanelViewController {
         } else {
             done = copyFileSystemItems(paths: paths, toDirectory: snap.fullPath, move: move)
         }
-        // Cancelled or failed: the cut items stay on the clipboard for another try.
-        if move, done { NSPasteboard.general.clearContents() }
+        // Cancelled, failed, skipped ("No" to a replace question) or missing: the cut items stay on
+        // the clipboard for another try. So does what was copied elsewhere during a long move.
+        if move, done, sources.haveAllMoved, NSPasteboard.general.changeCount == clipboard {
+            NSPasteboard.general.clearContents()
+        }
     }
 }

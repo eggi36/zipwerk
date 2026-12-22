@@ -235,8 +235,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// `applicationShouldTerminate` with the quit's origin given (tests).
     func terminateReply(systemQuit: Bool) -> NSApplication.TerminateReply {
         // A question or message about an edited item is up: quitting now would end the app under
-        // it, its answer never applied. Held like a running operation.
-        guard OperationRunner.hasActiveOperation || TempOpenManager.shared.isAsking else {
+        // it, its answer never applied. Held like a running operation, as is a closed window that
+        // still writes its nested archives back.
+        guard Self.hasUnfinishedWork else {
             isQuitPending = false
             return .terminateNow
         }
@@ -250,6 +251,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             quitWhenOperationsEnd()
         }
         return .terminateCancel
+    }
+
+    /// What a quit waits for.
+    private static var hasUnfinishedWork: Bool {
+        OperationRunner.hasActiveOperation || TempOpenManager.shared.isAsking
+            || PanelViewController.isClosingNestedArchives
     }
 
     /// True when the quit being asked about comes from a logout, restart or shutdown: the quit
@@ -282,8 +289,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 timer.invalidate()
                 return
             }
-            guard !OperationRunner.hasActiveOperation, !TempOpenManager.shared.isAsking,
-                  DialogKit.modalDepth == 0, NSApp.modalWindow == nil else { return }
+            guard !Self.hasUnfinishedWork, DialogKit.modalDepth == 0, NSApp.modalWindow == nil else { return }
             timer.invalidate()
             self.isQuitPending = false
             self.terminateForPendingQuit()

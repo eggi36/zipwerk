@@ -87,6 +87,8 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     /// Set once the nested archives of the chain were closed for good (window close / quit), so
     /// the write-back question is asked only once (PanelNestedArchives.swift).
     var nestedArchivesClosedForShutdown = false
+    /// How many panels are in `closeNestedArchivesForShutdown` (PanelNestedArchives.swift).
+    static var closingNestedArchives = 0
 
     // MARK: main-thread state
     private(set) var snapshot: PanelSnapshot?
@@ -876,7 +878,8 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
             columnsModel = PanelColumnsModel(properties: snap.columns, folderType: snap.folderType,
                                              isFileSystem: snap.isFileSystem,
                                              hiddenByDefault: snap.hiddenByDefault,
-                                             layout: columnsModel.layout())
+                                             layout: columnsModel.layout(
+                                                keeping: Settings.columnLayout(forFolderType: snap.folderType)))
             rebuildColumns()
         }
         followTimeColumnDefault()
@@ -906,7 +909,13 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
             scrollView.reflectScrolledClipView(scrollView.contentView)
         }
         updateAddressBar(snap)
-        if previousPath != snap.fullPath { noteFolderVisited(snap.fullPath, previous: previousPath, move: move) }
+        history.show(snap.fullPath, by: move)
+        if previousPath != snap.fullPath {
+            // CFolderHistory (01 §3.5). The drop-down holds only what CBN_DROPDOWN builds (the path's
+            // components, Documents, Computer, the volumes), never the history: 7zFM keeps that in
+            // the Folders History dialog (Alt+F12) and the port did too, besides (listfeel.md §9).
+            Settings.addToFolderHistory(snap.fullPath)
+        }
         // A new folder, or a panel that has none yet (a window restored on the folder it shows).
         // Another folder: read its volume's space. The same folder reloaded (files were added,
         // the Trash emptied): read it again, at most every two seconds, keeping the old value on
@@ -972,7 +981,8 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
             model.reorder(to: full)
         }
         columnsModel = model
-        Settings.setColumnLayout(model.layout(), forFolderType: folderTypeOfColumns)
+        let stored = Settings.columnLayout(forFolderType: folderTypeOfColumns)
+        Settings.setColumnLayout(model.layout(keeping: stored), forFolderType: folderTypeOfColumns)
     }
 
     static func propID(of column: NSTableColumn) -> SZPropID? {
@@ -1095,17 +1105,25 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
             let failure = self.loadInPlace(folder)
             let snap = self.makeSnapshot(folder)
             DispatchQueue.main.async {
-                self.apply(snap, selectNames: [])
+                self.apply(self.listing(snap, after: failure), selectNames: [])
                 if let failure { self.showError(failure) }
             }
         }
     }
 
-    /// Loads the folder the panel shows again, on the queue. The caller applies a snapshot of it
-    /// after a failure too -- an empty one, because the old items are gone from the folder -- so
-    /// the rows on screen never carry indexes the folder no longer has.
+    /// Loads the folder the panel shows again, on the queue. The caller applies a listing after a
+    /// failure too (`listing(_:after:)`): the old items are gone from the folder, and the rows on
+    /// screen must not carry indexes it no longer has.
     func loadInPlace(_ folder: SZFolder) -> Error? {
         do { try folder.loadItems(); return nil } catch { return error }
+    }
+
+    /// Main thread: what to show after `loadInPlace`. When it failed, that is the place the panel
+    /// showed, without its items: the folder may know neither its path nor its columns any more
+    /// (an archive that could not be opened again).
+    func listing(_ loaded: PanelSnapshot, after failure: Error?) -> PanelSnapshot {
+        guard failure != nil, let snapshot else { return loaded }
+        return snapshot.withoutItems()
     }
 
     // MARK: - Test support: rebuild this panel in place (ai/api/resetcmd.md)
@@ -1190,7 +1208,8 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
             let failure = self.loadInPlace(folder)
             let snap = self.makeSnapshot(folder)
             DispatchQueue.main.async {
-                self.apply(snap, selectNames: names, focusName: focus, keepScroll: keepScroll)
+                self.apply(self.listing(snap, after: failure), selectNames: names, focusName: focus,
+                           keepScroll: keepScroll)
                 if let failure { self.showError(failure) }
             }
         }
@@ -1512,25 +1531,16 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
 
     // MARK: - Navigation history (per panel; macOS addition)
 
-    private func noteFolderVisited(_ path: String, previous: String?, move: PanelHistory.Move) {
-        Settings.addToFolderHistory(path)                    // CFolderHistory (01 §3.5)
-        // The drop-down holds only what CBN_DROPDOWN builds (the path's components, Documents,
-        // Computer, the volumes), never the history: 7zFM keeps that in the Folders History
-        // dialog (Alt+F12) and the port did too, besides (listfeel.md §9).
-        guard let previous, previous != path else { return }
-        history.left(previous, by: move)
-    }
+    var canGoBack: Bool { history.canGoBack }
+    var canGoForward: Bool { history.canGoForward }
 
-    var canGoBack: Bool { !history.back.isEmpty }
-    var canGoForward: Bool { !history.forward.isEmpty }
+    func goBack() { go(history.goBack()) }
+    func goForward() { go(history.goForward()) }
 
-    func goBack() { go(.back) }
-    func goForward() { go(.forward) }
-
-    private func go(_ move: PanelHistory.Move) {
-        guard let path = history.take(move) else { return }
-        navigate(to: path, fallbackToRoot: false, history: move) { [weak self] ok in
-            if !ok { self?.history.putBack(path, move) }
+    private func go(_ target: (path: String, move: PanelHistory.Move)?) {
+        guard let target else { return }
+        navigate(to: target.path, fallbackToRoot: false, history: target.move) { [weak self] ok in
+            if !ok { self?.history.failed(target.move) }
         }
     }
 

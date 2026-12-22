@@ -50,6 +50,10 @@ extension PanelViewController {
         return wroteBack
     }
 
+    /// Main thread: true while a closed window's panel writes its archives back. Between two levels no
+    /// operation is active, but a quit there would lose the outer ones.
+    static var isClosingNestedArchives: Bool { closingNestedArchives > 0 }
+
     /// Main thread, at window close / quit: the panel's whole chain closes (CPanel's destructor
     /// runs CloseOpenFolders). Asked once.
     func closeNestedArchivesForShutdown() {
@@ -63,6 +67,8 @@ extension PanelViewController {
               !chain.isEmpty else { return }
         // Not `queue.sync`: a block queued before this one (Up, an archive being opened) may be
         // about to wait for the main run loop, and so is `leaveNestedArchives` for its question.
+        Self.closingNestedArchives += 1
+        defer { Self.closingNestedArchives -= 1 }
         let done = DispatchSemaphore(value: 0)
         runOnQueue {
             self.leaveNestedArchives(from: self.folder, to: nil)

@@ -255,6 +255,78 @@ final class ArchGapsTests: AppHostTestCase {
         XCTAssertEqual(try readmeOnDisk(), "closed on the way up\n")
     }
 
+    /// Two modified levels, the window closed and a Quit chosen at the first question: the quit
+    /// waits for the outer level too, although no operation runs between the two.
+    func testAQuitWaitsForEveryLevelOfAClosingWindow() throws {
+        // outer.zip/nested.zip/test.7z
+        let outer = scratch + "/outer.zip"
+        let added = try SZUpdater.update(with: SZUpdateOptions.options(archivePath: outer),
+                                         pathSpecs: [.literal(scratch + "/nested.zip")], progress: nil)
+        XCTAssertTrue(added.failedPaths.isEmpty)
+        let delegate = try XCTUnwrap(NSApp.delegate as? AppDelegate)
+        let savedTerminate = delegate.terminateForPendingQuit
+        defer { delegate.terminateForPendingQuit = savedTerminate }
+        var closing = true
+        var quitsWhileClosing = 0, quits = 0
+        delegate.terminateForPendingQuit = { quits += 1; if closing { quitsWhileClosing += 1 } }
+
+        let panel = makePanel()
+        navigate(panel, to: outer)
+        panel.openRow(try row(panel, "nested.zip"), insideOnly: true, formatHint: nil)
+        XCTAssertTrue(wait(for: "inside nested.zip") { panel.rows.contains { $0.name == "test.7z" } })
+        panel.openRow(try row(panel, "test.7z"), insideOnly: true, formatHint: nil)
+        XCTAssertTrue(wait(for: "inside test.7z") { panel.rows.contains { $0.name == "readme.txt" } })
+        try editNested(panel, text: "two levels\n")
+
+        var replies: [NSApplication.TerminateReply] = []
+        answer { text in
+            guard text.contains(Self.modifiedQuestion) else { return Lang.text(401, "OK") }
+            if replies.isEmpty { replies.append(delegate.terminateReply(systemQuit: false)) }
+            return Lang.text(406, "Yes")
+        }
+        // Between the levels, where a Quit used to go through: this timer only sees the default mode.
+        let between = Timer(timeInterval: 0.001, repeats: true) { _ in
+            if !OperationRunner.hasActiveOperation, NSApp.modalWindow == nil {
+                replies.append(delegate.terminateReply(systemQuit: true))
+            }
+        }
+        RunLoop.main.add(between, forMode: .default)
+        controllers.last?.window?.close()
+        between.invalidate()
+        closing = false
+
+        XCTAssertFalse(replies.isEmpty)
+        XCTAssertTrue(replies.allSatisfy { $0 == .terminateCancel })
+        XCTAssertEqual(quitsWhileClosing, 0)
+        XCTAssertEqual(answerer?.seen.filter { $0.contains(Self.modifiedQuestion) }.count, 2, "\(answerer?.seen ?? [])")
+        XCTAssertTrue(wait(for: "the pending quit", timeout: 3) { quits == 1 })
+        let inner = try SZFolder.folder(forPath: outer + "/nested.zip/test.7z", passwordDelegate: nil)
+        let index = try XCTUnwrap((0..<inner.itemCount).first { inner.nameOfItem(at: $0) == "readme.txt" })
+        XCTAssertEqual(inner.sizeOfItem(at: index), 11)
+    }
+
+    /// The archive cannot be read any more when the list is reloaded: the panel stays where it is,
+    /// with no items, and keeps its columns.
+    func testAFailedReloadKeepsThePlaceAndTheColumns() throws {
+        let panel = makePanel()
+        navigate(panel, to: scratch)
+        navigate(panel, to: scratch + "/test.xar")
+        let path = panel.snapshot?.fullPath
+        let columns = panel.columnsModel.columns.map { $0.propID }
+        let failure = NSError(domain: SZErrorDomain, code: SZError.Code.cancelled.rawValue)
+        // The snapshot of a folder that knows nothing any more: here the root folder's.
+        let gone = panel.makeSnapshot(SZRootFolder.makeRootFolder())
+        panel.apply(panel.listing(gone, after: failure), selectNames: [])
+        XCTAssertEqual(panel.snapshot?.fullPath, path)
+        XCTAssertEqual(panel.columnsModel.columns.map { $0.propID }, columns)
+        XCTAssertEqual(panel.snapshot?.itemCount, 0)
+        XCTAssertTrue(panel.rows.allSatisfy { $0.isParentRow })
+        XCTAssertTrue(panel.canGoBack)
+        panel.reload()
+        XCTAssertTrue(wait(for: "the items again") { panel.snapshot?.itemCount ?? 0 > 0 })
+        XCTAssertEqual(panel.columnsModel.columns.map { $0.propID }, columns)
+    }
+
     func testUnchangedNestedArchiveAsksNothing() throws {
         let panel = makePanel()
         answer { _ in Lang.text(406, "Yes") }

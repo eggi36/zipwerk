@@ -477,7 +477,7 @@ extension PanelViewController {
             let failure = self.loadInPlace(folder)
             let snap = self.makeSnapshot(folder)
             DispatchQueue.main.async {
-                self.apply(snap, selectNames: names, focusName: names.first)
+                self.apply(self.listing(snap, after: failure), selectNames: names, focusName: names.first)
                 if names.isEmpty, let row = fallbackRow {
                     // After Delete 7zFM focuses the item now at the deleted one's place
                     // without selecting it: "0 / 15 object(s) selected" (recheck §4).

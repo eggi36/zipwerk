@@ -427,6 +427,24 @@ struct PanelColumnsModel {
                               })
     }
 
+    /// The same, with the columns of `stored` this folder does not have at their places: two archives
+    /// of one type can have different properties, and share one stored layout.
+    func layout(keeping stored: Settings.ColumnLayout?) -> Settings.ColumnLayout {
+        var merged = layout()
+        guard let stored else { return merged }
+        if columns.isEmpty { return stored }
+        let own = Set(merged.columns.map { $0.propID })
+        var previous: Int?
+        for column in stored.columns {
+            if !own.contains(column.propID) {
+                let before = previous.flatMap { id in merged.columns.firstIndex { $0.propID == id } }
+                merged.columns.insert(column, at: before.map { $0 + 1 } ?? 0)
+            }
+            previous = column.propID
+        }
+        return merged
+    }
+
     var visibleColumns: [PanelColumn] { columns.filter { $0.visible } }
 
     /// The columns in the folder's property order, for the header's column menu.
@@ -468,47 +486,91 @@ struct PanelColumnsModel {
     }
 }
 
+// MARK: - Paste after Cut
+
+/// The files of a move, made before it runs: whether all of them went. The engine reports success
+/// for a skipped item too ("No" to a replace question) and for one that is missing.
+struct CutItems {
+    let paths: [String]
+    private let allExisted: Bool
+
+    init(paths: [String]) {
+        self.paths = paths
+        allExisted = paths.allSatisfy(Self.exists)
+    }
+
+    var haveAllMoved: Bool { allExisted && !paths.contains(where: Self.exists) }
+
+    /// Without following a link: a link itself is what moves.
+    private static func exists(_ path: String) -> Bool {
+        (try? FileManager.default.attributesOfItem(atPath: path)) != nil
+    }
+}
+
 // MARK: - Back / Forward
 
-/// A panel's Back and Forward stacks (macOS addition; 7zFM has neither, 01 §9). Each navigation
-/// carries its own `Move` to the moment its folder is shown, so several can be under way at once.
+/// The folders a panel showed, for Back and Forward (macOS addition; 7zFM has neither, 01 §9).
+/// Each navigation carries its own `Move` to the moment its folder is shown, so several can be
+/// under way at once: the list changes only then, and one that fails leaves it as it was.
 struct PanelHistory {
 
-    enum Move { case visit, back, forward }
+    enum Move: Equatable {
+        case visit
+        /// Back or Forward to the entry with this ID.
+        case entry(Int)
+    }
 
-    private(set) var back: [String] = []
-    private(set) var forward: [String] = []
+    private struct Entry {
+        let id: Int
+        var path: String
+    }
+
     static let limit = 100
 
-    /// The folder a Back or Forward goes to; it leaves its stack.
-    mutating func take(_ move: Move) -> String? {
-        switch move {
-        case .visit: return nil
-        case .back: return back.popLast()
-        case .forward: return forward.popLast()
-        }
+    private var entries: [Entry] = []
+    private var nextID = 0
+    /// The entry on screen.
+    private var shown = 0
+    /// Where the last Back or Forward goes while it is under way: the next one starts there.
+    private var aim: Int?
+
+    private var start: Int { aim.flatMap(index(of:)) ?? shown }
+    private func index(of id: Int) -> Int? { entries.firstIndex { $0.id == id } }
+
+    var canGoBack: Bool { start > 0 }
+    var canGoForward: Bool { start + 1 < entries.count }
+
+    /// The folders before and after the one on screen, in the order they were visited.
+    var back: [String] { entries.prefix(shown).map(\.path) }
+    var forward: [String] { entries.dropFirst(shown + 1).map(\.path) }
+
+    mutating func goBack() -> (path: String, move: Move)? { go(to: start - 1) }
+    mutating func goForward() -> (path: String, move: Move)? { go(to: start + 1) }
+
+    private mutating func go(to index: Int) -> (path: String, move: Move)? {
+        guard entries.indices.contains(index) else { return nil }
+        aim = entries[index].id
+        return (entries[index].path, .entry(entries[index].id))
     }
 
-    /// The folder `take` gave could not be opened.
-    mutating func putBack(_ path: String, _ move: Move) {
-        switch move {
-        case .visit: break
-        case .back: back.append(path)
-        case .forward: forward.append(path)
-        }
+    /// The folder of `move` could not be opened.
+    mutating func failed(_ move: Move) {
+        if case .entry(let id) = move, aim == id { aim = nil }
     }
 
-    /// Another folder is shown now instead of `path`.
-    mutating func left(_ path: String, by move: Move) {
-        switch move {
-        case .visit:
-            back.append(path)
-            forward.removeAll()
-        case .back:
-            forward.append(path)
-        case .forward:
-            back.append(path)
+    /// `path` is on screen now.
+    mutating func show(_ path: String, by move: Move) {
+        failed(move)                                        // under way no longer
+        if case .entry(let id) = move, let index = index(of: id) {
+            shown = index
+            entries[index].path = path
+            return
         }
-        if back.count > Self.limit { back.removeFirst() }
+        guard entries.isEmpty || entries[shown].path != path else { return }
+        if !entries.isEmpty { entries.removeSubrange((shown + 1)...) }
+        entries.append(Entry(id: nextID, path: path))
+        nextID += 1
+        if entries.count > Self.limit + 1 { entries.removeFirst() }
+        shown = entries.count - 1
     }
 }
