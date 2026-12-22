@@ -600,13 +600,16 @@ final class WindowModalSession {
 
 extension DialogKit {
 
+    /// False only while a test sweeps dialog contents (`ModalProbe.present(asSheet: false)`).
+    static var usesSheets = true
+
     /// The window a dialog attaches to as a sheet in the Mac look (HIG "Sheets": a dialog about a
     /// window's content belongs to that window): its owner when that is a main 7-Zip window, or a
     /// dialog that is itself a sheet of one (a question asked from the Add to Archive sheet), on
     /// screen and without a sheet already. nil = run it as a window of its own -- 7zG
     /// mode, or a dialog owned by a progress window, the benchmark or nothing.
     static func sheetParent(for window: NSWindow) -> NSWindow? {
-        guard !GMode.isActive else { return nil }
+        guard !GMode.isActive, usesSheets else { return nil }
         // Another window's modal session is running (an operation's progress window asking for a
         // password or an overwrite): a sheet of the main window would sit behind that window, out
         // of reach. The dialog is then a window of its own, ordered in front of it.

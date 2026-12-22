@@ -23,6 +23,7 @@
 
 import AppKit
 import XCTest
+@testable import SevenZipAppHost
 
 enum ModalProbe {
 
@@ -31,14 +32,22 @@ enum ModalProbe {
     /// - Parameters:
     ///   - present: the app's own presentation call, e.g. `{ _ = CopyMoveDialog.run(...) }`. It may
     ///     block in `NSApp.runModal`; that is the normal case.
+    ///   - asSheet: false runs the dialog as a window of its own where the app would attach it to the
+    ///     main window. AppKit slides a sheet in and out for 0.27 s each way, blocking, and no
+    ///     setting turns that off (2026-12-22), which was nearly all the time of the sweeps over
+    ///     languages. For a sweep that looks at the dialog's content only.
     ///   - timeout: how long to wait for the window to appear before giving up.
     ///   - body: called once, on the main thread, with the window that came up.
     /// - Returns: false when no window appeared (the test should fail on that).
     @discardableResult
     static func present(timeout: TimeInterval = 30,
+                        asSheet: Bool = true,
                         _ present: () -> Void,
                         inspect body: @escaping (NSWindow) -> Void) -> Bool {
         XCTAssertTrue(Thread.isMainThread, "ModalProbe must be driven from the main thread")
+        let usedSheets = DialogKit.usesSheets
+        DialogKit.usesSheets = asSheet
+        defer { DialogKit.usesSheets = usedSheets }
         let known = Set(NSApp.windows.filter { $0.isVisible }.map(ObjectIdentifier.init))
         var inspected = false
         let deadline = Date().addingTimeInterval(timeout)

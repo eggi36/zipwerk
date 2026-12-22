@@ -121,7 +121,8 @@ final class LocalizationFittingTests: AppHostTestCase {
     /// The fitting sweep: for each of the 93 languages, build the dialogs whose labels are the
     /// longest and assert that nothing is clipped and that the window honours the content's
     /// `fittingSize`. This is the assertion the XCUITest sweep left to a human looking at five
-    /// screenshots.
+    /// screenshots. Not as sheets, for speed; `testRepresentativeLanguagesAreScreenshotted` audits
+    /// the same dialogs as the sheets they are.
     func testEveryLanguageFitsTheDialogs() {
         continueAfterFailure = true
         var failures: [String] = []
@@ -133,7 +134,7 @@ final class LocalizationFittingTests: AppHostTestCase {
                 var findings: [String] = []
                 for probe in DialogProbes.fittingSet {
                     let name = "\(probe.name) [\(code)]"
-                    let appeared = ModalProbe.present(probe.present) { window in
+                    let appeared = ModalProbe.present(asSheet: false, probe.present) { window in
                         findings += WindowAudit.defects(window, name: name)
                     }
                     if !appeared { findings.append("MISSING \(name): the dialog never came up") }
