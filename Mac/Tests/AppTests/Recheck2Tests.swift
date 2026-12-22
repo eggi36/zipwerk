@@ -116,11 +116,14 @@ final class Recheck2Tests: AppHostTestCase {
         let y = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
                                  context: nil, characters: "y", charactersIgnoringModifiers: "y", isARepeat: false, keyCode: 16)!
         XCTAssertEqual(runBox { $0.keyDown(with: y) }.0, .yes)
+        // Not the general pasteboard: that is the user's clipboard.
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
         let (_, _) = runBox { box in
-            box.copyAsText()
+            box.copyAsText(to: pasteboard)
             box.answer(.cancel)
         }
-        let copied = NSPasteboard.general.string(forType: .string) ?? ""
+        let copied = pasteboard.string(forType: .string) ?? ""
         XCTAssertEqual(copied, "---------------------------\r\nConfirm File Delete\r\n---------------------------\r\n"
                        + "Are you sure you want to delete 'notes.md'?\r\n---------------------------\r\n"
                        + "Yes   No   Cancel   \r\n---------------------------\r\n")
@@ -291,6 +294,13 @@ final class Recheck2Tests: AppHostTestCase {
                       "rows: \(p.rows.map(\.name))")
         RunLoop.current.run(until: Date().addingTimeInterval(0.5))
         XCTAssertEqual(p.rows.count, 7, "nothing else was renamed or lost: \(p.rows.map(\.name))")
+        // Take the file back out of the user's Trash (TrashUndo), into the scratch folder that
+        // teardown deletes.
+        let undo = try XCTUnwrap(p.view.window?.undoManager)
+        XCTAssertTrue(undo.canUndo, "the move to the Trash can be undone")
+        undo.undo()
+        XCTAssertTrue(wait(for: "the file to come back", timeout: 10) { p.rows.contains { $0.name == name } })
+        undo.removeAllActions()
     }
 
     // MARK: - the Up button (recheck2.md section 3)
