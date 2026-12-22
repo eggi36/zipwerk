@@ -41,6 +41,8 @@ static NSDate *SZDateFromFileTime(const FILETIME *ft)
 
 void CSZCallbackBase::ShowMessage(NSString *message) const
 {
+  if (message && !FirstMessage)
+    FirstMessage = [message copy];
   if (Delegate && message)
     [Delegate progressShowMessage:message];
 }

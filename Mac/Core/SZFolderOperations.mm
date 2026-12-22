@@ -17,11 +17,13 @@
     uint64_t _filesProcessed;
     NSUInteger _errorCount;
     SZOperationResult _firstFailure;
+    NSString *_firstMessage;
     BOOL _passwordWasAsked;
 }
 - (uint64_t)filesProcessed { return _filesProcessed; }
 - (NSUInteger)errorCount { return _errorCount; }
 - (SZOperationResult)firstFailure { return _firstFailure; }
+- (NSString *)firstMessage { return _firstMessage; }
 - (BOOL)passwordWasAsked { return _passwordWasAsked; }
 
 - (NSString *)description
@@ -642,6 +644,7 @@ HRESULT SZRunFolderUpdate(SZFolder *folder, CSZUpdateCallbackAdapter *cb,
         summary->_filesProcessed = cb->NumFilesProcessed;
         summary->_errorCount = cb->NumErrors;
         summary->_firstFailure = (SZOperationResult)cb->FirstBadOpRes;
+        summary->_firstMessage = cb->FirstMessage;
         summary->_passwordWasAsked = cb->PasswordWasAsked ? YES : NO;
         return res;
     });
