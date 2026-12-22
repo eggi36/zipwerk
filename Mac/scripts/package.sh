@@ -135,10 +135,13 @@ MNT="$STAGE/mnt"
 SRC="$STAGE/src"
 STAGE_ENT="$STAGE/entitlements"
 cleanup() {
+  trap '' INT TERM
   [ -d "$MNT" ] && hdiutil detach "$MNT" -quiet -force >/dev/null 2>&1 || true
   rm -rf "$STAGE"
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # ---------------------------------------------------------------------------
 # 2. The bundle must carry the extensions and the framework, all signed. A

@@ -85,8 +85,9 @@ test at all — no pass, no failure, no skip — exits **4** instead of reportin
 whole log; the full logs stay in `Mac/build/*.log`.
 
 A UI run needs the real app, so `test.sh`/`verify.sh` **back up `com.yrambler2001.7zip` to
-`Mac/build/prefs-backup.plist`, clear it, force `Lang = "-"` (English) and import the backup back
-when the run ends** (`--keep-prefs` opts out). Since every test now seeds its own settings file
+`zipwerk-prefs-backup.plist` in the repository's `.git` folder, clear it, force `Lang = "-"`
+(English) and put the backup back exactly when the run ends** (`--keep-prefs` opts out). A backup
+left by a killed run makes the next one stop with exit 7 and the commands that restore it. Since every test now seeds its own settings file
 (§3) this is only a safety net for a test that launches the app without a seed, but it is kept:
 it costs nothing and it is the difference between a stray launch and a wiped settings domain.
 Do not use the app by hand while UI tests run.
@@ -134,7 +135,7 @@ lock yourself:
 LOCK=~/things/a.noindex/7zip/.worktrees/.app-lock
 for i in $(seq 1 180); do mkdir "$LOCK" 2>/dev/null && break || sleep 5; done
 echo "<scope>" > "$LOCK/owner"
-trap 'rm -rf "$LOCK"' EXIT INT TERM
+trap 'rm -rf "$LOCK"' EXIT; trap 'exit 130' INT TERM
 # ... launch, drive, screenshot the app ...
 rm -rf "$LOCK"
 ```
