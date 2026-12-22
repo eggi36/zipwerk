@@ -53,8 +53,8 @@ extension MainWindowController {
             proposal = Self.realFileSystemFolder(sourceSnapshot.fullPath)
         }
         // Taken before the dialog: the list may be loaded again while it is up.
-        let items = rowIndices.map { source.rows[$0] }
-        let info = PanelFormat.itemsInfo(rows: items, folderPrefix: sourceSnapshot.fullPath)
+        let items = source.pick(rowIndices)
+        let info = PanelFormat.itemsInfo(rows: items.rows, folderPrefix: sourceSnapshot.fullPath)
         // macOS addition (docs/parity.md, docs/DECISIONS.md "Extracting"): Copy / toolbar Extract
         // out of an archive into the file system offers the Extract dialog's sub-folder row,
         // checked, named after the archive.
@@ -80,9 +80,9 @@ extension MainWindowController {
         // panel re-packs (IFolderOperations::CopyFrom).
         if let destinationSnapshot, destinationSnapshot.isArchive, destination == destinationSnapshot.fullPath,
            let destinationPanel {
-            let paths = items.compactMap { $0.fullPath.isEmpty ? nil : $0.fullPath }
+            let paths = items.rows.compactMap { $0.fullPath.isEmpty ? nil : $0.fullPath }
             guard paths.count == rowIndices.count else {
-                _ = source.transferItems(items, firstRow: rowIndices.min() ?? 0, to: destinationPanel, move: move)
+                _ = source.transferItems(items, to: destinationPanel, move: move)
                 return
             }
             if destinationPanel.copyItemsIn(paths: paths, move: move) {

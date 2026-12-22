@@ -322,6 +322,25 @@ Z7_COM7F_IMF(CSZGoneFolder::GetFolderProperty(PROPID, PROPVARIANT *)) { return S
   _folder.QueryInterface(IID_IArchiveGetRawProps, &_rawProps);
 }
 
+- (NSString *)sz_archivePathOfItemAtIndex:(NSInteger)index
+{
+  return [[self.path stringByAppendingString:[self prefixOfItemAtIndex:index]]
+      stringByAppendingString:[self nameOfItemAtIndex:index]];
+}
+
+- (NSInteger)sz_indexOfOnlyFileAtArchivePath:(NSString *)path
+{
+  NSInteger found = NSNotFound;
+  for (NSInteger i = 0; i < self.itemCount; i++)
+    if (![self isDirectoryAtIndex:i] && [[self sz_archivePathOfItemAtIndex:i] isEqualToString:path])
+    {
+      if (found != NSNotFound)
+        return NSNotFound;
+      found = i;
+    }
+  return found;
+}
+
 - (NSArray<NSString *> *)namesFromArchiveRoot
 {
   NSMutableArray<NSString *> *names = [NSMutableArray array];

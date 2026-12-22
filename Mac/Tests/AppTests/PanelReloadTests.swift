@@ -120,6 +120,37 @@ final class PanelReloadTests: AppHostTestCase {
         XCTAssertEqual(try fm.contentsOfDirectory(atPath: dir).sorted(), ["a.txt", "b.txt", "c.txt"])
     }
 
+    /// AppKit ends the edit on Esc without controlTextDidEndEditing.
+    func testEscapeEndsTheRenameAndTheListFollowsTheFolderAgain() throws {
+        let dir = try scratch(["b.txt"])
+        let panel = panel(at: dir)
+        panel.setFocus(try row("b.txt", panel))
+        panel.renameFocusedItem()
+        let editor = try XCTUnwrap(panel.view.window?.firstResponder as? NSTextView)
+        editor.string = "renamed.txt"
+        editor.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+        XCTAssertNil(panel.renamingRow)
+        settle(panel)
+        try "new".write(toFile: dir + "/a.txt", atomically: true, encoding: .utf8)
+        XCTAssertTrue(wait(for: "the new file") {
+            panel.refreshIfChanged()
+            return panel.rows.contains { $0.name == "a.txt" }
+        })
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: dir).sorted(), ["a.txt", "b.txt"])
+    }
+
+    /// Two panels on one archive file: deleting through the older view would undo the adding.
+    func testAMoveWithinOneArchiveFileIsRefused() throws {
+        let archive = try zip(["a.txt", "sub/x.txt"])
+        let source = panel(at: archive), target = panel(at: archive + "/sub/")
+        let clicker = Timer(timeInterval: 0.05, repeats: true) { _ in Self.confirmWhateverIsUp() }
+        for mode in [RunLoop.Mode.modalPanel, .default] { RunLoop.main.add(clicker, forMode: mode) }
+        defer { clicker.invalidate() }
+        XCTAssertFalse(source.transferItems(source.pick([try row("a.txt", source)]), to: target, move: true))
+        settle(source)
+        XCTAssertTrue(source.rows.contains { $0.name == "a.txt" })
+    }
+
     func testSortingTheFlatViewKeepsOnlyTheSelectedItemSelected() throws {
         for path in [try scratch(["a/index.html", "b/index.html"]), try zip(["a/index.html", "b/index.html"])] {
             let panel = panel(at: path)
@@ -152,7 +183,7 @@ final class PanelReloadTests: AppHostTestCase {
             let clicker = Timer(timeInterval: 0.05, repeats: true) { _ in Self.confirmWhateverIsUp() }
             for mode in [RunLoop.Mode.modalPanel, .default] { RunLoop.main.add(clicker, forMode: mode) }
             defer { clicker.invalidate() }
-            return source.transferItems([source.rows[index]], firstRow: index, to: target, move: true)
+            return source.transferItems(source.pick([index]), to: target, move: true)
         }
         XCTAssertFalse(try move("bad.txt"))
         settle(source)

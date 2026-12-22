@@ -315,6 +315,8 @@ HRESULT CSZVirtFileSystem::FlushToDisk()
   NSString *_archivePath;
   NSString *_itemName;
   NSInteger _itemIndex;
+  NSInteger _updateCount;       // SZArchive.updateCount that _itemIndex is good for
+  BOOL _isUnique;               // no second item of that path in the archive
   BOOL _isDirectory;
   BOOL _wasHeldInMemory;
   uint64_t _size;
@@ -522,7 +524,9 @@ HRESULT CSZVirtFileSystem::FlushToDisk()
   result->_filePath = [[directory stringByAppendingPathComponent:name] copy];
   result->_itemName = [name copy];
   result->_relativePath = [[folder prefixOfItemAtIndex:index] stringByAppendingString:name];
-  result->_archivePath = [folder.path stringByAppendingString:result->_relativePath];
+  result->_archivePath = [folder sz_archivePathOfItemAtIndex:index];
+  result->_updateCount = folder.archive.updateCount;
+  result->_isUnique = [folder sz_indexOfOnlyFileAtArchivePath:result->_archivePath] != NSNotFound;
   result->_itemIndex = index;
   result->_isDirectory = isDirectory;
   result->_wasHeldInMemory = heldInMemory;
@@ -602,38 +606,47 @@ HRESULT CSZVirtFileSystem::FlushToDisk()
                     progress:(id<SZProgressDelegate>)progress
                        error:(NSError **)error
 {
-  NSString *(^pathOfItem)(SZFolder *, NSInteger) = ^NSString *(SZFolder *f, NSInteger i) {
-    return [[f.path stringByAppendingString:[f prefixOfItemAtIndex:i]] stringByAppendingString:[f nameOfItemAtIndex:i]];
-  };
-  const NSInteger recorded = file.itemIndex;
-  if (recorded >= 0 && recorded < folder.itemCount && ![folder isDirectoryAtIndex:recorded]
-      && [pathOfItem(folder, recorded) isEqualToString:file.archivePath])
-    return [self updateItemAtIndex:recorded ofFolder:folder fromFilePath:file.filePath progress:progress error:error];
+  return [self updateItemAtArchivePath:file.archivePath itemName:file.itemName recordedIndex:file.itemIndex
+                         recordedCount:file->_updateCount wasUnique:file->_isUnique ofFolder:folder fromFilePath:file.filePath
+                              progress:progress error:error];
+}
 
-  NSString *directory = [file.archivePath substringToIndex:file.archivePath.length - file.itemName.length];
-  SZFolder *parent = [folder.archive rootFolder:NULL];
-  for (NSString *name in [directory componentsSeparatedByString:@"/"])
-    if (name.length != 0)
-      parent = [parent bindToFolderNamed:name error:NULL];
++ (BOOL)updateItemAtArchivePath:(NSString *)archivePath
+                       itemName:(NSString *)itemName
+                  recordedIndex:(NSInteger)recorded
+                  recordedCount:(NSInteger)recordedCount
+                      wasUnique:(BOOL)wasUnique
+                       ofFolder:(SZFolder *)folder
+                   fromFilePath:(NSString *)filePath
+                       progress:(id<SZProgressDelegate>)progress
+                          error:(NSError **)error
+{
+  // After an update even a matching path does not prove it: an archive can hold two items of one path.
+  if (folder.archive.updateCount == recordedCount && recorded >= 0 && recorded < folder.itemCount
+      && ![folder isDirectoryAtIndex:recorded]
+      && [[folder sz_archivePathOfItemAtIndex:recorded] isEqualToString:archivePath])
+    return [self updateItemAtIndex:recorded ofFolder:folder fromFilePath:filePath progress:progress error:error];
+
+  SZFolder *parent = nil;
   NSInteger found = NSNotFound;
-  for (NSInteger i = 0; i < parent.itemCount; i++)
-    if (![parent isDirectoryAtIndex:i] && [pathOfItem(parent, i) isEqualToString:file.archivePath])
-    {
-      if (found != NSNotFound)              // two items of one name: which one was opened is unknown
-      {
-        found = NSNotFound;
-        break;
-      }
-      found = i;
-    }
+  if (wasUnique && archivePath.length >= itemName.length)
+  {
+    parent = [folder.archive rootFolder:NULL];
+    NSString *directory = [archivePath substringToIndex:archivePath.length - itemName.length];
+    for (NSString *name in [directory componentsSeparatedByString:@"/"])
+      if (name.length != 0)
+        parent = [parent bindToFolderNamed:name error:NULL];
+    if (parent)
+      found = [parent sz_indexOfOnlyFileAtArchivePath:archivePath];
+  }
   if (found == NSNotFound)
   {
     if (error)
       *error = [SZErrors errorWithCode:SZErrorCodeFileNotFound
-                              message:[NSString stringWithFormat:@"%@ is no longer in its archive", file.itemName]];
+                              message:[NSString stringWithFormat:@"%@ is no longer in its archive", itemName]];
     return NO;
   }
-  return [self updateItemAtIndex:found ofFolder:parent fromFilePath:file.filePath progress:progress error:error];
+  return [self updateItemAtIndex:found ofFolder:parent fromFilePath:filePath progress:progress error:error];
 }
 
 + (BOOL)updateItemAtIndex:(NSInteger)index

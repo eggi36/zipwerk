@@ -116,6 +116,14 @@ HRESULT SZRunFolderUpdate(SZFolder *folder, CSZUpdateCallbackAdapter *cb,
     SZArchive *archive = folder.archive;
     if (!archive)
         return update();
+    // Another panel, window or program has written the file since. An update starts from the archive
+    // as this object read it, so it would undo that. (Caught by SZRunCatching, like engine errors.)
+    if ([archive fileWasChangedByOthers])
+    {
+        NSString *text = [NSString stringWithFormat:@"%@ was changed since it was opened here. Open it again.",
+                                                    archive.path.lastPathComponent];
+        throw SZUStringFromNSString(text);
+    }
     NSString *password = archive.password;
     if (password.length != 0)
     {

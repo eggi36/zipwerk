@@ -216,6 +216,7 @@ extension MainWindowController {
         guard let path = verCtrlTarget() else { return }      // indices.Size() != 1: silently
         let store = Settings.verCtrlPath
         guard !store.isEmpty else { return }
+        let selected = panel.operatedRowIndices().map { panel.rows[$0].relativePath }
         let outcome = VersionControl.run(command, path: path, store: store) { current, stored, storedPath in
             // COverwriteDialog: no extra buttons, DefaultButton_is_NO.
             OverwriteDialog.run(oldFile: .init(path: path, size: UInt64(current.data.count), time: current.modified),
@@ -230,6 +231,6 @@ extension MainWindowController {
         case .error(let message):
             panel.showError(message: message)
         }
-        panel.refreshAfterOperation(selectNames: [(path as NSString).lastPathComponent])
+        panel.refreshAfterOperation(selectNames: selected)
     }
 }

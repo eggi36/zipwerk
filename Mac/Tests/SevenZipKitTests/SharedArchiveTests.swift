@@ -136,6 +136,100 @@ final class SharedArchiveTests: UpdaterTestCase {
         XCTAssertEqual(now["a.txt"], "old a.txt")
     }
 
+    /// A stored zip with two items named a.txt: "first" and "other".
+    private func makeArchiveWithTwins() throws -> String {
+        let source = try tempDir("twins-src") as NSString
+        try "first".write(toFile: source.appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
+        try "other".write(toFile: source.appendingPathComponent("b.txt"), atomically: true, encoding: .utf8)
+        let archive = (try tempDir("twins") as NSString).appendingPathComponent("twins.zip")
+        let options = SZUpdateOptions(archivePath: archive)
+        options.formatName = "zip"
+        options.properties = [SZUpdateProperty(name: "x", value: "0")]
+        _ = try update(options, ["a.txt", "b.txt"].map(source.appendingPathComponent))
+        var data = try Data(contentsOf: URL(fileURLWithPath: archive))
+        while let range = data.range(of: Data("b.txt".utf8)) { data.replaceSubrange(range, with: Data("a.txt".utf8)) }
+        try data.write(to: URL(fileURLWithPath: archive))
+        return archive
+    }
+
+    func testTwoItemsOfOneNameAreNotTakenForEachOther() throws {
+        let archive = try makeArchiveWithTwins()
+        let folder = try SZFolder.folder(forPath: archive, passwordDelegate: nil)
+        XCTAssertEqual(names(folder), ["a.txt", "a.txt"])
+        let rows = (0..<2).map {
+            PanelRow(engineIndex: $0, name: folder.nameOfItem(at: $0), displayName: "", isDirectory: false, size: 5) }
+        XCTAssertEqual(PanelItemLookup.engineIndices(of: rows, in: folder), [0, 1])
+        let edited = try open("a.txt", in: folder)
+        try edit(edited, "edited")
+
+        try folder.deleteItems(at: [0], progress: nil)
+        try folder.loadItems()
+        // One is left, and nothing says which.
+        XCTAssertEqual(names(folder), ["a.txt"])
+        XCTAssertEqual(try XCTUnwrap(folder.archive).updateCount, 1)
+        let ambiguous = PanelItemLookup.repeatedPaths(of: [rows[0]], among: rows)
+        XCTAssertEqual(ambiguous, ["a.txt"])
+        XCTAssertEqual(PanelItemLookup.engineIndices(of: [rows[0]], in: folder, ambiguous: ambiguous), [])
+        XCTAssertThrowsError(try SZTempOpen.updateItem(of: edited, in: folder, progress: nil))
+        XCTAssertEqual(try contents(archive), ["a.txt": "other"])
+    }
+
+    /// Two panels, windows or programs with the same archive open: an update starts from the archive as
+    /// this object read it, and would undo what the other one wrote.
+    func testAnArchiveChangedElsewhereIsNotOverwritten() throws {
+        let archive = try makeArchive()
+        let one = try SZFolder.folder(forPath: archive, passwordDelegate: nil)
+        let two = try SZFolder.folder(forPath: archive, passwordDelegate: nil)
+        try one.deleteItems(at: [NSNumber(value: try index("a.txt", one))], progress: nil)
+        XCTAssertThrowsError(try two.deleteItems(at: [NSNumber(value: try index("b.txt", two))], progress: nil)) {
+            XCTAssertTrue($0.localizedDescription.contains("shared.zip was changed"), $0.localizedDescription)
+        }
+        XCTAssertEqual(Set(try contents(archive).keys), ["b.txt", "c.txt", "sub/a.txt", "sub/x.txt"])
+        // The one that wrote it goes on, and so does the other after opening it again.
+        try one.loadItems()
+        try one.deleteItems(at: [NSNumber(value: try index("b.txt", one))], progress: nil)
+        try XCTUnwrap(two.archive).reopen()
+        let again = try XCTUnwrap(two.archive).rootFolder()
+        try again.deleteItems(at: [NSNumber(value: try index("c.txt", again))], progress: nil)
+        XCTAssertEqual(Set(try contents(archive).keys), ["sub/a.txt", "sub/x.txt"])
+    }
+
+    /// The flat view lists a/inner.zip and b/inner.zip: a changed copy goes back into its own item.
+    func testANestedArchiveGoesBackIntoItsOwnItemOfTheFlatView() throws {
+        let source = try tempDir("inner-src") as NSString
+        let inner = try makeArchive()
+        for sub in ["a", "b"] {
+            try FileManager.default.createDirectory(atPath: source.appendingPathComponent(sub), withIntermediateDirectories: true)
+            try FileManager.default.copyItem(atPath: inner, toPath: source.appendingPathComponent(sub + "/inner.zip"))
+        }
+        try "x".write(toFile: source.appendingPathComponent("0.txt"), atomically: true, encoding: .utf8)
+        let outer = (try tempDir("inner-out") as NSString).appendingPathComponent("outer.7z")
+        let options = SZUpdateOptions(archivePath: outer)
+        options.formatName = "7z"
+        _ = try update(options, ["0.txt", "a", "b"].map(source.appendingPathComponent))
+
+        let flat = try SZFolder.folder(forPath: outer, passwordDelegate: nil)
+        flat.flatMode = true
+        try flat.loadItems()
+        func item(_ path: String) throws -> Int {
+            try XCTUnwrap((0..<flat.itemCount).first { flat.prefixOfItem(at: $0) + flat.nameOfItem(at: $0) == path }, path)
+        }
+        let nested = try SZArchiveOpener.openArchive(in: flat, itemIndex: try item("b/inner.zip"), formatHint: nil,
+                                                     passwordDelegate: nil)
+        let root = try nested.rootFolder()
+        try root.deleteItems(at: [NSNumber(value: try index("a.txt", root))], progress: nil)
+        XCTAssertTrue(nested.tempFileWasChanged)
+        try flat.deleteItems(at: [NSNumber(value: try item("0.txt"))], progress: nil)
+        try flat.loadItems()
+        try nested.writeBackIntoOuterFolder(progress: nil)
+        XCTAssertEqual(flat.prefixOfItem(at: nested.outerItemIndex), "b/")
+
+        for (path, hasA) in [("a/inner.zip", true), ("b/inner.zip", false)] {
+            let check = try SZArchiveOpener.openArchive(in: flat, itemIndex: try item(path), formatHint: nil, passwordDelegate: nil)
+            XCTAssertEqual(names(try check.rootFolder()).contains("a.txt"), hasA, path)
+        }
+    }
+
     /// The archive cannot be opened again after a cancelled or failed update: no folder may read the
     /// freed listing, and none is left closed when it is still there.
     func testACancelledUpdateLeavesTheFoldersUsable() throws {

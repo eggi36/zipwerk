@@ -168,6 +168,13 @@ extension PanelViewController: PanelTableViewKeyHandler, NSComboBoxDelegate, NST
     /// Esc in the address edit restores _currentFolderPrefix and focuses the list; Tab focuses the
     /// list; Enter binds (CBEN_ENDEDIT / OnNotifyComboBoxEnter, 01 §3.7).
     func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+        if control !== pathCombo, renamingRow != nil, commandSelector == #selector(NSResponder.cancelOperation(_:)) {
+            // AppKit ends the edit without controlTextDidEndEditing; the list may have changed meanwhile.
+            cancelRenameEditing()
+            focusList()
+            reload(keepScroll: true)
+            return true
+        }
         guard control === pathCombo else { return false }
         switch commandSelector {
         case #selector(NSResponder.cancelOperation(_:)):

@@ -6,7 +6,7 @@
 #import "SZFileSystemFolder.h"
 #import "SZCodecs.h"
 #import "SZError.h"
-#import "SZExtractor.h"         // SZTempOpen.updateItemAtIndex (CopyFromFile)
+#import "SZExtractor.h"
 #import "SZSettings.h"          // SZSettings.temporaryDirectory (SZ_STATE_DIR)
 #import "Internal/SZBridgeUtils.h"
 #import "Internal/SZFolder+Internal.h"
@@ -426,9 +426,29 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
   BOOL _keepTempDirectory;
   /// The live SZFolder objects of this archive, weak. Guarded by @synchronized (self).
   NSHashTable<SZFolder *> *_folders;
-  /// `outerFolder.path` when this archive was opened: an update of the parent archive can leave
-  /// `outerFolder` on another folder (`rebindFromRoot:names:`).
-  NSString *_outerFolderPath;
+  /// The path of this archive's item in the parent archive, and the parent's `updateCount` for which
+  /// `outerItemIndex` is good.
+  NSString *_outerItemPath;
+  NSInteger _outerUpdateCount;
+  BOOL _outerItemIsUnique;      // no second item of that path
+  /// The file at `path` as this archive last read or wrote it; `_fileIsKnown` NO: `path` is no file.
+  struct stat _file;
+  BOOL _fileIsKnown;
+}
+
+- (void)recordFile
+{
+  _fileIsKnown = stat(_path.fileSystemRepresentation, &_file) == 0 && S_ISREG(_file.st_mode);
+}
+
+- (BOOL)fileWasChangedByOthers
+{
+  struct stat now;
+  if (!_fileIsKnown || stat(_path.fileSystemRepresentation, &now) != 0)
+    return NO;
+  // Two seconds: a server may round the time, or set it once more when the file is closed.
+  return now.st_dev != _file.st_dev || now.st_ino != _file.st_ino || now.st_size != _file.st_size
+      || llabs((long long)now.st_mtimespec.tv_sec - (long long)_file.st_mtimespec.tv_sec) > 2;
 }
 
 - (void)registerFolder:(SZFolder *)folder
@@ -461,11 +481,18 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
   }
   catch (...)
   {
-    [self rebindFolders:folders names:names];
+    [self finishUpdateOfFolders:folders names:names];
     throw;
   }
-  [self rebindFolders:folders names:names];
+  [self finishUpdateOfFolders:folders names:names];
   return result;
+}
+
+- (void)finishUpdateOfFolders:(NSArray<SZFolder *> *)folders names:(NSArray<NSArray<NSString *> *> *)names
+{
+  _updateCount++;
+  [self recordFile];
+  [self rebindFolders:folders names:names];
 }
 
 - (void)rebindFolders:(NSArray<SZFolder *> *)folders names:(NSArray<NSArray<NSString *> *> *)names
@@ -510,7 +537,13 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
   _type = [type copy];
   _outerFolder = outerFolder;
   _outerItemIndex = outerItemIndex;
-  _outerFolderPath = [outerFolder.path copy];
+  _outerUpdateCount = outerFolder.archive.updateCount;
+  if (outerFolder && outerItemIndex >= 0 && outerItemIndex < outerFolder.itemCount)
+  {
+    _outerItemPath = [outerFolder sz_archivePathOfItemAtIndex:outerItemIndex];
+    _outerItemIsUnique = [outerFolder sz_indexOfOnlyFileAtArchivePath:_outerItemPath] != NSNotFound;
+  }
+  [self recordFile];
   _tempDirectory = [tempDirectory copy];
   return self;
 }
@@ -578,37 +611,23 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
                               message:[NSString stringWithFormat:@"The archive that holds %@ cannot be updated", name]];
     return NO;
   }
-  if (![outer.path isEqualToString:_outerFolderPath])
-  {
-    // The folder this archive was in is gone: a file of the same name elsewhere is not it.
-    if (error)
-      *error = [SZErrors errorWithCode:SZErrorCodeFileNotFound message:[NSString stringWithFormat:@"%@ is no longer in its archive", name]];
-    return NO;
-  }
-  // CFolderLink::FileIndex; looked up again by name if the parent listing moved meanwhile.
-  NSInteger index = _outerItemIndex;
-  if (index < 0 || index >= outer.itemCount || ![[outer nameOfItemAtIndex:index] isEqualToString:name])
-  {
-    index = NSNotFound;
-    for (NSInteger i = 0; i < outer.itemCount; i++)
-      if ([[outer nameOfItemAtIndex:i] isEqualToString:name] && ![outer isDirectoryAtIndex:i]) { index = i; break; }
-    if (index == NSNotFound)
-    {
-      if (error)
-        *error = [SZErrors errorWithCode:SZErrorCodeFileNotFound message:[NSString stringWithFormat:@"%@ is no longer in its archive", name]];
-      return NO;
-    }
-  }
-  if (![SZTempOpen updateItemAtIndex:index ofFolder:outer fromFilePath:_tempFilePath progress:progress error:error])
+  // CFolderLink::FileIndex; looked up again by its path when the parent archive was updated meanwhile.
+  if (![SZTempOpen updateItemAtArchivePath:_outerItemPath itemName:name recordedIndex:_outerItemIndex
+                             recordedCount:_outerUpdateCount wasUnique:_outerItemIsUnique
+                                  ofFolder:outer fromFilePath:_tempFilePath
+                                  progress:progress error:error])
     return NO;
   [self refreshTempFileAttributes];
-  _outerItemIndex = index;
   NSError *reloadError = nil;
   if (![outer loadItems:&reloadError])
     NSLog(@"7-Zip: reloading %@ after the write-back failed: %@", outer.fullPath, reloadError);
-  // the reload may reorder the parent: point at the item again
-  for (NSInteger i = 0; i < outer.itemCount; i++)
-    if ([[outer nameOfItemAtIndex:i] isEqualToString:name]) { _outerItemIndex = i; break; }
+  // The update may have reordered the parent: point at the item again, if it can be told.
+  const NSInteger index = [outer sz_indexOfOnlyFileAtArchivePath:_outerItemPath];
+  if (index != NSNotFound)
+  {
+    _outerItemIndex = index;
+    _outerUpdateCount = outer.archive.updateCount;
+  }
   return YES;
 }
 
@@ -690,6 +709,8 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
   const HRESULT hr = SZRunCatching(&msg, [&]() { return agent->ReOpen(cb); });
   if (hr != S_OK && msg == nil)
     msg = self.errorMessage;
+  _updateCount++;
+  [self recordFile];
   return !SZFail(hr, error, msg);
 }
 

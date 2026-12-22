@@ -22,6 +22,9 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 - Moving items from one open archive to another deleted the originals even when some of them could
   not be extracted (a wrong password, damaged data, two items of one name in the flat view). The
   move now stops and deletes nothing.
+- An archive open in two panels or windows, or changed by another program, lost those changes when
+  it was updated from the first one. The update is now refused until the archive is opened again,
+  and so is a move from an archive into itself.
 - Delete, Move, Rename and Comment could work on a neighbouring item when the list was being loaded
   again at that moment, for example after pressing Delete twice in a large folder. They now find
   the items shown by name.

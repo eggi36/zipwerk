@@ -121,7 +121,22 @@ struct PanelSnapshot {
     /// and compares paths without case; on macOS that depends on the volume. Archives follow the
     /// engine (g_CaseSensitive is false on macOS), so this is false for them.
     var isCaseSensitive = false
+    /// `SZArchive.updateCount` when the rows were read.
+    var archiveUpdateCount = 0
 
     /// Number of items excluding the ".." row (the Windows "total" of the status bar).
     var itemCount: Int { rows.reduce(0) { $1.isParentRow ? $0 : $0 + 1 } }
+}
+
+/// The rows an operation works on and the listing they come from. The list can change before the
+/// operation runs: behind a dialog, during a drag, or while a first operation is still at work.
+struct PickedItems {
+    let rows: [PanelRow]
+    /// Lowest row number, where the focus goes when the items are gone.
+    let firstRow: Int
+    /// `PanelSnapshot.fullPath` and `.archiveUpdateCount` of the listing.
+    let folderPath: String
+    let archiveUpdateCount: Int
+    /// `PanelItemLookup.repeatedPaths`: an archive can hold two items of one path.
+    let ambiguous: Set<String>
 }

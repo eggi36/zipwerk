@@ -5,6 +5,7 @@
 
 #import "SZFolder.h"
 #import "SZArchiveOpener.h"
+#import "SZExtractor.h"
 #include "SZEngine.h"
 
 NS_ASSUME_NONNULL_BEGIN
@@ -20,6 +21,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// Points this object at the folder `names` leads to below `root`, or the nearest one above it that
 /// still exists, and loads its items. `root` is this folder's alone. NULL: the archive is not open any more, the folder is empty.
 - (void)rebindFromRoot:(nullable IFolderFolder *)root names:(NSArray<NSString *> *)names;
+/// The item's path in its archive, whether the folder shows the flat view or not.
+- (NSString *)sz_archivePathOfItemAtIndex:(NSInteger)index;
+/// The file at that path. NSNotFound when there is none, or more than one (an archive may hold two).
+- (NSInteger)sz_indexOfOnlyFileAtArchivePath:(NSString *)path;
 @end
 
 @interface SZArcProps ()
@@ -41,6 +46,8 @@ NS_ASSUME_NONNULL_BEGIN
                   outerFolder:(nullable SZFolder *)outerFolder
                outerItemIndex:(NSInteger)outerItemIndex
                 tempDirectory:(nullable NSString *)tempDirectory;
+/// The file at `path` is not the one this archive read, or wrote last. NO when it cannot be told.
+@property (nonatomic, readonly) BOOL fileWasChangedByOthers;
 /// Every folder of the archive reports itself here (held weakly).
 - (void)registerFolder:(SZFolder *)folder;
 /// Runs one updating call of the engine on a folder of this archive. An update re-opens the archive
@@ -49,6 +56,22 @@ NS_ASSUME_NONNULL_BEGIN
 /// archive are bound again by name afterwards, whether the call succeeded or not.
 /// Called by the thread that owns the archive's folders.
 - (HRESULT)performUpdate:(HRESULT (NS_NOESCAPE ^)(void))update;
+@end
+
+@interface SZTempOpen ()
+/// IFolderOperations::CopyFromFile of `filePath` into the item at `archivePath` in `folder`'s archive.
+/// `recordedIndex` in `folder` is used while the archive's `updateCount` is still `recordedCount`.
+/// After that the item is looked up by its path, provided the path was the item's alone
+/// (`wasUnique`), and refused when it is gone or there are two of it now.
++ (BOOL)updateItemAtArchivePath:(nullable NSString *)archivePath
+                       itemName:(NSString *)itemName
+                  recordedIndex:(NSInteger)recorded
+                  recordedCount:(NSInteger)recordedCount
+                      wasUnique:(BOOL)wasUnique
+                       ofFolder:(SZFolder *)folder
+                   fromFilePath:(NSString *)filePath
+                       progress:(nullable id<SZProgressDelegate>)progress
+                          error:(NSError **)error;
 @end
 
 NS_ASSUME_NONNULL_END

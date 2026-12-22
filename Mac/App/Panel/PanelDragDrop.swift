@@ -55,14 +55,12 @@ enum PanelDragDrop {
     final class Session {
         weak var panel: PanelViewController?
         /// The rows dragged, as they were when the drag began: the list may be loaded again before the drop.
-        let items: [PanelRow]
-        let firstRow: Int
+        let items: PickedItems
         let isArchiveSource: Bool
         let tempDirectory: String?
-        init(panel: PanelViewController, items: [PanelRow], firstRow: Int, isArchiveSource: Bool, tempDirectory: String?) {
+        init(panel: PanelViewController, items: PickedItems, isArchiveSource: Bool, tempDirectory: String?) {
             self.panel = panel
             self.items = items
-            self.firstRow = firstRow
             self.isArchiveSource = isArchiveSource
             self.tempDirectory = tempDirectory
         }
@@ -150,7 +148,7 @@ extension PanelViewController {
 
     func dragSessionWillBegin(_ session: NSDraggingSession, rowIndexes: IndexSet) {
         let indices = rowIndexes.filter { $0 < rows.count && !rows[$0].isParentRow }
-        PanelDragDrop.current = PanelDragDrop.Session(panel: self, items: indices.map { rows[$0] }, firstRow: indices.min() ?? 0,
+        PanelDragDrop.current = PanelDragDrop.Session(panel: self, items: pick(Array(indices)),
                                                      isArchiveSource: snapshot?.isArchive ?? false,
                                                      tempDirectory: nil)
         session.draggingFormation = .list
@@ -277,12 +275,12 @@ extension PanelViewController {
             if snap.isArchive {
                 // into an archive: confirm, then CopyFrom on this panel
                 guard confirmCopyToArchive(move: move) else { return false }
-                let paths = session.items.compactMap { $0.fullPath.isEmpty ? nil : $0.fullPath }
+                let paths = session.items.rows.compactMap { $0.fullPath.isEmpty ? nil : $0.fullPath }
                 if paths.isEmpty {
                     // archive -> archive (PROGRESS §4.7): the source extracts into a 7zE temp
                     // folder and this panel adds what landed there, as F5 does
                     // (CApp::OnCopy's two-archive case, 01 §3.10).
-                    return source.transferItems(session.items, firstRow: session.firstRow, to: self, move: move)
+                    return source.transferItems(session.items, to: self, move: move)
                 }
                 return copyItemsIn(paths: paths, move: move)
             }

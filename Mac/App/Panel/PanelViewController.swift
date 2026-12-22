@@ -517,20 +517,29 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
         return result
     }
 
-    /// The same for an operation on `items`, rows as the list showed them: `work` gets their
-    /// engine indexes in the folder as it is by then (`PanelItemLookup`). When the panel moved on to
-    /// another folder nothing is done, silently, as for a cancelled operation. A missing item fails
-    /// the operation, or is skipped with `skippingMissing`; with none left `work` does not run.
+    /// `rowIndices` of the list as it is now, for an operation that may run later.
+    func pick(_ rowIndices: [Int]) -> PickedItems {
+        let picked = rowIndices.map { rows[$0] }
+        return PickedItems(rows: picked, firstRow: rowIndices.min() ?? 0,
+                           folderPath: snapshot?.fullPath ?? "", archiveUpdateCount: snapshot?.archiveUpdateCount ?? 0,
+                           ambiguous: snapshot?.isArchive == true
+                               ? PanelItemLookup.repeatedPaths(of: picked, among: rows) : [])
+    }
+
+    /// The same for an operation on `items`: `work` gets their engine indexes in the folder as it is
+    /// by then (`PanelItemLookup`). It fails when an item is gone or the panel shows another folder;
+    /// with `skippingMissing` a missing item is left out, and with none left `work` does not run.
     @discardableResult
-    func runFolderOperation(_ options: OperationRunner.Options, items: [PanelRow], skippingMissing: Bool = false,
+    func runFolderOperation(_ options: OperationRunner.Options, items: PickedItems, skippingMissing: Bool = false,
                             work: @escaping (SZFolder, [NSNumber], OperationRunner) throws -> Void) -> Result<Bool, Error>? {
-        let folderPath = snapshot?.fullPath
-        return runFolderOperation(options) { folder, runner -> Bool in
-            guard folder.fullPath == folderPath else {
-                throw NSError(domain: SZErrorDomain, code: SZError.Code.cancelled.rawValue)
-            }
-            let indices = PanelItemLookup.engineIndices(of: items, in: folder).map { NSNumber(value: $0) }
-            guard skippingMissing || indices.count == items.count else {
+        runFolderOperation(options) { folder, runner -> Bool in
+            let isSameFolder = folder.fullPath == items.folderPath
+            let indices = isSameFolder
+                ? PanelItemLookup.engineIndices(of: items.rows, in: folder, updateCount: items.archiveUpdateCount,
+                                                ambiguous: items.ambiguous)
+                    .map { NSNumber(value: $0) }
+                : []
+            guard isSameFolder, skippingMissing || indices.count == items.rows.count else {
                 throw NSError(domain: SZErrorDomain, code: SZError.Code.fileNotFound.rawValue,
                               userInfo: [NSLocalizedDescriptionKey: String(cString: strerror(ENOENT))])
             }
@@ -765,6 +774,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
                              supportsCompare: supportsCompare,
                              sortParams: params)
         snapshot.isCaseSensitive = isFS && SZFolder.volumeIsCaseSensitive(atPath: folder.fullPath)
+        snapshot.archiveUpdateCount = folder.archive?.updateCount ?? 0
         snapshot.innermostArchiveName = folder.archive.map { ($0.path as NSString).lastPathComponent } ?? ""
         return snapshot
     }
@@ -1138,7 +1148,8 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     /// rule holds for any caller: a closed panel is not polled, exactly as 7zFM's per-panel timer is
     /// not.
     func refreshIfChanged() {
-        // Nor while a name is being edited: the edit would be cancelled. Its end reloads the list.
+        // Nor while a name is being edited: the edit would be cancelled. Its end reloads the list
+        // (applyRename, and Esc in control(_:textView:doCommandBy:)).
         guard isPanelVisible, !isOperating, renamingRow == nil else { return }
         runOnQueue { [self] in
             guard let folder = self.folder else { return }

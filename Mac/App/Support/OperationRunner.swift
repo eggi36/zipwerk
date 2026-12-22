@@ -82,9 +82,10 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     private(set) var password: String?
     /// YES when the engine asked for a password during the run (PasswordWasAsked).
     private(set) var passwordWasAsked = false
-    /// An encrypted item could not be read: the password typed for it may be wrong. Written by the
+    /// An encrypted item could not be read, or the user stopped the operation before that could show
+    /// (many formats notice at the end of an item): the password typed may be wrong. Written by the
     /// worker, read by it (`PanelViewController.rememberPassword`).
-    private(set) var encryptedItemFailed = false
+    private(set) var passwordIsDoubtful = false
     /// The engine asked whether to replace an existing file (written by the worker).
     private(set) var overwriteWasAsked = false
     /// "Encrypt file names" as answered in the compress-side password dialog.
@@ -550,7 +551,7 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
     func progressSetOperationResult(_ result: SZOperationResult, path: String, isEncrypted: Bool) {
         // The message text was already produced by the callback adapter
         // (SetExtractErrorMessage).
-        if result != .OK, isEncrypted || result == .wrongPassword { encryptedItemFailed = true }
+        if result != .OK, isEncrypted || result == .wrongPassword { passwordIsDoubtful = true }
     }
 
     func progressScanFolders(_ numFolders: UInt64, files: UInt64, totalSize: UInt64,
@@ -560,7 +561,11 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
         sync.setFilePath(path, isDir: isDirectory)
     }
 
-    func progressCheckBreak() -> Bool { sync.checkStop() }
+    func progressCheckBreak() -> Bool {
+        let stop = sync.checkStop()
+        if stop { passwordIsDoubtful = true }
+        return stop
+    }
 
     // MARK: questions (worker thread blocks while the dialog runs on the main thread)
 
