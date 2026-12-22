@@ -201,6 +201,10 @@ final class ArchivePreviewModelTests: XCTestCase {
         XCTAssertEqual(preview.summary.files, 4, "the summary counts every entry")
         XCTAssertEqual(preview.summary.folders, 2)
         XCTAssertEqual(preview.summary.size, 3043)
+        // "sub" holds more than the part in the tree: its size is not known, so none is shown.
+        let sub = try child(preview.root, "sub")
+        XCTAssertNil(sub.size)
+        XCTAssertNil(sub.packedSize)
     }
 
     /// No time left: the open (or, for a tiny archive that opens before the first check, the
@@ -230,16 +234,48 @@ final class ArchivePreviewModelTests: XCTestCase {
         XCTAssertEqual(preview.root.children.first?.isDirectory, false)
     }
 
-    /// The entry cap of the open itself (memory): an archive reporting more items is stopped.
-    func testOpenEntryCapStops() {
-        var limits = ArchivePreviewLimits()
-        limits.maxOpenedEntries = 1
-        let preview = ArchivePreviewBuilder.build(path: fixture("test.tar.gz"), limits: limits)
-        guard case .stopped(true, true) = preview.status else {
-            // A handler that never reports a file count during the open lists normally.
-            XCTAssertEqual(preview.status, .complete)
-            return
+    /// A zip of `count` empty files.
+    private func zipOfEmptyFiles(_ count: Int) -> Data {
+        func le(_ value: Int, _ bytes: Int) -> [UInt8] { (0..<bytes).map { UInt8((value >> (8 * $0)) & 0xff) } }
+        var files = Data(), directory = Data()
+        for i in 0..<count {
+            let name = Array("\(i)".utf8)
+            // Version 1.0, no flags, stored, 1980-01-01, CRC and sizes 0.
+            let common = le(10, 2) + le(0, 6) + le(0x21, 2) + le(0, 12) + le(name.count, 2) + le(0, 2)
+            directory += [0x50, 0x4B, 1, 2] + le(10, 2) + common + le(0, 10) + le(files.count, 4) + name
+            files += [0x50, 0x4B, 3, 4] + common + name
         }
+        let end = [0x50, 0x4B, 5, 6] + le(0, 4) + le(count, 2) + le(count, 2) + le(directory.count, 4)
+            + le(files.count, 4) + le(0, 2)
+        return files + directory + end
+    }
+
+    /// The entry cap of the open itself (memory): an archive reporting more items is stopped. zip
+    /// reports its end record's count at once and is asked whether to go on every 4096 items.
+    func testOpenEntryCapStops() throws {
+        let path = (NSTemporaryDirectory() as NSString).appendingPathComponent("ql-cap-\(UUID().uuidString).zip")
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        try zipOfEmptyFiles(5000).write(to: URL(fileURLWithPath: path))
+        var limits = ArchivePreviewLimits()
+        limits.timeLimit = 60
+        limits.maxOpenedEntries = 5000
+        let whole = ArchivePreviewBuilder.build(path: path, limits: limits)
+        XCTAssertEqual(whole.status, .complete)
+        XCTAssertEqual(whole.summary.files, 5000)
+        limits.maxOpenedEntries = 4999
+        XCTAssertEqual(ArchivePreviewBuilder.build(path: path, limits: limits).status,
+                       .stopped(openStopped: true, tooManyEntries: true))
+    }
+
+    /// tar has no such record and reports what it has read so far, every 65 536 items (TarIn.cpp,
+    /// `CArchive::Progress`): too many for a fixture, so the watchdog is asked directly.
+    func testOpenEntryCapCountsTheItemsReadSoFar() {
+        let watchdog = OpenWatchdog(deadline: .distantFuture, maxEntries: 100, isCancelled: { false })
+        watchdog.progressSetNumFilesProcessed(100)
+        XCTAssertFalse(watchdog.progressCheckBreak())
+        watchdog.progressSetNumFilesProcessed(101)
+        XCTAssertTrue(watchdog.progressCheckBreak())
+        XCTAssertEqual(watchdog.stopReason, .tooManyEntries)
     }
 
     func testCancelledBeforeTheOpen() {

@@ -65,7 +65,8 @@ extension ArchivePreviewStatus {
 final class ArchivePreviewNode {
     let name: String
     let isDirectory: Bool
-    /// kpidSize; for a folder the sum of what it holds (as 7zFM shows an archive folder's size).
+    /// kpidSize; for a folder the sum of what it holds (as 7zFM shows an archive folder's size),
+    /// or nil when the tree is not the whole archive.
     var size: UInt64?
     /// kpidPackSize; for a folder the sum of what it holds.
     var packedSize: UInt64?
@@ -342,7 +343,6 @@ enum ArchivePreviewBuilder {
         func finish(_ preview: inout ArchivePreview, stopped: Bool) {
             preview.summary.size = anySize ? size : nil
             preview.summary.packedSize = anyPacked ? packed : nil
-            preview.root.computeFolderSums()
             preview.root.sortTree()
             if stopped {
                 preview.status = .stopped(openStopped: false, tooManyEntries: false)
@@ -350,6 +350,8 @@ enum ArchivePreviewBuilder {
                 preview.status = .truncated(notShown: preview.totalEntries - preview.listedEntries)
             } else {
                 preview.status = .complete
+                // Only of a whole tree: the sum of a part would read as the folder's real size.
+                preview.root.computeFolderSums()
             }
         }
     }

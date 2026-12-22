@@ -125,7 +125,8 @@ final class FinderSync: FIFinderSync {
         // Explorer recomputes the real names (ContextMenu.cpp:1305-1323).
         let current = FIFinderSyncController.default().selectedItemURLs() ?? []
         let selection = current.isEmpty ? FinderSync.lastSelection : FinderSelection(urls: current)
-        log.log("invoke: tag \(sender.tag, privacy: .public) \"\(sender.title, privacy: .public)\"")
+        // The title names the selected file: private.
+        log.log("invoke: tag \(sender.tag, privacy: .public) \"\(sender.title, privacy: .private)\"")
         guard let selection, !selection.isEmpty else {
             ExtensionHandoff.report(.noItems, log: log)
             return
