@@ -122,6 +122,10 @@ class CHandler: public CDiscHandler
     CTrack Track;
     UInt32 StartFrame;   // INDEX 01 inside its file
     bool HasStart;
+    UInt32 Index0;       // INDEX 00 inside its file
+    bool HasIndex0;
+    UInt32 Pregap;       // PREGAP / POSTGAP: sectors on the disc that no file holds
+    UInt32 Postgap;
   };
 
   HRESULT ParseImage(IInStream *stream, IArchiveOpenCallback *callback) Z7_override;
@@ -177,7 +181,7 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
         AString k2 = w[1];
         k2.MakeLower_Ascii();
         UInt32 v;
-        if (k2 == "session" && ParseUInt(w[2], v) && v >= 1)
+        if (k2 == "session" && ParseUInt(w[2], v) && v >= 1 && v <= kMaxSession)
           session = v;
       }
       continue;
@@ -222,6 +226,10 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
       e.Track.SourceIndex = file < 0 ? (unsigned)0xFFFF : (unsigned)file;
       e.StartFrame = 0;
       e.HasStart = false;
+      e.Index0 = 0;
+      e.HasIndex0 = false;
+      e.Pregap = 0;
+      e.Postgap = 0;
       if (!fileIsBinary)
         e.Track.SourceIndex = 0xFFFF;
       entries.Add(e);
@@ -236,6 +244,11 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
       if (!ParseUInt(w[1], idx) || !ParseMsf(w[2], frames))
         return S_FALSE;
       CEntry &e = entries.Back();
+      if (idx == 0)
+      {
+        e.Index0 = frames;
+        e.HasIndex0 = true;
+      }
       if (idx == 1 || (idx == 0 && !e.HasStart))
       {
         e.StartFrame = frames;
@@ -243,9 +256,19 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
       }
       continue;
     }
-    // PERFORMER, TITLE, CATALOG, FLAGS, ISRC, PREGAP, POSTGAP, SONGWRITER, CDTEXTFILE: no data.
+    if (key == "pregap" || key == "postgap")
+    {
+      UInt32 frames;
+      if (!entries.IsEmpty() && w.Size() >= 2 && ParseMsf(w[1], frames))
+      {
+        CEntry &e = entries.Back();
+        if (key == "pregap") e.Pregap = frames; else e.Postgap = frames;
+      }
+      continue;
+    }
+    // PERFORMER, TITLE, CATALOG, FLAGS, ISRC, SONGWRITER, CDTEXTFILE: no data.
     if (key == "performer" || key == "title" || key == "catalog" || key == "flags" || key == "isrc"
-        || key == "pregap" || key == "postgap" || key == "songwriter" || key == "cdtextfile")
+        || key == "songwriter" || key == "cdtextfile")
       continue;
     // Anything else: not a cue sheet.
     if (!any)
@@ -256,7 +279,8 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
   IsArc = true;
 
   // Offsets and lengths, per data file: a track runs to the next track's INDEX 01 in the same
-  // file, the last one to the end of the file.
+  // file, the last one to the end of the file. (At a new session to its INDEX 00: the gap between
+  // the sessions counts that pregap.)
   for (unsigned i = 0; i < entries.Size(); i++)
   {
     CEntry &e = entries[i];
@@ -275,13 +299,28 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
     if (i + 1 < entries.Size() && entries[i + 1].Track.SourceIndex == src)
     {
       const CEntry &n = entries[i + 1];
-      if (n.StartFrame < e.StartFrame)
+      const bool newSession = n.Track.Session != e.Track.Session && n.HasIndex0 && n.Index0 <= n.StartFrame;
+      const UInt32 endFrame = newSession ? n.Index0 : n.StartFrame;
+      if (n.StartFrame < e.StartFrame || endFrame < e.StartFrame)
         return S_FALSE;
-      end = offset + (UInt64)(n.StartFrame - e.StartFrame) * e.Track.Stride;
+      end = offset + (UInt64)(endFrame - e.StartFrame) * e.Track.Stride;
     }
     else
       end = StreamSize(Sources[src]);
     e.Track.NumSectors = end > offset ? (end - offset) / e.Track.Stride : 0;
+    // The sectors before INDEX 01 that belong to no track's data.
+    e.Track.Pregap = (UInt64)e.Pregap + (i > 0 ? entries[i - 1].Postgap : 0);
+    if (i == 0)
+    {
+      // An audio disc's file starts at LBA 0, and INDEX 01 behind it is hidden audio. A data track
+      // is addressed from its INDEX 01.
+      if (e.Track.Audio)
+        e.Track.Pregap = (UInt64)e.StartFrame + (e.Pregap > kPregap ? e.Pregap : kPregap);
+    }
+    else if (entries[i - 1].Track.SourceIndex != src)
+      e.Track.Pregap += e.StartFrame;
+    else if (e.Track.Session != entries[i - 1].Track.Session && e.HasIndex0 && e.Index0 <= e.StartFrame)
+      e.Track.Pregap += e.StartFrame - e.Index0;
     Tracks.Add(e.Track);
   }
   return S_OK;
@@ -373,6 +412,17 @@ class CHandler: public CDiscHandler
   const char *FormatName() const Z7_override { return "CCD/IMG"; }
 };
 
+static const unsigned kMaxTocEntries = 1000;   // 99 tracks and a few points per session
+
+// One session as the TOC gives it, and where the image stores it.
+struct CSession
+{
+  UInt32 Number;
+  UInt32 First;          // the first track's PLBA
+  UInt32 End;            // the lead-out's PLBA
+  UInt64 Stored;         // the image's sector at `First`
+};
+
 struct CTocEntry
 {
   UInt32 Session;
@@ -410,6 +460,8 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
       inEntry = sec.IsPrefixedBy("[entry ");
       if (inEntry)
       {
+        if (toc.Size() >= kMaxTocEntries)
+          return S_FALSE;
         CTocEntry e;
         e.Session = 1; e.Point = 0; e.Control = 0; e.Plba = 0; e.PlbaSigned = 0;
         toc.Add(e);
@@ -441,7 +493,7 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
     }
     if (!ParseUInt(val, v))
       continue;
-    if (key == "session") e.Session = v;
+    if (key == "session") { if (v >= 1 && v <= kMaxSession) e.Session = v; }
     else if (key == "point") e.Point = v;
     else if (key == "control") e.Control = v;
   }
@@ -460,12 +512,70 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
   const UInt64 imgSize = StreamSize(Sources[(unsigned)src]);
   const UInt64 imgSectors = imgSize / kRawSize;
 
+  // The sessions in disc order. A later session's sectors are stored right behind the earlier
+  // ones, without the lead-out, lead-in and gap between them on the disc.
+  CRecordVector<CSession> sessions;
+  for (UInt32 number = 1; number <= kMaxSession; number++)
+  {
+    CSession s = { number, 0xFFFFFFFF, 0xFFFFFFFF, 0 };
+    for (unsigned i = 0; i < toc.Size(); i++)
+    {
+      const CTocEntry &e = toc[i];
+      if (e.Session != number || e.PlbaSigned < 0)
+        continue;
+      if (e.Point >= 1 && e.Point <= 99 && (UInt32)e.PlbaSigned < s.First)
+        s.First = (UInt32)e.PlbaSigned;
+      if (e.Point == 0xA2)
+        s.End = (UInt32)e.PlbaSigned;
+    }
+    if (s.First != 0xFFFFFFFF)
+      sessions.Add(s);
+  }
+  UInt64 stored = 0;
+  for (unsigned i = 0; i < sessions.Size(); i++)
+  {
+    CSession &s = sessions[i];
+    if (s.End == 0xFFFFFFFF || s.End < s.First)
+    {
+      // No lead-out given: up to the gap before the next session, or to the image's end.
+      const UInt32 gap = i == 0 ? kFirstSessionGap : kSessionGap;
+      s.End = 0xFFFFFFFF;
+      if (i + 1 < sessions.Size() && sessions[i + 1].First >= (UInt64)s.First + gap)
+        s.End = sessions[i + 1].First - gap;
+    }
+    // Session 1 starts at LBA 0, whatever its first track's address.
+    s.Stored = i == 0 ? s.First : stored;
+    if (s.End != 0xFFFFFFFF)
+      stored = s.Stored + (s.End - s.First);
+  }
+  if (sessions.Size() > 1)
+  {
+    const UInt64 later = sessions.Size() - 1;
+    if (sessions.Back().End != 0xFFFFFFFF && imgSectors >= sessions.Back().End)
+    {
+      // An image as long as the disc: the gaps are in it.
+      for (unsigned i = 0; i < sessions.Size(); i++)
+        sessions[i].Stored = sessions[i].First;
+    }
+    else if (sessions.Back().End != 0xFFFFFFFF && imgSectors >= stored + later * kPregap)
+    {
+      // Each later session was stored with its first track's pregap.
+      for (unsigned i = 1; i < sessions.Size(); i++)
+        sessions[i].Stored += (UInt64)i * kPregap;
+    }
+  }
+
   // Track starts (points 1..99) and session ends (point 0xA2 = lead-out), in TOC order.
   for (unsigned i = 0; i < toc.Size(); i++)
   {
     const CTocEntry &e = toc[i];
     if (e.Point < 1 || e.Point > 99 || e.PlbaSigned < 0)
       continue;
+    const UInt32 plba = (UInt32)e.PlbaSigned;
+    unsigned si = 0;
+    while (sessions[si].Number != e.Session)
+      si++;
+    const CSession &session = sessions[si];
     CTrack t;
     t.Number = e.Point;
     t.Session = e.Session;
@@ -474,28 +584,24 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback *callback)
     t.SectorSize = kRawSize;
     t.Stride = kRawSize;
     t.SourceIndex = (unsigned)src;
-    t.Offset = (UInt64)(UInt32)e.PlbaSigned * kRawSize;
-    t.Lba = (UInt32)e.PlbaSigned;
+    const UInt64 start = session.Stored + (plba - session.First);
+    t.Offset = start * kRawSize;
+    t.Lba = plba;
     t.LbaKnown = true;
-    // The end: the next track in the same session, else that session's lead-out.
-    UInt64 end = imgSectors;
-    UInt32 bestNext = 0xFFFFFFFF;
+    // The end: the next track in the same session, else that session's lead-out. What the image
+    // does not hold of it is found by FindStoredSectors.
+    UInt32 end = session.End > plba ? session.End : 0xFFFFFFFF;
     for (unsigned k = 0; k < toc.Size(); k++)
     {
       const CTocEntry &o = toc[k];
-      if (o.Session != e.Session || o.PlbaSigned <= e.PlbaSigned)
-        continue;
-      if ((o.Point >= 1 && o.Point <= 99) || o.Point == 0xA2)
-        if ((UInt32)o.PlbaSigned < bestNext)
-          bestNext = (UInt32)o.PlbaSigned;
+      if (o.Session == e.Session && o.Point >= 1 && o.Point <= 99
+          && o.PlbaSigned > e.PlbaSigned && (UInt32)o.PlbaSigned < end)
+        end = (UInt32)o.PlbaSigned;
     }
-    if (bestNext != 0xFFFFFFFF && bestNext < end)
-      end = bestNext;
-    // A later session's sectors are stored after the earlier ones without the gap between
-    // them, so an address past the image is taken from the end of the image instead.
-    if ((UInt64)(UInt32)e.PlbaSigned >= imgSectors)
-      continue;
-    t.NumSectors = end > (UInt64)(UInt32)e.PlbaSigned ? end - (UInt64)(UInt32)e.PlbaSigned : 0;
+    if (end != 0xFFFFFFFF)
+      t.NumSectors = end - plba;
+    else
+      t.NumSectors = imgSectors > start ? imgSectors - start : 0;
     Tracks.Add(t);
   }
   return S_OK;

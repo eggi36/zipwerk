@@ -124,8 +124,15 @@ class CHandlerBase:
   Z7_IFACE_COM7_IMP(IInArchive)
   Z7_IFACE_COM7_IMP(IInArchiveGetStream)
 protected:
+  // What a parser refuses to go beyond: a crafted table can nest folders and repeat long names.
+  static const unsigned kMaxDepth = 64;
+  static const unsigned kMaxName = 255;
+  static const unsigned kMaxItems = 1 << 20;
+  static const UInt64 kMaxPathBytes = (UInt64)1 << 28;   // all paths together
+
   CMyComPtr<IInStream> _stream;
   CObjectVector<CItem> _items;
+  UInt64 _pathBytes;
   UInt64 _phySize;
   AString _comment;      // the disc's title
   AString _volumeName;   // the disc's ID
@@ -140,6 +147,12 @@ protected:
       return S_OK;
     const UInt64 numFiles = _items.Size();
     return _openCallback->SetCompleted(&numFiles, &bytes);
+  }
+  // Before an item is added; false when the limits are reached.
+  bool CountItem(const AString &path)
+  {
+    _pathBytes += path.Len();
+    return _items.Size() < kMaxItems && _pathBytes <= kMaxPathBytes;
   }
   void AddFile(const AString &path, UInt64 offset, UInt64 size)
   {
@@ -158,7 +171,7 @@ protected:
     item.IsDir = true;
   }
 public:
-  CHandlerBase(): _phySize(0), _openCallback(NULL) {}
+  CHandlerBase(): _pathBytes(0), _phySize(0), _openCallback(NULL) {}
   virtual ~CHandlerBase() {}
 };
 
@@ -218,6 +231,7 @@ Z7_COM7F_IMF(CHandlerBase::Close())
 {
   _stream.Release();
   _items.Clear();
+  _pathBytes = 0;
   _phySize = 0;
   _comment.Empty();
   _volumeName.Empty();
@@ -341,9 +355,15 @@ Z7_COM7F_IMF(CHandlerBase::Extract(const UInt32 *indices, UInt32 numItems,
       opRes = NExtract::NOperationResult::kUnavailable;
     else
     {
-      RINOK(copyCoder.Code(inStream, outStream, &size, lps))
-      if (copyCoder.TotalSize != size)
-        opRes = NExtract::NOperationResult::kUnexpectedEnd;
+      const HRESULT res = copyCoder.Code(inStream, outStream, &size, lps);
+      if (res == S_FALSE)            // damaged data in the stream below; the next item can be good
+        opRes = NExtract::NOperationResult::kDataError;
+      else
+      {
+        RINOK(res)
+        if (copyCoder.TotalSize != size)
+          opRes = NExtract::NOperationResult::kUnexpectedEnd;
+      }
     }
     outStream.Release();
     RINOK(extractCallback->SetOperationResult(opRes))
@@ -472,18 +492,27 @@ HRESULT CHandler::Open2(IInStream *stream)
       return S_FALSE;
     AString name;
     for (size_t k = nameOffset; k < namesSize && names[k] != 0; k++)
+    {
+      if (name.Len() >= kMaxName)
+        return S_FALSE;
       name += (char)names[k];
+    }
     if (name.IsEmpty() || name == "." || name == "..")
       return S_FALSE;
     name.Replace('/', '_');
+    AString path = stack.Back().Path;
+    path += '/';
+    path += name;
+    if (!CountItem(path))
+      return S_FALSE;
     CItem &item = _items.AddNew();
-    item.Path = stack.Back().Path;
-    item.Path += '/';
-    item.Path += name;
+    item.Path = path;
     if (e[0] & 1)
     {
       const UInt32 next = GetBe32(e + 8);
       if (next <= i || next > numEntries)
+        return S_FALSE;
+      if (stack.Size() > kMaxDepth)
         return S_FALSE;
       item.IsDir = true;
       item.Offset = 0;
@@ -526,8 +555,6 @@ static const UInt32 kSectorSize = 2048;
 static const UInt32 kVolumeOffset = 0x10000;    // sector 32 of the game partition
 static const UInt32 kMaxTable = 1 << 26;
 static const UInt64 kMaxTablesTotal = (UInt64)1 << 28;   // all directory tables together: 256 MiB
-static const unsigned kMaxDepth = 64;
-static const unsigned kMaxItems = 1 << 20;
 
 // Where the game partition starts: an "XISO" (the partition alone, as extract-xiso writes it) at
 // 0; a whole disc (Redump) behind its DVD-video partition: XGD2 at 0xFD90000, XGD3 at 0x2080000,
@@ -614,10 +641,10 @@ HRESULT CHandler::ParseDir(IInStream *stream, UInt32 sector, UInt32 size, const 
       name += (char)(e[14 + k] == '/' ? '_' : e[14 + k]);
     if (name == "." || name == "..")
       return S_FALSE;
-    if (_items.Size() >= kMaxItems)
-      return S_FALSE;
     AString path = prefix;
     path += name;
+    if (!CountItem(path))
+      return S_FALSE;
     if (attrib & 0x10)
     {
       AddDir(path);
