@@ -450,6 +450,16 @@ final class ArchivePreviewStreamedTarTests: XCTestCase {
         }
     }
 
+    /// A tar whose first header is damaged is a tar: the preview of the outer level says so.
+    func testADamagedFirstTarHeaderIsReported() throws {
+        var tar = try Data(contentsOf: URL(fileURLWithPath: try makeTar("plain.tar", "")))
+        XCTAssertEqual(tar.subdata(in: 257..<262), Data("ustar".utf8))
+        tar[0] ^= 1
+        let preview = ArchivePreviewBuilder.build(path: try gzip(tar, as: "bad.tar"))
+        XCTAssertEqual(preview.summary.types, ["gzip"])
+        XCTAssertEqual(preview.summary.warning, "Headers Error")
+    }
+
     /// The tree is walked recursively on a worker thread's small stack: its depth is bounded.
     func testAVeryDeepPathDoesNotOverflowTheStack() throws {
         func header(_ name: String, size: Int, type: String) -> Data {

@@ -117,6 +117,34 @@ Z7_COM7F_IMF(CPipeExtractCallback::SetOperationResult(Int32 opRes))
   return S_OK;
 }
 
+/// The pipe as the tar handler reads it; keeps the start of the first header.
+Z7_CLASS_IMP_NOQIB_1(
+  CTarInStream
+  , ISequentialInStream
+)
+  Byte _start[262];
+  size_t _size;
+public:
+  CMyComPtr<ISequentialInStream> Stream;
+  CTarInStream(): _size(0) {}
+  bool HasTarMagic() const { return _size == sizeof(_start) && memcmp(_start + 257, "ustar", 5) == 0; }
+};
+
+Z7_COM7F_IMF(CTarInStream::Read(void *data, UInt32 size, UInt32 *processedSize))
+{
+  UInt32 processed = 0;
+  const HRESULT res = Stream->Read(data, size, &processed);
+  if (_size < sizeof(_start))
+  {
+    const size_t n = MyMin((size_t)processed, sizeof(_start) - _size);
+    memcpy(_start + _size, data, n);
+    _size += n;
+  }
+  if (processedSize)
+    *processedSize = processed;
+  return res;
+}
+
 /// What the sequential tar handler ran into (kpidErrorFlags), as an operation result.
 Int32 TarError(IInArchive *tar)
 {
@@ -197,6 +225,10 @@ int FormatIndexNamed(NSString *name)
     CMyComPtr<ISequentialInStream> pipeIn;
     CMyComPtr<ISequentialOutStream> pipeOut;
     binder.CreateStreams2(pipeIn, pipeOut);
+    CTarInStream *tarInSpec = new CTarInStream;
+    CMyComPtr<ISequentialInStream> tarIn = tarInSpec;
+    tarInSpec->Stream = pipeIn;
+    pipeIn.Release();
 
     std::atomic<bool> stop(false);
     CPipeExtractCallback *callbackSpec = new CPipeExtractCallback;
@@ -225,7 +257,7 @@ int FormatIndexNamed(NSString *name)
     bool atEnd = false, noHeader = false;
     try
     {
-      res = tarSeq->OpenSeq(pipeIn);
+      res = tarSeq->OpenSeq(tarIn);
       for (UInt32 i = 0; res == S_OK; i++)
       {
         if (stop.load() || (checkBreak && checkBreak()))
@@ -244,7 +276,13 @@ int FormatIndexNamed(NSString *name)
             atEnd = (tarRes == NArchive::NExtract::NOperationResult::kOK);
           }
           else if (tarError == NArchive::NExtract::NOperationResult::kHeadersError)
-            res = S_FALSE;              // no tar header at the start: not worth reading on
+          {
+            // Not worth reading on: a tar whose first header is damaged, or no tar at all.
+            if (tarInSpec->HasTarMagic())
+              tarRes = tarError;
+            else
+              res = S_FALSE;
+          }
           else
           {
             // An empty tar, or a stream that ends inside the first header: cut off, if the outer
@@ -298,7 +336,7 @@ int FormatIndexNamed(NSString *name)
             stop.store(true);
             break;
           }
-          res = pipeIn->Read(buf, sizeof(buf), &processed);
+          res = tarIn->Read(buf, sizeof(buf), &processed);
         }
         while (res == S_OK && processed != 0);
       }
@@ -309,7 +347,7 @@ int FormatIndexNamed(NSString *name)
       tar->Close();
       tar.Release();
       tarSeq.Release();
-      pipeIn.Release();
+      tarIn.Release();
       writer.join();
       throw;
     }
@@ -319,7 +357,7 @@ int FormatIndexNamed(NSString *name)
     tar->Close();
     tarSeq.Release();
     tar.Release();
-    pipeIn.Release();
+    tarIn.Release();
     writer.join();
     outer->Close();
     if (stopped)
