@@ -115,12 +115,19 @@ final class MacLookUITests: SevenZipUITestCase {
 
     // MARK: Quick Look follows the selection
 
-    /// Something in the Quick Look window that names the file it shows: its title bar's name or
-    /// the text preview (each scratch file holds its own name).
-    private func quickLookWindow(showing name: String) -> XCUIElement {
-        app.windows["Quick Look"].descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@ OR title CONTAINS %@ OR value CONTAINS %@", name, name, name))
-            .firstMatch
+    /// Whether something in the Quick Look window names the file it shows: its title bar's name or
+    /// the text preview (each scratch file holds its own name). Read from a snapshot, not with a
+    /// predicate: `value CONTAINS` can raise on an element whose value is no string.
+    private func quickLook(shows name: String, timeout: TimeInterval) -> Bool {
+        func names(_ node: XCUIElementSnapshot) -> Bool {
+            node.label.contains(name) || node.title.contains(name)
+                || (node.value as? String)?.contains(name) == true || node.children.contains(where: names)
+        }
+        let window = app.windows["Quick Look"]
+        return waitFor("Quick Look on \(name)", timeout: timeout) {
+            guard window.exists, let snapshot = try? window.snapshot() else { return false }
+            return snapshot.children.contains(where: names)
+        }
     }
 
     /// Space opens Quick Look on the selection; the arrows move the list under it and the preview
@@ -133,20 +140,20 @@ final class MacLookUITests: SevenZipUITestCase {
         XCTAssertTrue(panel.waitForRow(named: "a.txt"))
         panel.select("a.txt")
         app.typeKey(" ", modifierFlags: [])
-        let opened = quickLookWindow(showing: "a.txt").waitForExistence(timeout: 15)
+        let opened = quickLook(shows: "a.txt", timeout: 15)
         if !opened { sevenZip.dumpTree("maclook-ql-open"); print(app.windows["Quick Look"].debugDescription) }
         XCTAssertTrue(opened, "Space opened no preview of a.txt: \(app.windows.allElementsBoundByIndex.map(\.title))")
         app.typeKey(.downArrow, modifierFlags: [])
-        XCTAssertTrue(quickLookWindow(showing: "b.txt").waitForExistence(timeout: 10),
+        XCTAssertTrue(quickLook(shows: "b.txt", timeout: 10),
                       "Details, Down: \(app.windows.allElementsBoundByIndex.map(\.title))")
         sevenZip.window.click()                                     // the main window in front again
         app.typeKey("1", modifierFlags: .command)                   // View > Large Icons
         app.typeKey(.rightArrow, modifierFlags: [])
-        XCTAssertTrue(quickLookWindow(showing: "c.txt").waitForExistence(timeout: 10),
+        XCTAssertTrue(quickLook(shows: "c.txt", timeout: 10),
                       "Large Icons, Right: \(app.windows.allElementsBoundByIndex.map(\.title))")
         app.typeKey("4", modifierFlags: .command)                   // View > Details
         app.typeKey(.downArrow, modifierFlags: [])
-        XCTAssertTrue(quickLookWindow(showing: "d.txt").waitForExistence(timeout: 10),
+        XCTAssertTrue(quickLook(shows: "d.txt", timeout: 10),
                       "Details again, Down: \(app.windows.allElementsBoundByIndex.map(\.title))")
         screenshot("quicklook-follows")
         app.typeKey(.escape, modifierFlags: [])

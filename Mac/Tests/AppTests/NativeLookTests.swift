@@ -81,11 +81,6 @@ final class NativeLookTests: AppHostTestCase {
         XCTAssertTrue(wait(for: "folder listed") { done && !panel.rows.isEmpty })
     }
 
-    /// A folder of plain files, `<scratch>/Apps` with a `Utilities` subfolder, for the tests that
-    /// only need some folder to list. They listed /Applications before: loading the icons of real
-    /// apps (`NSWorkspace.icon(forFile:)`) makes macOS check "App Management"
-    /// (kTCCServiceSystemPolicyAppBundles) for the test host, and every rebuild of the ad-hoc
-    /// signed host showed the "prevented from modifying apps" notification.
     /// The showcase images' demo folder, built in the test's own scratch folder.
     private func makeDemo() throws -> String {
         let root = (TestPaths.artifacts as NSString).appendingPathComponent("nativelook-\(UUID().uuidString)")
@@ -95,6 +90,11 @@ final class NativeLookTests: AppHostTestCase {
         return demo
     }
 
+    /// A folder of plain files, `<scratch>/Apps` with a `Utilities` subfolder, for the tests that
+    /// only need some folder to list. They listed /Applications before: loading the icons of real
+    /// apps (`NSWorkspace.icon(forFile:)`) makes macOS check "App Management"
+    /// (kTCCServiceSystemPolicyAppBundles) for the test host, and every rebuild of the ad-hoc
+    /// signed host showed the "prevented from modifying apps" notification.
     private func plainFolder() throws -> String {
         let root = (TestPaths.artifacts as NSString).appendingPathComponent("nativelook-\(UUID().uuidString)")
         let apps = root + "/Apps"

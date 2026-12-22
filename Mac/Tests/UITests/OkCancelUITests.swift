@@ -23,8 +23,9 @@ final class OkCancelUITests: SevenZipUITestCase {
             let ours = NSPredicate(format: "value CONTAINS %@ OR label CONTAINS %@",
                                    SevenZipApp.productName, SevenZipApp.productName)
             for _ in 0..<10 {
-                let boxes = [other.windows, other.dialogs].map { $0.containing(ours).firstMatch }
-                guard let box = boxes.first(where: { $0.exists }) else { break }
+                // Asked of static texts only: another element's value need not be a string.
+                let boxes = other.windows.allElementsBoundByIndex + other.dialogs.allElementsBoundByIndex
+                guard let box = boxes.first(where: { $0.staticTexts.matching(ours).firstMatch.exists }) else { break }
                 let ignore = box.buttons.matching(identifier: "Ignore").firstMatch
                 guard ignore.exists else { break }
                 print("OKCANCEL | dismissing a crash report box of \(id)")

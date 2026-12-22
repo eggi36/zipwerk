@@ -75,15 +75,22 @@ final class PanelTests: SevenZipUITestCase {
         for (title, shot) in [("Large Icons", "01-large-icons"), ("Small Icons", "02-small-icons"),
                               ("List", "03-list"), ("Details", "04-details")] {
             XCTAssertTrue(sevenZip.selectMenuItem("View", title), "View > \(title) not clickable")
-            // The three icon modes show the collection view, Details the table.
-            if title == "Details" {
-                XCTAssertTrue(waitFor("Details") { !panel.iconView.exists }, "the icon view is still shown")
-            } else {
-                XCTAssertTrue(panel.waitForIcon(named: "test.7z"), "\(title) shows \(panel.iconNames)")
-            }
+            XCTAssertTrue(waitFor(title) { iconLayout(panel) == title }, "\(title) shows \(iconLayout(panel))")
             screenshot(shot)
         }
         XCTAssertTrue(panel.waitForRow(named: "test.7z"), "the details list is back with its items")
+    }
+
+    /// The view mode a panel is in, told from where the first two fixtures by name are
+    /// (`PanelIconView.setMode`): Large Icons has 116 pt cells, the other two 24 pt ones, which Small
+    /// Icons fills row by row and List column by column. Details shows no icon view at all.
+    private func iconLayout(_ panel: SevenZipPanel) -> String {
+        let frames = panel.iconFrames
+        guard let first = frames["corrupt.7z"], let second = frames["multi.7z.001"] else {
+            return panel.iconView.exists ? "an icon view without the fixtures" : "Details"
+        }
+        if first.height > 60 { return "Large Icons" }
+        return abs(first.minY - second.minY) < 4 ? "Small Icons" : "List"
     }
 
     // MARK: 3.3 sorting

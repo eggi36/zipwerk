@@ -90,14 +90,7 @@ final class MacTermsLanguageTests: AppHostTestCase {
 
     /// The standard items of the app, Edit and Window menus follow the language (HIG "The menu bar").
     func testStandardMenuItemsFollowTheLanguage() {
-        let services = NSApp.servicesMenu, windows = NSApp.windowsMenu, help = NSApp.helpMenu
-        defer {
-            useLanguage("-")
-            NSApp.servicesMenu = services
-            NSApp.windowsMenu = windows
-            NSApp.helpMenu = help
-        }
-        useLanguage("de")
+        useLanguage("de")                   // AppHostTestCase.tearDown puts language and menus back
         let bar = MainMenu.build()
         let name = SevenZipBundle.productName
         let app = bar.items[0].submenu?.items.map(\.title) ?? []
@@ -234,8 +227,6 @@ final class MacTermsLanguageTests: AppHostTestCase {
         _ = delegate.validateMenuItem(item)
         XCTAssertTrue([MacTerm.showToolbar.title, MacTerm.hideToolbar.title].contains(item.title), item.title)
         XCTAssertTrue(item.title.hasPrefix("Symbolleiste"), item.title)
-        let services = NSApp.servicesMenu, windows = NSApp.windowsMenu, help = NSApp.helpMenu
-        defer { NSApp.servicesMenu = services; NSApp.windowsMenu = windows; NSApp.helpMenu = help }
         var stack = MainMenu.build().items
         var actions: [Selector] = []
         while let next = stack.popLast() {

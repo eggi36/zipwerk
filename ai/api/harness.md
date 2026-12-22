@@ -155,7 +155,7 @@ and `sevenZip.lastPreparation` says which happened (`.reset(generation:)` / `.re
 * `seed: .keep` and `relaunch()` — their point is that the app quit and came back;
 * a `path:` / `formatHint:` argv (7zG command mode, an archive on the command line);
 * extra `arguments:` or `environment:` — a process's environment cannot be changed once it runs, so
-  a test that needs `SZ_OPSINFRA_DEMO` needs its own process.
+  a test that needs `SZ_OPSINFRA_DEMO` needs its own process
   (pass it to `launch(environment:)`);
 * an app that does not implement the contract yet — `sevenZip.testSupportIsImplemented` is a pure
   read (the main window's accessibility value is the reset generation), so nothing is sent to an app
