@@ -272,6 +272,17 @@ final class SharedArchiveTests: UpdaterTestCase {
         XCTAssertEqual(sub.itemCount, 0)
         try archive.reopen()
         XCTAssertEqual(names(folder), ["a.txt", "b.txt", "c.txt", "sub"])
+        XCTAssertEqual(names(sub), ["a.txt", "x.txt"])
+
+        // A failed attempt leaves them empty, and the next one brings them back.
+        let path = archive.path, away = path + ".away"
+        archive.close()
+        try FileManager.default.moveItem(atPath: path, toPath: away)
+        XCTAssertThrowsError(try archive.reopen())
+        XCTAssertEqual(sub.itemCount, 0)
+        try FileManager.default.moveItem(atPath: away, toPath: path)
+        try archive.reopen()
+        XCTAssertEqual(names(sub), ["a.txt", "x.txt"])
     }
 
     /// The archive's own new file is known from before it is read, so a change during that is noticed.

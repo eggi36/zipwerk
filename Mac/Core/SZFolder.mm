@@ -277,6 +277,7 @@ Z7_COM7F_IMF(CSZGoneFolder::GetFolderProperty(PROPID, PROPVARIANT *)) { return S
   BOOL _flatMode;
   NSString *_folderType;
   NSString *_path;
+  NSArray<NSString *> *_goneNames;      // where it was, while the archive cannot be read
   NSArray<SZPropertyInfo *> *_properties;
 }
 
@@ -367,6 +368,8 @@ Z7_COM7F_IMF(CSZGoneFolder::GetFolderProperty(PROPID, PROPVARIANT *)) { return S
 
 - (NSArray<NSString *> *)namesFromArchiveRoot
 {
+  if (_goneNames)
+    return _goneNames;
   NSMutableArray<NSString *> *names = [NSMutableArray array];
   CMyComPtr<IFolderFolder> folder = _folder;
   for (;;)
@@ -388,6 +391,7 @@ Z7_COM7F_IMF(CSZGoneFolder::GetFolderProperty(PROPID, PROPVARIANT *)) { return S
   _rawPropIDs.clear();
   _itemCount = 0;
   CMyComPtr<IFolderFolder> folder = root;
+  _goneNames = root ? nil : names;
   if (!folder)
     folder = new CSZGoneFolder;
   else

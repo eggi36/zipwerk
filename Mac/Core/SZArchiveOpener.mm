@@ -434,6 +434,7 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
   /// The file at `path` as this archive last read or wrote it; `_fileIsKnown` NO: `path` is no file.
   struct stat _file;
   BOOL _fileIsKnown;
+  BOOL _isReopening;
   BOOL _isFile;                 // opened from the file at `path`, not from inside another archive
 }
 
@@ -512,9 +513,11 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
     // An update that failed, or was cancelled, after closing the archive leaves it closed.
     if (_agentSpec->_archiveLink.IsOpen && (_agentSpec->_proxy || _agentSpec->_proxy2))
       return S_OK;
+    if (_isReopening)           // -reopen: has just tried, and may have asked for a password
+      return E_FAIL;
     return _agent->ReOpen(_openCallback);
   });
-  if (hr != S_OK)
+  if (hr != S_OK && !_isReopening)
     NSLog(@"7-Zip: %@ could not be opened again after an update: 0x%08x %@", _path, (unsigned)hr, message ?: @"");
   for (NSUInteger i = 0; i < folders.count; i++)
   {
@@ -722,6 +725,7 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
 {
   NSString *msg = nil;
   // Like an update: the folder objects need the new listing, too.
+  _isReopening = YES;
   const HRESULT hr = SZRunCatching(&msg, [&]() {
     return [self performUpdate:^HRESULT {
       [self recordFile];
@@ -730,8 +734,8 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
   });
   if (hr != S_OK && msg == nil)
     msg = self.errorMessage;
-  if (hr == S_OK)
-    _closed = NO;
+  _isReopening = NO;
+  _closed = !_agentSpec->_archiveLink.IsOpen;
   return !SZFail(hr, error, msg);
 }
 
@@ -747,7 +751,8 @@ static BOOL SZStatFile(NSString *path, uint64_t *size, struct timespec *mtime)
     for (SZFolder *folder in folders)
     {
       (void)folder.folderType;
-      [folder rebindFromRoot:nil names:@[]];      // the listing they point into is freed now
+      // The items they read are the handler's, and gone after this.
+      [folder rebindFromRoot:nil names:[folder namesFromArchiveRoot]];
     }
     _agent->Close();
     _closed = YES;
