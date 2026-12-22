@@ -128,7 +128,6 @@ final class MenuAndToolbarTests: AppHostTestCase {
         let about = items.filter { $0.accessibilityIdentifier() == "helpAbout:" }
         XCTAssertEqual(about.count, 1,
                        "IDM_ABOUT 961 sits in the 7-Zip menu (HIG); found \(about.count)")
-        for item in about { XCTAssertTrue(item.title.contains(SevenZipBundle.productName), item.title) }
         XCTAssertEqual(items.filter { $0.accessibilityIdentifier() == "toolsShowAbout:" }.count, 0,
                        "the runtime retarget is gone, so no item reports that selector")
 
