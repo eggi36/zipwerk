@@ -41,7 +41,9 @@
 # script alone takes effect when the xcodebuild it is waiting for ends (bash defers the trap).
 # Screenshot attachments are exported from the result bundles into Mac/build/screenshots/.
 # A test that hangs is failed by XCTest rather than stalling the run (-test-timeouts-enabled).
-# Env: DEVELOPER_DIR (default /Applications/Xcode.app), XCODEBUILD_EXTRA, BUILD_NUMBER.
+# An xcodebuild that does not exit after its last test is stopped after TEST_EXIT_GRACE seconds.
+# Env: DEVELOPER_DIR (default /Applications/Xcode.app), XCODEBUILD_EXTRA, BUILD_NUMBER,
+# TEST_EXIT_GRACE (default 120).
 # Logs: Mac/build/test-<target>.log. Exit: 0 when everything passed, else xcodebuild's code.
 set -euo pipefail
 
@@ -70,6 +72,8 @@ ARCH="$(uname -m)"
 TIMEOUT_ARGS=(-test-timeouts-enabled YES
               -default-test-execution-time-allowance 300
               -maximum-test-execution-time-allowance 900)
+# Seconds an xcodebuild may stay silent after its last test before it is stopped (watch_for_hang).
+EXIT_GRACE="${TEST_EXIT_GRACE:-120}"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -473,6 +477,59 @@ automation_mode_flake() {
   return 0
 }
 
+# True when the last thing the log says about tests is that the whole run ended.
+suite_ended() {
+  grep -E "^Test (Suite|Case) " "$1" 2>/dev/null | tail -1 \
+    | grep -qE "^Test Suite '(All|Selected) tests' (passed|failed) at "
+}
+
+# xcodebuild can stay up for hours after its last test (2026-12-22: nearly four). Run in the
+# background next to it: once the log says that the run ended and nothing has been written for
+# EXIT_GRACE seconds, stop that xcodebuild, found by its result bundle path, and leave a marker.
+watch_for_hang() {
+  local log="$1" bundle="$2" pids age
+  while kill -0 $$ 2>/dev/null; do
+    sleep 5
+    suite_ended "$log" || continue
+    age=$(( $(date +%s) - $(stat -f %m "$log" 2>/dev/null || date +%s) ))
+    [ "$age" -ge "$EXIT_GRACE" ] || continue
+    pids="$(pgrep -f -- "-resultBundlePath $bundle" || true)"
+    [ -n "$pids" ] || return 0
+    : >"$bundle.hung"
+    # shellcheck disable=SC2086
+    kill -TERM $pids 2>/dev/null
+    sleep 15
+    # shellcheck disable=SC2086
+    kill -KILL $pids 2>/dev/null
+    return 0
+  done
+}
+
+# run_xcodebuild <log> <bundle> <arguments...>: xcodebuild into the log, under watch_for_hang.
+# Returns its exit code; for one that had to be stopped after its tests, the outcome in the log:
+# 0 only when the run passed and no test process died on the way (such a test has no "failed" line).
+run_xcodebuild() {
+  local log="$1" bundle="$2" rc=0 watcher
+  shift 2
+  rm -f "$bundle.hung"
+  : >"$log"
+  watch_for_hang "$log" "$bundle" >/dev/null 2>&1 &
+  watcher=$!
+  xcodebuild "$@" >"$log" 2>&1 || rc=$?
+  kill "$watcher" 2>/dev/null || true
+  wait "$watcher" 2>/dev/null || true
+  if [ -e "$bundle.hung" ]; then
+    rm -f "$bundle.hung"
+    echo "   xcodebuild did not exit after its last test and was stopped; the result is the log's ($log)" >&2
+    rc=65
+    if grep -E "^Test Suite '(All|Selected) tests' (passed|failed) at " "$log" | tail -1 | grep -q "' passed at " \
+        && ! grep -qE "^Test Case .* failed \(|^Restarting after " "$log"; then
+      rc=0
+    fi
+  fi
+  return "$rc"
+}
+
 # --- the classic path: one xcodebuild per target, built as it goes ------------------------------
 run_target() {
   local target="$1" log="$MAC/build/test-$1.log" rc=0 started elapsed
@@ -486,10 +543,10 @@ run_target() {
   # shellcheck disable=SC2046
   local attempt
   for attempt in 1 2; do
-    xcodebuild -project "$MAC/7-Zip.xcodeproj" -scheme "$target" -configuration "$CONFIG" \
+    run_xcodebuild "$log" "$bundle" -project "$MAC/7-Zip.xcodeproj" -scheme "$target" -configuration "$CONFIG" \
       -derivedDataPath "$DD" -destination "platform=macOS,arch=$ARCH" \
       -resultBundlePath "$bundle" "${TIMEOUT_ARGS[@]}" "${COMMON_SETTINGS[@]}" \
-      ${only_args[@]+"${only_args[@]}"} ${XCODEBUILD_EXTRA:-} test >"$log" 2>&1
+      ${only_args[@]+"${only_args[@]}"} ${XCODEBUILD_EXTRA:-} test
     rc=$?
     automation_mode_flake "$rc" "$log" "$attempt" || break
     rm -rf "$bundle"
@@ -539,9 +596,9 @@ run_shard() {
   set +e
   local attempt
   for attempt in 1 2; do
-    xcodebuild test-without-building -xctestrun "$XCTESTRUN" \
+    run_xcodebuild "$log" "$bundle" test-without-building -xctestrun "$XCTESTRUN" \
       -destination "platform=macOS,arch=$ARCH" -resultBundlePath "$bundle" \
-      "${TIMEOUT_ARGS[@]}" "${only_args[@]}" >"$log" 2>&1
+      "${TIMEOUT_ARGS[@]}" "${only_args[@]}"
     rc=$?
     automation_mode_flake "$rc" "$log" "$attempt" || break
     rm -rf "$bundle"

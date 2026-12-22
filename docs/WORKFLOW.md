@@ -42,9 +42,12 @@ Why: on 2026-12-13 an app-hosted run started without notice disturbed the mainta
 
 What we know:
 
-- `test.sh -H` takes about 5 minutes and also runs with the screen locked (2026-12-13: all passed;
+- `test.sh -H` takes about 13 minutes (2026-12-22, 424 tests) and also runs with the screen locked (2026-12-13: all passed;
   3 tests skipped because the test app could not become frontmost: two Quick Look tests and one
   `SelColorsTests` test). Fine for a break; rerun those three unlocked when they matter.
+- `xcodebuild` can stay up long after its last test (2026-12-22: nearly four hours, cause unknown).
+  `test.sh` stops it after two silent minutes and takes the result from the log. A run that takes
+  much longer than expected is looked at, not waited for.
 - `test.sh -u` needs the maintainer away from keyboard and mouse but the screen unlocked; it can
   stop at "System authentication is running" until someone is at the Mac.
 
