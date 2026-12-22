@@ -339,6 +339,13 @@ final class HasherTests: XCTestCase {
 
             """)
 
+        // A name that looks like the BSD form belongs to its own digest.
+        let odd = "\(other)  a (notes.md) = c.txt"
+        try (odd + "\n").write(toFile: destination, atomically: true, encoding: .utf8)
+        XCTAssertTrue(write(["notes.md"]))
+        XCTAssertEqual(try String(contentsOfFile: destination, encoding: .utf8),
+                       "\(odd)\n\(Self.treeSHA256["notes.md"]!)  notes.md\n")
+
         // Not a text file: an error, and it stays.
         let bytes = Data([0xff, 0xfe, 0x00, 0xd8])
         try bytes.write(to: URL(fileURLWithPath: destination))

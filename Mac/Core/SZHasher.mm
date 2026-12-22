@@ -829,9 +829,15 @@ static NSString *SZUnescapeChecksumName(NSString *name)
         line = [line substringFromIndex:1];
     }
     NSString *name;
+    // As CHashPair::Parse decides it (HashCalc.cpp:891): a line that starts with a digest is never
+    // the BSD form, whatever its file name looks like ("<hex>  a (b) = c.txt").
+    NSCharacterSet *hex = [NSCharacterSet characterSetWithCharactersInString:@"0123456789abcdefABCDEF"];
+    NSUInteger digits = 0;
+    while (digits < line.length && [hex characterIsMember:[line characterAtIndex:digits]])
+        digits++;
     const NSRange equals = [line rangeOfString:@") = "];
     const NSRange paren = [line rangeOfString:@" ("];
-    if (equals.location != NSNotFound && paren.location != NSNotFound && paren.location < equals.location)
+    if (digits < 4 && equals.location != NSNotFound && paren.location != NSNotFound && paren.location < equals.location)
     {
         item.method = [[line substringToIndex:paren.location] stringByReplacingOccurrencesOfString:@"/" withString:@"-"];
         name = [line substringWithRange:NSMakeRange(paren.location + 2, equals.location - (paren.location + 2))];

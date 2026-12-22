@@ -197,7 +197,9 @@ enum GMode {
     /// Quits a command-only launch once nothing is left: no command running or queued, no
     /// file-manager window (the command may have opened one, as "Open archive" does), no other
     /// window on screen, and no archive on its way to the mail composer (`MailHandoff`). Checked from the run loop, so an event already waiting gets in first.
+    /// A 7zG command line ends itself, with its exit code (`CommandLineEntry`).
     static func quitIfDone() {
+        guard !SevenZipCommandLineEntry.isCommandMode else { return }
         DispatchQueue.main.async {
             guard shouldQuit else { return }
             log.log("command-only launch is done: quitting")

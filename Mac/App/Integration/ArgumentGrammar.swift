@@ -1070,8 +1070,9 @@ extension SevenZipCommandLine {
             if let text = updateActions.first(where: { $0 == "-" || $0.contains("!") }) {
                 return refuse("-u" + text)
             }
-            // One of the dialog's four action sets is all the update core is given.
-            if dialogUpdateMode == nil {
+            // One of the dialog's four action sets is all the update core is given. With `-ad` the
+            // dialog's own check answers, as on Windows (E_NOTIMPL, UpdateGUI.cpp:446-453).
+            if !showDialog, dialogUpdateMode == nil {
                 return refuse(updateActions.map { "-u" + $0 }.joined(separator: " "))
             }
         }

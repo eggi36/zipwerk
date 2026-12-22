@@ -80,7 +80,7 @@ ignored: `-? -h --help -ba -bd -bt -bb -bso -bse -bsp -slp -stm -scs -scc -slt -
 
 Refused with exit code 7 (`SevenZipCommandLine.unsupportedSwitch`), because running the command
 without them would do something else: `-si`, `-so`, `-u-`, `-u…!<archive>`, a `-u` set that is not
-one of the Compress dialog's four update modes, and `-u` / `-v` with `d` and `rn`. With `-ad` the
+one of the Compress dialog's four update modes (with `-ad` the dialog's "Not implemented", exit 2), and `-u` / `-v` with `d` and `rn`. With `-ad` the
 dialog's own volume sizes replace `-v`, as on Windows (UpdateGUI.cpp, `options.VolumesSizes`).
 
 **The three include sources** (`03 section 1.5`): `-i!<name>` immediate, `-i@<listfile>` (UTF-8,

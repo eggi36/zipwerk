@@ -38,6 +38,15 @@ final class LinkMakerTests: XCTestCase {
         XCTAssertEqual(try fm.attributesOfItem(atPath: path("folder"))[.type] as? FileAttributeType, .typeDirectory)
     }
 
+    /// A target that is reached through the link itself is gone with the link.
+    func testATargetBelowTheLinkIsRefused() throws {
+        try fm.createDirectory(atPath: path("v1/sub"), withIntermediateDirectories: true)
+        try fm.createSymbolicLink(atPath: path("current"), withDestinationPath: "v1")
+        XCTAssertThrowsError(try create("current", to: "current/sub", hard: false))
+        XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: path("current")), "v1")
+        try create("current", to: "v1/sub", hard: false)
+    }
+
     func testAFailedLinkLeavesWhatWasThere() throws {
         XCTAssertTrue(fm.createFile(atPath: path("empty"), contents: Data()))
         try fm.createSymbolicLink(atPath: path("old"), withDestinationPath: "somewhere")

@@ -17,6 +17,7 @@ final class UpdateActionSetTests: XCTestCase {
         XCTAssertNotNil(try refused(["u", "base.7z", "dir", "-u-"]))
         XCTAssertNotNil(try refused(["u", "base.7z", "dir", "-up0q0!other.7z"]))
         XCTAssertNotNil(try refused(["a", "base.7z", "dir", "-uy0"]), "none of the four action sets")
+        XCTAssertNil(try refused(["a", "base.7z", "dir", "-uy0", "-ad"]), "the dialog's own E_NOTIMPL, exit 2")
         XCTAssertNotNil(try refused(["a", "base.7z", "dir", "-up2"]), "does not parse")
         XCTAssertNotNil(try refused(["d", "base.7z", "item", "-uq0"]))
         XCTAssertNotNil(try refused(["d", "base.7z", "item", "-v1m"]))
