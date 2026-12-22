@@ -53,11 +53,12 @@ struct CTrack
   AString Name;          // a fixed item name (a hard-disk CHD's "image.img"), else TrackNN.ext
   UInt64 Lba;            // the disc address of the first sector (where a file system points)
   bool LbaKnown;         // given by the descriptor; otherwise laid out from the sessions
+  bool LbaCounted;       // Lba only counts the image's sectors (CHD): a pregap may be missing before it
 
   CTrack():
       Number(0), Session(1), Audio(false), AudioKnown(false), SourceIndex(0), Offset(0),
       NumSectors(0), Pregap(0), SectorSize(kRawSize), Stride(kRawSize),
-      UserOffset(0), UserSize(kRawSize), Stored(0), RawData(false), SwapAudio(false), Lba(0), LbaKnown(false) {}
+      UserOffset(0), UserSize(kRawSize), Stored(0), RawData(false), SwapAudio(false), Lba(0), LbaKnown(false), LbaCounted(false) {}
 
   UInt64 ExposedSize() const { return NumSectors * UserSize + (Audio ? kWavHeaderSize : 0); }
   UInt64 StoredSize() const { return Stored * UserSize + (Audio ? kWavHeaderSize : 0); }
@@ -77,6 +78,7 @@ struct CXaFile
   Byte Record[14];       // the directory record's XA system-use field (RIFF "fmt " data)
 
   UInt32 NumSectors() const { return (Length + kCookedSize - 1) / kCookedSize; }
+  bool IsCdda() const { return (Record[4] & 0x40) != 0; }     // the XA attribute 0x4000
   UInt64 Size() const { return Raw ? kWavHeaderSize + (UInt64)NumSectors() * kRawSize : Length; }
 };
 

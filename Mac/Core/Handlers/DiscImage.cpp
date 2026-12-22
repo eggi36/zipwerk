@@ -402,8 +402,9 @@ Z7_COM7F_IMF(CDiscHandler::Open(IInStream *stream, const UInt64 * /* maxCheckSta
   }
   if (Tracks.IsEmpty())
   {
-    // The descriptor was read, but its data file is missing: a clear error, not "no archive".
-    if (IsArc && !MissingFile.IsEmpty())
+    // The descriptor was read, but its data file is missing or its layout is not supported: a
+    // clear error, not "no archive".
+    if (IsArc && (!MissingFile.IsEmpty() || (Unsupported && res == S_OK)))
       return S_OK;
     Close();
     return S_FALSE;

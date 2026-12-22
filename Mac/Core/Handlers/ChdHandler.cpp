@@ -174,6 +174,54 @@ static bool TypeToTrack(const AString &type, CTrack &t)
   return true;
 }
 
+// The disc address in the header of a raw data track's sector `index` (BCD MSF, 2 seconds ahead of
+// the LBA), if that sector has the sync pattern and a valid address.
+static HRESULT ReadSectorLba(IInStream *stream, const CTrack &t, UInt64 index, Int64 &lba, bool &found)
+{
+  found = false;
+  lba = 0;
+  if (t.Audio || t.SectorSize != kRawSize || index >= t.NumSectors)
+    return S_OK;
+  Byte h[16];
+  RINOK(InStream_SeekSet(stream, t.Offset + index * kFrameSize))
+  size_t size = sizeof(h);
+  const HRESULT res = ReadStream(stream, h, &size);
+  if (res == S_FALSE)                    // a damaged hunk
+    return S_OK;
+  RINOK(res)
+  if (size != sizeof(h) || h[0] != 0 || h[11] != 0)
+    return S_OK;
+  for (unsigned i = 1; i < 11; i++)
+    if (h[i] != 0xFF)
+      return S_OK;
+  unsigned v[3];
+  for (unsigned i = 0; i < 3; i++)
+  {
+    const unsigned b = h[12 + i];
+    if ((b >> 4) > 9 || (b & 15) > 9)
+      return S_OK;
+    v[i] = (b >> 4) * 10 + (b & 15);
+  }
+  if (v[1] >= 60 || v[2] >= 75)
+    return S_OK;
+  lba = (Int64)((v[0] * 60 + v[1]) * 75 + v[2]) - kPregap;
+  found = true;
+  return S_OK;
+}
+
+// The address of a raw data track's first sector, if the second one carries the next address.
+static HRESULT ReadTrackLba(IInStream *stream, const CTrack &t, Int64 &lba, bool &found)
+{
+  RINOK(ReadSectorLba(stream, t, 0, lba, found))
+  if (!found)
+    return S_OK;
+  Int64 next;
+  RINOK(ReadSectorLba(stream, t, 1, next, found))
+  if (next != lba + 1)
+    found = false;
+  return S_OK;
+}
+
 HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback * /* callback */)
 {
   Byte h[124];
@@ -236,7 +284,8 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback * /* callba
   // The CD track list, if any: the metadata chain, entries tagged CHT2 / CHTR.
   UInt64 meta = metaOffset;
   UInt32 frameOffset = 0;
-  UInt32 postgap = 0;                // the previous track's: on the disc, not in the image
+  UInt64 nextLba = 0;
+  bool useAddresses = true;
   for (unsigned guard = 0; meta != 0 && guard < 256; guard++)
   {
     if (meta + 16 > fileSize)
@@ -269,20 +318,29 @@ HRESULT CHandler::ParseImage(IInStream *stream, IArchiveOpenCallback * /* callba
         t.SourceIndex = 0;
         t.Offset = (UInt64)frameOffset * kFrameSize;
         t.NumSectors = n;
-        AString value;
-        UInt32 pregap = 0;
-        if (Field(s, "PREGAP:", value))
-          pregap = ConvertStringToUInt32(value, &end);
-        t.Pregap = (UInt64)pregap + postgap;
-        // "PGTYPE:VAUDIO": the pregap is stored, as the first of the track's frames.
-        if (pregap <= n && Field(s, "PGTYPE:", value) && value.IsPrefixedBy("V"))
+        // Where the track lies on the disc: behind the previous one's frames. PREGAP does not tell
+        // whether a pregap is missing from the image (chdman wrote "PREGAP:150 PGTYPE:MODE1" either
+        // way; the "V" that marks a stored one came with the v5 files), but the addresses in a raw
+        // data track's sectors do, unless track 1 shows that the image does not count from LBA 0.
+        // Behind a missing pregap, a MODE2/2336 track (a Video CD's movie) is at a wrong address.
+        t.Lba = nextLba;
+        t.LbaKnown = true;
+        Int64 lba;
+        bool found;
+        if (Tracks.IsEmpty())
         {
-          t.Offset += (UInt64)pregap * kFrameSize;
-          t.NumSectors = n - pregap;
+          RINOK(ReadSectorLba(chd, t, 0, lba, found))
+          useAddresses = !found || lba == 0;
         }
-        postgap = 0;
-        if (Field(s, "POSTGAP:", value))
-          postgap = ConvertStringToUInt32(value, &end);
+        else
+        {
+          RINOK(ReadTrackLba(chd, t, lba, found))
+          if (useAddresses && found && lba >= (Int64)nextLba)
+            t.Lba = (UInt64)lba;
+          else
+            t.LbaCounted = true;
+        }
+        nextLba = t.Lba + t.NumSectors;
         Tracks.Add(t);
         frameOffset += n + ((n + kTrackPadding - 1) / kTrackPadding * kTrackPadding - n);
       }

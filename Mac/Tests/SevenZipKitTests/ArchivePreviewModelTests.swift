@@ -433,6 +433,33 @@ final class ArchivePreviewStreamedTarTests: XCTestCase {
         XCTAssertEqual(cut.summary.warning, "Unexpected end of data")
     }
 
+    /// SZStreamTar's promise: a stream that is no tar is `notArchive`, and is not read to its end
+    /// (the damaged checksum behind this one would be reported otherwise).
+    func testAStreamThatIsNoTarIsNotReadOn() throws {
+        var generator = SystemRandomNumberGenerator()
+        let noise = Data((0..<4_000_000).map { _ in UInt8.random(in: 1...255, using: &generator) })
+        let long = try gzip(noise, as: "noise.tar")
+        var bytes = try Data(contentsOf: URL(fileURLWithPath: long))
+        bytes[bytes.count - 8] ^= 1
+        try bytes.write(to: URL(fileURLWithPath: long))
+        for path in [long, try gzip(Data("not a tar\n".utf8), as: "short.tar")] {
+            XCTAssertThrowsError(try SZStreamTar.listTarInsideFile(atPath: path, outerFormat: "gzip", timestampLevel: .min,
+                                                                   checkBreak: { false }, entry: { _ in true })) { error in
+                XCTAssertEqual((error as NSError).code, SZError.Code.notArchive.rawValue, "\(path): \(error)")
+            }
+        }
+    }
+
+    /// A tar whose first header is damaged is a tar: the preview of the outer level says so.
+    func testADamagedFirstTarHeaderIsReported() throws {
+        var tar = try Data(contentsOf: URL(fileURLWithPath: try makeTar("plain.tar", "")))
+        XCTAssertEqual(tar.subdata(in: 257..<262), Data("ustar".utf8))
+        tar[0] ^= 1
+        let preview = ArchivePreviewBuilder.build(path: try gzip(tar, as: "bad.tar"))
+        XCTAssertEqual(preview.summary.types, ["gzip"])
+        XCTAssertEqual(preview.summary.warning, "Headers Error")
+    }
+
     /// The tree is walked recursively on a worker thread's small stack: its depth is bounded.
     func testAVeryDeepPathDoesNotOverflowTheStack() throws {
         func header(_ name: String, size: Int, type: String) -> Data {

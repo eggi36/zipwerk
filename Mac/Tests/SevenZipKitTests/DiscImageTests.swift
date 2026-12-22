@@ -1099,18 +1099,186 @@ final class DiscImageTests: XCTestCase {
         try write(nrg, "movie.nrg")
         try check("movie.nrg")
 
-        // CHD: the pregap stored in the track's frames (PGTYPE:V...), or only counted
+        // CHD v4, where chdman wrote PREGAP:150 PGTYPE:MODE1 in all three cases: stored at the end of
+        // track 1's frames (one .bin), at the start of track 2's (a .bin per track), or not at all
         func frames(_ raw: Data) -> Data {
             var out = Data()
             for f in 0..<(raw.count / 2352) { out += raw.subdata(in: (f * 2352)..<((f + 1) * 2352)) + Data(count: 96) }
             return out + Data(count: (4 - raw.count / 2352 % 4) % 4 * 2448)
         }
-        let one = "TRACK:1 TYPE:MODE2_RAW SUBTYPE:NONE FRAMES:\(first) PREGAP:0 PGTYPE:MODE1 PGSUB:NONE POSTGAP:0"
-        for (name, second, pgType) in [("stored.chd", pregap + track2, "VMODE2_RAW"), ("left-out.chd", track2, "MODE2_RAW")] {
-            let two = "TRACK:2 TYPE:MODE2_RAW SUBTYPE:NONE FRAMES:\(second.count / 2352) PREGAP:150 PGTYPE:\(pgType) PGSUB:NONE POSTGAP:0"
-            try write(chd(frames(track1) + frames(second), hunkBytes: 8 * 2448, metadata: [("CHT2", one), ("CHT2", two)]), name)
+        var addressed = Data()                          // the pregap's sectors with their addresses
+        for lba in first..<movieLba { addressed += xaSector(lba, form2: true, Data()) }
+        for (name, one, two) in [("single.chd", track1 + addressed, track2), ("single-empty.chd", track1 + pregap, track2),
+                                 ("per-track.chd", track1, addressed + track2), ("per-track-empty.chd", track1, pregap + track2),
+                                 ("left-out.chd", track1, track2)] {
+            func meta(_ n: Int, _ raw: Data, _ gap: Int) -> (String, String) {
+                ("CHT2", "TRACK:\(n) TYPE:MODE2_RAW SUBTYPE:NONE FRAMES:\(raw.count / 2352) PREGAP:\(gap) PGTYPE:MODE1 PGSUB:NONE POSTGAP:0")
+            }
+            try write(chd(frames(one) + frames(two), hunkBytes: 8 * 2448, metadata: [meta(1, one, 0), meta(2, two, 150)]), name)
             try check(name)
         }
+
+        // The movie runs to the end of the image: cut there, it is an error, not zeros.
+        let whole = track1 + pregap + movie
+        try write(whole, "whole.bin")
+        try check2("whole.bin", cut: false)
+        try write(whole.dropLast(2352), "cut-movie.bin")
+        try check2("cut-movie.bin", cut: true)
+        func check2(_ name: String, cut: Bool) throws {
+            let r = try tryExtract(path(name)).result
+            XCTAssertEqual(r.errorCount, cut ? 1 : 0, "\(name): \(r.messages)")
+            XCTAssertEqual(r.firstFailure, cut ? .unexpectedEnd : .OK, name)
+        }
+    }
+
+    /// Track 1 of a CD-ROM XA disc: `sectors` sectors whose file system lists `files`. The addresses
+    /// in the sector headers are what `header` makes of the LBA.
+    private func xaTrack(sectors: Int, files: [(name: String, lba: Int, sectors: Int, attr: UInt16)],
+                         header: (Int) -> Int = { $0 }) -> Data {
+        var root = record("\u{0}", lba: 18, size: 2048, dir: true, xa: 0x8D55)
+        root += record("\u{1}", lba: 18, size: 2048, dir: true, xa: 0x8D55)
+        for f in files { root += record(f.name + ";1", lba: f.lba, size: f.sectors * 2048, dir: false, xa: f.attr) }
+        var pvd = Data([1]) + Data("CD001".utf8) + Data([1]) + zeros(149)
+        pvd += record("\u{0}", lba: 18, size: 2048, dir: true, xa: 0x8D55).prefix(34)
+        var track = Data()
+        for lba in 0..<sectors {
+            track += xaSector(header(lba), form2: false, lba == 16 ? pvd : (lba == 18 ? root : Data()))
+        }
+        return track
+    }
+
+    /// Form 2 sectors, each with its own content.
+    private func movie(_ lba: Int, _ sectors: Int, _ byte: UInt8) -> Data {
+        (0..<sectors).reduce(into: Data()) { $0 += xaSector(lba + $1, form2: true, Data(repeating: byte &+ UInt8($1 & 0x3F), count: 2324)) }
+    }
+
+    /// A CHD v4 of raw sectors, stored as each track's type says.
+    private func cdChd(_ tracks: [(type: String, pregap: Int, raw: Data)]) -> Data {
+        var logical = Data(), meta: [(String, String)] = []
+        for (i, t) in tracks.enumerated() {
+            let n = t.raw.count / 2352
+            for f in 0..<n {
+                let sector = t.raw.subdata(in: (f * 2352)..<((f + 1) * 2352))
+                logical += (t.type == "MODE2" ? sector.dropFirst(16) + zeros(16) : sector) + zeros(96)
+            }
+            logical += zeros((4 - n % 4) % 4 * 2448)
+            meta.append(("CHT2", "TRACK:\(i + 1) TYPE:\(t.type) SUBTYPE:NONE FRAMES:\(n) PREGAP:\(t.pregap) PGTYPE:MODE1 PGSUB:NONE POSTGAP:0"))
+        }
+        return chd(logical, hunkBytes: 8 * 2448, metadata: meta)
+    }
+
+    /// An audio track does not tell its address: a pregap may be missing before it, so no file that
+    /// lies there is called cut (a PlayStation disc's T2.DA).
+    func testAFileInAnAudioTrackOfAChdIsNotCut() throws {
+        let sound = Data(repeating: 0x21, count: 10 * 2352)
+        func check(_ name: String, attr: UInt16, _ tracks: [(type: String, pregap: Int, raw: Data)],
+                   cut: Bool, line: UInt = #line) throws {
+            let one = xaTrack(sectors: 30, files: [("T2.DA", 180, 10, attr), ("A.STR", 20, 1, 0x1555)])
+            try write(cdChd([("MODE2_RAW", 0, one)] + tracks), name)
+            XCTAssertEqual(try tryExtract(path(name)).result.firstFailure, cut ? .unexpectedEnd : .OK, name, line: line)
+        }
+        try check("cdda.chd", attr: 0x4555, [("AUDIO", 150, sound)], cut: false)
+        try check("counted.chd", attr: 0x0555, [("AUDIO", 150, sound)], cut: false)
+        // a data track that tells its address, and the only track
+        try check("whole.chd", attr: 0x0555, [("MODE2_RAW", 150, movie(180, 10, 1))], cut: false)
+        try check("short.chd", attr: 0x0555, [("MODE2_RAW", 150, movie(180, 9, 1))], cut: true)
+        try check("one.chd", attr: 0x0555, [], cut: true)
+
+        // the data track's own .bin holds no audio
+        try write(xaTrack(sectors: 30, files: [("T2.DA", 180, 10, 0x4555), ("A.STR", 20, 1, 0x1555)]), "Game (Track 1).bin")
+        XCTAssertEqual(try tryExtract(path("Game (Track 1).bin")).result.firstFailure, .OK)
+    }
+
+    /// A stored pregap needs no guess: tracks without an address follow each other.
+    func testAMovieInA2336TrackOfAChdBehindItsStoredPregap() throws {
+        let length = 200
+        let empty = zeros(150 * 2352)
+        let form1 = (0..<150).reduce(into: Data()) { $0 += xaSector(30 + $1, form2: false, Data()) }
+        let a = movie(180, length, 0x40)
+        // `listed`: the file can be longer than its track
+        for (name, gap, listed) in [("empty", empty, length), ("form1", form1, length), ("longer", empty, length + 2)] {
+            let one = xaTrack(sectors: 30, files: [("A.DAT", 180, listed, 0x1555)])
+            for (layout, tracks) in [("previous", [one + gap, a]), ("own", [one, gap + a])] {
+                let file = "\(name)-\(layout).chd"
+                try write(cdChd(tracks.enumerated().map { ("MODE2", $0.offset == 0 ? 0 : 150, $0.element) }), file)
+                let out = try extract(path(file))
+                XCTAssertEqual(data(out, "Track01/A.DAT").dropFirst(44).prefix(a.count), a, file)
+            }
+        }
+    }
+
+    /// The first track starts at LBA 0 whatever its sectors say, and is not trimmed.
+    func testTheFirstTrackOfAChdKeepsItsSectors() throws {
+        let gap = zeros(150 * 2352)
+        for (name, header) in [("constant", { _ in -150 }), ("constant-later", { _ in 75 }), ("from-zero", { $0 - 150 }),
+                               ("from-four-seconds", { $0 + 150 })] as [(String, (Int) -> Int)] {
+            let one = xaTrack(sectors: 200, files: [("A.DAT", 350, 3, 0x1555)], header: header)
+            let two = (0..<3).reduce(into: Data()) { $0 += xaSector(header(350 + $1), form2: true, Data(repeating: UInt8($1 + 1), count: 2324)) }
+            try write(cdChd([("MODE2_RAW", 0, one + gap), ("MODE2_RAW", 150, two)]), "\(name).chd")
+            let out = try extract(path("\(name).chd"))
+            XCTAssertEqual(data(out, "Track01.iso").count, 350 * 2048, name)
+            XCTAssertEqual(data(out, "Track01/A.DAT").dropFirst(44), two, name)
+        }
+        // no file system at sector 16
+        let plain = (0..<200).reduce(into: Data()) { $0 += xaSector($1 - 150, form2: false, Data(repeating: UInt8($1), count: 2048)) }
+        try write(cdChd([("MODE2_RAW", 0, plain)]), "plain.chd")
+        let iso = data(try extract(path("plain.chd")), "plain.iso")
+        XCTAssertEqual(iso.count, 200 * 2048)
+        XCTAssertEqual(iso.first, 0)
+    }
+
+    /// The gap of track 2 at the end of track 1's file (INDEX 00 there, INDEX 01 in the next FILE), as
+    /// EAC writes it.
+    func testCueWithTheGapInThePreviousFile() throws {
+        let gap = Data(repeating: 0x33, count: 2352 * 4)
+        try write(audio + gap, "a1.bin")
+        try write(audio, "a2.bin")
+        try write(Data("""
+            FILE "a1.bin" BINARY
+              TRACK 01 AUDIO
+                INDEX 01 00:00:00
+              TRACK 02 AUDIO
+                INDEX 00 00:00:10
+            FILE "a2.bin" BINARY
+                INDEX 01 00:00:00
+            """.utf8), "gap.cue")
+        let out = try extract(path("gap.cue"))
+        XCTAssertEqual(data(out, "Track01.wav").dropFirst(44), audio + gap)
+        XCTAssertEqual(data(out, "Track02.wav").dropFirst(44), audio)
+    }
+
+    /// PREGAP on an audio track 1 lies on top of the disc's first 2 seconds; written as exactly
+    /// 2 seconds it means those. (Seen in the second session's address.)
+    func testPregapOfTheFirstAudioTrack() throws {
+        try write(audio, "p1.bin")
+        try write(rawMode1(iso), "p2.bin")
+        for (pregap, extra) in [("", 0), ("PREGAP 00:02:00\n", 0), ("PREGAP 00:00:32\n", 32)] {
+            try write(Data(("FILE \"p1.bin\" BINARY\n  TRACK 01 AUDIO\n" + pregap + "INDEX 01 00:00:00\nREM SESSION 02\n"
+                + "FILE \"p2.bin\" BINARY\n  TRACK 02 MODE1/2352\n    INDEX 01 00:00:00\n").utf8), "p.cue")
+            let session = try XCTUnwrap(try list(path("p.cue")).first { $0.name == "Session2.iso" })
+            XCTAssertEqual(session.size, UInt64((extra + 10 + 11400) * 2048 + iso.count), pregap)
+        }
+    }
+
+    /// A DVD's .mds gives the track length where a CD's points to its extra block.
+    func testMdsOfADvdReportsACutDataFile() throws {
+        var mds = Data("MEDIA DESCRIPTOR".utf8) + Data([1, 3]) + le16(0x10) + le16(1) + zeros(4) + le16(0)
+        mds += zeros(8) + le32(0) + zeros(24) + le32(0) + zeros(12) + le32(0x58) + le32(0)
+        mds += le32(0) + le32(iso.count / 2048) + le16(1) + Data([1, 0]) + le16(1) + le16(1) + le32(0) + le32(0x70)
+        mds += Data([0x02, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]) + le32(iso.count / 2048) + le16(2048)
+        mds += zeros(18) + le32(0) + le64(0) + le32(1) + le32(0) + zeros(24)
+        try write(mds, "dvd.mds")
+        try write(iso, "dvd.mdf")
+        XCTAssertEqual(data(try extract(path("dvd.mds")), "dvd.iso"), iso)
+        try write(iso.prefix(iso.count / 2), "dvd.mdf")
+        XCTAssertEqual(try tryExtract(path("dvd.mds")).result.firstFailure, .unexpectedEnd)
+        // Split over two files: not supported, but not cut.
+        mds.replaceSubrange((0x70 + 0x30)..<(0x70 + 0x34), with: le32(2))
+        try write(mds, "dvd.mds")
+        let split = try tryExtract(path("dvd.mds")).result
+        XCTAssertFalse(split.isOK)
+        XCTAssertTrue(split.messages.contains { $0.contains("Unsupported") }, "\(split.messages)")
+        XCTAssertFalse(split.messages.contains { $0.contains("Unexpected end") }, "\(split.messages)")
     }
 
     /// A CloneCD image of two sessions: the .img holds them one after the other, without the

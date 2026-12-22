@@ -285,6 +285,7 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
         case .failure(let error):
             // FinalMessage.ErrorMessage, shown with MB_ICONERROR (:1009-1016).
             guard let text = Self.failureMessage(for: error) else { break }
+            if showedDialog && messages.contains(text) { break }    // read in the progress dialog already
             WinMessageBox.run(text, caption: options.mainTitle, icon: .error, owner: options.parentWindow)
         case .success:
             // FinalMessage.OkMessage is only shown when nothing went wrong (:1023-1034).
