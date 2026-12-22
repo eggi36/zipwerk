@@ -11,19 +11,10 @@ import SevenZipKit
 final class NameCodePageTests: XCTestCase {
 
     private let fm = FileManager.default
-    private let suite = "io.github.eggi36.zipwerk.tests.namecodepage"
 
     override func setUp() {
         super.setUp()
-        setenv(SZSettingsSuiteEnvironmentVariable, suite, 1)
-        SZSettings.removeKey(SZSettingsKeyArchiveNameCodePage)
-    }
-
-    override func tearDown() {
-        SZSettings.removeKey(SZSettingsKeyArchiveNameCodePage)
-        CFPreferencesAppSynchronize(suite as CFString)
-        unsetenv(SZSettingsSuiteEnvironmentVariable)
-        super.tearDown()
+        useIsolatedSettings()
     }
 
     private func tempDir(_ name: String) throws -> String {

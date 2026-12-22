@@ -507,21 +507,18 @@ final class CompressModelTests: XCTestCase {
         XCTAssertEqual(e.decompressed, 2 << 20)
     }
 
-    func testFilterFormatAddsBcj2AtUltra() {
-        let m = model("7z")
-        m.selectedMethodRaw = CompressMethodID.lzma2.rawValue
-        m.level = 8
-        let without = m.memoryUsage(threads: 1, dictionary: 16 << 20).compressed
-        m.level = 9
-        let with = m.memoryUsage(threads: 1, dictionary: 16 << 20).compressed
-        // Level 9 also enlarges the dictionary-independent part, so only the BCJ2 add-on is
-        // asserted here: it is exactly 2 * 12 MB + 5 MB more than the same formula without it.
-        XCTAssertNotNil(without)
-        XCTAssertNotNil(with)
-        let zipLike = model("zip")           // no kFF_Filter
-        zipLike.selectedMethodRaw = CompressMethodID.lzma.rawValue
-        zipLike.level = 9
-        XCTAssertNotNil(zipLike.memoryUsage(threads: 1, dictionary: 16 << 20).compressed)
+    func testFilterFormatAddsBcj2AtUltra() throws {
+        /// What level 9 needs more than level 8, for the same threads and dictionary.
+        func ultraExtra(_ format: String, _ method: CompressMethodID) throws -> UInt64 {
+            let m = model(format)
+            m.selectedMethodRaw = method.rawValue
+            m.level = 8
+            let below = try XCTUnwrap(m.memoryUsage(threads: 1, dictionary: 16 << 20).compressed)
+            m.level = 9
+            return try XCTUnwrap(m.memoryUsage(threads: 1, dictionary: 16 << 20).compressed) - below
+        }
+        XCTAssertEqual(try ultraExtra("7z", .lzma2), (12 << 20) * 2 + (5 << 20), "the BCJ2 converter")
+        XCTAssertEqual(try ultraExtra("zip", .lzma), 0, "no kFF_Filter")
     }
 
     func testUnknownDictionaryGivesQuestionMark() {
@@ -761,6 +758,7 @@ final class CompressModelTests: XCTestCase {
         guard let tool = UpdaterTestCase.consoleTool else {
             throw XCTSkip("console 7zz not built")
         }
+        useIsolatedSettings()          // the updater's working folder is a setting: never the user's own
         let dir = (NSTemporaryDirectory() as NSString)
             .appendingPathComponent("compress-xcheck-\(UUID().uuidString)")
         try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)

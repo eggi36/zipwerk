@@ -10,23 +10,17 @@ final class MacMetadataExtractTests: XCTestCase {
 
     private let fm = FileManager.default
 
+    override func setUp() {
+        super.setUp()
+        useIsolatedSettings()          // the updater's working folder is a setting: never the user's own
+    }
+
     private func tempDir(_ name: String) throws -> String {
         let path = (NSTemporaryDirectory() as NSString)
             .appendingPathComponent("sz-macmeta-\(name)-\(UUID().uuidString)")
         try fm.createDirectory(atPath: path, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(atPath: path) }
         return path
-    }
-
-    private func offMain<T>(_ body: @escaping () -> T) -> T {
-        var result: T!
-        let done = DispatchSemaphore(value: 0)
-        DispatchQueue.global(qos: .userInitiated).async {
-            result = body()
-            done.signal()
-        }
-        XCTAssertEqual(done.wait(timeout: .now() + 60), .success, "operation timed out")
-        return result
     }
 
     /// `Foo.zip` as Finder writes it (`ditto -c -k --sequesterRsrc --keepParent`): `Foo/` with
@@ -55,7 +49,7 @@ final class MacMetadataExtractTests: XCTestCase {
         options.overwriteMode = .overwrite
         options.pathMode = .fullPaths
         configure(options)
-        let outcome: Result<SZExtractResult?, Error> = offMain {
+        let outcome: Result<SZExtractResult?, Error> = try offMain {
             do { return .success(try SZArchiveExtractor.extractArchives(at: [archive], options: options, progress: nil)) }
             catch { return .failure(error) }
         }
@@ -144,7 +138,7 @@ final class MacMetadataExtractTests: XCTestCase {
     }
 
     private func onWorker<T>(_ body: @escaping () throws -> T) throws -> T {
-        let outcome: Result<T, Error> = offMain {
+        let outcome: Result<T, Error> = try offMain {
             do { return .success(try body()) } catch { return .failure(error) }
         }
         return try outcome.get()

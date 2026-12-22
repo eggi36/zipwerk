@@ -87,8 +87,16 @@ final class DiscImageTests: XCTestCase {
         return dest
     }
 
-    private func data(_ dir: String, _ name: String) -> Data {
-        (try? Data(contentsOf: URL(fileURLWithPath: (dir as NSString).appendingPathComponent(name)))) ?? Data()
+    private func data(_ dir: String, _ name: String) throws -> Data {
+        try Data(contentsOf: URL(fileURLWithPath: (dir as NSString).appendingPathComponent(name)))
+    }
+
+    private struct TooShort: Error { let count: Int, wanted: Range<Int> }
+
+    /// `data[range]` of an extracted file, which a regression may have cut short: thrown, not trapped.
+    private func part(_ data: Data, _ range: Range<Int>) throws -> Data {
+        guard range.upperBound <= data.count else { throw TooShort(count: data.count, wanted: range) }
+        return data.subdata(in: range)
     }
 
     /// The data track is the ISO byte for byte, and 7-Zip lists its file system; the audio track
@@ -101,10 +109,10 @@ final class DiscImageTests: XCTestCase {
         XCTAssertEqual(items.first?.size, UInt64(iso.count), file: file, line: line)
         XCTAssertEqual(items.last?.size, UInt64(audio.count + 44), file: file, line: line)
         let out = try extract(archive)
-        XCTAssertEqual(data(out, dataTrack), iso, "the user data of the Mode 1 sectors", file: file, line: line)
-        let wav = data(out, "Track02.wav")
+        XCTAssertEqual(try data(out, dataTrack), iso, "the user data of the Mode 1 sectors", file: file, line: line)
+        let wav = try data(out, "Track02.wav")
         XCTAssertEqual(wav.prefix(4), Data("RIFF".utf8), file: file, line: line)
-        XCTAssertEqual(wav.subdata(in: 8..<16), Data("WAVEfmt ".utf8), file: file, line: line)
+        XCTAssertEqual(try part(wav, 8..<16), Data("WAVEfmt ".utf8), file: file, line: line)
         XCTAssertEqual(wav.dropFirst(44), audio, file: file, line: line)
         // and the ISO opens in turn
         let inner = try list((out as NSString).appendingPathComponent(dataTrack))
@@ -156,7 +164,7 @@ final class DiscImageTests: XCTestCase {
         try write(Data("FILE \"data.iso.bin\" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n".utf8), "data.cue")
         let items = try list(path("data.cue"))
         XCTAssertEqual(items.map(\.name), ["data.iso"])
-        XCTAssertEqual(data(try extract(path("data.cue")), "data.iso"), iso)
+        XCTAssertEqual(try data(try extract(path("data.cue")), "data.iso"), iso)
     }
 
     /// The cue sheet opens (it is one), shows no track, and names the missing file in the
@@ -187,7 +195,7 @@ final class DiscImageTests: XCTestCase {
         }
         // The file next to the sheet, by its last name, is what such a FILE means.
         try iso.write(to: URL(fileURLWithPath: path("sheets/secret.bin")))
-        XCTAssertEqual(data(try extract(path("sheets/absolute.cue")), "absolute.iso"), iso)
+        XCTAssertEqual(try data(try extract(path("sheets/absolute.cue")), "absolute.iso"), iso)
     }
 
     func testATextFileIsNoCueSheet() throws {
@@ -311,7 +319,7 @@ final class DiscImageTests: XCTestCase {
         nrg += Data("NERO".utf8) + be32(chunks)
         try write(nrg, "old.nrg")
         XCTAssertEqual(try list(path("old.nrg")).map(\.name), ["old.iso"])
-        XCTAssertEqual(data(try extract(path("old.nrg")), "old.iso"), iso)
+        XCTAssertEqual(try data(try extract(path("old.nrg")), "old.iso"), iso)
     }
 
     // MARK: - CDI
@@ -403,7 +411,7 @@ final class DiscImageTests: XCTestCase {
         let result = try XCTUnwrap(SZArchiveExtractor.extractArchives(at: [archive], options: o, progress: nil))
         XCTAssertTrue(result.isOK, "\(result.messages)", file: file, line: line)
         let name = folder.nameOfItem(at: 0)
-        XCTAssertEqual(data(dest, name), want, "\(name)", file: file, line: line)
+        XCTAssertEqual(try data(dest, name), want, "\(name)", file: file, line: line)
     }
 
     // MARK: - BIN without its cue sheet
@@ -416,7 +424,7 @@ final class DiscImageTests: XCTestCase {
         XCTAssertEqual(items.map(\.name), ["alone.iso"])
         XCTAssertEqual(items.first?.size, UInt64(iso.count))
         let out = try extract(path("alone.bin"))
-        XCTAssertEqual(data(out, "alone.iso"), iso)
+        XCTAssertEqual(try data(out, "alone.iso"), iso)
     }
 
     /// The same with 96 bytes of subchannel after every sector (2448-byte stride).
@@ -429,7 +437,7 @@ final class DiscImageTests: XCTestCase {
         }
         try write(withSub, "sub.bin")
         let out = try extract(path("sub.bin"))
-        XCTAssertEqual(data(out, "sub.iso"), iso)
+        XCTAssertEqual(try data(out, "sub.iso"), iso)
     }
 
     /// Any file named .bin is not a disc: no sync pattern, no archive.
@@ -473,13 +481,13 @@ final class DiscImageTests: XCTestCase {
         for name in ["game.gcm", "game.iso"] {                 // rippers use either extension
             try write(gameCubeDisc(), name)
             let out = try extract(path(name))
-            XCTAssertEqual(data(out, "files/dir/a.txt"), Data("hello".utf8), name)
-            XCTAssertEqual(data(out, "files/b.bin"), Data([1, 2, 3]), name)
-            XCTAssertEqual(data(out, "sys/boot.bin").count, 0x440, name)
-            XCTAssertEqual(data(out, "sys/bi2.bin").count, 0x2000, name)
-            XCTAssertEqual(data(out, "sys/apploader.img").count, 0x30, name)
-            XCTAssertEqual(data(out, "sys/main.dol").count, 0x120, name)
-            XCTAssertEqual(data(out, "sys/fst.bin").count, 4 * 12 + 16, name)
+            XCTAssertEqual(try data(out, "files/dir/a.txt"), Data("hello".utf8), name)
+            XCTAssertEqual(try data(out, "files/b.bin"), Data([1, 2, 3]), name)
+            XCTAssertEqual(try data(out, "sys/boot.bin").count, 0x440, name)
+            XCTAssertEqual(try data(out, "sys/bi2.bin").count, 0x2000, name)
+            XCTAssertEqual(try data(out, "sys/apploader.img").count, 0x30, name)
+            XCTAssertEqual(try data(out, "sys/main.dol").count, 0x120, name)
+            XCTAssertEqual(try data(out, "sys/fst.bin").count, 4 * 12 + 16, name)
             XCTAssertEqual(Set(try list(path(name)).map(\.name)), ["files", "sys"], name)
         }
     }
@@ -524,8 +532,8 @@ final class DiscImageTests: XCTestCase {
 
     private func checkXbox(_ archive: String, file: StaticString = #filePath, line: UInt = #line) throws {
         let out = try extract(archive)
-        XCTAssertEqual(data(out, "default.xex"), Data("xex!\n".utf8), file: file, line: line)
-        XCTAssertEqual(data(out, "media/a.bin"), Data([7, 8, 9]), file: file, line: line)
+        XCTAssertEqual(try data(out, "default.xex"), Data("xex!\n".utf8), file: file, line: line)
+        XCTAssertEqual(try data(out, "media/a.bin"), Data([7, 8, 9]), file: file, line: line)
         XCTAssertEqual(Set(try list(archive).map(\.name)), ["default.xex", "media"], file: file, line: line)
     }
 
@@ -720,10 +728,10 @@ final class DiscImageTests: XCTestCase {
         XCTAssertEqual(folder.nameOfItem(at: 0), "game.bin")
         let total = mode1 * 2352 + form1 * 2336 + audio.count
         XCTAssertEqual(folder.sizeOfItem(at: 0), UInt64(total))
-        let bin = data(try extract(path("game.bin.ecm")), "game.bin")
+        let bin = try data(try extract(path("game.bin.ecm")), "game.bin")
         XCTAssertEqual(bin.count, total)
         for i in [0, 1, mode1 / 2, mode1 - 1] {
-            let s = bin.subdata(in: (i * 2352)..<((i + 1) * 2352))
+            let s = try part(bin, (i * 2352)..<((i + 1) * 2352))
             XCTAssertEqual(s.prefix(12), Data([0] + [UInt8](repeating: 0xFF, count: 10) + [0]), "sync \(i)")
             XCTAssertEqual(s[15], 1, "mode \(i)")
             XCTAssertEqual(s.subdata(in: 12..<15), raw.subdata(in: (i * 2352 + 12)..<(i * 2352 + 15)), "address \(i)")
@@ -732,10 +740,10 @@ final class DiscImageTests: XCTestCase {
             XCTAssertEqual(UInt32(littleEndian: stored), edc(s.prefix(0x810)), "EDC \(i)")
             XCTAssertFalse(s.subdata(in: 0x81C..<0x930).allSatisfy { $0 == 0 }, "ECC \(i)")
         }
-        let f1 = bin.subdata(in: (mode1 * 2352)..<(mode1 * 2352 + 2336))
+        let f1 = try part(bin, (mode1 * 2352)..<(mode1 * 2352 + 2336))
         XCTAssertEqual(f1.prefix(8), sub + sub, "the subheader, written twice")
-        XCTAssertEqual(f1.subdata(in: 8..<2056), Data(repeating: 0x40, count: 2048))
-        let f1edc = f1.subdata(in: 0x808..<0x80C).withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }
+        XCTAssertEqual(try part(f1, 8..<2056), Data(repeating: 0x40, count: 2048))
+        let f1edc = try part(f1, 0x808..<0x80C).withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }
         XCTAssertEqual(UInt32(littleEndian: f1edc), edc(f1.prefix(0x808)), "Form 1 EDC")
         XCTAssertEqual(bin.suffix(audio.count), audio)
     }
@@ -804,7 +812,7 @@ final class DiscImageTests: XCTestCase {
         try write(chd(disk, hunkBytes: 4096, metadata: []), "disk.chd")
         let items = try list(path("disk.chd"))
         XCTAssertEqual(items.map(\.name), ["image.img"])
-        XCTAssertEqual(data(try extract(path("disk.chd")), "image.img"), disk)
+        XCTAssertEqual(try data(try extract(path("disk.chd")), "image.img"), disk)
     }
 
     /// A stored ISZ (no block table) whose header claims ~10^14 one-byte blocks is refused at
@@ -889,10 +897,10 @@ final class DiscImageTests: XCTestCase {
         XCTAssertEqual(items[2].size, UInt64(n * 2048))
         XCTAssertEqual(items[3].size, UInt64((second + n) * 2048))
         let out = try extract(path("multi.cue"))
-        let s2 = data(out, "Session2.iso")
+        let s2 = try data(out, "Session2.iso")
         XCTAssertEqual(s2.prefix(iso.count), iso, "session 1 at LBA 0")
-        XCTAssertTrue(s2.subdata(in: (n * 2048)..<(second * 2048)).allSatisfy { $0 == 0 }, "the gap")
-        XCTAssertEqual(s2.subdata(in: (second * 2048)..<((second + n) * 2048)), iso, "session 2 at its LBA")
+        XCTAssertTrue(try part(s2, (n * 2048)..<(second * 2048)).allSatisfy { $0 == 0 }, "the gap")
+        XCTAssertEqual(try part(s2, (second * 2048)..<((second + n) * 2048)), iso, "session 2 at its LBA")
     }
 
     // MARK: - CD-ROM XA
@@ -955,13 +963,13 @@ final class DiscImageTests: XCTestCase {
         XCTAssertTrue(top.contains { $0.name == "vcd.iso" }, "\(top.map(\.name))")
         XCTAssertTrue(top.contains { $0.name == "vcd" }, "the XA folder: \(top.map(\.name))")
         let out = try extract(path("vcd.cue"))
-        XCTAssertEqual(data(out, "vcd/README.TXT"), text)
-        let movie = data(out, "vcd/MOVIE.DAT")
+        XCTAssertEqual(try data(out, "vcd/README.TXT"), text)
+        let movie = try data(out, "vcd/MOVIE.DAT")
         XCTAssertEqual(movie.count, 44 + movieSectors * 2352)
         XCTAssertEqual(movie.prefix(4), Data("RIFF".utf8))
-        XCTAssertEqual(movie.subdata(in: 8..<16), Data("CDXAfmt ".utf8))
-        XCTAssertEqual(movie.subdata(in: 26..<28), Data("XA".utf8), "the XA record as the fmt data")
-        XCTAssertEqual(movie.subdata(in: 36..<40), Data("data".utf8))
+        XCTAssertEqual(try part(movie, 8..<16), Data("CDXAfmt ".utf8))
+        XCTAssertEqual(try part(movie, 26..<28), Data("XA".utf8), "the XA record as the fmt data")
+        XCTAssertEqual(try part(movie, 36..<40), Data("data".utf8))
         XCTAssertEqual(movie.dropFirst(44), movieRaw, "the raw sectors")
     }
 
@@ -1072,7 +1080,7 @@ final class DiscImageTests: XCTestCase {
 
         func check(_ name: String, line: UInt = #line) throws {
             let out = try extract(path(name))
-            XCTAssertEqual(data(out, "Track01/MOVIE.DAT").dropFirst(44), movie, name, line: line)
+            XCTAssertEqual(try data(out, "Track01/MOVIE.DAT").dropFirst(44), movie, name, line: line)
         }
         // CUE: the pregap at the start of the track's own file ...
         try write(track1, "v1.bin")
@@ -1202,7 +1210,7 @@ final class DiscImageTests: XCTestCase {
                 let file = "\(name)-\(layout).chd"
                 try write(cdChd(tracks.enumerated().map { ("MODE2", $0.offset == 0 ? 0 : 150, $0.element) }), file)
                 let out = try extract(path(file))
-                XCTAssertEqual(data(out, "Track01/A.DAT").dropFirst(44).prefix(a.count), a, file)
+                XCTAssertEqual(try data(out, "Track01/A.DAT").dropFirst(44).prefix(a.count), a, file)
             }
         }
     }
@@ -1216,8 +1224,8 @@ final class DiscImageTests: XCTestCase {
             let two = (0..<3).reduce(into: Data()) { $0 += xaSector(header(350 + $1), form2: true, Data(repeating: UInt8($1 + 1), count: 2324)) }
             try write(cdChd([("MODE2_RAW", 0, one + gap), ("MODE2_RAW", 150, two)]), "\(name).chd")
             let out = try extract(path("\(name).chd"))
-            XCTAssertEqual(data(out, "Track01.iso").count, 350 * 2048, name)
-            XCTAssertEqual(data(out, "Track01/A.DAT").dropFirst(44), two, name)
+            XCTAssertEqual(try data(out, "Track01.iso").count, 350 * 2048, name)
+            XCTAssertEqual(try data(out, "Track01/A.DAT").dropFirst(44), two, name)
         }
         // Track 1 proves nothing: no headers, one address for all, an empty first sector. The addresses
         // of track 2 are 150 too high.
@@ -1229,14 +1237,14 @@ final class DiscImageTests: XCTestCase {
             try write(cdChd([(type, 0, Data(one) + gap), ("MODE2_RAW", 150, two)]), "\(name).chd")
             let (result, dir) = try tryExtract(path("\(name).chd"))
             XCTAssertEqual(result.firstFailure, .OK, name)
-            XCTAssertEqual(data(dir, "Track01/A.DAT").dropFirst(44), two, name)
+            XCTAssertEqual(try data(dir, "Track01/A.DAT").dropFirst(44), two, name)
         }
         // An audio track 1 proves nothing either.
         let first = xaTrack(sectors: 20, files: [("A.DAT", 220, 3, 0x1555)], start: 200, header: { $0 + 350 })
         let after = movie(370, 3, 0x40)
         let second = first + after
         try write(cdChd([("AUDIO", 0, zeros(200 * 2352)), ("MODE2_RAW", 150, second)]), "audio-first.chd")
-        XCTAssertEqual(data(try extract(path("audio-first.chd")), "audio-first/A.DAT").dropFirst(44), after)
+        XCTAssertEqual(try data(try extract(path("audio-first.chd")), "audio-first/A.DAT").dropFirst(44), after)
         // Addresses that agree with the count confirm it: a file that is cut there is reported.
         let start = xaTrack(sectors: 20, files: [("A.DAT", 220, 3, 0x1555)], start: 200, header: { $0 + 200 })
         for stored in [3, 2] {
@@ -1246,7 +1254,7 @@ final class DiscImageTests: XCTestCase {
         // no file system at sector 16
         let plain = (0..<200).reduce(into: Data()) { $0 += xaSector($1 - 150, form2: false, Data(repeating: UInt8($1), count: 2048)) }
         try write(cdChd([("MODE2_RAW", 0, plain)]), "plain.chd")
-        let iso = data(try extract(path("plain.chd")), "plain.iso")
+        let iso = try data(try extract(path("plain.chd")), "plain.iso")
         XCTAssertEqual(iso.count, 200 * 2048)
         XCTAssertEqual(iso.first, 0)
     }
@@ -1267,8 +1275,8 @@ final class DiscImageTests: XCTestCase {
                 INDEX 01 00:00:00
             """.utf8), "gap.cue")
         let out = try extract(path("gap.cue"))
-        XCTAssertEqual(data(out, "Track01.wav").dropFirst(44), audio + gap)
-        XCTAssertEqual(data(out, "Track02.wav").dropFirst(44), audio)
+        XCTAssertEqual(try data(out, "Track01.wav").dropFirst(44), audio + gap)
+        XCTAssertEqual(try data(out, "Track02.wav").dropFirst(44), audio)
     }
 
     /// PREGAP on an audio track 1 lies on top of the disc's first 2 seconds; written as exactly
@@ -1293,7 +1301,7 @@ final class DiscImageTests: XCTestCase {
         mds += zeros(18) + le32(0) + le64(0) + le32(1) + le32(0) + zeros(24)
         try write(mds, "dvd.mds")
         try write(iso, "dvd.mdf")
-        XCTAssertEqual(data(try extract(path("dvd.mds")), "dvd.iso"), iso)
+        XCTAssertEqual(try data(try extract(path("dvd.mds")), "dvd.iso"), iso)
         try write(iso.prefix(iso.count / 2), "dvd.mdf")
         XCTAssertEqual(try tryExtract(path("dvd.mds")).result.firstFailure, .unexpectedEnd)
         // Split over two files: not supported, but not cut.
@@ -1322,9 +1330,9 @@ final class DiscImageTests: XCTestCase {
             XCTAssertEqual(try list(path(name + ".ccd")).map(\.name),
                            ["Track01.iso", "Track02.iso", "Session1.iso", "Session2.iso"], name)
             let out = try extract(path(name + ".ccd"))
-            XCTAssertEqual(data(out, "Track01.iso"), iso, name)
-            XCTAssertEqual(data(out, "Track02.iso"), second, name)
-            XCTAssertEqual(data(out, "Session2.iso").suffix(iso.count), second, name)
+            XCTAssertEqual(try data(out, "Track01.iso"), iso, name)
+            XCTAssertEqual(try data(out, "Track02.iso"), second, name)
+            XCTAssertEqual(try data(out, "Session2.iso").suffix(iso.count), second, name)
         }
     }
 
@@ -1337,7 +1345,7 @@ final class DiscImageTests: XCTestCase {
         let ccd = try tryExtract(path("cut.ccd"))
         XCTAssertFalse(ccd.result.isOK)
         XCTAssertEqual(ccd.result.firstFailure, .unexpectedEnd, "\(ccd.result.messages)")
-        XCTAssertEqual(data(ccd.dir, "cut.iso"), iso.prefix(n / 2 * 2048))
+        XCTAssertEqual(try data(ccd.dir, "cut.iso"), iso.prefix(n / 2 * 2048))
 
         // CSO and ZSO with stored blocks, cut in the last one
         for (magic, format) in [("CISO", "CSO"), ("ZISO", "ZSO")] {
@@ -1401,14 +1409,14 @@ final class DiscImageTests: XCTestCase {
         let (result, dir) = try tryExtract(path("bad.chd"))
         XCTAssertEqual(result.errorCount, 1, "\(result.messages)")
         XCTAssertEqual(result.firstFailure, .dataError)
-        XCTAssertEqual(data(dir, "Track02.wav").count, 44 + audio.count)
+        XCTAssertEqual(try data(dir, "Track02.wav").count, 44 + audio.count)
 
         // The map puts the first hunk of track 1 at an impossible offset.
         file[108] = 0x80
         try write(file, "bad-map.chd")
         let second = try tryExtract(path("bad-map.chd"))
         XCTAssertFalse(second.result.isOK)
-        XCTAssertEqual(data(second.dir, "Track02.wav").count, 44 + audio.count)
+        XCTAssertEqual(try data(second.dir, "Track02.wav").count, 44 + audio.count)
     }
 
     // MARK: - Quick Look

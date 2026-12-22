@@ -53,7 +53,7 @@ final class ArchiveMoveTests: UpdaterTestCase {
     private func add(_ path: String, to archive: String, _ stub: MoveStub) throws -> Result<Void, Error> {
         let options = SZUpdateOptions(archivePath: archive)
         options.workingDirectory = try tempDir("move-work") + "/"
-        return offMain {
+        return try offMain {
             do { _ = try SZUpdater.addPaths([path], toArchiveAt: archive, options: options, progress: stub); return .success(()) }
             catch { return .failure(error) }
         }

@@ -101,8 +101,7 @@ final class DragOutPromiseTests: XCTestCase {
     }
 
     private func index(of name: String, in folder: SZFolder) throws -> Int {
-        for i in 0..<folder.itemCount where folder.nameOfItem(at: i) == name { return i }
-        throw XCTSkip("item \(name) not found")
+        try XCTUnwrap((0..<folder.itemCount).first { folder.nameOfItem(at: $0) == name }, "no item \(name)")
     }
 
     private func provider(for name: String, in folder: SZFolder,

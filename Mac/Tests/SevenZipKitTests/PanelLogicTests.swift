@@ -271,14 +271,7 @@ final class PanelLogicTests: XCTestCase {
 
     /// The same value the panel writes and reads through the settings facade (01b §5.3).
     func testColumnLayoutPersistence() throws {
-        let suite = "io.github.eggi36.zipwerk.tests.panel"
-        setenv(SZSettingsSuiteEnvironmentVariable, suite, 1)
-        defer {
-            Settings.setColumnLayout(nil, forFolderType: "7-Zip.7z")
-            CFPreferencesAppSynchronize(suite as CFString)
-            unsetenv(SZSettingsSuiteEnvironmentVariable)
-        }
-        Settings.setColumnLayout(nil, forFolderType: "7-Zip.7z")
+        useIsolatedSettings()
         XCTAssertNil(Settings.columnLayout(forFolderType: "7-Zip.7z"))
         let layout = Settings.ColumnLayout(sortID: Int(SZPropID.packSize.rawValue), ascending: false,
                                            columns: [.init(propID: Int(SZPropID.name.rawValue), visible: true, width: 160),

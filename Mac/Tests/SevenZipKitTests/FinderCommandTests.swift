@@ -703,22 +703,23 @@ final class FinderCommandTests: XCTestCase {
         XCTAssertEqual(command?.prefixArguments, ["x", "-o/tmp/target/"])
     }
 
-    func testQuickAddItemsHideWhenTheNameEqualsTheSelection() {
-        // B7 / B9: hidden when `<name>.7z` is the first item's own name (ContextMenu.cpp:941).
-        let items = titles(children(of: FinderMenuModel.build(selection: selection(["data.7z"]),
-                                                             settings: IntegrationSettings()),
-                                   titled: SevenZipBundle.productName))
-        // `data.7z` -> CreateArchiveName keeps "data.7z" (two dots? no: one dot, so "data"), and
-        // the selection contains data.7z, so the name becomes data_2 and the item stays.
-        XCTAssertTrue(items.contains("Add to \"data_2.7z\""))
-
-        // A name that is already exactly `<name>.7z` for the *computed* name hides the item: a
-        // folder keeps its name, so a folder called "data.7z" produces "data.7z" + ".7z".
-        let folder = FinderSelection(paths: ["/tmp/work/data"], directoryFlags: [true])
-        let folderItems = titles(children(of: FinderMenuModel.build(selection: folder,
-                                                                   settings: IntegrationSettings()),
-                                          titled: SevenZipBundle.productName))
-        XCTAssertTrue(folderItems.contains("Add to \"data.7z\""))
+    /// B7 / B9 are hidden when `<name>.7z` is the first item's own name (ContextMenu.cpp:941). With
+    /// the port's names that cannot happen: CreateArchiveName adds `_<N>` for a selected archive of
+    /// that name. So the items stay, and never offer to write over the first item.
+    func testQuickAddItemsNeverNameTheFirstItem() {
+        func quickAdds(_ names: [String], directories: [Bool]? = nil) -> [String] {
+            titles(children(of: FinderMenuModel.build(selection: selection(names, directories: directories),
+                                                      settings: IntegrationSettings()),
+                            titled: SevenZipBundle.productName))
+                .filter { $0.hasPrefix("Add to \"") }
+        }
+        XCTAssertEqual(quickAdds(["data.7z"]), ["Add to \"data_2.7z\"", "Add to \"data_2.zip\""])
+        XCTAssertEqual(quickAdds(["data.ZIP"]), ["Add to \"data_2.7z\"", "Add to \"data_2.zip\""])
+        // A folder keeps its whole name; several items take their parent folder's ("work").
+        XCTAssertEqual(quickAdds(["data"], directories: [true]), ["Add to \"data.7z\"", "Add to \"data.zip\""])
+        XCTAssertEqual(quickAdds(["data.7z"], directories: [true]),
+                       ["Add to \"data.7z.7z\"", "Add to \"data.7z.zip\""])
+        XCTAssertEqual(quickAdds(["work.7z", "work_2.7z"]), ["Add to \"work_3.7z\"", "Add to \"work_3.zip\""])
     }
 
     // MARK: - 11. The generated command line of every menu item
