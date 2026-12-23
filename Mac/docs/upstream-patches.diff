@@ -394,7 +394,7 @@ index 8299902..42ebd40 100644
    if (Callback)
      return Callback->SetCompleted(completeValue);
 diff --git a/CPP/7zip/UI/Common/ArchiveExtractCallback.cpp b/CPP/7zip/UI/Common/ArchiveExtractCallback.cpp
-index d901b15..0ad2a5d 100644
+index d901b15..fc8eb1c 100644
 --- a/CPP/7zip/UI/Common/ArchiveExtractCallback.cpp
 +++ b/CPP/7zip/UI/Common/ArchiveExtractCallback.cpp
 @@ -28,6 +28,18 @@
@@ -493,7 +493,28 @@ index d901b15..0ad2a5d 100644
    ZoneBuf.Free();
  #endif
  }
-@@ -529,6 +586,12 @@ void CArchiveExtractCallback::CreateComplexDirectory(
+@@ -456,6 +513,20 @@ Z7_COM7F_IMF(CArchiveExtractCallback::SetRatioInfo(const UInt64 *inSize, const U
+ }
+ 
+ 
++#ifdef __APPLE__
++
++static const char * const kApple_ProtectedFolder = "Not written: a link leads to a protected folder";
++
++bool CArchiveExtractCallback::Apple_IsPathRefused(const FString &path) const
++{
++  if (!_ntOptions.Apple_IsRefused)
++    return false;
++  return _ntOptions.Apple_IsRefused(_ntOptions.Apple_IsRefused_Context, _dirPathPrefix,
++      path.Left((unsigned)(path.ReverseFind_PathSepar() + 1)), false);
++}
++
++#endif
++
+ void CArchiveExtractCallback::CreateComplexDirectory(
+     const UStringVector &dirPathParts, bool isFinal, FString &fullPath)
+ {
+@@ -529,6 +600,12 @@ void CArchiveExtractCallback::CreateComplexDirectory(
        {
          if (isFinalDir)
            _dirAttrib_wasSet = true;
@@ -506,7 +527,28 @@ index d901b15..0ad2a5d 100644
          // printf("\n mkdir OK\n");
          // need_SetAttrib = false;
        }
-@@ -2074,7 +2137,7 @@ HRESULT CArchiveExtractCallback::CloseFile()
+@@ -1395,6 +1472,20 @@ HRESULT CArchiveExtractCallback::GetExtractStream(CMyComPtr<ISequentialOutStream
+   CorrectPathParts();
+   UString processedPath (MakePathFromParts(_item.PathParts));
+   
++#ifdef __APPLE__
++  // Before anything is created, changed or deleted for the item (Mac/docs/upstream-patches.md).
++  // Only its folder counts: an existing link with the item's own name is replaced, or refused by
++  // CreateComplexDirectory() for a folder item, but never followed.
++  {
++    FString path (us2fs(processedPath));
++    if (_pathMode != NExtract::NPathMode::kAbsPaths
++        || !NName::IsAbsolutePath(processedPath))
++      path = MakePath_from_2_Parts(_dirPathPrefix, path);
++    if (Apple_IsPathRefused(path))
++      return SendMessageError(kApple_ProtectedFolder, path);
++  }
++#endif
++
+   if (!isAnti)
+   {
+     // 21.04: CreateFolders doesn't change (_item.PathParts)
+@@ -2074,7 +2165,7 @@ HRESULT CArchiveExtractCallback::CloseFile()
    _curSize = processedSize;
    _curSize_Defined = true;
  
@@ -515,7 +557,7 @@ index d901b15..0ad2a5d 100644
    if (ZoneBuf.Size() != 0
        && !_item.IsAltStream)
    {
-@@ -2155,6 +2218,8 @@ HRESULT CArchiveExtractCallback::CloseFile()
+@@ -2155,6 +2246,8 @@ HRESULT CArchiveExtractCallback::CloseFile()
  
  #ifdef SUPPORT_LINKS
  
@@ -524,7 +566,7 @@ index d901b15..0ad2a5d 100644
  static bool CheckLinkPath_in_FS_for_pathParts(const FString &path, const UStringVector &v)
  {
    FString path2 = path;
-@@ -2199,8 +2264,260 @@ static bool CheckLinkPath_in_FS(
+@@ -2199,12 +2292,269 @@ static bool CheckLinkPath_in_FS(
    return CheckLinkPath_in_FS_for_pathParts(path, v);
  }
  
@@ -785,7 +827,16 @@ index d901b15..0ad2a5d 100644
  HRESULT CArchiveExtractCallback::CreateHardLink2(
      const FString &newFilePath, const FString &existFilePath, bool &link_was_Created) const
  {
-@@ -2362,8 +2679,13 @@ static HRESULT SetLink2(const CArchiveExtractCallback &callback,
+   link_was_Created = false;
++#ifdef __APPLE__
++  // the new name would be a second one for a file in a protected folder
++  if (Apple_IsPathRefused(existFilePath))
++    return SendMessageError2(0, kApple_ProtectedFolder, newFilePath, existFilePath);
++#endif
+   if (_ntOptions.SymLinks_DangerousLevel <= k_DangLevel_MAX_for_Link_over_Link)
+   {
+     NFind::CFileInfo fi;
+@@ -2362,8 +2712,13 @@ static HRESULT SetLink2(const CArchiveExtractCallback &callback,
      if (isDang)
        message = "Dangerous link path was ignored";
      else if (level <= k_DangLevel_MAX_for_Link_over_Link
@@ -799,7 +850,7 @@ index d901b15..0ad2a5d 100644
        message = "Dangerous link via another link was ignored";
      if (message)
         return callback.SendMessageError2(0, // errorCode
-@@ -3125,6 +3447,9 @@ bool CFiTimesCAM::SetLinkFileTime_to_FS(CFSTR path) const
+@@ -3125,6 +3480,9 @@ bool CFiTimesCAM::SetLinkFileTime_to_FS(CFSTR path) const
  
  HRESULT CArchiveExtractCallback::SetPostLinks() const
  {
@@ -809,7 +860,7 @@ index d901b15..0ad2a5d 100644
    FOR_VECTOR (i, _postLinks)
    {
      const CPostLink &link = _postLinks[i];
-@@ -3132,6 +3457,9 @@ HRESULT CArchiveExtractCallback::SetPostLinks() const
+@@ -3132,6 +3490,9 @@ HRESULT CArchiveExtractCallback::SetPostLinks() const
      RINOK(SetLink2(*this, link, linkWasSet))
      if (linkWasSet)
      {
@@ -820,19 +871,54 @@ index d901b15..0ad2a5d 100644
        // because windows doesn't set timestamps, if file has read-only attribute
        CFiTimesCAM pt;
 diff --git a/CPP/7zip/UI/Common/ArchiveExtractCallback.h b/CPP/7zip/UI/Common/ArchiveExtractCallback.h
-index 0bfd582..391b1e1 100644
+index 0bfd582..0dfb5cc 100644
 --- a/CPP/7zip/UI/Common/ArchiveExtractCallback.h
 +++ b/CPP/7zip/UI/Common/ArchiveExtractCallback.h
-@@ -478,7 +478,7 @@ public:
+@@ -69,6 +69,18 @@ struct CExtractNtOptions
+ 
+   UInt64 MemLimit;
+ 
++#ifdef __APPLE__
++  // macOS: the caller's check of where the extraction writes (Mac/docs/upstream-patches.md).
++  // NULL, the default: no check. It can be called from any thread that decodes.
++  //   isOutDir: (path) is the output folder, with a name from the archive in it.
++  //   else    : (path) is the folder of an item: (outDir) or a folder below it.
++  // true: nothing may be written there.
++  typedef bool (*Func_Apple_IsRefused)(void *context,
++      const FString &outDir, const FString &path, bool isOutDir);
++  Func_Apple_IsRefused Apple_IsRefused;
++  void *Apple_IsRefused_Context;
++#endif
++
+   CExtractNtOptions():
+       ReplaceColonForAltStream(false),
+       WriteToAltStreamIfColon(false),
+@@ -77,6 +89,10 @@ struct CExtractNtOptions
+       OpenShareForWrite(false),
+       SymLinks_DangerousLevel(5),
+       MemLimit((UInt64)(Int64)-1)
++#ifdef __APPLE__
++      , Apple_IsRefused(NULL)
++      , Apple_IsRefused_Context(NULL)
++#endif
+   {
+     SymLinks.Val = true;
+     HardLinks.Val = true;
+@@ -477,8 +493,12 @@ public:
+   HRESULT SendMessageError_with_LastError(const char *message, const FString &path) const;
    HRESULT SendMessageError2(HRESULT errorCode, const char *message, const FString &path1, const FString &path2) const;
    HRESULT SendMessageError2_with_LastError(const char *message, const FString &path1, const FString &path2) const;
++#ifdef __APPLE__
++  // whether CExtractNtOptions::Apple_IsRefused refuses the folder of (path)
++  bool Apple_IsPathRefused(const FString &path) const;
++#endif
  
 -#if defined(_WIN32) && !defined(UNDER_CE) && !defined(Z7_SFX)
 +#if ((defined(_WIN32) && !defined(UNDER_CE)) || defined(__APPLE__)) && !defined(Z7_SFX) // __APPLE__: com.apple.quarantine (Mac/docs/upstream-patches.md)
    NExtract::NZoneIdMode::EEnum ZoneMode;
    CByteBuffer ZoneBuf;
  #endif
-@@ -504,7 +504,7 @@ public:
+@@ -504,7 +524,7 @@ public:
      _multiArchives = multiArchives;
      _pathMode = pathMode;
      _overwriteMode = overwriteMode;
@@ -842,7 +928,7 @@ index 0bfd582..391b1e1 100644
  #else
       UNUSED_VAR(zoneMode)
 diff --git a/CPP/7zip/UI/Common/Extract.cpp b/CPP/7zip/UI/Common/Extract.cpp
-index ca56f72..9edc860 100644
+index ca56f72..9f09783 100644
 --- a/CPP/7zip/UI/Common/Extract.cpp
 +++ b/CPP/7zip/UI/Common/Extract.cpp
 @@ -32,6 +32,34 @@ static void SetErrorMessage(const char *message,
@@ -898,7 +984,7 @@ index ca56f72..9edc860 100644
        if (elimIsPossible)
        {
          const UString &s =
-@@ -193,6 +232,10 @@ static HRESULT DecompressArchive(
+@@ -193,6 +232,24 @@ static HRESULT DecompressArchive(
    // outDir = GetCorrectFullFsPath(outDir);
    #endif
  
@@ -906,10 +992,24 @@ index ca56f72..9edc860 100644
 +  const bool outDirIsNew = !outDir.IsEmpty() && !NFind::DoesDirExist(outDir);
 +#endif
 +
++#ifdef __APPLE__
++  // The archive's default name can be a name stored in it (the partition of a disk image), which
++  // the caller could not check before the start (Mac/docs/upstream-patches.md).
++  if (options.NtOptions.Apple_IsRefused
++      && !options.TestMode && !options.StdOutMode
++      && outDir != options.OutputDir
++      && options.NtOptions.Apple_IsRefused(options.NtOptions.Apple_IsRefused_Context, outDir, outDir, true))
++  {
++    const HRESULT res = HRESULT_FROM_WIN32(EACCES);
++    SetErrorMessage("The output folder is protected", outDir, res, errorMessage);
++    return res;
++  }
++#endif
++
    if (outDir.IsEmpty())
      outDir = "." STRING_PATH_SEPARATOR;
    /*
-@@ -207,6 +250,26 @@ static HRESULT DecompressArchive(
+@@ -207,6 +264,26 @@ static HRESULT DecompressArchive(
      return res;
    }
  
@@ -936,7 +1036,7 @@ index ca56f72..9edc860 100644
    ecs->Init(
        options.NtOptions,
        options.StdInMode ? &wildcardCensor : NULL,
-@@ -453,7 +516,7 @@ HRESULT Extract(
+@@ -453,7 +530,7 @@ HRESULT Extract(
        continue;
      }
  

@@ -52,6 +52,10 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
   refused when a symbolic link beside those folders leads into a protected folder such as
   `~/Library`, and the Services no longer extract into the home folder when an archive comes from
   elsewhere.
+- The same commands also check while they extract: nothing is written through a symbolic link in the
+  output folder that leads into a protected folder, nor into a protected folder whose name comes
+  from inside the archive (the partition of a disk image). An error is shown instead. Links to other
+  folders work as before.
 - CRC in the flat view of an archive computes the selected items; Link, Split and Combine use the
   item's real folder.
 - Dragging an item out of an archive never overwrites an existing file. Items whose names begin with

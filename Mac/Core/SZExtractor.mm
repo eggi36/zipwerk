@@ -91,6 +91,37 @@ static NSString *SZLangText(UInt32 id, NSString *fallback)
 // ---------------------------------------------------------------------------
 #pragma mark - SZExtractOptions
 
+/// Whether a part of `path` after its first `start` characters is a symbolic link now.
+static bool SZHasLinkBelow(const FString &path, unsigned start)
+{
+  for (unsigned i = start; i < path.Len(); i++)
+  {
+    if (i + 1 != path.Len() && !IS_PATH_SEPAR(path[i + 1]))
+      continue;
+    if (IS_PATH_SEPAR(path[i]))
+      continue;
+    struct stat st;
+    if (lstat(path.Left(i + 1), &st) != 0)
+      return false;                             // the rest does not exist yet
+    if (S_ISLNK(st.st_mode))
+      return true;
+  }
+  return false;
+}
+
+/// CExtractNtOptions::Apple_IsRefused; the context is the SZProtectedPathTest. A path without a
+/// link below the output folder is what the caller named plus names from the archive: not asked.
+static bool SZIsPathRefused(void *context, const FString &outDir, const FString &path, bool isOutDir)
+{
+  if (!isOutDir && path.IsPrefixedBy(outDir) && !SZHasLinkBelow(path, outDir.Len()))
+    return false;
+  @autoreleasepool
+  {
+    SZProtectedPathTest test = (__bridge SZProtectedPathTest)context;
+    return test(SZStringFromFString(path), isOutDir) != NO;
+  }
+}
+
 @implementation SZExtractOptions
 
 - (instancetype)init
@@ -140,6 +171,7 @@ static NSString *SZLangText(UInt32 id, NSString *fallback)
   copy.preserveAccessTime = self.preserveAccessTime;
   copy.memoryLimit = self.memoryLimit;
   copy.hashMethods = self.hashMethods;
+  copy.protectedPathTest = self.protectedPathTest;
   return copy;
 }
 
@@ -847,6 +879,13 @@ HRESULT CSZExtractUICallback::Open_CryptoGetTextPassword(BSTR *password)
     eo.NtOptions.PreserveATime = options.preserveAccessTime != NO;
     eo.NtOptions.MemLimit = options.memoryLimit;
     eo.HashDir = SZUStringFromNSString(options.hashDirectory);
+
+    SZProtectedPathTest pathTest = options.protectedPathTest;   // alive until Extract() returns
+    if (pathTest && !options.testMode)
+    {
+      eo.NtOptions.Apple_IsRefused = SZIsPathRefused;
+      eo.NtOptions.Apple_IsRefused_Context = (__bridge void *)pathTest;
+    }
 
     if (!options.testMode)
     {

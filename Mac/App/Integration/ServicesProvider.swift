@@ -78,7 +78,8 @@ final class ServicesProvider: NSObject {
         // not the user's choice then, so the same target checks as a URL apply: nothing in
         // `~/Library` or a system folder, no target folder that is a link there (`URLCommandPolicy`).
         let checked: (argv: [String], temporaryFiles: [String])
-        switch URLCommandPolicy.standard().evaluate(argv: built.argv, temporaryFiles: built.temporaryFiles) {
+        let policy = URLCommandPolicy.standard()
+        switch policy.evaluate(argv: built.argv, temporaryFiles: built.temporaryFiles) {
         case .refuse(let reason):
             CommandURL.removeTemporaryFiles(built.temporaryFiles)
             servicesLog.error("refused service \(verb, privacy: .public): \(reason, privacy: .public)")
@@ -90,7 +91,8 @@ final class ServicesProvider: NSObject {
         // 7zG mode (GMode.swift): its own windows, not a file-manager window's sheets.
         GMode.submit {
             _ = GMode.run {
-                CommandExecutor.run(argv: checked.argv, temporaryFiles: checked.temporaryFiles, parentWindow: nil)
+                CommandExecutor.run(argv: checked.argv, temporaryFiles: checked.temporaryFiles,
+                                    policy: policy, parentWindow: nil)
             }
         }
     }

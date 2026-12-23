@@ -92,6 +92,15 @@ hold:
   `CloudStorage`) or a system folder once symbolic links are resolved. Services apply the same
   target checks.
 
+What an archive holds is only known while it is extracted, so for these commands and the Services
+the engine asks the policy again as it writes (`SZExtractOptions.protectedPathTest`,
+`URLCommandPolicy.refusesWriting`): an item whose folder is reached through a symbolic link that
+leads into a protected folder is an error and is not written, and an output folder that the archive
+itself names (the partition of a disk image) may not be a protected folder or lie above one. Links
+to other folders are followed. **Extract Here** in the home folder still writes a `Library` folder
+that the archive holds, and a protected folder the user chooses in the Extract dialog is accepted.
+The app's own commands and its command line are not checked.
+
 A refused URL runs nothing, is logged (`log stream --predicate 'subsystem == "io.github.eggi36.zipwerk"'`)
 and shows one error box. `zipwerk:///settings` and `zipwerk:///error?code=` need no secret: they
 only push settings, show the Options window or show one of a few fixed messages. The full 7zG

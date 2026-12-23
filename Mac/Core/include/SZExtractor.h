@@ -46,6 +46,11 @@ typedef NS_ENUM(NSInteger, SZZoneIDMode) {
 
 // ---------------------------------------------------------------------------
 
+/// Whether nothing may be written to `path`. `isOutputFolder`: it is an output folder whose name
+/// came from the archive; otherwise the folder of an item, reached through a symbolic link below
+/// the output folder. Called on any thread, while the extraction runs.
+typedef BOOL (^SZProtectedPathTest)(NSString *path, BOOL isOutputFolder);
+
 /// Everything the Extract dialog and the command line (`-o -spe -snl -snh -sni -snz -spd -spf`)
 /// can set. Defaults match CExtractOptionsBase / CExtractOptions.
 @interface SZExtractOptions : NSObject <NSCopying>
@@ -99,6 +104,12 @@ typedef NS_ENUM(NSInteger, SZZoneIDMode) {
 /// CExtractNtOptions::MemLimit; UINT64_MAX (the default) means "no limit", which is what
 /// Extraction.MemLimit == -1 means (01b §4.12).
 @property (nonatomic) uint64_t memoryLimit;
+
+/// macOS addition, for commands another application can send: asked before the engine writes to an
+/// output folder named by the archive, or through a symbolic link below the output folder. A
+/// refused item is an error of its own, a refused output folder ends the run. nil, the default:
+/// no check.
+@property (nonatomic, copy, nullable) SZProtectedPathTest protectedPathTest;
 
 /// `-scrc<M>`: checksums of the *extracted* data, computed while extracting or testing
 /// (03-shell-integration-inventory.md §2.6; the `IHashCalc` argument of `Extract()`, which is a

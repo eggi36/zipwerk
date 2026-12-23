@@ -513,6 +513,20 @@ Z7_COM7F_IMF(CArchiveExtractCallback::SetRatioInfo(const UInt64 *inSize, const U
 }
 
 
+#ifdef __APPLE__
+
+static const char * const kApple_ProtectedFolder = "Not written: a link leads to a protected folder";
+
+bool CArchiveExtractCallback::Apple_IsPathRefused(const FString &path) const
+{
+  if (!_ntOptions.Apple_IsRefused)
+    return false;
+  return _ntOptions.Apple_IsRefused(_ntOptions.Apple_IsRefused_Context, _dirPathPrefix,
+      path.Left((unsigned)(path.ReverseFind_PathSepar() + 1)), false);
+}
+
+#endif
+
 void CArchiveExtractCallback::CreateComplexDirectory(
     const UStringVector &dirPathParts, bool isFinal, FString &fullPath)
 {
@@ -1458,6 +1472,20 @@ HRESULT CArchiveExtractCallback::GetExtractStream(CMyComPtr<ISequentialOutStream
   CorrectPathParts();
   UString processedPath (MakePathFromParts(_item.PathParts));
   
+#ifdef __APPLE__
+  // Before anything is created, changed or deleted for the item (Mac/docs/upstream-patches.md).
+  // Only its folder counts: an existing link with the item's own name is replaced, or refused by
+  // CreateComplexDirectory() for a folder item, but never followed.
+  {
+    FString path (us2fs(processedPath));
+    if (_pathMode != NExtract::NPathMode::kAbsPaths
+        || !NName::IsAbsolutePath(processedPath))
+      path = MakePath_from_2_Parts(_dirPathPrefix, path);
+    if (Apple_IsPathRefused(path))
+      return SendMessageError(kApple_ProtectedFolder, path);
+  }
+#endif
+
   if (!isAnti)
   {
     // 21.04: CreateFolders doesn't change (_item.PathParts)
@@ -2522,6 +2550,11 @@ HRESULT CArchiveExtractCallback::CreateHardLink2(
     const FString &newFilePath, const FString &existFilePath, bool &link_was_Created) const
 {
   link_was_Created = false;
+#ifdef __APPLE__
+  // the new name would be a second one for a file in a protected folder
+  if (Apple_IsPathRefused(existFilePath))
+    return SendMessageError2(0, kApple_ProtectedFolder, newFilePath, existFilePath);
+#endif
   if (_ntOptions.SymLinks_DangerousLevel <= k_DangLevel_MAX_for_Link_over_Link)
   {
     NFind::CFileInfo fi;
