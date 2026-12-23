@@ -36,9 +36,9 @@ pages.
 ## Added on macOS
 
 - **Theme**: Options ▸ Settings ▸ Theme — System, Light or Dark, independent of the system setting.
-- **Options ▸ Settings**: under the Windows page's controls the theme, the Quick Look preview and
-  Reset All Settings, the code page for old archives and *Leave out Mac files*; the other pages are the
-  Windows ones.
+- **Options ▸ Settings**: under the Windows page's controls the theme, the code page for old
+  archives, the Quick Look preview, *Leave out Mac files* and Reset All Settings; the other pages are
+  the Windows ones.
 - **Finder integration**: the Zipwerk submenu on Finder's right-click menu (configurable like the
   Windows one), Quick Actions, Services, document icons for 53 archive
   and disc-image types.
@@ -52,7 +52,7 @@ pages.
   needed.
 - **Protected folders**: commands from Finder, Services and URLs never write into `~/Library` or a
   system folder through a link or a folder name from the archive
-  ([architecture.md](architecture.md#command-urls)).
+  (the exceptions: [architecture.md](architecture.md#command-urls)).
 - **Back / Forward** (Command-[ / Command-]) over each panel's folder history.
 - **Quick Look preview** (no Windows counterpart; 7-Zip has no Explorer preview handler): Finder's
   preview pane and the space-bar panel show an archive's summary (the Properties block: type,

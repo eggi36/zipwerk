@@ -31,11 +31,13 @@ Where to read:
   `GCC_TREAT_WARNINGS_AS_ERRORS`). Upstream warnings are tolerated.
 - No third-party dependencies. Swift + AppKit only, no SwiftUI, no storyboards/xibs.
 - Zipwerk is a Mac app of its own (`docs/PRINCIPLES.md`): the maintainer's decisions and Mac
-  conventions come first for the interface and security; 7-Zip is the measure for archives (formats,
-  options, command line, exchange with Windows); where nothing else is decided, Windows 7zFM is the
-  default. No existing function is dropped unless the maintainer decides it. Where code follows
-  Windows, cite the inventory section (e.g. `01 §3.7`, `01b §4.19`) and keep the Windows resource ID
-  in a comment next to the menu item or dialog control; where it differs, note it in `docs/parity.md`.
+  conventions come first for the interface, usage and security; 7-Zip is the measure for
+  archives (formats, options, command line, exchange with Windows); where nothing else is
+  decided, Windows 7zFM is the default. A difference from Windows needs no justification and is
+  not a defect in a review, only an entry in `docs/parity.md`. No existing function is dropped
+  unless the maintainer decides it. Where code follows Windows, cite the inventory section (e.g.
+  `01 §3.7`, `01b §4.19`) and keep the Windows resource ID in a comment next to the menu item or
+  dialog control.
 - Tests write screenshots to `Mac/build/screenshots/` (git-ignored). Images for the docs live in
   `docs/images/` as AVIF: real window screenshots (main window 870x500 pt) that
   `Mac/scripts/showcase.sh` takes with XCUITest in the neutral demo folder (`ShowcaseUITests`), or

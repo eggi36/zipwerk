@@ -50,5 +50,5 @@ toolbar uses SF Symbols. No icon or bitmap file of the upstream source tree is b
 AI assistance
 -------------
 Much of the macOS port was written with AI assistance (Claude Code, by Anthropic) under the
-direction of the maintainer. Commits written by an AI agent carry Co-Authored-By and
-Claude-Session trailers; the working files of that process are kept in ai/.
+direction of the maintainer. Commits written by an AI agent carry a Co-Authored-By
+trailer, older ones a Claude-Session trailer too; the working files of that process are kept in ai/.
