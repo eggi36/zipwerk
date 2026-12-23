@@ -303,7 +303,9 @@ Supersedes parts of §3.
 * **Drag and drop helpers** usable by any list widget: `dragPasteboardWriter(forRow:)`,
   `dragSessionWillBegin(_:rowIndexes:)`, `dragSessionEnded(operation:)`,
   `validateListDrop(info:proposedRow:)`, `acceptListDrop(info:proposedRow:)` (row −1 = the panel's
-  folder). The icon-mode `NSCollectionView` uses them.
+  folder). The icon-mode `NSCollectionView` uses them. Archive items are written as `PanelItemPromise`,
+  a file promise that also carries `PanelDragDrop.internalType`: the panels are registered for file
+  URLs and that type only, and a plain promise has neither.
 * **File-menu rules on the window:** `MainWindowController.fileMenuRule(_:)`.
 * **Test hygiene for app-hosted tests:** a `MainWindowController` saves `PanelPath0/1` when its window
   closes. A test that points panels at scratch folders and deletes them must restore those two keys,

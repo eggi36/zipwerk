@@ -105,6 +105,26 @@ final class GapsInputTests: SevenZipUITestCase {
         XCTAssertTrue(sevenZip.waitForNoDialog(timeout: 5), "the drop left a dialog up")
     }
 
+    /// Two panels, an archive on the left and a folder on the right: an item dragged across with the
+    /// mouse is extracted into the folder. Only a real drag shows that AppKit offers it to the panel.
+    func testDragFromAnArchiveToTheOtherPanel() throws {
+        let scratch = try makeScratch("panels")
+        launch(seed: .typed([SettingsDomain.Key.numPanels: 2,
+                             SettingsDomain.Key.panelPath0: scratch,
+                             SettingsDomain.Key.panelPath1: scratch + "/dir"]))
+        let archive = sevenZip.panel(0), folder = sevenZip.panel(1)
+        XCTAssertTrue(archive.waitForRow(named: "arc.zip"))
+        archive.open("arc.zip")
+        XCTAssertTrue(archive.waitForRow(named: "readme.txt"), "not in the archive: \(archive.names)")
+        XCTAssertTrue(folder.waitForPath(scratch + "/dir"))
+
+        archive.nameCell(named: "readme.txt").click(forDuration: 0.6, thenDragTo: folder.table)
+
+        XCTAssertTrue(waitForFile(scratch + "/dir/readme.txt"), "nothing arrived in the other panel's folder")
+        XCTAssertTrue(folder.waitForRow(named: "readme.txt"), "the panel does not show it: \(folder.names)")
+        XCTAssertTrue(sevenZip.waitForNoDialog(timeout: 5), "the drop left a dialog up")
+    }
+
     // MARK: - navgaps: cancelling an open (01 §6.7, PROGRESS 153)
 
     /// Double-click an archive with encrypted headers: the "Opening" progress (IDS_OPENNING 3303)

@@ -9,6 +9,8 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
 ### Fixed
 
+- Items dragged from an open archive onto the other panel, or onto a panel of another window, were not
+  accepted. They are extracted into the folder shown there, or added when it shows an archive.
 - Copying or moving one file or folder under a new name: the name typed behind the folder in the Copy or
   Move dialog was taken as a folder, so a file gave an error and a folder ended up inside a new one.
 - A symbolic link copied or moved onto the file it leads to replaced that file, after a question, and the

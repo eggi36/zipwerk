@@ -37,7 +37,8 @@ enum PanelDropChoice {
 enum PanelDragDrop {
 
     /// Private type that identifies a drag started in one of our own panels
-    /// ("7-Zip::SetTransfer" equivalent).
+    /// ("7-Zip::SetTransfer" equivalent). `PanelItemPromise` writes it: an item inside an archive has
+    /// no file URL, so without it AppKit offers the drag to no panel.
     ///
     /// Named after the **running** bundle identifier, not a literal: the general pasteboard is
     /// system-wide, so two copies of the app built with different identifiers would otherwise
@@ -70,6 +71,12 @@ enum PanelDragDrop {
 
     static var current: Session?
 
+    /// Whether a panel can take this drag: one of our own panels started it, or it brings files. An
+    /// item from an archive in another running copy of the app has `internalType` but neither.
+    static func canTake(_ info: NSDraggingInfo) -> Bool {
+        current != nil || info.draggingPasteboard.availableType(from: [.fileURL]) != nil
+    }
+
     static func pasteboardHasFileURLs() -> Bool {
         NSPasteboard.general.canReadObject(forClasses: [NSURL.self],
                                           options: [.urlReadingFileURLsOnly: true])
@@ -87,6 +94,26 @@ enum PanelDragDrop {
         } catch {
             return nil
         }
+    }
+}
+
+/// The promise of an archive item: Finder and other apps see the file promise, our own panels
+/// `PanelDragDrop.internalType`, the type they are registered for. They do not take promises in
+/// general: one of another app (a Mail attachment) is nothing `performDrop` could use.
+final class PanelItemPromise: NSFilePromiseProvider {
+
+    override func writableTypes(for pasteboard: NSPasteboard) -> [NSPasteboard.PasteboardType] {
+        super.writableTypes(for: pasteboard) + [PanelDragDrop.internalType]
+    }
+
+    override func writingOptions(forType type: NSPasteboard.PasteboardType,
+                                 pasteboard: NSPasteboard) -> NSPasteboard.WritingOptions {
+        type == PanelDragDrop.internalType ? [] : super.writingOptions(forType: type, pasteboard: pasteboard)
+    }
+
+    /// The type says it all: the items are in `PanelDragDrop.current`.
+    override func pasteboardPropertyList(forType type: NSPasteboard.PasteboardType) -> Any? {
+        type == PanelDragDrop.internalType ? "" : super.pasteboardPropertyList(forType: type)
     }
 }
 
@@ -143,7 +170,7 @@ extension PanelViewController {
         let type: UTType = item.isDirectory
             ? .folder
             : (UTType(filenameExtension: item.pathExtension) ?? .data)
-        let provider = NSFilePromiseProvider(fileType: type.identifier, delegate: self)
+        let provider = PanelItemPromise(fileType: type.identifier, delegate: self)
         if let promise = promisedItem(row: row) {
             provider.userInfo = promise
             promisedItems.add(promise)
@@ -172,6 +199,7 @@ extension PanelViewController {
         // it (OperationRunner.isBlocked; the window-modal loop filters events, not drags).
         guard !OperationRunner.isBlocked(view.window), !isOperating else { return (-1, []) }
         guard let snap = snapshot, snap.supportsOperations, !snap.chainIsReadOnly else { return (-1, []) }
+        guard PanelDragDrop.canTake(info) else { return (-1, []) }
         let targetRow = dropTargetRow(proposedRow)
         if targetRow < 0, let session = PanelDragDrop.current, session.panel === self { return (-1, []) }
         return (targetRow, dropEffect(info: info, targetPath: dropTargetPath(row: targetRow)))
