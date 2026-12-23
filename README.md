@@ -133,14 +133,6 @@ xattr -dr com.apple.quarantine /Applications/Zipwerk.app
 
 Builds you make yourself are not quarantined and open directly.
 
-## Moving from 7-Zip for macOS 1.x
-
-Zipwerk is the same app under a new name, but macOS treats it as a new app. On its first launch
-from `/Applications`, Zipwerk takes over your settings from 7-Zip for macOS (they stay untouched
-there), switches on its own Finder menu, Quick Actions and Quick Look preview unless you had
-switched them off, switches the old app's extensions off so Finder shows one menu, opens the
-archive types 7-Zip for macOS opened by default, and offers to move the old app to the Trash.
-
 ## Finder integration
 
 On the first launch from `/Applications`, Zipwerk switches its Finder menu and Quick Actions on.
