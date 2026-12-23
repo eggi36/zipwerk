@@ -120,6 +120,9 @@ class AppHostTestCase: XCTestCase {
         XCTAssertTrue(SZSettings.usesOverrideSuite,
                       "the host app writes \(Self.isolatedFromRealSettings); it must not be the "
                       + "developer's own preferences domain")
+        // A failed assertion leaves the test by an Objective-C exception then, which passes over `defer`:
+        // a timer that clicks, answers or cancels ends in an `addTeardownBlock`, or it goes on in the
+        // tests after it.
         continueAfterFailure = false
         // Every test starts from the default toolbar: AppKit saves a customized arrangement
         // (Icon and Text / Icon Only, Customize Toolbar) per identifier, and it would carry over.

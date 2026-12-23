@@ -146,7 +146,7 @@ final class PanelReloadTests: AppHostTestCase {
         let source = panel(at: archive), target = panel(at: archive + "/sub/")
         let clicker = Timer(timeInterval: 0.05, repeats: true) { _ in Self.confirmWhateverIsUp() }
         for mode in [RunLoop.Mode.modalPanel, .default] { RunLoop.main.add(clicker, forMode: mode) }
-        defer { clicker.invalidate() }
+        addTeardownBlock { clicker.invalidate() }
         XCTAssertFalse(source.transferItems(source.pick([try row("a.txt", source)]), to: target, move: true))
         settle(source)
         XCTAssertTrue(source.rows.contains { $0.name == "a.txt" })
@@ -185,6 +185,7 @@ final class PanelReloadTests: AppHostTestCase {
             let clicker = Timer(timeInterval: 0.05, repeats: true) { _ in Self.confirmWhateverIsUp() }
             for mode in [RunLoop.Mode.modalPanel, .default] { RunLoop.main.add(clicker, forMode: mode) }
             defer { clicker.invalidate() }
+            addTeardownBlock { clicker.invalidate() }          // `defer` is passed over by a failure
             return source.transferItems(source.pick([index]), to: target, move: true)
         }
         XCTAssertFalse(try move("bad.txt"))
@@ -222,7 +223,7 @@ final class PanelReloadTests: AppHostTestCase {
         XCTAssertThrowsError(try PanelViewController.engineIndices(of: second, in: second.folder))
         let clicker = Timer(timeInterval: 0.05, repeats: true) { _ in Self.confirmWhateverIsUp() }
         for mode in [RunLoop.Mode.modalPanel, .default] { RunLoop.main.add(clicker, forMode: mode) }
-        defer { clicker.invalidate() }
+        addTeardownBlock { clicker.invalidate() }
         XCTAssertNil(ItemOpenCommands.extractForPreview(context: second), "c.txt is not taken for it")
     }
 

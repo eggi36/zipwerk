@@ -6,6 +6,7 @@
 
 #include <dirent.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <grp.h>
 #include <pwd.h>
 #include <stdio.h>
@@ -15,6 +16,10 @@
 #include <sys/stat.h>
 #include <sys/stdio.h>
 #include <unistd.h>
+
+#include <map>
+#include <string>
+#include <utility>
 
 #include <CoreFoundation/CoreFoundation.h>
 
@@ -84,14 +89,15 @@ static bool LStat(const FString &path, struct stat &st)
   return lstat(path, &st) == 0;
 }
 
-static UString ReadLinkTarget(const FString &path)
+// The text of a symlink as it is stored (it need not be UTF-8), or an empty string.
+static FString ReadLinkText(const FString &path)
 {
   char buf[4096];
   const ssize_t len = readlink(path, buf, sizeof(buf) - 1);
   if (len <= 0)
-    return UString();
+    return FString();
   buf[len] = 0;
-  return MultiByteToUnicodeString(AString(buf), CP_UTF8);
+  return FString(buf);
 }
 
 /* Windows attribute bits from the POSIX mode + the BSD flags, so the Attributes column
@@ -231,6 +237,52 @@ static bool RemoveDirWithSubItemsMac(const FString &path)
   return RemoveDirForced(path);
 }
 
+typedef std::pair<dev_t, ino_t> CItemId;
+
+static CItemId IdOf(const struct stat &st)
+{
+  return CItemId(st.st_dev, st.st_ino);
+}
+
+/* The files that the symlinks among the items to copy lead to, noted before the first item is touched. A
+   link in the place of such a file would take its content away, and during the operation the link alone no
+   longer tells: what it leads to can have been moved, and a link on the way there replaced. */
+struct CLinkTargets
+{
+  std::map<std::string, CItemId> Files;   // path of a link -> its file
+  std::map<CItemId, CItemId> Moved;       // a file moved to another volume: the new one -> the old one
+
+  void Add(const FString &link)
+  {
+    struct stat st;
+    if (stat(link, &st) == 0 && S_ISREG(st.st_mode))
+      Files[link.Ptr()] = IdOf(st);
+  }
+
+  void FileWasMoved(const struct stat &st, const FString &newPath)
+  {
+    struct stat newStat;
+    if (!Files.empty() && LStat(newPath, newStat))
+      Moved[IdOf(newStat)] = IdOf(st);
+  }
+
+  // Whether `link` leads to the file at `destPath`, or led to it before the operation.
+  bool LeadsTo(const FString &link, const FString &destPath) const
+  {
+    struct stat dest, now;
+    if (!LStat(destPath, dest) || !S_ISREG(dest.st_mode))
+      return false;
+    CItemId id = IdOf(dest);
+    if (stat(link, &now) == 0 && IdOf(now) == id)
+      return true;
+    const std::map<CItemId, CItemId>::const_iterator moved = Moved.find(id);
+    if (moved != Moved.end())
+      id = moved->second;
+    const std::map<std::string, CItemId>::const_iterator noted = Files.find(link.Ptr());
+    return noted != Files.end() && noted->second == id;
+  }
+};
+
 // Recursive size / file / folder counter (upstream CFsFolderStat).
 struct CFsStatMac
 {
@@ -239,8 +291,9 @@ struct CFsStatMac
   UInt64 Size;
   UInt64 PackSize;
   IProgress *Progress;
+  CLinkTargets *Links;   // or NULL
 
-  CFsStatMac(): NumFolders(0), NumFiles(0), Size(0), PackSize(0), Progress(NULL) {}
+  CFsStatMac(): NumFolders(0), NumFiles(0), Size(0), PackSize(0), Progress(NULL), Links(NULL) {}
 
   HRESULT Enumerate(const FString &path)   // path without a trailing separator
   {
@@ -275,6 +328,8 @@ struct CFsStatMac
         NumFiles++;
         Size += (UInt64)st.st_size;
         PackSize += (UInt64)st.st_blocks * 512;
+        if (Links && S_ISLNK(st.st_mode))
+          Links->Add(prefix);
       }
     }
     return S_OK;
@@ -317,10 +372,22 @@ struct CCopyStateMac
   UInt64 StartPos;     // bytes already reported as completed
   IFolderOperationsExtractCallback *Callback;
   bool MoveMode;
-  unsigned NumNotCopyable;   // pipes, sockets and devices reported and left out
+  unsigned NumLeftOut;   // items reported and left out (LeaveOut)
+  CLinkTargets Links;
 
-  CCopyStateMac(): TotalSize(0), StartPos(0), Callback(NULL), MoveMode(false), NumNotCopyable(0) {}
+  CCopyStateMac(): TotalSize(0), StartPos(0), Callback(NULL), MoveMode(false), NumLeftOut(0) {}
   HRESULT CallProgress() { return Callback->SetCompleted(&StartPos); }
+
+  // An item that is not copied does not count in the total.
+  HRESULT Skip(UInt64 size)
+  {
+    if (TotalSize >= size)
+    {
+      TotalSize -= size;
+      RINOK(Callback->SetTotal(TotalSize))
+    }
+    return CallProgress();
+  }
 };
 
 // Restores the source's metadata on the destination: mode / owner / ACL / xattrs (and with
@@ -344,15 +411,17 @@ static void CopyAttributes(const FString &src, const FString &dest, const struct
 static HRESULT CopySymLink(CCopyStateMac &state, const FString &srcPath, const FString &destPath,
     const struct stat &st)
 {
-  const UString target = ReadLinkTarget(srcPath);
-  if (target.IsEmpty())
+  const FString text = ReadLinkText(srcPath);
+  if (text.IsEmpty())
   {
     RINOK(SendLastErrorMessage(state.Callback, srcPath))
     return E_ABORT;
   }
-  const AString targetUtf = UnicodeStringToMultiByte(target, CP_UTF8);
   remove(destPath);   // symlink() fails on an existing name
-  if (symlink((const char *)targetUtf, (const char *)destPath) != 0)
+  int res = symlink(text, destPath);
+  if (res != 0 && errno == EINVAL)   // exFAT and FAT take no text that is not UTF-8
+    res = symlink(us2fs(fs2us(text)), destPath);
+  if (res != 0)
   {
     RINOK(SendLastErrorMessage(state.Callback, destPath))
     return E_ABORT;
@@ -477,7 +546,7 @@ static int ComparePathsOnVolume(const FString &a, const FString &b)
 
 static bool IsSameItem(const struct stat &a, const struct stat &b)
 {
-  return a.st_dev == b.st_dev && a.st_ino == b.st_ino;
+  return IdOf(a) == IdOf(b);
 }
 
 static bool StatParent(const FString &path, struct stat &st)
@@ -515,35 +584,62 @@ static HRESULT RefuseFileOntoItself(CCopyStateMac &state, const FString &destPat
   return E_ABORT;
 }
 
-// A pipe, socket or device has no data to copy (opening a pipe waits for a writer): it is reported
-// and left out, and the rest is copied. A rename still moves it.
+// Reports an item that cannot be copied; the rest is copied.
+static HRESULT LeaveOut(CCopyStateMac &state, const UString &message, const FString &srcPath, UInt64 size)
+{
+  state.NumLeftOut++;
+  RINOK(SendMessageError(state.Callback, message, srcPath))
+  return state.Skip(size);
+}
+
+// A pipe, socket or device has no data to copy (opening a pipe waits for a writer): it is left out.
+// A rename still moves it.
 static bool IsCopyable(const struct stat &st)
 {
   return S_ISREG(st.st_mode) || S_ISLNK(st.st_mode);
 }
 
-static HRESULT ReportNotCopyable(CCopyStateMac &state, const FString &srcPath)
+static HRESULT ReportNotCopyable(CCopyStateMac &state, const FString &srcPath, UInt64 size)
 {
-  state.NumNotCopyable++;
-  RINOK(SendMessageError(state.Callback, "Cannot copy a pipe, socket or device", srcPath))
-  return state.CallProgress();
+  return LeaveOut(state, UString("Cannot copy a pipe, socket or device"), srcPath, size);
+}
+
+// Whether a file can be opened, or the text of a link read; `errno` tells why not.
+static bool IsReadable(const FString &path, const struct stat &st)
+{
+  if (S_ISLNK(st.st_mode))
+    return !ReadLinkText(path).IsEmpty();
+  NIO::CInFile file;
+  return file.Open(path);
+}
+
+// Whether an item can be taken from its folder: it is not locked, and the folder may be changed. `errno`
+// tells why not.
+static bool IsMovable(const FString &path)
+{
+  return faccessat(AT_FDCWD, path, _DELETE_OK, AT_SYMLINK_NOFOLLOW) == 0
+      || (errno != EPERM && errno != EACCES);   // the question itself failed
 }
 
 static HRESULT CopyFile_Ask(CCopyStateMac &state, const FString &srcPath, const struct stat &st,
     const FString &destPath)
 {
-  // Before AskWrite, which deletes the file to replace.
+  const UInt64 srcSize = (UInt64)st.st_size;
+  // All of this before AskWrite, which deletes the file to replace.
   if (IsSameFile(srcPath, st, destPath))
     return RefuseFileOntoItself(state, destPath);
-  // Before AskWrite as well. A move within the volume only renames.
-  if (!IsCopyable(st))
-  {
-    struct stat destDir;
-    if (!state.MoveMode || !StatParent(destPath, destDir) || destDir.st_dev != st.st_dev)
-      return ReportNotCopyable(state, srcPath);
-  }
+  if (S_ISLNK(st.st_mode) && state.Links.LeadsTo(srcPath, destPath))
+    return LeaveOut(state, UString(state.MoveMode ? "Cannot move a link onto the file it leads to"
+                                                  : "Cannot copy a link onto the file it leads to"),
+        srcPath, srcSize);
+  struct stat destDir, dest;
+  // A move within the volume only renames; everything else reads the item.
+  const bool renames = state.MoveMode && StatParent(destPath, destDir) && destDir.st_dev == st.st_dev;
+  if (!renames && !IsCopyable(st))
+    return ReportNotCopyable(state, srcPath, srcSize);
+  if (LStat(destPath, dest) && !(renames ? IsMovable(srcPath) : IsReadable(srcPath, st)))
+    return LeaveOut(state, LastErrorMessage(), srcPath, srcSize);
 
-  const UInt64 srcSize = (UInt64)st.st_size;
   FILETIME srcTime;
   {
     CFiTime mTime = st.st_mtimespec;
@@ -561,14 +657,7 @@ static HRESULT CopyFile_Ask(CCopyStateMac &state, const FString &srcPath, const 
       &writeAskResult))
 
   if (!IntToBool(writeAskResult))
-  {
-    if (state.TotalSize >= srcSize)
-    {
-      state.TotalSize -= srcSize;
-      RINOK(state.Callback->SetTotal(state.TotalSize))
-    }
-    return state.CallProgress();
-  }
+    return state.Skip(srcSize);
 
   const FString destPathNew = destPathResult
       ? us2fs((LPCOLESTR)destPathResult)
@@ -591,7 +680,7 @@ static HRESULT CopyFile_Ask(CCopyStateMac &state, const FString &srcPath, const 
     }
     // different volume: copy + delete, like MOVEFILE_COPY_ALLOWED
     if (!IsCopyable(st))
-      return ReportNotCopyable(state, srcPath);
+      return ReportNotCopyable(state, srcPath, srcSize);
   }
 
   if (S_ISLNK(st.st_mode))
@@ -601,6 +690,8 @@ static HRESULT CopyFile_Ask(CCopyStateMac &state, const FString &srcPath, const 
 
   if (state.MoveMode)
   {
+    if (S_ISREG(st.st_mode))
+      state.Links.FileWasMoved(st, destPathNew);
     if (!DeleteFileForced(srcPath))
     {
       RINOK(SendLastErrorMessage(state.Callback, srcPath))
@@ -674,7 +765,7 @@ static HRESULT CopyFolder(CCopyStateMac &state,
       return S_OK;
   }
 
-  const unsigned numNotCopyable = state.NumNotCopyable;
+  const unsigned numLeftOut = state.NumLeftOut;
   if (!NDir::CreateComplexDir(destPath))
   {
     RINOK(SendMessageError(state.Callback, "Cannot create folder", destPath))
@@ -689,10 +780,7 @@ static HRESULT CopyFolder(CCopyStateMac &state,
       CDirEntry de;
       bool found;
       if (!enumerator.Next(de, found))
-      {
-        RINOK(SendLastErrorMessage(state.Callback, srcPath))
-        return S_OK;
-      }
+        return LeaveOut(state, LastErrorMessage(), srcPath, 0);
       if (!found)
         break;
       const FString srcPath2 = CombinePath(srcPath, de.Name);
@@ -700,6 +788,8 @@ static HRESULT CopyFolder(CCopyStateMac &state,
       struct stat st;
       if (!LStat(srcPath2, st))
       {
+        if (errno != ENOENT)   // not gone meanwhile
+          state.NumLeftOut++;
         RINOK(SendLastErrorMessage(state.Callback, srcPath2))
         continue;
       }
@@ -712,8 +802,8 @@ static HRESULT CopyFolder(CCopyStateMac &state,
 
   CopyAttributes(srcPath, destPath, srcStat);
 
-  // A folder that still holds a reported pipe, socket or device stays; the message was given.
-  if (state.MoveMode && state.NumNotCopyable == numNotCopyable)
+  // A folder that still holds an item left out stays; the message was given.
+  if (state.MoveMode && state.NumLeftOut == numLeftOut)
   {
     if (!RemoveDirForced(srcPath))
     {
@@ -724,6 +814,13 @@ static HRESULT CopyFolder(CCopyStateMac &state,
   return S_OK;
 }
 
+static FString WithoutLastSepar(FString path)
+{
+  if (path.Len() > 1 && IsPathSepar(path.Back()))
+    path.DeleteBack();
+  return path;
+}
+
 HRESULT CopyFileSystemItems(const UStringVector &itemsPaths, const FString &destDirPrefix,
     bool moveMode, IFolderOperationsExtractCallback *callback)
 {
@@ -732,8 +829,10 @@ HRESULT CopyFileSystemItems(const UStringVector &itemsPaths, const FString &dest
   if (destDirPrefix.IsEmpty() || !callback)
     return E_INVALIDARG;
 
+  CCopyStateMac state;
   CFsStatMac fsStat;
   fsStat.Progress = callback;
+  fsStat.Links = &state.Links;
   FOR_VECTOR (i, itemsPaths)
   {
     const FString path = us2fs(itemsPaths[i]);
@@ -743,12 +842,14 @@ HRESULT CopyFileSystemItems(const UStringVector &itemsPaths, const FString &dest
     if (S_ISDIR(st.st_mode))
     {
       fsStat.NumFolders++;
-      RINOK(fsStat.Enumerate(path))
+      RINOK(fsStat.Enumerate(WithoutLastSepar(path)))
     }
     else
     {
       fsStat.NumFiles++;
       fsStat.Size += (UInt64)st.st_size;
+      if (S_ISLNK(st.st_mode))
+        state.Links.Add(path);
     }
   }
 
@@ -757,7 +858,6 @@ HRESULT CopyFileSystemItems(const UStringVector &itemsPaths, const FString &dest
   UInt64 completedSize = 0;
   RINOK(callback->SetCompleted(&completedSize))
 
-  CCopyStateMac state;
   state.TotalSize = fsStat.Size;
   state.StartPos = 0;
   state.Callback = callback;
@@ -777,9 +877,7 @@ HRESULT CopyFileSystemItems(const UStringVector &itemsPaths, const FString &dest
     }
     FString name;
     {
-      FString p(path);
-      if (p.Len() > 1 && IsPathSepar(p.Back()))
-        p.DeleteBack();
+      const FString p = WithoutLastSepar(path);
       const int pos = p.ReverseFind_PathSepar();
       name = (pos < 0) ? p : p.Ptr((unsigned)pos + 1);
     }
@@ -791,15 +889,7 @@ HRESULT CopyFileSystemItems(const UStringVector &itemsPaths, const FString &dest
     FString destPath(destPrefix);
     destPath += name;
     if (S_ISDIR(st.st_mode))
-    {
-      FString destNoSepar(destPath);
-      if (destNoSepar.Len() > 1 && IsPathSepar(destNoSepar.Back()))
-        destNoSepar.DeleteBack();
-      FString srcNoSepar(path);
-      if (srcNoSepar.Len() > 1 && IsPathSepar(srcNoSepar.Back()))
-        srcNoSepar.DeleteBack();
-      RINOK(CopyFolder(state, srcNoSepar, destNoSepar))
-    }
+      RINOK(CopyFolder(state, WithoutLastSepar(path), WithoutLastSepar(destPath)))
     else
       RINOK(CopyFile_Ask(state, path, st, destPath))
   }
@@ -895,7 +985,7 @@ void CFSFolderMac::FillItem(CFSItem &item, const FString &fullPath, const struct
   item.PackSize = (UInt64)st.st_blocks * 512;
   if (item.IsLink)
   {
-    item.LinkTarget = ReadLinkTarget(fullPath);
+    item.LinkTarget = MultiByteToUnicodeString(ReadLinkText(fullPath), CP_UTF8);
     struct stat st2;
     if (stat(fullPath, &st2) == 0 && S_ISDIR(st2.st_mode))
       item.IsDir = true;   // a symlink to a directory navigates like a directory
@@ -1546,8 +1636,10 @@ Z7_COM7F_IMF(CFSFolderMac::CopyTo(Int32 moveMode, const UInt32 *indices, UInt32 
   if (isDirectPath && numItems > 1)
     return E_INVALIDARG;
 
+  CCopyStateMac state;
   CFsStatMac fsStat;
   fsStat.Progress = callback;
+  fsStat.Links = &state.Links;
   UInt32 i;
   for (i = 0; i < numItems; i++)
   {
@@ -1557,16 +1649,15 @@ Z7_COM7F_IMF(CFSFolderMac::CopyTo(Int32 moveMode, const UInt32 *indices, UInt32 
     const CFSItem &item = _items[index];
     if (item.IsRealDir)
     {
-      FString p = GetItemPath(index);
-      if (p.Len() > 1 && IsPathSepar(p.Back()))
-        p.DeleteBack();
-      RINOK(fsStat.Enumerate(p))
+      RINOK(fsStat.Enumerate(WithoutLastSepar(GetItemPath(index))))
       fsStat.NumFolders++;
     }
     else
     {
       fsStat.NumFiles++;
       fsStat.Size += item.Info.Size;
+      if (item.IsLink)
+        state.Links.Add(GetItemPath(index));
     }
   }
 
@@ -1575,7 +1666,6 @@ Z7_COM7F_IMF(CFSFolderMac::CopyTo(Int32 moveMode, const UInt32 *indices, UInt32 
   UInt64 completedSize = 0;
   RINOK(callback->SetCompleted(&completedSize))
 
-  CCopyStateMac state;
   state.TotalSize = fsStat.Size;
   state.StartPos = 0;
   state.Callback = callback;
@@ -1599,15 +1689,7 @@ Z7_COM7F_IMF(CFSFolderMac::CopyTo(Int32 moveMode, const UInt32 *indices, UInt32 
     }
     // A symlink is copied as a link even when it points at a directory.
     if (S_ISDIR(st.st_mode))
-    {
-      FString srcNoSepar(srcPath);
-      if (srcNoSepar.Len() > 1 && IsPathSepar(srcNoSepar.Back()))
-        srcNoSepar.DeleteBack();
-      FString destNoSepar(destPath2);
-      if (destNoSepar.Len() > 1 && IsPathSepar(destNoSepar.Back()))
-        destNoSepar.DeleteBack();
-      RINOK(CopyFolder(state, srcNoSepar, destNoSepar))
-    }
+      RINOK(CopyFolder(state, WithoutLastSepar(srcPath), WithoutLastSepar(destPath2)))
     else
       RINOK(CopyFile_Ask(state, srcPath, st, destPath2))
   }

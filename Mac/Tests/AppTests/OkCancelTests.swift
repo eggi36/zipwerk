@@ -321,7 +321,7 @@ final class OkCancelTests: AppHostTestCase {
             RunLoop.main.add(t, forMode: .modalPanel)
             RunLoop.main.add(t, forMode: .default)
         }
-        defer { for t in [raiser, checker, deadline] { t.invalidate() } }
+        addTeardownBlock { for t in [raiser, checker, deadline] { t.invalidate() } }
         let result = ComboDialog.run(title: "Create Folder", label: "Folder name:", value: "x", parent: nil)
         XCTAssertTrue(raised)
         XCTAssertNotNil(dialogWindow)

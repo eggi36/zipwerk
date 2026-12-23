@@ -44,7 +44,7 @@ operation the folder does not provide, `.wrongPassword`, `.engine`, …).
 ### Operations
 
 ```swift
-// Copy / move the selected items out of this folder into a directory.
+// Copy / move the selected items out of this folder into a directory, or one item to its new path.
 try folder.copyItems(at: [NSNumber], toPath: String, progress: SZProgressDelegate?)
 try folder.moveItems(at: [NSNumber], toPath: String, progress: SZProgressDelegate?)
 
@@ -74,7 +74,9 @@ let summary: SZOperationSummary =
 
 Notes that matter:
 
-* The destination path may be given with or without a trailing `/`; the bridge normalises it.
+* The destination of an archive's items is a folder, with or without a trailing `/`. In a
+  file-system folder a path with a trailing `/` is the folder to put them in, and one without is the new
+  path of a single item (`api/fsfolder.md` §5.1).
 * `moveItems` inside an archive fails with `.notImplemented` — that is 7zFM's behaviour
   (`CAgentFolder::CopyTo` refuses `moveMode`); copy out, then delete.
 * The **file-system** folder declares `IFolderOperations`; its methods are implemented by the

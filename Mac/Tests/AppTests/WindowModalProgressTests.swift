@@ -83,7 +83,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             OperationRunner.cancelActiveOperations()
         }
         RunLoop.main.add(probe, forMode: .common)
-        defer { probe.invalidate() }
+        addTeardownBlock { probe.invalidate() }
 
         var options = OperationRunner.Options(title: "Extracting")
         options.waitMode = false
@@ -230,7 +230,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             gateA.signal(); gateB.signal()
         }
         RunLoop.main.add(watchdog, forMode: .common)
-        defer { watchdog.invalidate() }
+        addTeardownBlock { watchdog.invalidate() }
 
         let inB = Timer(timeInterval: 0.05, repeats: true) { timer in
             guard started, OperationRunner.isBlocked(windowB) else { return }
@@ -272,7 +272,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             }
         }
         RunLoop.main.add(startB, forMode: .common)
-        defer { startB.invalidate(); inB.invalidate() }
+        addTeardownBlock { startB.invalidate(); inB.invalidate() }
 
         var options = OperationRunner.Options(title: "A")
         options.waitMode = false
@@ -344,7 +344,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             OperationRunner.cancelActiveOperations()
         }
         RunLoop.main.add(probe, forMode: .common)
-        defer { probe.invalidate() }
+        addTeardownBlock { probe.invalidate() }
 
         var options = OperationRunner.Options(title: "A")
         options.waitMode = false
@@ -437,7 +437,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             OperationRunner.cancelActiveOperations()
         }
         RunLoop.main.add(probe, forMode: .common)
-        defer { probe.invalidate(); inDialog.invalidate() }
+        addTeardownBlock { probe.invalidate(); inDialog.invalidate() }
 
         var options = OperationRunner.Options(title: "A")
         options.waitMode = false
@@ -531,7 +531,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             }
         }
         RunLoop.main.add(probe, forMode: .common)
-        defer { probe.invalidate() }
+        addTeardownBlock { probe.invalidate() }
 
         var options = OperationRunner.Options(title: "A")
         options.waitMode = false
@@ -564,7 +564,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             }
         }
         RunLoop.main.add(probe, forMode: .common)
-        defer { probe.invalidate() }
+        addTeardownBlock { probe.invalidate() }
         var options = OperationRunner.Options(title: "A")
         options.waitMode = false
         options.parentWindow = window
@@ -665,7 +665,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             NSApp.abortModal()
         }
         RunLoop.main.add(watchdog, forMode: .common)
-        defer { watchdog.invalidate() }
+        addTeardownBlock { watchdog.invalidate() }
 
         var boxStart = Date.distantFuture
         let inBox = Timer(timeInterval: 0.05, repeats: true) { timer in
@@ -720,7 +720,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             OperationRunner.cancelActiveOperations()
         }
         RunLoop.main.add(probe, forMode: .common)
-        defer { [probe, inDialog, inC, inBox].forEach { $0.invalidate() } }
+        addTeardownBlock { [probe, inDialog, inC, inBox].forEach { $0.invalidate() } }
 
         var options = OperationRunner.Options(title: "A")
         options.waitMode = false
@@ -764,7 +764,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             NSApp.stopModal()                               // the follow-up closes its dialog
         }
         RunLoop.main.add(inDialog, forMode: .common)
-        defer { inDialog.invalidate() }
+        addTeardownBlock { inDialog.invalidate() }
         DialogKit.runModal(for: dialog)
         dialog.orderOut(nil)
         XCTAssertTrue(ran)
@@ -835,7 +835,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             OperationRunner.cancelActiveOperations()
         }
         RunLoop.main.add(probe, forMode: .common)
-        defer { probe.invalidate() }
+        addTeardownBlock { probe.invalidate() }
 
         var options = OperationRunner.Options(title: "A")
         options.waitMode = false
@@ -888,7 +888,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             NSApp.abortModal()
         }
         RunLoop.main.add(watchdog, forMode: .common)
-        defer { watchdog.invalidate() }
+        addTeardownBlock { watchdog.invalidate() }
 
         var box: NSWindow?
         let inBox = Timer(timeInterval: 0.05, repeats: true) { timer in
@@ -928,7 +928,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             OperationRunner.cancelActiveOperations()
         }
         RunLoop.main.add(probe, forMode: .common)
-        defer { [probe, inC, inBox].forEach { $0.invalidate() } }
+        addTeardownBlock { [probe, inC, inBox].forEach { $0.invalidate() } }
 
         var options = OperationRunner.Options(title: "A")
         options.waitMode = false
@@ -1023,7 +1023,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             box.answer(box.boxButtons.escapeResult ?? .no)      // Cancel / OK
         }
         for mode: RunLoop.Mode in [.modalPanel, .default, .common] { RunLoop.main.add(answerer, forMode: mode) }
-        defer { answerer.invalidate() }
+        addTeardownBlock { answerer.invalidate() }
 
         // Both made before the park (extracting goes through the panel queue).
         let waiting = try editedSession()
@@ -1121,7 +1121,7 @@ final class WindowModalProgressTests: AppHostTestCase {
         let readOnly = try editedSession(in: panel, archive: archive, writeBack: .readOnly(warned: false), window: b.window)
         let failing = try editedSession(in: panel, archive: archive, window: b.window)
         let (answerer, seen) = answerBoxes(update: { true })
-        defer { answerer.invalidate() }
+        addTeardownBlock { answerer.invalidate() }
 
         readOnly.finishAtShutdown()
         assertKept(readOnly, message: seen().last, as: "readme.txt")
@@ -1146,7 +1146,7 @@ final class WindowModalProgressTests: AppHostTestCase {
         let session = try editedSession(in: panel, archive: archive, window: b.window)
         let archiveFolder = try XCTUnwrap(panel.currentFolderForContext())
         let (answerer, seen) = answerBoxes(update: { false })
-        defer { answerer.invalidate() }
+        addTeardownBlock { answerer.invalidate() }
 
         let parking = try XCTUnwrap(PanelViewController.parkPanels(showing: archiveFolder))
         session.offerUpdate(finishAfterwards: false)            // waits for the archive
@@ -1170,7 +1170,7 @@ final class WindowModalProgressTests: AppHostTestCase {
         bind(panel, to: archive)
         let session = try editedSession(in: panel, archive: archive, writeBack: .ignored, window: b.window)
         let (answerer, seen) = answerBoxes(update: { true })
-        defer { answerer.invalidate() }
+        addTeardownBlock { answerer.invalidate() }
 
         session.offerUpdate(finishAfterwards: false)
         session.finishAtShutdown()
@@ -1192,7 +1192,7 @@ final class WindowModalProgressTests: AppHostTestCase {
         let edited = try editedSession(in: panel, archive: archive, writeBack: .readOnly(warned: true),
                                        window: b.window)
         let (answerer, seen) = answerBoxes(update: { true })
-        defer { answerer.invalidate() }
+        addTeardownBlock { answerer.invalidate() }
         let cannot = { seen().filter { $0.contains("Cannot update") } }
 
         opened.offerUpdate(finishAfterwards: false)
@@ -1242,7 +1242,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             box.answer(box.boxButtons.escapeResult ?? .ok)      // Cancel: not Yes
         }
         for mode: RunLoop.Mode in [.modalPanel, .default, .common] { RunLoop.main.add(answerer, forMode: mode) }
-        defer { answerer.invalidate() }
+        addTeardownBlock { answerer.invalidate() }
 
         session.offerUpdate(finishAfterwards: false)            // a save: the question
         XCTAssertEqual(mostBoxesAtOnce, 1, "never a box on top of the question")
@@ -1263,7 +1263,7 @@ final class WindowModalProgressTests: AppHostTestCase {
         let session = try editedSession(in: panel, archive: archive, writeBack: .readOnly(warned: true),
                                         window: b.window)
         let (answerer, seen) = answerBoxes(update: { true })
-        defer { answerer.invalidate() }
+        addTeardownBlock { answerer.invalidate() }
         EditRecovery.directoryOverride = "/dev/null/recovered"      // cannot be created
 
         session.finishAtShutdown()
@@ -1293,7 +1293,7 @@ final class WindowModalProgressTests: AppHostTestCase {
         let session = try editedSession(in: panel, archive: archive, window: b.window)
         let archiveFolder = try XCTUnwrap(panel.currentFolderForContext())
         let (answerer, seen) = answerBoxes(update: { false })
-        defer { answerer.invalidate() }
+        addTeardownBlock { answerer.invalidate() }
 
         let parking = try XCTUnwrap(PanelViewController.parkPanels(showing: archiveFolder))
         session.offerUpdate(finishAfterwards: true)             // the editor quit: waits
@@ -1327,7 +1327,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory)
         }
         let (answerer, seen) = answerBoxes(update: { true })
-        defer { answerer.invalidate() }
+        addTeardownBlock { answerer.invalidate() }
 
         session.finishAtShutdown()
         let path = seen().last?.components(separatedBy: "\n\n").last ?? ""
@@ -1356,7 +1356,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             try? Data("edited twice\n".utf8).write(to: URL(fileURLWithPath: session.tempFile.filePath))
         }
         let (answerer, seen) = answerBoxes(update: { true })
-        defer { answerer.invalidate() }
+        addTeardownBlock { answerer.invalidate() }
 
         session.offerUpdate(finishAfterwards: true)             // the editor quit: Yes
         XCTAssertTrue(savedDuringUpdate)
@@ -1383,7 +1383,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             session.finishAtTermination()                       // the app ends anyway
             return true
         })
-        defer { answerer.invalidate() }
+        addTeardownBlock { answerer.invalidate() }
 
         session.offerUpdate(finishAfterwards: false)
         XCTAssertEqual(reply, .terminateCancel, "the quit is held while the question is up")
@@ -1411,7 +1411,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             TempOpenManager.shared.finishSessions(inside: archiveObject)
             return true
         })
-        defer { answerer.invalidate() }
+        addTeardownBlock { answerer.invalidate() }
 
         session.offerUpdate(finishAfterwards: false)
         XCTAssertEqual(seen().filter { $0.contains("was modified") }.count, 1, "\(seen())")
@@ -1437,7 +1437,7 @@ final class WindowModalProgressTests: AppHostTestCase {
         }
         EditRecovery.directoryOverride = "/dev/null/recovered"      // cannot be created
         let (answerer, seen) = answerBoxes(update: { true })
-        defer { answerer.invalidate() }
+        addTeardownBlock { answerer.invalidate() }
 
         session.finishAtShutdown()
         XCTAssertTrue(seen().last?.contains(session.tempFile.filePath) ?? false, "\(seen())")
@@ -1465,7 +1465,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             asking.archiveWillClose()
             return false
         })
-        defer { answerer.invalidate() }
+        addTeardownBlock { answerer.invalidate() }
 
         atExit.offerUpdate(finishAfterwards: true)              // the editor quit
         _ = wait(for: "a box that must not come", timeout: 1) { seen().count > 1 }
@@ -1497,7 +1497,7 @@ final class WindowModalProgressTests: AppHostTestCase {
         try FileManager.default.createSymbolicLink(atPath: recoveryFolder + "/readme 2.txt",
                                                    withDestinationPath: recoveryFolder + "/nowhere")
         let (answerer, seen) = answerBoxes(update: { true })
-        defer { answerer.invalidate() }
+        addTeardownBlock { answerer.invalidate() }
 
         session.finishAtShutdown()
         assertKept(session, message: seen().last, as: "readme 3.txt")
@@ -1529,7 +1529,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             frontAfterQuit = NSApp.orderedWindows.first { mine.contains(ObjectIdentifier($0)) }
             return false
         })
-        defer { answerer.invalidate() }
+        addTeardownBlock { answerer.invalidate() }
 
         session.offerUpdate(finishAfterwards: false)
         XCTAssertEqual(reply, .terminateCancel)

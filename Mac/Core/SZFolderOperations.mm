@@ -205,7 +205,9 @@ HRESULT SZRunFolderUpdate(SZFolder *folder, CSZUpdateCallbackAdapter *cb,
         return NO;
     }
 
-    NSString *dest = SZDirPathWithSeparator(destinationPath);
+    // The file-system folder takes a path without a separator as the new path of its one item (a copy or
+    // move under a new name: CApp::OnCopy, 01 §3.10 step 5); an archive takes every path as a folder.
+    NSString *dest = self.isFileSystem ? destinationPath : SZDirPathWithSeparator(destinationPath);
     NSString *message = nil;
     const HRESULT hr = SZRunCatching(&message, [&]() -> HRESULT {
         CMyComPtr2<IFolderOperationsExtractCallback, CSZExtractCallbackAdapter> cb;

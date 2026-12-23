@@ -76,6 +76,10 @@ come from a mistake in the first inventory; none of them is a decision of the ma
 - **Protected folders**: commands from Finder, Services and URLs never write into `~/Library` or a
   system folder through a link or a folder name from the archive
   (the exceptions: [architecture.md](architecture.md#command-urls)).
+- **Nothing copied over what is still needed**: Copy and Move leave out a symbolic link that would
+  replace the file it leads to. They also leave out an item that would replace something but cannot be
+  read, or in a move within the volume, which reads no file, cannot be taken from its folder (locked, no
+  write permission). They refuse a typed path that is an archive open in a window.
 - **Back / Forward** (Command-[ / Command-]) over each panel's folder history.
 - **Quick Look preview** (no Windows counterpart; 7-Zip has no Explorer preview handler): Finder's
   preview pane and the space-bar panel show an archive's summary (the Properties block: type,

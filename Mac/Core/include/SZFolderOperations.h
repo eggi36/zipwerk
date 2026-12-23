@@ -84,7 +84,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// 2 Office files only (CContextMenuInfo::WriteZone).
 @property (class, nonatomic, readonly) SZZoneIDMode registryZoneMode;
 
-/// Copies the items to `destinationPath` (a directory; created if missing).
+/// Copies the items to `destinationPath`. In an archive that is a folder, created if missing. In a
+/// file-system folder a path with a "/" at the end is an existing folder to put them in, and one
+/// without is the new path of a single item (more than one: E_INVALIDARG).
 /// Inside an archive this is CAgentFolder::CopyTo: always "ask" overwrite mode and the
 /// panel's current paths, which is what F5 in 7zFM does (01 3.10).
 /// Quarantine: like CPanel::CopyTo with NeedRegistryZone (PanelCopy.cpp:188-198), the mode is

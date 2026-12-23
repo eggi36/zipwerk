@@ -137,6 +137,7 @@ final class InfoHangTests: AppHostTestCase {
         }
         RunLoop.main.add(timer, forMode: .common)
         RunLoop.main.add(timer, forMode: .modalPanel)
+        addTeardownBlock { timer.invalidate() }                 // when an assertion fails before the end below
         open()
         while !finished, Date() < deadline.addingTimeInterval(grace + 5) {
             RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.02))
@@ -312,6 +313,7 @@ final class InfoHangTests: AppHostTestCase {
         }
         RunLoop.main.add(timer, forMode: .common)
         RunLoop.main.add(timer, forMode: .modalPanel)
+        addTeardownBlock { timer.invalidate() }                 // when an assertion fails before the end below
         clickToolbar("sz.info", controller)
         while !finished, Date() < deadline.addingTimeInterval(2) {
             RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.02))

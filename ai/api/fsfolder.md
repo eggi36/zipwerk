@@ -139,14 +139,25 @@ All of them are synchronous and must run off the main thread. Each takes an opti
   user BSD flags (`UF_IMMUTABLE`, `UF_HIDDEN`, `UF_NODUMP`, `UF_APPEND`, `UF_OPAQUE`) last, so
   locking the destination cannot block the other two steps.
 * **Symlinks are copied as links** (`readlink` + `symlink`), never followed, even when they point
-  at a directory.
+  at a directory. The text is kept byte for byte; exFAT and FAT32 refuse one that is not UTF-8 and get it
+  converted.
+* **Items that are left out**: a message is sent before anything is asked or deleted, and the operation
+  goes on with the next item. After a move, a folder that holds such an item stays with it.
+  * A link that would replace the file it leads to, because the content would be gone: `"Cannot copy a
+    link onto the file it leads to : <path>"` (or `"Cannot move …"`). What the link leads to now counts,
+    and what it led to before the first item was touched (noted in the walk that adds up the sizes): a
+    move may have taken that file to its new place, and a link on the way there may have been replaced.
+  * A pipe, socket or device, which has no data to copy: `"Cannot copy a pipe, socket or device :
+    <path>"`. A move within the volume renames it.
+  * An item that would replace something but cannot be read, or in a move within the volume cannot be taken
+    from its folder (locked, no write permission): the `errno` text. Such a move reads no file.
 * **Errors** are sent as `ShowMessage("<text> : <path>")` and abort with `E_ABORT`, with the
   upstream wording: `"Cannot copy file onto itself"`, `"Cannot move file onto itself"`,
   `"Cannot copy folder onto itself"`, `"Cannot move folder onto itself"`, `"Cannot create folder"`,
-  `"Cannot remove folder"`, `"Cannot find the file"`; anything else is the `errno` text.
-* **A pipe, socket or device** has no data to copy: `"Cannot copy a pipe, socket or device : <path>"`
-  is sent before anything is asked or deleted, and the operation goes on with the next item. A move
-  within the volume renames it; a move to another volume leaves it, and the folder it is in, behind.
+  `"Cannot remove folder"`; anything else is the `errno` text. Only reported, and the operation goes on:
+  a selected item that is gone (`"Cannot find the file"`), and with the `errno` text an item in a folder
+  that cannot be looked at and a folder that cannot be read. A move leaves these two where they are, with
+  the folders above them.
 * A cancelled or failed file copy removes the truncated destination.
 
 ### 5.2 Copy from outside — `copy(paths:move:delegate:)` and `SZFileSystemFolder.copy(paths:toDirectory:move:delegate:)`
@@ -230,7 +241,7 @@ The bridge's own adapter maps it to `SZProgressDelegate`:
    `.noToAll` skip the rest, `.autoRename` rename this and every later collision
    (`AutoRenamePath`, i.e. `name_1.ext`; a non-nil `suggestedName` is used as the base),
    `.cancel` → `E_ABORT`.
-4. A skipped file's size is subtracted from the total and `SetTotal` is re-sent, so the
+4. A skipped or left-out file's size is subtracted from the total and `SetTotal` is re-sent, so the
    percentage stays right.
 5. With **no delegate** the adapter answers "overwrite" and never breaks.
 

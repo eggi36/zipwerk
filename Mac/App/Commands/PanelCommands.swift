@@ -134,8 +134,9 @@ extension MainWindowController {
             source.showError(message: "Cannot copy files onto itself")    // not a lang string on Windows
             return
         } else if exists {
-            // an existing file: only a single item may be copied onto it
-            if rowIndices.count != 1 {
+            // An existing file: only a single item may be copied onto it, and not onto an archive that a
+            // panel shows. Windows keeps that one locked; here it would be replaced while it is open.
+            if rowIndices.count != 1 || Self.isArchiveInAPanel(destination) {
                 source.showError(message: Lang.text(6008, "The operation is not supported."))
                 return
             }
@@ -145,7 +146,7 @@ extension MainWindowController {
             var parentIsFolder: ObjCBool = false
             if manager.fileExists(atPath: parent, isDirectory: &parentIsFolder), parentIsFolder.boolValue,
                single && !wantsFolder {
-                finalPath = destination                              // rename-on-copy
+                finalPath = destination                   // rename-on-copy; out of an archive a folder
             } else {
                 do {
                     try manager.createDirectory(atPath: destination, withIntermediateDirectories: true)
@@ -182,6 +183,18 @@ extension MainWindowController {
             current = (current as NSString).deletingLastPathComponent
         }
         return false
+    }
+
+    /// True when a panel of any window is inside the archive file at `path`, however the path is written.
+    static func isArchiveInAPanel(_ path: String) -> Bool {
+        var file = stat()
+        guard stat(path, &file) == 0 else { return false }
+        return NSApp.windows.compactMap { $0.windowController as? MainWindowController }.flatMap { $0.panels }
+            .contains { panel in
+                guard let archive = panel.snapshot?.archivePath, !archive.isEmpty else { return false }
+                var shown = stat()
+                return stat(archive, &shown) == 0 && shown.st_dev == file.st_dev && shown.st_ino == file.st_ino
+            }
     }
 
     /// Reduce_Path_To_RealFileSystemPath (App.cpp:420-442): cut `path` back to the nearest folder
