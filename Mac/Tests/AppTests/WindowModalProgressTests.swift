@@ -272,7 +272,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             }
         }
         RunLoop.main.add(startB, forMode: .common)
-        defer { startB.invalidate(); inB.invalidate() }
+        addTeardownBlock { startB.invalidate(); inB.invalidate() }
 
         var options = OperationRunner.Options(title: "A")
         options.waitMode = false
@@ -437,7 +437,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             OperationRunner.cancelActiveOperations()
         }
         RunLoop.main.add(probe, forMode: .common)
-        defer { probe.invalidate(); inDialog.invalidate() }
+        addTeardownBlock { probe.invalidate(); inDialog.invalidate() }
 
         var options = OperationRunner.Options(title: "A")
         options.waitMode = false
@@ -720,7 +720,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             OperationRunner.cancelActiveOperations()
         }
         RunLoop.main.add(probe, forMode: .common)
-        defer { [probe, inDialog, inC, inBox].forEach { $0.invalidate() } }
+        addTeardownBlock { [probe, inDialog, inC, inBox].forEach { $0.invalidate() } }
 
         var options = OperationRunner.Options(title: "A")
         options.waitMode = false
@@ -928,7 +928,7 @@ final class WindowModalProgressTests: AppHostTestCase {
             OperationRunner.cancelActiveOperations()
         }
         RunLoop.main.add(probe, forMode: .common)
-        defer { [probe, inC, inBox].forEach { $0.invalidate() } }
+        addTeardownBlock { [probe, inC, inBox].forEach { $0.invalidate() } }
 
         var options = OperationRunner.Options(title: "A")
         options.waitMode = false
