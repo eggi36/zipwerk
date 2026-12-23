@@ -222,7 +222,9 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     // MARK: - View construction (CPanel::OnCreate, Panel.cpp:383-597)
 
     override func loadView() {
-        let root = NSView()          // the split view sets its frame (MainWindowController.makePanel)
+        // The split view sets its frame (MainWindowController.makePanel). Until then it has room for
+        // its contents: at zero size their fixed widths and heights would contradict the frame.
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: 600, height: 400))
 
         pathCombo.isEditable = true
         pathCombo.completes = true
@@ -317,7 +319,10 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
                 statusConstraints.append(label.widthAnchor.constraint(lessThanOrEqualToConstant:
                     Self.statusSectionEdges[i + 1] - left - 2))
             } else {
-                statusConstraints.append(label.trailingAnchor.constraint(lessThanOrEqualTo: status.trailingAnchor, constant: -2))
+                // Not required: in a panel narrower than where this part starts, it lies outside.
+                let trailing = label.trailingAnchor.constraint(lessThanOrEqualTo: status.trailingAnchor, constant: -2)
+                trailing.priority = .defaultHigh
+                statusConstraints.append(trailing)
             }
         }
 
