@@ -6,7 +6,7 @@
 // marks, the built-in English first and the rest by name; and the static IDT_LANG_INFO 101 under
 // it with ShowLangInfo's text. Picking an entry shows its info (CBN_SELCHANGE), stores the `Lang`
 // value and switches the language at once (OnApply -> SaveRegLang + ReloadLang), and the window
-// re-labels everything (OptionsDialog.cpp:31-50).
+// re-labels everything (OptionsDialog.cpp:66-75).
 
 import Cocoa
 import SevenZipKit
@@ -177,7 +177,7 @@ final class OptionsLanguagePage: OptionsPageBase {
         appendLines(&s, lines)
     }
 
-    /// CBN_SELCHANGE (LangPage.cpp:282-292): the info, and the change (`applyPage` switches).
+    /// CBN_SELCHANGE (LangPage.cpp:288-298): the info, and the change (`applyPage` switches).
     @objc private func comboChanged(_ sender: Any?) {
         showLangInfo()
         guard !initMode else { return }
@@ -195,7 +195,7 @@ final class OptionsLanguagePage: OptionsPageBase {
         Settings.language = code
         originalCode = code
         needSave = false
-        // ReloadLang(); LangWasChanged = true -> the sheet and the main window re-label.
+        // ReloadLang(); LangWasChanged = true -> this window and the main window re-label.
         do {
             try SZLang.shared.loadLanguage(code: code)
         } catch {

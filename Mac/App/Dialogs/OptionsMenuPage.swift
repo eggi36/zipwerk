@@ -244,7 +244,7 @@ final class OptionsMenuPage: OptionsPageBase, NSTableViewDataSource, NSTableView
             DispatchQueue.main.async {
                 let failed = state.isOn != wanted && state != .notEmbedded
                 guard let self else {
-                    // OK closed the window before PlugInKit answered: still offer the pane.
+                    // The page is gone before PlugInKit answered: still offer the pane.
                     if failed { FinderExtensionControl.showManagementInterface() }
                     completion?()
                     return
@@ -265,7 +265,7 @@ final class OptionsMenuPage: OptionsPageBase, NSTableViewDataSource, NSTableView
         }
     }
 
-    /// For the tests: Apply's PlugInKit half, with a completion.
+    /// For the tests: the PlugInKit half of `applyPage`, with a completion.
     func applyIntegrationForTesting(completion: @escaping () -> Void) {
         applyIntegration(completion: completion)
     }

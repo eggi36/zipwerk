@@ -2,7 +2,7 @@
 // navigates (CPanel::OnComboBoxCommand, PanelFolderChange.cpp:627-837; 01 §3.9).
 //
 // 7zFM 26.03 (listfeel-data/win1/combo-dropped.txt) lists, for C:\Users\...\Temp\szcmp\cmp\:
-// "C:", "Users", "yrambler2001", "AppData", "Local", "Temp", "szcmp", "cmp" -- one entry per
+// "C:", "Users", "<user>", "AppData", "Local", "Temp", "szcmp", "cmp" -- one entry per
 // component, each indented one level deeper than the one before (AddComboBoxItem's indent) --
 // then "Documents", "Computer", the drives one level in, and "Network". Each entry shows the
 // component's *name*; the path it binds is kept apart (ComboBoxPaths). Picking one binds that

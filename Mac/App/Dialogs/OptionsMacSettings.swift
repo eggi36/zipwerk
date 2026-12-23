@@ -215,7 +215,8 @@ extension OptionsSettingsPage {
         changed()
     }
 
-    /// Apply's PlugInKit half: elect use (claiming the registration) or ignore, off the main thread.
+    /// The PlugInKit half of `applyPage`: elect use (claiming the registration) or ignore, off the
+    /// main thread.
     func applyQuickLook(completion: (() -> Void)? = nil) {
         guard quickLookChanged, let embedded = quickLookAppexPath else { completion?(); return }
         quickLookChanged = false
@@ -233,8 +234,8 @@ extension OptionsSettingsPage {
 
     // MARK: Reset All Settings
 
-    /// Reset All Settings... (fix112): Yes empties the domain and restarts; No leaves everything,
-    /// the sheet's unapplied changes included.
+    /// Reset All Settings... (fix112): Yes empties the domain and restarts; No leaves everything
+    /// as it is.
     @objc func resetAllClicked(_ sender: Any?) {
         SettingsReset.confirmAndRun(owner: view.window)
     }

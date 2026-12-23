@@ -1,6 +1,7 @@
 // SettingsTests.swift -- the Swift settings facade (Mac/App/Support/Settings.swift) and the
-// association list (FileTypes.swift). Both files are symlinked into this target so the tests run
-// against the very same source the app compiles; they are plain Foundation code by design.
+// association list (FileTypes.swift). Both files are compiled into this target as well
+// (Mac/project.yml), so the tests run against the very same source as the app; they are plain
+// Foundation code by design.
 //
 // The tests run against an isolated preferences domain: setUp points SEVENZIP_DEFAULTS_SUITE at
 // "io.github.eggi36.zipwerk.tests", so nothing here can disturb the user's real settings or another

@@ -12,9 +12,10 @@
 //
 // Foundation only: this file is compiled into the app, into the Finder Sync extension, into the
 // Quick Action extensions and into the unit-test bundle (Mac/project.yml), where
-// `FinderCommandTests` cross-checks every function against the engine's own
-// `SZArchiveExtractor.subfolderName(forArchiveNamed:)` and
-// `SZUpdater.archiveBaseName(forItemPaths:isHash:baseName:)`.
+// `FinderCommandTests` compares `subfolderNameForExtract`, `createArchiveName` and
+// `correctFileSystemName` with the engine's own (`SZArchiveExtractor.subfolderName(forArchiveNamed:)`,
+// `SZUpdater.archiveBaseName(forItemPaths:isHash:baseName:)`, `SZArchiveExtractor.correctFileName(_:)`)
+// and the others with fixed values.
 
 import Foundation
 

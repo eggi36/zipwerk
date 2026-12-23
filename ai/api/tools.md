@@ -115,7 +115,7 @@ Static information other scopes will want:
 | `minimumDictionarySize` `maximumDictionarySize` `minimumDictionaryLog` | 256 KB, 4 GB, 18 |
 | `processThreadCount` `systemThreadCount` `hardwareThreadsText` | the affinity numbers and the `"/ <n> …"` static |
 | `cpuName` `cpuFeaturesText` `systemInfoLine1` `systemInfoLine2` | `GetCpuName_MultiLine`, `GetOsInfoText + " : " + AddCpuFeatures`, `GetSysInfo` (**both empty on macOS**, upstream fills them only under `_WIN32`) |
-| `versionWithCPUText` | `"7-Zip 26.06 (arm64)"`, the engine's own version — About and the Compress dialog want this |
+| `versionWithCPUText` | `"7-Zip 26.06 (arm64)"`, the engine's own version, shown by About and Benchmark |
 | `engineDateText` | `MY_DATE` |
 | `engineCopyrightText` | `"Copyright (c) 1999-2026 Igor Pavlov"`. Use this, **not** `SZEngineCopyrightString()`, which is compiled without `USE_COPYRIGHT_CR` and reads `"Igor Pavlov : Public domain : <date>"` |
 

@@ -13,15 +13,15 @@ extension PanelViewController {
     /// kExeExtensions (PanelItemOpen.cpp:629) -- used by the IsVirus_Message check.
     static let exeExtensions: Set<String> = ["exe", "bat", "ps1", "com", "lnk"]
 
-    static let maxOpenItems = 20            // kMaxOpenItems (PanelItems.cpp:1096)
+    static let maxOpenItems = 20            // OpenSelectedItems (PanelItems.cpp:1100)
 
     // MARK: - BindToPathAndRefresh
 
     /// BindToPathAndRefresh (PanelFolderChange.cpp:315): opens `path` ("" = root). A wildcard in
     /// the last component opens the parent and uses the component as the selection mask (7zFM opens
-    /// the first match, docs/parity.md); a file on
-    /// the way is opened as an archive and binding continues inside it (nested archives included,
-    /// handled by SZFolder.folder(forPath:)).
+    /// the first match, or its folder when that is a file; docs/parity.md); a file on the way is
+    /// opened as an archive and binding continues inside it (nested archives included, handled by
+    /// SZFolder.folder(forPath:)).
     /// - Parameter reportErrors: false logs a failed bind instead of showing it. Used by
     ///   `resetForTest`, which must not leave a sheet up after the reset has closed everything.
     func navigate(to path: String, formatHint: String? = nil, fallbackToRoot: Bool = true,

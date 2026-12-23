@@ -66,8 +66,9 @@ typedef BOOL (^SZProtectedPathTest)(NSString *path, BOOL isOutputFolder);
 @property (nonatomic) SZOverwriteMode overwriteMode;
 @property (nonatomic) BOOL overwriteModeForced;
 @property (nonatomic) SZExtractOutDirMode outDirMode;
-/// `-spe`, IDX_EXTRACT_ELIM_DUP 3430, a CBoolPair: nil = not defined (engine default false;
-/// the FM's own default is true, see Settings.extractElimDupValue).
+/// `-spe`, IDX_EXTRACT_ELIM_DUP 3430, a CBoolPair: nil = not defined, for the engine the same as
+/// false. The app takes it from the Extract dialog (`Settings.extractElimDupValue`, default false) and
+/// for "Extract to" from `Settings.elimDupExtractValue` (default true).
 @property (nonatomic, copy, nullable) NSNumber *eliminateDuplicateRoot;
 /// `-snz`: quarantine propagation.
 @property (nonatomic) SZZoneIDMode zoneIDMode;

@@ -1,5 +1,5 @@
 // OptionsWindow.swift -- the Options window (Tools > Options, IDM_OPTIONS 900): the macOS
-// equivalent of 7zFM's property sheet, OptionsDialog.cpp:13-50 / 01b-fm-dialogs-settings.md
+// equivalent of 7zFM's property sheet, OptionsDialog.cpp:32-89 / 01b-fm-dialogs-settings.md
 // section 4.22. A Mac Settings window: a toolbar of panes in the Windows page order with the Windows
 // page titles (LangString_OnlyFromLangFile(IDD_*) with the .rc caption as fallback), Help, and
 // per-page change tracking so a page writes only what the user touched.
@@ -257,7 +257,7 @@ final class OptionsWindowController: NSWindowController, NSWindowDelegate, NSTab
         // IDD_SETTINGS_2, IDD_LANG_2 -- and likewise IDD_BENCH_2, IDD_COMPRESS_2, IDD_EXTRACT_2,
         // IDD_OVERWRITE_2, IDD_PROGRESS_2 of the other dialogs -- are not ported: macOS always gets
         // the full-size dialog (01 §9 #14, PROGRESS "Not applicable on macOS").
-        // Page order = OptionsDialog.cpp:13-20. 26.03 has no Plugins page (user finding 22).
+        // Page order = OptionsDialog.cpp:44-50, which has no Plugins page (user finding 22).
         pages = [
             OptionsSystemPage(),      // IDD_SYSTEM 2200
             OptionsMenuPage(),        // IDD_MENU 2300  ("7-Zip")
@@ -442,7 +442,7 @@ final class OptionsWindowController: NSWindowController, NSWindowDelegate, NSTab
     /// Page titles come only from the lang file, with the .rc caption as fallback
     /// (LangString_OnlyFromLangFile(page.ID), OptionsDialog.cpp).
     private func pageTitle(_ page: OptionsPageBase) -> String {
-        // pageID 0 means "no IDD_* resource" (the macOS-only Plugins page); lang id 0 is the
+        // pageID 0 means "no IDD_* resource" (the base class's default); lang id 0 is the
         // product name, so it must not be used as a title.
         if page.pageID != 0, let translated = Lang.translated(page.pageID), !translated.isEmpty {
             return Lang.stripMnemonic(Lang.dropAccelerator(translated))
@@ -472,7 +472,7 @@ final class OptionsWindowController: NSWindowController, NSWindowDelegate, NSTab
     }
 
     /// The Language page switched language: re-label this window, the menu bar and the toolbars
-    /// (OptionsDialog.cpp:31-50 -> MyLoadMenu(true), ReloadToolbars, ReloadLangItems).
+    /// (OptionsDialog.cpp:66-75 -> MyLoadMenu(true), ReloadToolbars, ReloadLangItems).
     func languageDidChange() {
         languageWasChanged = true
         window?.title = Lang.text(2100, "Options")

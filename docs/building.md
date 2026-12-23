@@ -4,8 +4,8 @@
 
 | What | Notes |
 |---|---|
-| a macOS that runs Xcode 26 or newer | for Xcode 26.4 and later at least macOS 26.2, for the versions before 15.6 ([Apple's list](https://developer.apple.com/xcode/system-requirements/)); the app itself runs from macOS 14 (Sonoma) on |
-| Xcode 26 or newer at `/Applications/Xcode.app` | every script sets `DEVELOPER_DIR=/Applications/Xcode.app` itself; change that one variable if Xcode lives elsewhere. Do not rely on `xcode-select`. |
+| a macOS that runs Xcode 26 or newer | at least macOS 26.6 for Xcode 27, macOS 26.2 for Xcode 26.4 to 26.6, macOS 15.6 for Xcode 26.0 to 26.3 ([Apple's list](https://developer.apple.com/xcode/system-requirements/)); the app itself runs from macOS 14 (Sonoma) on |
+| Xcode 26 or newer at `/Applications/Xcode.app` | the scripts that call Xcode's tools set `DEVELOPER_DIR` to it unless the variable is set already; set it yourself if Xcode lives elsewhere. Do not rely on `xcode-select`. |
 | [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`) | `Mac/7-Zip.xcodeproj` is generated from `Mac/project.yml` and is not in git |
 | `iconutil` | only for regenerating icons (`Mac/scripts/make-mac-icons.sh`); part of macOS |
 

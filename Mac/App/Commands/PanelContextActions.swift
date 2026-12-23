@@ -151,8 +151,7 @@ extension MainWindowController: PanelContextCommands {
 
 extension PanelViewController {
 
-    /// Get_ItemIndices_Selected as IDM_DIFF reads it. On macOS the focused row of a fresh folder is
-    /// also its selected row (api/panel.md §7.6), so the operated items are what the user sees
+    /// Get_ItemIndices_Selected as IDM_DIFF reads it: the operated items, which are what the user sees
     /// highlighted; ".." never counts.
     func diffSelectedRowIndices() -> [Int] {
         operatedRowIndices().filter { $0 < rows.count && !rows[$0].isParentRow }

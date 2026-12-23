@@ -43,11 +43,11 @@ come from a mistake in the first inventory; none of them is a decision of the ma
 | Files dropped from Explorer on a folder open Add to Archive; copying and moving are only in the menu of a right-button drag | files dropped from Finder on a folder are moved, or copied from another volume, as in Finder; Option copies, Command moves, Control asks |
 | Dragging items onto a folder of the same panel does nothing | moves them into that folder |
 | Unsorted keeps folders before files | Unsorted is the order of the archive or folder itself, folders and files mixed |
-| Shift+F5 and Shift+F6 propose the item's own name, to be changed | they propose the folder shown, and the new name has to be typed behind it; accepted as it is, the answer is "Cannot copy files onto itself" |
-| Alt+Left and Alt+Right show the focused folder in the other panel, on `..` the folder above; on a file nothing happens | on an archive they open it in the other panel; on `..` nothing happens |
-| A wildcard in a typed path opens the first match | opens the folder and selects the matches |
+| Shift+F5 and Shift+F6 propose the item's own name, to be changed | they propose the folder shown; the new name is typed behind it or instead of it. Accepted as it is, the answer is an error: "Cannot copy files onto itself", in an archive "Cannot create folder" |
+| Alt+Left and Alt+Right show the focused folder in the other panel, on `..` the folder above; on a file nothing happens | on an archive they open it in the other panel, on any other file of a folder they show that folder there; on `..` nothing happens |
+| A wildcard in a typed path opens the first match when that is a folder, otherwise the folder it is in | opens the folder and selects the matches |
 | Five or more spaces in a row are shortened in a name in the list | four or more |
-| Edit in a read-only archive: that the file cannot be written back is said after it was changed | said before the editor starts |
+| Edit in a read-only archive: the message that the file cannot be written back comes after the file was changed | it comes before the editor starts |
 | Diff compares files in folders only | also two files of an archive |
 | Items cannot be moved from one archive into another | they are copied, and deleted from the first archive when all of them have arrived |
 | Open Outside on a folder of an archive hands the shell a path that it cannot open | extracts the folder and shows it in Finder |
@@ -61,8 +61,9 @@ come from a mistake in the first inventory; none of them is a decision of the ma
 - **Finder integration**: the Zipwerk submenu on Finder's right-click menu (configurable like the
   Windows one), Quick Actions, Services, document icons for 53 archive
   and disc-image types.
-- **Mac window and dialogs**: a customizable toolbar in the title bar, a path bar and a one-line status
-  bar, window tabs, dialogs as sheets, *More Options* in Add to Archive, a compact progress window.
+- **Mac window and dialogs**: a customizable toolbar in the title bar (at first without labels), a path
+  bar and a one-line status bar, window tabs, dialogs as sheets, *More Options* in Add to Archive, a
+  compact progress window.
 - **Open Recent**: the last ten archives, in the File menu and the Dock menu.
 - **Quick Look in the file manager**: Space previews the selected files, also inside an archive.
 - **Leave out Mac files** (`._*`, `.DS_Store`, `__MACOSX`) when compressing (off by default) and when
@@ -88,9 +89,9 @@ come from a mistake in the first inventory; none of them is a decision of the ma
 ## Known limitations
 
 - Right-to-left languages are translated but not mirrored.
-- Only 28 of the 92 upstream translations are complete and about a quarter have large gaps; what is
-  missing falls back to English.
-- A drag into Finder and a drop on the Dock icon are tested up to the macOS boundary only: no test
-  makes the gesture itself.
+- Only 28 of the 92 upstream translations are complete, and 44 lack more than a hundred of the 444
+  texts; what is missing falls back to English.
+- A drag into Finder, a drop from Finder with a key held down and a drop on the Dock icon are tested up
+  to the macOS boundary at most: no test makes the gesture itself.
 - The Windows-only parts — NTFS streams, drive imaging, the 32-bit limits, `.chm` help (replaced by
   the bundled HTML pages) — are not ported.

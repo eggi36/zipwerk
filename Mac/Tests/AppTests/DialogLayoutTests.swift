@@ -265,7 +265,7 @@ final class DialogLayoutTests: AppHostTestCase {
         XCTAssertTrue(appeared, "the Options window did not come up")
         guard let tabs = firstTabView(in: window) else { return XCTFail("no NSTabView in the Options window") }
         XCTAssertEqual(tabs.numberOfTabViewItems, 6,
-                       "OptionsDialog.cpp:13-20, no Plugins page; the macOS rows are on Settings: \(tabs.tabViewItems.map(\.label))")
+                       "OptionsDialog.cpp:44-50, no Plugins page; the macOS rows are on Settings: \(tabs.tabViewItems.map(\.label))")
         for index in 0..<tabs.numberOfTabViewItems {
             tabs.selectTabViewItem(at: index)
             window.contentView?.layoutSubtreeIfNeeded()

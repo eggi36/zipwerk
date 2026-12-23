@@ -95,8 +95,8 @@ NS_ASSUME_NONNULL_BEGIN
                   progress:(nullable id<SZProgressDelegate>)progress
                      error:(NSError **)error NS_SWIFT_NAME(copyItems(at:toPath:progress:));
 
-/// Same with moveMode = 1 (F6). Archive folders answer E_NOTIMPL (ArchiveFolder.cpp:56):
-/// 7zFM copies out and then deletes, it never asks the Agent to move.
+/// Same with moveMode = 1 (F6). Archive folders answer E_NOTIMPL (ArchiveFolder.cpp:36), so
+/// nothing can be moved out of an archive this way.
 - (BOOL)moveItemsAtIndexes:(NSArray<NSNumber *> *)indexes
                     toPath:(NSString *)destinationPath
                   progress:(nullable id<SZProgressDelegate>)progress

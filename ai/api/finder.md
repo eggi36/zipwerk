@@ -21,7 +21,7 @@ also checks where it writes; nil is for the app's own commands and its command l
 | Route | Entry point | Who uses it |
 |---|---|---|
 | real `argv` | `SevenZipCommandLineEntry.runLaunchCommandIfNeeded()` | a terminal, `open --args`, `NSWorkspace.OpenConfiguration.arguments` |
-| `zipwerk://` URL | `URLCommands.handle(_:)` | the Finder Sync extension, the two Quick Actions, AppleScript, `open` |
+| `zipwerk://` URL | `URLCommands.handle(_:)` | the Finder Sync extension and the two Quick Actions; a `run` URL needs the app's secret, so any other sender gets only `settings` and `error` |
 | `NSServices` | `ServicesProvider` (`NSApp.servicesProvider`) | Finder's Services submenu, any app's Services menu |
 | document open | `URLCommands.openDocuments(_:)` | double-click, Open With, a drop on the Dock icon |
 

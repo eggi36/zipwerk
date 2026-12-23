@@ -857,7 +857,7 @@ enum Settings {
         notify(Key.workDirType)
     }
 
-    // MARK: - 7-Zip page: shell / Finder integration (01b 4.13, 5.5; CContextMenuInfo)
+    // MARK: - Zipwerk page (7zFM's "7-Zip"): shell / Finder integration (01b 4.13, 5.5; CContextMenuInfo)
 
     /// Explorer/ContextMenuFlags.h. The Finder Sync extension uses the same bits (03 section 1.3).
     struct ContextMenuFlags: OptionSet {

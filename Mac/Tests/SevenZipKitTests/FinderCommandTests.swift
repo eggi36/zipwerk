@@ -1,7 +1,7 @@
 // FinderCommandTests.swift -- the `finder` scope's unit tests: the 7zG argument grammar, the
 // naming rules, the `zipwerk://` transport, the Finder menu tree and the Info.plist declarations.
 //
-// The five files under test are symlinked into this target (like `Settings.swift` and
+// The files under test are compiled into this target as well (Mac/project.yml; like `Settings.swift` and
 // `FileTypes.swift`), so the app, the Finder Sync extension, the Quick Actions and these tests all
 // compile the very same source.
 //

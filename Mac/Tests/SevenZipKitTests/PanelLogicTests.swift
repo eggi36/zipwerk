@@ -4,8 +4,8 @@
 // Get_ItemIndices_Operated) and the column model with its CListViewInfo persistence
 // (PanelItems.cpp InitColumns, ViewSettings.cpp).
 //
-// PanelRow.swift and PanelLogic.swift are symlinked into this target so the tests run against the
-// very same source the app compiles (as Settings.swift and FileTypes.swift already are).
+// PanelRow.swift and PanelLogic.swift are compiled into this target as well (Mac/project.yml), so the
+// tests run against the very same source as the app (like Settings.swift and FileTypes.swift).
 //
 // Parity: 01-fm-feature-inventory.md §3.2, §3.3, §3.6; 01b §5.3.
 

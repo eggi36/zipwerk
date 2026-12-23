@@ -101,7 +101,7 @@ final class DlgFeelTests: AppHostTestCase {
         }
     }
 
-    /// Nothing on any page needs scrolling or reaches past the page, and the 7-Zip page lists every
+    /// Nothing on any page needs scrolling or reaches past the page, and the Zipwerk page lists every
     /// context-menu item without a scroll bar (finding 15), in several languages.
     func testOptionsPagesDoNotScrollInSeveralLanguages() throws {
         continueAfterFailure = true

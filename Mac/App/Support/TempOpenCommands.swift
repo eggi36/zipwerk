@@ -228,7 +228,7 @@ enum ItemOpenCommands {
                               completion: @escaping ExternalTool.Completion) -> Bool {
         if let name = checkName, SuspiciousName.looksDangerous(name),
            !SuspiciousName.confirm(name, parent: parent) {
-            return true                     // the user said no; nothing failed
+            return true                     // refused, and the box has said why; nothing failed to start
         }
         return ExternalTool.open(paths, with: useEditor ? .editor : .viewer, completion: completion)
     }

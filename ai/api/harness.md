@@ -325,7 +325,8 @@ dumpTree("after-open")                      // whole accessibility tree -> a tex
 let p = sevenZip.panel(0)
 p.table, p.addressBar, p.statusText                    // raw elements, always of *this* panel
 p.path                       // address bar text ("" = root folder)
-p.status                     // "1 of 7 selected · 838 bytes"; p.selection is its "1 / 7"
+p.status                     // "1 of 7 selected · 838 bytes · 182 GB available" (in an archive without the
+                             // free space); p.selection is its "1 / 7"
 p.rowCount, p.columnTitles   // ["Name", "Size", "Modified", "Created"]
 p.names                      // Name column top to bottom (short listings; see below)
 p.row(named: "test.7z")      // TableRow element
@@ -343,9 +344,9 @@ p.menuItemTitles(of: menu)              // its item titles top to bottom ("" = s
 ```
 
 **Addressing one panel.** AppKit flattens each panel's container view away: the
-folder icon, the address combo, the list's scroll view and the status label are all *siblings*
-inside the window's `SplitGroup`, panel 0's first and panel 1's after the `NSSplitView` divider (an
-AX element of type `.splitter`). `children(matching: .comboBox).element(boundBy: panelIndex)` is
+address combo (its cell draws the folder icon), the list's scroll view and the status label are all
+*siblings* inside the window's `SplitGroup`, panel 0's first and panel 1's after the `NSSplitView`
+divider (an AX element of type `.splitter`). `children(matching: .comboBox).element(boundBy: panelIndex)` is
 therefore only right while there is one panel — it is the index over *both* panels' combo boxes
 that matters once the second one exists, which is what stopped `testCopyBetweenPanels` navigating
 panel 1. `SevenZipPanel` now works that index out from one snapshot of the split group, sorted left
@@ -404,8 +405,9 @@ Fixtures (from `Mac/scripts/make-fixtures.sh`): `test.7z`, `test.zip`, `test.tar
 * **Put the assertion in the cheapest target that can hold it** (§0). A frame, a menu title, a
   localized string or a view-model answer belongs in `SevenZipAppTests`; only genuinely interactive
   behaviour belongs in an XCUITest shard, and only a test that clicks belongs in the input shard.
-* **Do not delete a directory the app under test is showing.** The panel refreshes, fails and shows an
-  error sheet the next test runs into. Reset the app to a stable folder first;
+* **Do not delete a directory the app under test is showing.** The panel's own poll goes up to the
+  nearest folder that exists, but a reload that comes before it (in the next test's reset, for example)
+  fails and shows an error sheet. Reset the app to a stable folder first;
   `PanelTests.addSafeCleanup` is the pattern.
 * Never write a fixed sleep. `waitFor(_:timeout:_:)` on the base class polls a condition, and the
   reset waits for the acknowledgement the contract defines.

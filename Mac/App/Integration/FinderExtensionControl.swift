@@ -164,7 +164,7 @@ enum FinderExtensionControl {
         _ = runner(["-a", embeddedPath])
     }
 
-    /// Apply of IDX_SYSTEM_INTEGRATE_TO_MENU: claim and elect use, or elect ignore; then wait (up
+    /// The change of IDX_SYSTEM_INTEGRATE_TO_MENU: claim and elect use, or elect ignore; then wait (up
     /// to `timeout`, PlugInKit updates its database asynchronously) for the state to follow and
     /// return what it ended at. Blocking.
     @discardableResult

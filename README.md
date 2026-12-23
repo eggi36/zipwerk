@@ -185,8 +185,8 @@ of its own: it began as a port of the Windows File Manager, still has its functi
 the Mac calls for it — Finder instead of Explorer, the Trash, Command shortcuts, the quarantine
 attribute instead of Zone.Identifier, and the macOS additions. The differences are summarised in [docs/parity.md](docs/parity.md). Known
 limitations: right-to-left languages are not mirrored; only 28 of the 92 upstream translations are
-complete and about a quarter have large gaps, which stay English; and in the languages without Mac
-texts the Mac additions stay English.
+complete, and 44 lack more than a hundred of the 444 texts, which stay English; and in the languages
+without Mac texts the Mac additions stay English.
 
 ## Contributing
 

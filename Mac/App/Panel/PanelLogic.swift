@@ -2,7 +2,7 @@
 // masks (Common/Wildcard.cpp), the "operated items" rule (PanelItems.cpp) and the column model
 // with its per-folder-type persistence (PanelItems.cpp InitColumns / ViewSettings.cpp
 // CListViewInfo). Foundation + SevenZipKit only, no AppKit: this file is also compiled into the
-// unit-test target (Mac/Tests/SevenZipKitTests/PanelLogic.swift is a symlink to it).
+// unit-test target (Mac/project.yml lists it there).
 //
 // Parity: 01-fm-feature-inventory.md §3.2, §3.3, §3.6; 01b-fm-dialogs-settings.md §5.3.
 

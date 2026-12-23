@@ -491,8 +491,8 @@ public struct SevenZipPanel {
 
     // MARK: views
 
-    // AppKit flattens each panel's container view away: the Up button, the folder icon, the address
-    // combo, the list's scroll view and the status label are all *siblings* inside the window's
+    // AppKit flattens each panel's container view away: the address combo (its cell draws the folder
+    // icon), the list's scroll view and the status label are all *siblings* inside the window's
     // SplitGroup, panel 0's first and panel 1's after the NSSplitView divider (an AX element of type
     // .splitter). So `children(matching: .comboBox).element(boundBy: panelIndex)` only works while
     // there is one panel; with two it is the index over *both* panels' combo boxes that matters.

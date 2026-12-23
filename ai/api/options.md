@@ -169,7 +169,7 @@ macOS only: no Windows value, no property in the tables above unless named here.
 | `Options.ArchiveNameCodePage` | Int | 0 = automatic | `archiveNameCodePage`: names in old archives; 65001 = UTF-8 only, else a code page |
 | `Extraction.ExcludeMacMetadata` | Bool | **true** | `extractExcludeMacMetadata`: leave `__MACOSX`, `._*` and `.DS_Store` out |
 | `Compression.ExcludeMacResourceForks` | Bool | false | `compressExcludeMacResourceForks`: the same when compressing |
-| `Integration.URLToken` | String | made at launch | the secret of the command URLs (`URLCommandTokenStore`) |
+| `Integration.URLToken` | String | made at launch when missing, then kept | the secret of the command URLs (`URLCommandTokenStore`) |
 | `Migration.FromLegacy`, `Migration.FromLegacy.Pending` | Bool | absent | markers of the move from 7-Zip for macOS 1.x (`LegacyMigration`) |
 
 `Settings.ContextMenuFlags` carries the `Explorer/ContextMenuFlags.h` bits:
@@ -248,7 +248,7 @@ OptionsWindowController.showOptions()   // Tools > Options, IDM_OPTIONS 900
 `MainWindowController.toolsOptions(_:)` (in `Mac/App/Commands/OptionsCommands.swift`) already
 implements the menu selector; no other scope needs to wire it.
 
-`OptionsPostApply` mirrors `OptionsDialog.cpp:31-50`:
+`OptionsPostApply` mirrors `OptionsDialog.cpp:66-86`:
 
 - `settingsApplied(languageChanged:)` — posts the `.fm` group notification and reloads every
   panel (`SetListSettings` + `RefreshAllPanels`);

@@ -80,7 +80,7 @@ lights its items up simply by implementing the selector on a responder (its own
 
 | Menu item (lang ID) | Selector | Owner |
 |---|---|---|
-| Open archive (2322) | `sevenZipOpenArchive(_:)` | `panel` handles it itself if unimplemented is fine — it is the same as Enter |
+| Open archive (2322) | `sevenZipOpenArchive(_:)` | `panel`: opens the archive in a new window, as 7zFM starts a new process; Enter stays in the panel |
 | Open archive > `*` `#` `#:e` `7z` … | `sevenZipOpenArchiveAs(_:)` | `panel` / `extract` |
 | Extract files… (2323) | `sevenZipExtractFiles(_:)` | `extract` |
 | Extract Here (2326) | `sevenZipExtractHere(_:)` | `extract` |
@@ -113,7 +113,7 @@ without a target).
 
 **Dropping files on the window background** is 7zFM's "Add to archive…" (`CompressDropFiles`,
 01 §3.15): `compressDroppedFiles(info:)` calls
-`CompressCommands.addToArchive(context:showDialog:email:)` with `panel.dropCompressContext(paths:)`, an
+`CompressCommands.addToArchive(context:email:)` with `panel.dropCompressContext(paths:)`, an
 `OperationContext` whose `paths` are the dropped files and whose `folderPath` is the destination folder.
 
 ## 4. Panel and window API worth knowing
@@ -212,8 +212,9 @@ model.layout()                                                       // Settings
    claim the file), Show in Finder, Quick Look and Get Info, which opens this scope's Properties
    dialog (01 §9 #2, #10).
 6. **Focus vs. selection**: a Cocoa table has no focus separate from the selection, so the focused
-   row is tracked by the panel. After a folder change the first row has the focus and nothing is
-   selected, as in 7zFM ("0 / N object(s) selected").
+   row is tracked by the panel. After entering a folder the first row has the focus and nothing is
+   selected, as in 7zFM ("0 / N object(s) selected"); after going up, the folder just left has the
+   focus and is selected.
 7. **View modes** other than Details are an `NSCollectionView` laid over the table (the table stays
    in the hierarchy, so `window.tables.count` keeps counting panels for the UI-test helpers).
    Large Icons shows 64 pt icons in 112 x 116 pt cells, as Finder does; List flows into columns like
@@ -378,8 +379,9 @@ Supersedes parts of §3.
   `MainWindowController.openStartupPath(_:formatHint:closesWindowOnFailure:)` are the command-line
   open (FM.cpp:975-1014).
 * **Window chrome.** The status bar shows one sentence (`Panel/PanelStatusSentence.swift`); 7zFM's four
-  parts are its tooltip (`statusBarTexts`). The toolbar is hidden when both toolbars are off;
-  `PanelSplitView` draws AppKit's thin divider (1 pt).
+  parts are its tooltip (`statusBarTexts`). The window has one customizable toolbar
+  (`MainWindow/MacToolbar.swift`): the `FM.Toolbars` mask decides what a new one starts with, and
+  View > Hide Toolbar hides it. `PanelSplitView` draws AppKit's thin divider (1 pt).
 * **Case.** `PanelSnapshot.isCaseSensitive` (file-system folders on a case-sensitive volume);
   `PanelMask.matches(mask:name:caseSensitive:)`.
 * **Ver\*.** `Commands/PanelVerCtrl.swift`: `VersionControl` (Foundation only) and the four
