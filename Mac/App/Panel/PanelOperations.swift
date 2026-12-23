@@ -297,8 +297,8 @@ extension PanelViewController {
 
     // MARK: - Copy / move (PanelCopy.cpp:182-450)
 
-    /// CopyTo: copy or move the operated items out of this folder into `destination`
-    /// (a directory path; the bridge keeps the trailing "/" meaning "into this folder").
+    /// CopyTo: copy or move the operated items out of this folder into `destination`: a folder, with a
+    /// "/" at the end, or without one the new path of a single item (in an archive a folder as well).
     /// `leavingOutMacFiles`: the user extracts to disk (F5, Extract, a drop on a folder), so
     /// "Leave out Mac files when extracting" applies (`MacMetadataFiles`); false when the items
     /// only pass through a temp folder on their way into another archive.

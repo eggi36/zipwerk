@@ -74,6 +74,23 @@ final class ExtractFixTests: AppHostTestCase {
         return (controller, panel)
     }
 
+    /// `<dir>/a.txt` in a one-panel window, selected.
+    private func openFolder(_ dir: String) throws -> MainWindowController {
+        XCTAssertTrue(FileManager.default.createFile(atPath: dir + "/a.txt", contents: Data("a".utf8)))
+        Settings.numPanels = 1
+        Settings.setListMode(3, 0)
+        let controller = MainWindowController()
+        controllers.append(controller)
+        controller.showWindow(nil)
+        let panel = controller.focusedPanel
+        var done = false
+        panel.navigate(to: dir) { _ in done = true }
+        XCTAssertTrue(wait(for: "panel bound to \(dir)") { done })
+        let index = try XCTUnwrap(panel.rows.firstIndex { $0.name == "a.txt" })
+        panel.tableView.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
+        return controller
+    }
+
     private func views<T: NSView>(_ type: T.Type, in root: NSView?) -> [T] {
         guard let root else { return [] }
         return root.subviews.flatMap { ($0 as? T).map { [$0] } ?? [] } + root.subviews.flatMap { views(type, in: $0) }
@@ -202,18 +219,7 @@ final class ExtractFixTests: AppHostTestCase {
 
     func testCopyBetweenFileSystemFoldersHasNoSubfolderRow() throws {
         let dir = makeScratch("plain")
-        XCTAssertTrue(FileManager.default.createFile(atPath: dir + "/a.txt", contents: Data("a".utf8)))
-        Settings.numPanels = 1
-        Settings.setListMode(3, 0)
-        let controller = MainWindowController()
-        controllers.append(controller)
-        controller.showWindow(nil)
-        let panel = controller.focusedPanel
-        var done = false
-        panel.navigate(to: dir) { _ in done = true }
-        XCTAssertTrue(wait(for: "panel bound to \(dir)") { done })
-        let index = try XCTUnwrap(panel.rows.firstIndex { $0.name == "a.txt" })
-        panel.tableView.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
+        let controller = try openFolder(dir)
         var proposal: String?
         var hasBox = true
         let shown = ModalProbe.present({ controller.performCopyOrMove(move: false, copyToSame: false) }) { window in
@@ -225,6 +231,23 @@ final class ExtractFixTests: AppHostTestCase {
         XCTAssertTrue(shown)
         XCTAssertFalse(hasBox, "no sub-folder row for a copy between folders")
         XCTAssertEqual(proposal, dir + "/", "a file-system folder proposes itself")
+    }
+
+    /// A name typed behind the folder is the name of the copy (CApp::OnCopy, 01 §3.10 step 5); it used
+    /// to be taken as a folder, which is not there.
+    func testANameTypedBehindTheFolderIsTheNameOfTheCopy() throws {
+        let dir = makeScratch("newname")
+        let controller = try openFolder(dir)
+        let shown = ModalProbe.present({ controller.performCopyOrMove(move: false, copyToSame: false) }) { window in
+            guard let parts = try? self.parts(of: window) else { return XCTFail("Copy dialog controls") }
+            parts.combo.stringValue = dir + "/b.txt"
+            parts.ok.performClick(nil)
+        }
+        XCTAssertTrue(shown)
+        XCTAssertTrue(wait(for: "the copy") { FileManager.default.fileExists(atPath: dir + "/b.txt") },
+                      "boxes: \(recordedBoxes.map(\.text))")
+        XCTAssertEqual(try String(contentsOfFile: dir + "/b.txt", encoding: .utf8), "a")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: dir + "/a.txt"), "a copy, not a move")
     }
 
     func testARelativePathWithTheSubfolderIsResolvedAndRemembered() throws {

@@ -145,7 +145,7 @@ extension MainWindowController {
             var parentIsFolder: ObjCBool = false
             if manager.fileExists(atPath: parent, isDirectory: &parentIsFolder), parentIsFolder.boolValue,
                single && !wantsFolder {
-                finalPath = destination                              // rename-on-copy
+                finalPath = destination                   // rename-on-copy; out of an archive a folder
             } else {
                 do {
                     try manager.createDirectory(atPath: destination, withIntermediateDirectories: true)

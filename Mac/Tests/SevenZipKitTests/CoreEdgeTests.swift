@@ -195,6 +195,30 @@ final class CoreEdgeTests: XCTestCase {
         }
     }
 
+    /// For one item, a path without a separator at the end is its new path, not a folder to put it in
+    /// (CApp::OnCopy, 01 §3.10 step 5): this is how the panel copies and moves under a new name.
+    func testCopyAndMoveUnderANewName() throws {
+        try write("one", "src/a.txt")
+        try write("two", "src/tree/two.txt")
+        try write("old", "dest/taken.txt")
+        let folder: SZFolder = try SZFileSystemFolder.folder(withPath: path("src"))
+        let file = NSNumber(value: try index(of: "a.txt", in: folder))
+        let tree = NSNumber(value: try index(of: "tree", in: folder))
+        try offMain { try folder.copyItems(at: [file], toPath: self.path("dest/b.txt"), progress: nil) }
+        XCTAssertEqual(read("dest/b.txt"), "one")
+        try offMain { try folder.copyItems(at: [tree], toPath: self.path("dest/tree2"), progress: nil) }
+        XCTAssertEqual(read("dest/tree2/two.txt"), "two")
+        // the name of an existing file: it is replaced after the question
+        let progress = FSProgressStub()
+        try offMain { try folder.copyItems(at: [file], toPath: self.path("dest/taken.txt"), progress: progress) }
+        XCTAssertEqual(progress.overwriteQuestions.count, 1)
+        XCTAssertEqual(read("dest/taken.txt"), "one")
+        try offMain { try folder.moveItems(at: [file], toPath: self.path("dest/c.txt"), progress: nil) }
+        XCTAssertEqual(read("dest/c.txt"), "one")
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: path("src")), ["tree"])
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: path("dest")).sorted(), ["b.txt", "c.txt", "taken.txt", "tree2"])
+    }
+
     // MARK: - opening an item from an archive
 
     /// A stored zip with one file whose name is given as it is.
