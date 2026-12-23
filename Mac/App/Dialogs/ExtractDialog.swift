@@ -391,7 +391,8 @@ final class ExtractDialog: NSObject, NSTextFieldDelegate {
         let overwriteMode = SZOverwriteMode(rawValue: overwriteModeCombo.selectedTag()) ?? .ask
 
         // GetButton_Bools (:126-133): the command always gets the state of the box, which may come from
-        // the setting; the setting is changed only when the box was.
+        // the setting. The setting is changed only when the box was (Windows also writes the command's own
+        // value over a stored one).
         let elimDup = elimDupBox.state == .on
         var storedElimDup = info.elimDup
         if elimDup != Self.twoBools(options.eliminateDuplicateRoot, info.elimDup,
