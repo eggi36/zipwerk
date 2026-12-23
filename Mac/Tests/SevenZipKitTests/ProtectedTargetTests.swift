@@ -161,16 +161,22 @@ final class ProtectedTargetTests: XCTestCase {
         XCTAssertEqual(try String(contentsOfFile: agents + "/a.plist", encoding: .utf8), "mine")
     }
 
-    /// A folder item with the name of the link does not change the folder it leads to. The engine
-    /// itself refuses it, so it is not asked about (the comment in `GetExtractStream`).
-    func testTheProtectedFolderKeepsItsMode() throws {
-        try link(downloads + "/x", to: agents)
-        try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: agents)
+    /// A folder item sets the mode and the date of a folder that exists.
+    func testAProtectedFolderKeepsItsMode() throws {
+        let library = home + "/Library"
+        try link(downloads + "/up", to: "..")
+        try link(downloads + "/x", to: library)
+        try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: library)
+        func mode() throws -> Int? { try fm.attributesOfItem(atPath: library)[.posixPermissions] as? Int }
         let archive = downloads + "/a.tar"
-        try write(tar([Item(name: "x", type: "5", mode: 0o755)]), to: archive)
-        func mode() throws -> Int? { try fm.attributesOfItem(atPath: agents)[.posixPermissions] as? Int }
-        XCTAssertFalse(try run("SevenZipExtractHere", [archive]).isOK)
-        XCTAssertEqual(try mode(), 0o700)
+        for (name, pathMode) in [("x", .fullPaths), ("up/Library", .fullPaths), (library, .absPaths)] as [(String, SZExtractPathMode)] {
+            try write(tar([Item(name: name, type: "5", mode: 0o755)]), to: archive)
+            let result = try run("SevenZipExtractHere", [archive], pathMode: pathMode)
+            XCTAssertTrue(result.messages.contains { $0.contains("the folder is protected") }, "\(name): \(result.messages)")
+            XCTAssertEqual(try mode(), 0o700, name)
+        }
+        _ = try run("SevenZipExtractHere", [archive], checked: false, pathMode: .absPaths)
+        XCTAssertEqual(try mode(), 0o755)
     }
 
     func testNoHardLinkToAFileBehindTheLink() throws {

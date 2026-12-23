@@ -47,7 +47,7 @@ typedef NS_ENUM(NSInteger, SZZoneIDMode) {
 // ---------------------------------------------------------------------------
 
 /// Whether nothing may be written to `path`. `isOutputFolder`: it is an output folder whose name
-/// came from the archive; otherwise the folder of an item, reached through a symbolic link below
+/// came from the archive; otherwise a folder item or the folder of another item, reached through a symbolic link below
 /// the output folder or, with absolute pathnames, outside it. Called on any thread, while the extraction runs.
 typedef BOOL (^SZProtectedPathTest)(NSString *path, BOOL isOutputFolder);
 

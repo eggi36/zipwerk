@@ -517,12 +517,12 @@ Z7_COM7F_IMF(CArchiveExtractCallback::SetRatioInfo(const UInt64 *inSize, const U
 
 static const char * const kApple_ProtectedFolder = "Not written: the folder is protected";
 
-bool CArchiveExtractCallback::Apple_IsPathRefused(const FString &path) const
+bool CArchiveExtractCallback::Apple_IsPathRefused(const FString &path, bool isDir) const
 {
   if (!_ntOptions.Apple_IsRefused)
     return false;
   return _ntOptions.Apple_IsRefused(_ntOptions.Apple_IsRefused_Context, _dirPathPrefix,
-      path.Left((unsigned)(path.ReverseFind_PathSepar() + 1)), false);
+      isDir ? path : path.Left((unsigned)(path.ReverseFind_PathSepar() + 1)), false);
 }
 
 #endif
@@ -1474,14 +1474,19 @@ HRESULT CArchiveExtractCallback::GetExtractStream(CMyComPtr<ISequentialOutStream
   
 #ifdef __APPLE__
   // Before anything is created, changed or deleted for the item (Mac/docs/upstream-patches.md).
-  // Only its folder counts: an existing link with the item's own name is replaced, or refused by
-  // CreateComplexDirectory() for a folder item, but never followed.
+  // A folder item counts itself: an existing folder gets its attributes and time. For any other
+  // item its folder counts: an existing link with the item's own name is replaced, not followed.
   {
     FString path (us2fs(processedPath));
     if (_pathMode != NExtract::NPathMode::kAbsPaths
         || !NName::IsAbsolutePath(processedPath))
       path = MakePath_from_2_Parts(_dirPathPrefix, path);
-    if (Apple_IsPathRefused(path))
+    bool isDir = _item.IsDir;
+    #ifdef SUPPORT_LINKS
+    if (!_link.LinkPath.IsEmpty())
+      isDir = false;
+    #endif
+    if (Apple_IsPathRefused(path, isDir))
       return SendMessageError(kApple_ProtectedFolder, path);
   }
 #endif
@@ -2552,7 +2557,7 @@ HRESULT CArchiveExtractCallback::CreateHardLink2(
   link_was_Created = false;
 #ifdef __APPLE__
   // the new name would be a second one for a file in a protected folder
-  if (Apple_IsPathRefused(existFilePath))
+  if (Apple_IsPathRefused(existFilePath, false))
     return SendMessageError2(0, kApple_ProtectedFolder, newFilePath, existFilePath);
 #endif
   if (_ntOptions.SymLinks_DangerousLevel <= k_DangLevel_MAX_for_Link_over_Link)
