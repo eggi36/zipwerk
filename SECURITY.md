@@ -15,7 +15,7 @@ answer as soon as possible; this is a volunteer project, so please allow some da
 - **Archive parsing is attack surface.** The app opens untrusted archives with the 7-Zip engine.
   A crash or memory-safety bug while listing, extracting or testing an archive may be exploitable.
 - **The Mac-specific code** is in scope: the SevenZipKit bridge (`Mac/Core/`), the app, the Finder
-  extensions, the `sevenzip://` URL scheme and command mode, path handling during extraction
+  extensions, the `zipwerk://` URL scheme and command mode, path handling during extraction
   (path traversal, symbolic links) and the quarantine attribute.
 - **The Quick Look preview extension** (`Mac/QuickLook/`), which lists an archive as soon as it is
   selected in Finder.

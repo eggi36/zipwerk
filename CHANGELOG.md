@@ -7,6 +7,42 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
 ## [Unreleased]
 
+## [2.2.0] — 2026-12-23
+
+Zipwerk 2.2.0, based on 7-Zip 26.06.
+
+**This is a security release; updating is recommended for everyone.** In certain cases an archive
+extracted from the Finder menu or a Service could write into a protected folder such as `~/Library`,
+files added to an encrypted archive could be stored without encryption, and some extracted items did
+not carry the quarantine mark that Gatekeeper checks.
+
+### Security
+
+- Extract commands from Finder, a Service or a link that give each archive its own folder are
+  refused when a symbolic link beside those folders leads into a protected folder such as
+  `~/Library`, and the Services no longer extract into the home folder when an archive comes from
+  elsewhere.
+- The same commands also check while they extract: nothing is written through a symbolic link in the
+  output folder that leads into a protected folder, nor into a protected folder whose name comes
+  from inside the archive (the partition of a disk image). An error is shown instead. Links to other
+  folders work as before.
+- A file edited in, or added to, an open archive whose password is known was stored unencrypted
+  (zip, and 7z without encrypted file names). It is now encrypted with that password. A password an
+  item could not be read with is no longer remembered.
+- Add to Archive: changing the format after typing a password cleared it; with *Show Password* on
+  the archive was then created without encryption.
+- Folders extracted from a downloaded archive, and everything in a folder opened from one, carry the
+  quarantine mark, so Gatekeeper checks apps too.
+- Extracted files without write permission did not get the archive's quarantine mark.
+- An archive opened through a symbolic link passes its quarantine on to the files opened from it.
+- Quick Look says when a `.tar.gz` is damaged or incomplete, and no longer crashes on crafted
+  archives.
+- The progress window and the status bar could crash on absurd sizes from a damaged archive.
+- Crafted disc images no longer hang the app.
+- Opening an item with a wrong password or damaged data shows the error and opens nothing, and an
+  item of unknown size (`.bz2`, `.zst`, `.lzma`) no longer fills the memory.
+- The Finder extension no longer writes the names of selected files readably into the system log.
+
 ### Changed
 
 - **New document icons.** Archives in Finder show a sheet with a zipper and a band in the colour of
@@ -17,11 +53,6 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
 ### Fixed
 
-- A file edited in, or added to, an open archive whose password is known was stored unencrypted
-  (zip, and 7z without encrypted file names). It is now encrypted with that password. A password an
-  item could not be read with is no longer remembered.
-- Add to Archive: changing the format after typing a password cleared it; with *Show Password* on
-  the archive was then created without encryption.
 - An edited item goes back into the item it was opened from. After another change to the archive its
   old position was used, which could overwrite a different file. If the item is gone, the edited
   file is kept and the message says where.
@@ -44,20 +75,10 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
   It is now refused, as is copying a folder into itself that way.
 - Cancelling while an updated archive was being moved into place from another disk left only a
   temporary file. The move is now finished, and when it fails the message names that file.
-- Extracted files without write permission did not get the archive's quarantine mark.
-- The progress window and the status bar could crash on absurd sizes from a damaged archive.
 - Files in sub-folders can be opened from the flat view of an archive; it said "was not extracted".
 - Extracting to a folder, or an archive, with `*` in its name no longer writes to a different
   folder, and folders and archives with `?` or `*` in their name open from Back, Favorites, the
   history and at launch.
-- Extract commands from Finder, a Service or a link that give each archive its own folder are
-  refused when a symbolic link beside those folders leads into a protected folder such as
-  `~/Library`, and the Services no longer extract into the home folder when an archive comes from
-  elsewhere.
-- The same commands also check while they extract: nothing is written through a symbolic link in the
-  output folder that leads into a protected folder, nor into a protected folder whose name comes
-  from inside the archive (the partition of a disk image). An error is shown instead. Links to other
-  folders work as before.
 - CRC in the flat view of an archive computes the selected items; Link, Split and Combine use the
   item's real folder.
 - Dragging an item out of an archive never overwrites an existing file. Items whose names begin with
@@ -66,10 +87,6 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 - Every save of a file opened from an archive is noticed, also with editors that replace the file. A
   folder opened from an archive no longer offers an update that cannot work; if you changed it, it
   is kept in Recovered Edits.
-- Opening an item with a wrong password or damaged data shows the error and opens nothing, and an
-  item of unknown size (`.bz2`, `.zst`, `.lzma`) no longer fills the memory.
-- Folders extracted from a downloaded archive, and everything in a folder opened from one, carry the
-  quarantine mark, so Gatekeeper checks apps too.
 - Extracting several archives stops when the disk is full.
 - Copying or deleting a locked or hidden symbolic link no longer changes the file it points to.
 - Link no longer deletes what is at *Link from* when the new link cannot be made, and no longer
@@ -90,13 +107,11 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 - Ending a rename without a change no longer strips spaces from the name, and Option with a digit
   types its character while you edit a path or a name.
 - A viewer or editor that is no longer installed is reported.
-- Quick Look says when a `.tar.gz` is damaged or incomplete, and no longer crashes on crafted
-  archives.
+- Command line: more switches take effect, and unsupported ones report an error.
 - Disc images: Video CD movies behind a pregap and later CloneCD sessions are read from the right
   place, and cue sheets with a byte order mark or with gaps in the previous file open. Incomplete or
-  damaged images are reported instead of being filled with zeros, one damaged part of a CHD no
-  longer stops the other tracks, and crafted images no longer hang the app.
-- Command line: more switches take effect, and unsupported ones report an error.
+  damaged images are reported instead of being filled with zeros, and one damaged part of a CHD no
+  longer stops the other tracks.
 - Link: clearing "Link to" removes a link to a file too, instead of reporting "Incorrect link type".
 - Add to Archive: the memory-limit error says what each number is.
 - Options: a page with an invalid value stays open until it is corrected, and its error appears
@@ -136,7 +151,6 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 - Version control: committing an unchanged file no longer fails with "different timestamps".
 - Quick Look: folder sizes are no longer partial sums when an archive is damaged, cut off, one
   volume of a RAR or CAB set, or has more items than are listed.
-- The Finder extension no longer writes the names of selected files readably into the system log.
 - Disc images: a cue sheet with an unsupported track type no longer damages the tracks next to it; a
   damaged descriptor is reported; GameCube and dual-layer Wii CISO images have the right size;
   padded ZSO and CSO v2 images open without a data error; Test checks the checksums in CHD (v3/v4)
@@ -146,7 +160,6 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 - Write errors that a network volume reports only when a file is closed are no longer ignored when
   copying, splitting and combining.
 - Renaming only the case of a name works on exFAT and FAT volumes, also for letters such as ü.
-- An archive opened through a symbolic link passes its quarantine on to the files opened from it.
 - "Repeat selected action for current operation" in the memory dialog now works across several
   archives.
 - File names in old archives: a single unreadable byte no longer garbles the whole name; English
@@ -769,6 +782,7 @@ First public release: a native macOS port of the 7-Zip File Manager on the 7-Zip
   behaves correctly on macOS; Windows behaviour is unchanged. See
   [Mac/docs/upstream-patches.md](Mac/docs/upstream-patches.md).
 
+[2.2.0]: https://github.com/eggi36/zipwerk/releases/tag/v2.2.0
 [2.1.2]: https://github.com/eggi36/zipwerk/releases/tag/v2.1.2
 [2.1.1]: https://github.com/eggi36/zipwerk/releases/tag/v2.1.1
 [2.1.0]: https://github.com/eggi36/zipwerk/releases/tag/v2.1.0
