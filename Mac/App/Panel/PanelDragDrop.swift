@@ -138,7 +138,7 @@ extension PanelViewController {
 
     @objc func tableView(_ tableView: NSTableView, draggingSession session: NSDraggingSession,
                          endedAt screenPoint: NSPoint, operation: NSDragOperation) {
-        dragSessionEnded(operation: operation)
+        dragSessionEnded(session, operation: operation)
     }
 
     /// CDropTarget::DragOver + GetEffect (PanelDrag.cpp:1927, :2066): a folder row under the
@@ -184,17 +184,20 @@ extension PanelViewController {
 
     func dragSessionWillBegin(_ session: NSDraggingSession, rowIndexes: IndexSet) {
         let indices = rowIndexes.filter { $0 < rows.count && !rows[$0].isParentRow }
-        dragSession = PanelDragDrop.Session(panel: self, items: pick(Array(indices)),
+        let started = PanelDragDrop.Session(panel: self, items: pick(Array(indices)),
                                             isArchiveSource: snapshot?.isArchive ?? false,
                                             tempDirectory: nil)
-        PanelDragDrop.current = dragSession
+        dragSessions[session.draggingSequenceNumber] = started
+        promisedItems.dragBegan(session.draggingSequenceNumber)
+        PanelDragDrop.current = started
         session.draggingFormation = .list
     }
 
-    func dragSessionEnded(operation: NSDragOperation) {
-        promisedItems.dragEnded(mayBeAskedFor: !operation.isEmpty && dragSession?.wasDroppedOnPanel != true)
-        if PanelDragDrop.current === dragSession { PanelDragDrop.current = nil }
-        dragSession = nil
+    func dragSessionEnded(_ session: NSDraggingSession, operation: NSDragOperation) {
+        let ended = dragSessions.removeValue(forKey: session.draggingSequenceNumber)
+        promisedItems.dragEnded(session.draggingSequenceNumber,
+                                mayBeAskedFor: !operation.isEmpty && ended?.wasDroppedOnPanel != true)
+        if PanelDragDrop.current === ended { PanelDragDrop.current = nil }
         if operation == .move { refreshAfterOperation() }
     }
 

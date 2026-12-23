@@ -302,7 +302,7 @@ Supersedes parts of §3.
 * **Diff.** `MainWindowController.diffRequest()` is the two-panel rule of `CApp::DiffFiles`;
   `fileDiff` uses it before the single-panel `ItemOpenCommands.diff()`.
 * **Drag and drop helpers** usable by any list widget: `dragPasteboardWriter(forRow:)`,
-  `dragSessionWillBegin(_:rowIndexes:)`, `dragSessionEnded(operation:)`,
+  `dragSessionWillBegin(_:rowIndexes:)`, `dragSessionEnded(_:operation:)`,
   `validateListDrop(info:proposedRow:)`, `acceptListDrop(info:proposedRow:)` (row −1 = the panel's
   folder). The icon-mode `NSCollectionView` uses them. Archive items are written as `PanelItemPromise`,
   a file promise that also carries `PanelDragDrop.internalType`: the panels are registered for file

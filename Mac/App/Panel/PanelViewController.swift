@@ -62,8 +62,9 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     let archiveLevel = PanelArchiveLevel()
     /// The file promises of this panel's drags (PanelDragDrop.swift).
     let promisedItems = PromisedItems()
-    /// The drag this list began and that has not ended. `PanelDragDrop.current` can be a later one.
-    var dragSession: PanelDragDrop.Session?
+    /// The drags this list began and that have not ended, by sequence number. `PanelDragDrop.current`
+    /// is the latest one of any list.
+    var dragSessions: [Int: PanelDragDrop.Session] = [:]
     /// CFolderLink::Password of the innermost archive level (`_parentFolders.Back()`): every level
     /// keeps its own (`SZArchive.password`), so leaving a level forgets its password and an
     /// unrelated archive never inherits one (01 §8.7, 01b §4.16). Setting it outside an archive

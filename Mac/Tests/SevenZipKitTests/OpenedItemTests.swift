@@ -179,15 +179,34 @@ final class OpenedItemTests: XCTestCase {
             XCTAssertFalse(isOpen(), message)
         }
         let (cancelled, cancelledIsOpen) = try make()
-        check(cancelledIsOpen, "a cancelled drag") { promises.dragEnded(mayBeAskedFor: false) }
+        check(cancelledIsOpen, "a cancelled drag") {
+            promises.dragBegan(1)
+            promises.dragEnded(1, mayBeAskedFor: false)
+        }
         XCTAssertNil(cancelled.folder)
 
+        // A second drag from the list while the operation of the first one's drop still runs.
+        let (first, firstIsOpen) = try make()
+        promises.dragBegan(2)
+        let (second, secondIsOpen) = try make()
+        promises.dragBegan(3)
+        check(firstIsOpen, "the first drag") { promises.dragEnded(2, mayBeAskedFor: false) }
+        XCTAssertNil(first.folder)
+        XCTAssertTrue(secondIsOpen(), "the first drag's end closed an item of the second")
+        check(secondIsOpen, "the second drag") { promises.dragEnded(3, mayBeAskedFor: false) }
+        XCTAssertNil(second.folder)
+
         var (dropped, droppedIsOpen): (PromisedItem?, () -> Bool) = try make()
-        autoreleasepool { promises.dragEnded(mayBeAskedFor: true) }
+        autoreleasepool {
+            promises.dragBegan(4)
+            promises.dragEnded(4, mayBeAskedFor: true)
+        }
         let (taken, takenIsOpen) = try make()
         autoreleasepool {
-            promises.dragEnded(mayBeAskedFor: true)
-            promises.dragEnded(mayBeAskedFor: false)        // a later drag
+            promises.dragBegan(5)
+            promises.dragEnded(5, mayBeAskedFor: true)
+            promises.dragBegan(6)                           // a later drag
+            promises.dragEnded(6, mayBeAskedFor: false)
         }
         queue.sync {}
         XCTAssertTrue(droppedIsOpen() && takenIsOpen(), "the receiver may still ask")

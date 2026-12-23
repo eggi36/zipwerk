@@ -115,24 +115,33 @@ final class HeldFolder {
 
 /// The promises a panel has made and that something still holds. Main thread only.
 final class PromisedItems {
-    /// Made for the drag that is beginning or in flight.
-    private var dragged = NSHashTable<PromisedItem>.weakObjects()
+    /// Made for the drag that is beginning.
+    private var beginning = NSHashTable<PromisedItem>.weakObjects()
+    /// Of the drags that have not ended, by `NSDraggingSession.draggingSequenceNumber`: another can
+    /// begin while the operation of a drop still runs.
+    private var dragged: [Int: NSHashTable<PromisedItem>] = [:]
     /// Of earlier drags that another app took: it may ask for them at any later time.
     private let taken = NSHashTable<PromisedItem>.weakObjects()
 
-    func add(_ item: PromisedItem) { dragged.add(item) }
+    func add(_ item: PromisedItem) { beginning.add(item) }
+
+    func dragBegan(_ drag: Int) {
+        dragged[drag] = beginning
+        beginning = .weakObjects()
+    }
 
     /// `mayBeAskedFor` is false after a cancelled drag and a drop on one of our own panels, which
     /// never ask for a promise.
-    func dragEnded(mayBeAskedFor: Bool) {
-        for item in dragged.allObjects {
+    func dragEnded(_ drag: Int, mayBeAskedFor: Bool) {
+        for item in dragged.removeValue(forKey: drag)?.allObjects ?? [] {
             if mayBeAskedFor { taken.add(item) } else { item.close() }
         }
-        dragged = .weakObjects()
     }
 
     /// The panel goes away: nobody is left to keep a promise.
     func closeAll() {
-        for item in dragged.allObjects + taken.allObjects { item.close() }
+        for table in [beginning, taken] + dragged.values {
+            for item in table.allObjects { item.close() }
+        }
     }
 }
