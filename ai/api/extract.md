@@ -158,8 +158,8 @@ options.eliminateDuplicateRoot = nil          // Bool?, the caller's CBoolPair
 options.restoreFileSecurity = nil
 options.parentWindow = window
 guard let answer = ExtractDialog.run(options) else { return }   // nil = Cancel -> E_ABORT
-// answer: directoryPath, pathMode, overwriteMode, password, eliminateDuplicateRoot,
-//         restoreFileSecurity
+// answer: directoryPath, pathMode, overwriteMode, password,
+//         eliminateDuplicateRoot (Bool: the box as shown, touched or not), restoreFileSecurity
 ```
 
 The dialog reads and writes the `Extraction.*` settings itself, with the

@@ -11,6 +11,8 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
 - Several dialogs, such as the password question when an archive is opened, blocked other work of the
   app while they were open, and in rare cases could have made it hang.
+- *Eliminate duplication of root folder* in the Extract dialog had no effect when the box was already
+  checked as the dialog opened, which it is after an extraction with the box checked.
 
 ## [2.2.0] — 2026-12-23
 

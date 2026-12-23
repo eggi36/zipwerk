@@ -43,7 +43,8 @@ final class ExtractDialog: NSObject, NSTextFieldDelegate {
         var pathMode: SZExtractPathMode
         var overwriteMode: SZOverwriteMode
         var password: String
-        var eliminateDuplicateRoot: Bool?
+        /// ElimDup: the box as it was shown at OK, touched or not.
+        var eliminateDuplicateRoot: Bool
         var restoreFileSecurity: Bool?
     }
 
@@ -389,14 +390,14 @@ final class ExtractDialog: NSObject, NSTextFieldDelegate {
         if pathMode != .curPaths || selectedPathMode != .fullPaths { pathMode = selectedPathMode }
         let overwriteMode = SZOverwriteMode(rawValue: overwriteModeCombo.selectedTag()) ?? .ask
 
-        // GetButton_Bools: the pair is marked Def only when the value changed.
-        let elimDupValue = elimDupBox.state == .on
-        var elimDup = options.eliminateDuplicateRoot
+        // GetButton_Bools (:126-133): the command always gets the state of the box, which may come from
+        // the setting. The setting is changed only when the box was (Windows also writes the command's own
+        // value over a stored one).
+        let elimDup = elimDupBox.state == .on
         var storedElimDup = info.elimDup
-        if elimDupValue != Self.twoBools(options.eliminateDuplicateRoot, info.elimDup,
-                                         fallback: Settings.extractElimDupValue) {
-            elimDup = elimDupValue
-            storedElimDup = elimDupValue
+        if elimDup != Self.twoBools(options.eliminateDuplicateRoot, info.elimDup,
+                                    fallback: Settings.extractElimDupValue) {
+            storedElimDup = elimDup
         }
         let ntValue = ntSecurityBox.state == .on
         var ntSecurity = options.restoreFileSecurity

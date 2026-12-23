@@ -281,6 +281,33 @@ final class WinCompareTests: AppHostTestCase {
         XCTAssertTrue(appeared)
     }
 
+    /// The command gets what the box shows, touched or not (GetButton_Bools): a box that came up checked
+    /// from the stored Extraction.ElimDup used to count only when it was clicked.
+    func testExtractDialogHandsOverElimDupAsShown() {
+        let saved = Settings.domainContents()              // OK also stores the path history
+        defer { Settings.replaceDomainContents(with: saved) }
+        let cases: [(stored: Bool?, click: Bool, answer: Bool, storedAfter: Bool?)] = [
+            (true, false, true, true),
+            (true, true, false, false),
+            (nil, false, false, nil),
+        ]
+        for c in cases {
+            Settings.extractElimDup = c.stored
+            var options = ExtractDialog.Options()
+            options.directoryPath = TestPaths.fixtures + "/"
+            options.archivePath = TestPaths.fixture("test.7z")
+            var answer: ExtractDialog.Result?
+            let appeared = ModalProbe.present(asSheet: false, { answer = ExtractDialog.run(options) }) { window in
+                let buttons = self.allViews(window.contentView!).compactMap { $0 as? NSButton }
+                if c.click { buttons.first { $0.title == "Eliminate duplication of root folder" }?.performClick(nil) }
+                buttons.first { $0.accessibilityIdentifier() == "extractOK" }?.performClick(nil)
+            }
+            XCTAssertTrue(appeared)
+            XCTAssertEqual(answer?.eliminateDuplicateRoot, c.answer, "\(c)")
+            XCTAssertEqual(Settings.extractElimDup, c.storedAfter, "\(c)")
+        }
+    }
+
     /// EnableMultiCombo(IDC_COMPRESS_METHOD): bzip2's single method is grayed.
     func testCompressSingleMethodComboIsDisabled() {
         var input = CompressDialogInput()
