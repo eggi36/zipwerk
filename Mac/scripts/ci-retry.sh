@@ -3,10 +3,10 @@
 #
 # GitHub cancels a job that no hosted Mac takes within about 15 minutes, and the run turns red
 # although nothing ran. This script stays with one run until it is green: it starts the failed jobs
-# again, at once the first time, then after 10, 20 and 30 minutes, up to attempt 5. It ends without
-# a retry when
+# again up to four times, at once and then after 10, 20 and 30 minutes. It ends without a retry when
 #   - any job failed for another reason (a build or test that failed stays red),
-#   - there is a newer run for the same branch or tag (a retry would cancel that one).
+#   - there is a newer run for the same branch or pull request (a retry would cancel that one), or
+#     for a release a newer tag (the older version would be published last and become the latest).
 # retry.yml runs it on a Linux runner; it needs only bash and the GitHub CLI.
 #
 # Usage: Mac/scripts/ci-retry.sh <run id>
@@ -17,7 +17,7 @@ set -euo pipefail
 
 usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "${BASH_SOURCE[0]}"; }
 
-MAX_ATTEMPT=5
+MAX_RETRIES=4
 MINUTE="${CI_RETRY_MINUTE:-60}"
 NO_RUNNER='The job was not acquired by Runner'   # the start of GitHub's annotation
 
@@ -43,12 +43,14 @@ get() {
   return 1
 }
 
-# Sets STATUS, CONCLUSION, ATTEMPT, WORKFLOW and BRANCH.
+# Sets STATUS, CONCLUSION, ATTEMPT, WORKFLOW, FILE, ORIGIN and BRANCH. ORIGIN tells a pull request
+# from a fork's `macos` branch from a push to ours: GitHub names both runs' branch `macos`.
+ORIGIN_JQ='"\(.event == "pull_request")/\(.head_repository.id)"'
 read_run() {
   local line
   line="$(get "repos/{owner}/{repo}/actions/runs/$RUN" \
-    --jq '[.status, .conclusion // "none", .run_attempt, .workflow_id, .head_branch] | map(tostring) | join(" ")')"
-  read -r STATUS CONCLUSION ATTEMPT WORKFLOW BRANCH <<<"$line"
+    --jq '[.status, .conclusion // "none", .run_attempt, .workflow_id, .path, '"$ORIGIN_JQ"', .head_branch] | map(tostring) | join(" ")')"
+  read -r STATUS CONCLUSION ATTEMPT WORKFLOW FILE ORIGIN BRANCH <<<"$line"
 }
 
 # Succeeds when jobs of the attempt failed, and all of them for want of a runner.
@@ -71,46 +73,52 @@ only_runners_missing() {
 }
 
 newer_run() {
-  local newest
-  newest="$(get "repos/{owner}/{repo}/actions/workflows/$WORKFLOW/runs" -f branch="$BRANCH" -f per_page=1 \
-    --jq '.workflow_runs[0].id // 0')" || exit 1
-  [ "$newest" -gt "$RUN" ]
+  local runs id origin same=(-f "branch=$BRANCH")
+  case "$FILE" in */release.yml*) same=(-f event=push) ;; esac   # any tag; a dry run publishes nothing
+  runs="$(get "repos/{owner}/{repo}/actions/workflows/$WORKFLOW/runs" "${same[@]}" -f per_page=50 \
+    --jq '.workflow_runs[] | "\(.id) " + '"$ORIGIN_JQ")" || exit 1
+  while read -r id origin; do
+    if [ "${id:-0}" -gt "$RUN" ] && [ "$origin" = "$ORIGIN" ]; then return 0; fi
+  done <<<"$runs"
+  return 1
 }
 
 if [ "$CHECK" = 1 ]; then
   read_run
   if only_runners_missing "${2:-$ATTEMPT}"; then echo "would be started again"; else echo "would be left as it is"; fi
-  if newer_run; then echo "but there is a newer run for $BRANCH"; fi
+  if newer_run; then echo "but there is a newer run"; fi
   exit 0
 fi
 
+read_run
+first=$ATTEMPT
 while :; do
-  read_run
   while [ "$STATUS" != completed ]; do
     minutes 1
     read_run
   done
   if [ "$CONCLUSION" = success ]; then echo "attempt $ATTEMPT is green"; exit 0; fi
   if ! only_runners_missing "$ATTEMPT"; then echo "nothing to start again"; exit 0; fi
-  if [ "$ATTEMPT" -ge "$MAX_ATTEMPT" ]; then
-    echo "::warning::No runner in $ATTEMPT attempts. Start the failed jobs again by hand later."
+  retries=$((ATTEMPT - first))
+  if [ "$retries" -ge "$MAX_RETRIES" ]; then
+    echo "::warning::No runner in $((retries + 1)) attempts. Start the failed jobs again later."
     exit 0
   fi
 
+  echo "waiting $((retries * 10)) minutes"
+  minutes $((retries * 10))
   last=$ATTEMPT
-  echo "waiting $(((last - 1) * 10)) minutes"
-  minutes $(((last - 1) * 10))
-  if newer_run; then echo "there is a newer run for $BRANCH, this one stays as it is"; exit 0; fi
-  read_run
-  if [ "$ATTEMPT" = "$last" ] && [ "$STATUS" = completed ]; then
-    echo "starting the failed jobs again"
-    gh api -X POST --silent "repos/{owner}/{repo}/actions/runs/$RUN/rerun-failed-jobs" || true
-  fi
-  # GitHub takes a moment to count the new attempt.
+  # Asked again as long as GitHub does not count a new attempt.
   for _ in 1 2 3 4 5; do
     read_run
     [ "$ATTEMPT" = "$last" ] || break
+    if newer_run; then echo "there is a newer run, this one stays as it is"; exit 0; fi
+    if [ "$STATUS" = completed ]; then
+      echo "starting the failed jobs again"
+      gh api -X POST --silent "repos/{owner}/{repo}/actions/runs/$RUN/rerun-failed-jobs" || true
+    fi
     minutes 1
   done
+  read_run
   if [ "$ATTEMPT" = "$last" ]; then echo "::error::GitHub did not start attempt $((last + 1))."; exit 1; fi
 done

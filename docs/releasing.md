@@ -153,10 +153,11 @@ When upstream publishes, say, 7-Zip 26.07 after Zipwerk 2.2.0:
   of them, bump `CACHE_VERSION` in `ci.yml`. Releases never use the cache.
 - **No runner.** GitHub is short of Macs at times. A job that none takes within about 15 minutes is
   cancelled ("The job was not acquired by Runner of type hosted"), and the run turns red although
-  nothing is wrong. `retry.yml` then starts the failed jobs again, up to attempt 5: at once, then after
+  nothing is wrong. `retry.yml` then starts the failed jobs again up to four times: at once, then after
   10, 20 and 30 minutes (`Mac/scripts/ci-retry.sh`). It leaves a run alone when any job failed for
-  another reason, or when there is a newer run for the same branch. After attempt 5, *Re-run failed
-  jobs* on the run's page, or `retry.yml` by hand.
+  another reason, when there is a newer run for the same branch, or a release when there is a newer
+  tag. If that was not enough, *Re-run failed jobs* on the run's page starts them once, and `retry.yml`
+  by hand up to four times more.
 - **Hygiene** (`Mac/scripts/check-hygiene.sh`, runnable locally): no committed screenshots, no
   personal `/Users/<name>` paths, warnings-as-errors still set for every port target and no warning
   in the port's code in the build logs, `Mac/VERSION` consistent with the engine, a CHANGELOG section
