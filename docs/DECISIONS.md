@@ -8,6 +8,16 @@ made while the port was built are in
 superseded by the hard rules in [CLAUDE.md](../CLAUDE.md#hard-rules): no `osascript` driving other
 apps, no `screencapture`) and the spec corrections in [`ai/requests.md`](../ai/requests.md).
 
+## Direction
+
+- **Zipwerk is a Mac app of its own; parity with Windows is no longer the goal** (2026-12-23). 7-Zip
+  stays the measure for formats, options, the command line and exchange with Windows; the Windows
+  File Manager is the default where nothing else is decided; no existing function is dropped without
+  a decision. Why: interface, Finder integration, Quick Look, disc images and security had long gone
+  their own way, while the rule still made reviews treat every difference as a defect. The rules:
+  [PRINCIPLES.md](PRINCIPLES.md#a-mac-app-of-its-own-with-7-zip-as-the-measure-for-archives). "Parity"
+  in older entries and in `ai/` refers to the earlier goal.
+
 ## Main window
 
 - **The path may show twice** (2026-11-13). The editable address field and the path bar under the

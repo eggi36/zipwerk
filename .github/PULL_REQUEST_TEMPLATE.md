@@ -4,8 +4,8 @@
 
 ## How it maps to 7-Zip on Windows
 
-<!-- Same behaviour as the Windows File Manager, or a deliberate difference? Cite the inventory
-section (e.g. 01 §3.7) if you implemented Windows behaviour. -->
+<!-- Archives (formats, options, command line) work as in 7-Zip. For the rest: the same as the Windows
+File Manager (cite the inventory section, e.g. 01 §3.7), or a difference (add it to docs/parity.md)? -->
 
 ## Checklist
 

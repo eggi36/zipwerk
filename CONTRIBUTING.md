@@ -7,9 +7,12 @@ Thanks for helping. Bug reports, fixes and improvements to the Mac app are welco
 - **Engine bugs go upstream.** If 7-Zip on Windows or the console `7zz` behaves the same way
   (a format, compression ratio, a crash while parsing an archive), report it to 7-Zip at
   [7-zip.org](https://www.7-zip.org). This repository is about the macOS app.
-- **Parity with Windows 7-Zip is the specification.** A change that makes the Mac app behave
-  differently from the Windows File Manager needs a reason (a macOS convention, a missing
-  platform feature). [docs/parity.md](docs/parity.md) lists the existing differences.
+- **Zipwerk is a Mac app of its own, with 7-Zip as the measure for archives.** Formats, options, the
+  command line and exchange with Windows work as in 7-Zip; the interface follows the Mac. Where
+  nothing else is decided, the app does what the Windows File Manager does. No existing function is
+  dropped unless the maintainer decides it. The rules are in
+  [docs/PRINCIPLES.md](docs/PRINCIPLES.md#a-mac-app-of-its-own-with-7-zip-as-the-measure-for-archives);
+  a new difference gets a short entry in [docs/parity.md](docs/parity.md).
 - For a larger change, open an issue first so we can agree on the approach.
 
 ## Workflow
@@ -29,9 +32,9 @@ request is responsible for it: read the diff, run the tests, and keep the agent'
 - **Do not edit `C/`, `CPP/`, `Asm/`, `DOC/`** unless it is unavoidable. A patch must be guarded by
   `#ifdef _WIN32` / `__APPLE__`, leave Windows behaviour unchanged, and be listed in
   [`Mac/docs/upstream-patches.md`](Mac/docs/upstream-patches.md).
-- Keep the Windows resource ID in a comment next to each menu item and dialog control
-  (`// IDM_FILE_OPEN`), and cite the inventory section (`01 §3.7`, see [ai/](ai/README.md)) when
-  implementing Windows behaviour.
+- Where code follows Windows, keep the Windows resource ID in a comment next to the menu item or
+  dialog control (`// IDM_FILE_OPEN`), and cite the inventory section (`01 §3.7`, see
+  [ai/](ai/README.md)).
 - User-visible strings go through `Lang` with their 7-Zip language IDs so the official
   translations keep working.
 - New source files under `Mac/App`, `Mac/Core`, `Mac/FinderSync` and `Mac/Tests` are picked up by

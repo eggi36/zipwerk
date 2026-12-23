@@ -1,9 +1,11 @@
 # How Zipwerk differs from 7-Zip on Windows
 
-The Windows 7-Zip File Manager (`7zFM.exe`), its `7zG` launcher and its Explorer menu are the
-specification: the same menus, dialogs and controls, keyboard map, settings and translations. This
-page lists what is different. The full audit — every item, how it was verified, and what nobody has
-checked by hand yet — is [`ai/parity.md`](../ai/parity.md).
+Zipwerk is a Mac app of its own that began as a port of the Windows 7-Zip File Manager (`7zFM.exe`),
+its `7zG` launcher and its Explorer menu. Formats, options and the command line work as in 7-Zip;
+where nothing else is decided, the app does what the Windows one does
+([PRINCIPLES.md](PRINCIPLES.md#a-mac-app-of-its-own-with-7-zip-as-the-measure-for-archives)). This page
+lists what is different, so a new difference gets an entry here. The audit made for the port, item by
+item, is [`ai/parity.md`](../ai/parity.md).
 
 ## The same
 
@@ -28,22 +30,35 @@ pages.
 | Drive letters, network neighbourhood | mounted volumes |
 | Alternate data streams, NT security | hidden; POSIX mode, owner, group and link target shown instead |
 | One `7zFM.exe` per window | one app, one window per launch; File ▸ New Window; a Dock click shows the open windows |
+| Names in archives compared without case | compared with case, so `Foo` and `foo` are two items ([DECISIONS.md](DECISIONS.md#names)) |
 | Language applied on OK | applied live; Cancel restores |
 
 ## Added on macOS
 
 - **Theme**: Options ▸ Settings ▸ Theme — System, Light or Dark, independent of the system setting.
-- **Options ▸ Settings**: under the Windows page's controls the theme, the Quick Look preview and
-  Reset All Settings; the other pages are the Windows ones.
+- **Options ▸ Settings**: under the Windows page's controls the theme, the code page for old
+  archives, the Quick Look preview, *Leave out Mac files* and Reset All Settings; the other pages are
+  the Windows ones.
 - **Finder integration**: the Zipwerk submenu on Finder's right-click menu (configurable like the
-  Windows one), Quick Actions, Services, document icons for 40 archive types.
+  Windows one), Quick Actions, Services, document icons for 53 archive
+  and disc-image types.
+- **Mac window and dialogs**: a customizable toolbar in the title bar, a path bar and a one-line status
+  bar, window tabs, dialogs as sheets, *More Options* in Add to Archive, a compact progress window.
+- **Open Recent**: the last ten archives, in the File menu and the Dock menu.
+- **Quick Look in the file manager**: Space previews the selected files, also inside an archive.
+- **Leave out Mac files** (`._*`, `.DS_Store`, `__MACOSX`) when compressing (off by default) and when
+  extracting (on by default).
+- **Disc images** as the Iso7z plugin adds them on Windows, and GameCube and Xbox images; no plugin is
+  needed.
+- **Protected folders**: commands from Finder, Services and URLs never write into `~/Library` or a
+  system folder through a link or a folder name from the archive
+  (the exceptions: [architecture.md](architecture.md#command-urls)).
 - **Back / Forward** (Command-[ / Command-]) over each panel's folder history.
 - **Quick Look preview** (no Windows counterpart; 7-Zip has no Explorer preview handler): Finder's
   preview pane and the space-bar panel show an archive's summary (the Properties block: type,
   method, solid, counts, sizes, ratio) and its contents with the Details list's columns, icons and
   font, folders first; a tree instead of folder navigation. Read-only, no password prompt, capped
   at about 2 s / 10 000 entries. Options ▸ Settings ▸ *Quick Look preview for archives* (on by default).
-
 - **Extract from an open archive into a sub-folder**: when the toolbar Extract or Copy (F5) takes
   items out of an archive into a folder, the Copy dialog has the Extract dialog's *Into new folder*
   row under the path: a checkbox, on by default, and the folder name made from the archive's name

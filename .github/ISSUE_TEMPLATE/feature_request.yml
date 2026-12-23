@@ -13,7 +13,7 @@ body:
     id: windows
     attributes:
       label: How does 7-Zip on Windows handle it?
-      description: The Mac app follows the Windows File Manager; say whether this exists there, or why the Mac should differ.
+      description: Zipwerk is a Mac app of its own. Say whether 7-Zip on Windows has this; it helps, but is not a condition.
   - type: textarea
     id: proposal
     attributes:
