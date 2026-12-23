@@ -51,6 +51,7 @@ come from a mistake in the first inventory; none of them is a decision of the ma
 | Five or more spaces in a row are shortened in a name in the list | four or more |
 | Edit in a read-only archive: the message that the file cannot be written back comes after the file was changed | it comes before the editor starts |
 | Diff compares files in folders only | also two files of an archive |
+| An archive open in a panel is locked: it cannot be deleted, renamed or replaced | it can, like any open file on a Mac; once it was replaced, that panel refuses changes until the archive is opened again |
 | Items cannot be moved from one archive into another | they are copied, and deleted from the first archive when all of them have arrived |
 | Open Outside on a folder of an archive hands the shell a path that it cannot open | extracts the folder and shows it in Finder |
 
