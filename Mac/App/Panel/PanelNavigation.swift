@@ -342,7 +342,7 @@ extension PanelViewController {
         guard !path.isEmpty else {
             // Inside an archive: OpenItemInArchive's tryExternal half -- extract the item to a 7zO
             // temp folder and open that copy (ItemOpenCommands, the extract scope's temp-open).
-            MainRunLoop.perform {
+            startOneAfterAnother {
                 guard let index = self.rows.firstIndex(where: { $0.engineIndex == row.engineIndex && $0.name == row.name }),
                       let context = self.operationContext(rowIndices: [index]) else {
                     self.showUnsupportedOperation()
@@ -352,9 +352,22 @@ extension PanelViewController {
             }
             return
         }
-        MainRunLoop.perform {
+        startOneAfterAnother {
             guard self.confirmSuspiciousName(row.name) else { return }
             NSWorkspace.shared.open(URL(fileURLWithPath: path))
+        }
+    }
+
+    /// Several items opened at once start one by one. A run-loop block also comes through inside
+    /// the dialog of the item before, whose extraction has the panel parked: the next item would
+    /// be refused, and its question would lie on top of the first.
+    private func startOneAfterAnother(_ start: @escaping () -> Void) {
+        MainRunLoop.perform { [self] in
+            waitingExternalStarts.append(start)
+            guard !isStartingExternally else { return }              // the loop below takes it
+            isStartingExternally = true
+            defer { isStartingExternally = false }
+            while !waitingExternalStarts.isEmpty { waitingExternalStarts.removeFirst()() }
         }
     }
 

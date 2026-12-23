@@ -254,14 +254,16 @@ final class NavGapsTests: AppHostTestCase {
 
     // MARK: - dialogs leave the main queue working (docs/architecture.md, Threading)
 
-    /// Answers the next dialog with OK, but only once a block sent to the main queue while it was
+    /// Answers the dialog whose text contains `text` with OK, but only once a block sent to the main queue while it was
     /// up has run; after 200 looks (4 s) anyway, so a blocked queue fails the test and does not
     /// hang it.
-    private func answerOnceTheMainQueueRuns(password: String? = nil) -> () -> Bool {
+    private func answerOnceTheMainQueueRuns(password: String? = nil, text: String = "") -> () -> Bool {
         var looks = 0
         var served = false
         var answeredInTime = false
-        answer(password: password, onlyPasswordDialogs: password != nil) { _ in
+        answer(password: password, onlyPasswordDialogs: password != nil) { shown in
+            // Not the "Opening" progress, which can come up before the box.
+            guard text.isEmpty || shown.contains(text) else { return "" }
             looks += 1
             if looks == 1 { DispatchQueue.main.async { served = true } }
             if looks < 200, !served { return "" }                   // no such button: look again
@@ -283,7 +285,7 @@ final class NavGapsTests: AppHostTestCase {
 
     func testTheLaunchErrorLeavesTheMainQueueWorking() throws {
         let controller = makeWindow()
-        let servedInTime = answerOnceTheMainQueueRuns()
+        let servedInTime = answerOnceTheMainQueueRuns(text: "Cannot open file")
         controller.openStartupPath(scratch + "/off.zip", formatHint: nil, closesWindowOnFailure: true)
         XCTAssertTrue(wait(for: "the window closed") { !(controller.window?.isVisible ?? false) })
         XCTAssertTrue(servedInTime())
@@ -295,10 +297,31 @@ final class NavGapsTests: AppHostTestCase {
         let controller = makeWindow()
         let panel = controller.focusedPanel
         navigate(panel, to: scratch)
-        let servedInTime = answerOnceTheMainQueueRuns()
+        let servedInTime = answerOnceTheMainQueueRuns(text: "virus")
         panel.openRow(try row(panel, name), insideOnly: false, formatHint: nil)
         XCTAssertTrue(wait(for: "the box was answered") { !(self.answerer?.seen.isEmpty ?? true) })
         XCTAssertTrue(servedInTime())
+    }
+
+    /// The second item is opened while the box of the first is up: it waits for its turn.
+    func testItemsOpenedTogetherStartOneAfterAnother() throws {
+        let names = ["a      b.txt", "c      d.txt"]
+        for name in names { try Data("text\n".utf8).write(to: URL(fileURLWithPath: scratch + "/" + name)) }
+        let controller = makeWindow()
+        let panel = controller.focusedPanel
+        navigate(panel, to: scratch)
+        let rows = try names.map { try row(panel, $0) }
+        var looks = 0, mostBoxes = 0
+        answer { shown in
+            guard shown.contains("virus") else { return "" }
+            looks += 1
+            mostBoxes = max(mostBoxes, WinMessageBox.visibleBoxes.count)
+            if looks == 1 { panel.openRow(rows[1], insideOnly: false, formatHint: nil, tryInternal: false) }
+            return looks < 25 ? "" : self.ok                        // 0.5 s for the second to come
+        }
+        panel.openRow(rows[0], insideOnly: false, formatHint: nil, tryInternal: false)
+        XCTAssertTrue(wait(for: "both boxes were answered") { self.answerer?.seen.count == 2 })
+        XCTAssertEqual(mostBoxes, 1)
     }
 
     // MARK: - BindToPath (address bar)

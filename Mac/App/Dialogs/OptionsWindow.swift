@@ -406,8 +406,8 @@ final class OptionsWindowController: NSWindowController, NSWindowDelegate, NSTab
         commitEditing()
     }
 
-    /// Set while the pages are being applied. The error box of a refused page runs the main queue,
-    /// where another apply can be waiting; it would show the same box again.
+    /// Set while the pages are being applied. Another apply can be waiting on the main run loop,
+    /// which the error box of a refused page runs; it would show the same box again.
     private var isApplying = false
 
     /// Ends the edit in progress and applies the pages. The end of the edit is not queued for
