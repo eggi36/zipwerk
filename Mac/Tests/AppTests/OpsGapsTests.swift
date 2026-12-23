@@ -189,7 +189,7 @@ final class OpsGapsTests: AppHostTestCase {
             }
         }
         RunLoop.main.add(sampler, forMode: .common)
-        defer { sampler.invalidate() }
+        addTeardownBlock { sampler.invalidate() }
 
         var options = OperationRunner.Options(title: "Testing")
         options.waitMode = false

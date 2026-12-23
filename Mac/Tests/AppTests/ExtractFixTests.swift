@@ -93,13 +93,13 @@ final class ExtractFixTests: AppHostTestCase {
 
     /// An operation that goes wrong keeps a window open, its messages or a question, and `present` would
     /// not return: after 10 s it is closed, so that the test fails and the run goes on.
-    private func closingLeftOverWindows() -> Timer {
+    private func closeWindowsLeftOver() {
         let watchdog = Timer(timeInterval: 10, repeats: true) { _ in
             OperationRunner.cancelActiveOperations()
             if NSApp.modalWindow != nil { NSApp.stopModal() }
         }
         RunLoop.main.add(watchdog, forMode: .common)
-        return watchdog
+        addTeardownBlock { watchdog.invalidate() }
     }
 
     private func views<T: NSView>(_ type: T.Type, in root: NSView?) -> [T] {
@@ -249,8 +249,7 @@ final class ExtractFixTests: AppHostTestCase {
     func testANameTypedBehindTheFolderIsTheNameOfTheCopy() throws {
         let dir = makeScratch("newname")
         let controller = try openFolder(dir)
-        let watchdog = closingLeftOverWindows()
-        defer { watchdog.invalidate() }
+        closeWindowsLeftOver()
         let shown = ModalProbe.present({ controller.performCopyOrMove(move: false, copyToSame: false) }) { window in
             guard let parts = try? self.parts(of: window) else { return XCTFail("Copy dialog controls") }
             parts.combo.stringValue = dir + "/b.txt"
@@ -268,8 +267,7 @@ final class ExtractFixTests: AppHostTestCase {
         _ = try openArchive(in: dir)
         let zipData = try Data(contentsOf: URL(fileURLWithPath: dir + "/dvr1.zip"))
         let controller = try openFolder(makeScratch("inapanel-source"))
-        let watchdog = closingLeftOverWindows()
-        defer { watchdog.invalidate() }
+        closeWindowsLeftOver()
         recordedBoxes = []
         let shown = ModalProbe.present({ controller.performCopyOrMove(move: false, copyToSame: false) }) { window in
             guard let parts = try? self.parts(of: window) else { return XCTFail("Copy dialog controls") }
