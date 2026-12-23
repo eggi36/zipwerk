@@ -43,14 +43,14 @@ get() {
   return 1
 }
 
-# Sets STATUS, CONCLUSION, ATTEMPT, WORKFLOW, FILE, ORIGIN and BRANCH. ORIGIN tells a pull request
+# Sets STATUS, CONCLUSION, ATTEMPT, WORKFLOW, FILE, EVENT, ORIGIN and BRANCH. ORIGIN tells a pull request
 # from a fork's `macos` branch from a push to ours: GitHub names both runs' branch `macos`.
 ORIGIN_JQ='"\(.event == "pull_request")/\(.head_repository.id)"'
 read_run() {
   local line
   line="$(get "repos/{owner}/{repo}/actions/runs/$RUN" \
-    --jq '[.status, .conclusion // "none", .run_attempt, .workflow_id, .path, '"$ORIGIN_JQ"', .head_branch] | map(tostring) | join(" ")')"
-  read -r STATUS CONCLUSION ATTEMPT WORKFLOW FILE ORIGIN BRANCH <<<"$line"
+    --jq '[.status, .conclusion // "none", .run_attempt, .workflow_id, .path, .event, '"$ORIGIN_JQ"', .head_branch] | map(tostring) | join(" ")')"
+  read -r STATUS CONCLUSION ATTEMPT WORKFLOW FILE EVENT ORIGIN BRANCH <<<"$line"
 }
 
 # Succeeds when jobs of the attempt failed, and all of them for want of a runner.
@@ -74,7 +74,8 @@ only_runners_missing() {
 
 newer_run() {
   local runs id origin same=(-f "branch=$BRANCH")
-  case "$FILE" in */release.yml*) same=(-f event=push) ;; esac   # any tag; a dry run publishes nothing
+  # Any tag counts for a release; a dry run, started by hand, publishes nothing.
+  case "$FILE $EVENT" in */release.yml*" push") same=(-f event=push) ;; esac
   runs="$(get "repos/{owner}/{repo}/actions/workflows/$WORKFLOW/runs" "${same[@]}" -f per_page=50 \
     --jq '.workflow_runs[] | "\(.id) " + '"$ORIGIN_JQ")" || exit 1
   while read -r id origin; do
