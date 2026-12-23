@@ -207,7 +207,8 @@ model.layout()                                                       // Settings
    item *names* as text **and** file URLs for file-system items; Cut marks the clipboard so Paste
    moves; Paste is `CopyFromNoAsk` of the pasteboard's file URLs (01 §3.16, §9 #13).
 4. **The right-button drag menu** is offered on a **Control-drag** (macOS drags have no right
-   button): Copy / Move / Copy to (archive target) / Add to archive… / Cancel.
+   button): Copy / Move / Copy to (archive target) / Add to archive… / Cancel. Move is left out where
+   nothing can be moved (`PanelRules.canMoveDrop`), Add to archive… for items out of an archive.
 5. **The "System" context submenu** replaces the shell verbs with Open With (the applications that
    claim the file), Show in Finder, Quick Look and Get Info, which opens this scope's Properties
    dialog (01 §9 #2, #10).

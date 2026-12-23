@@ -34,7 +34,8 @@ final class PanelRulesTests: XCTestCase {
 
     func testWhatADropCanMove() {
         func can(_ from: String?, _ to: String?, readOnly: Bool = false) -> Bool {
-            PanelRules.canMoveDrop(fromArchive: from, sourceIsReadOnly: readOnly, toArchive: to)
+            PanelRules.canMoveDrop(fromArchive: from != nil, sourceIsReadOnly: readOnly, toArchive: to != nil,
+                                   sameArchive: from == to)
         }
         XCTAssertTrue(can(nil, nil))
         XCTAssertTrue(can(nil, "/a.zip"))

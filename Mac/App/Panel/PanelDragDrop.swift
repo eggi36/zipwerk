@@ -184,15 +184,17 @@ extension PanelViewController {
 
     func dragSessionWillBegin(_ session: NSDraggingSession, rowIndexes: IndexSet) {
         let indices = rowIndexes.filter { $0 < rows.count && !rows[$0].isParentRow }
-        PanelDragDrop.current = PanelDragDrop.Session(panel: self, items: pick(Array(indices)),
-                                                     isArchiveSource: snapshot?.isArchive ?? false,
-                                                     tempDirectory: nil)
+        dragSession = PanelDragDrop.Session(panel: self, items: pick(Array(indices)),
+                                            isArchiveSource: snapshot?.isArchive ?? false,
+                                            tempDirectory: nil)
+        PanelDragDrop.current = dragSession
         session.draggingFormation = .list
     }
 
     func dragSessionEnded(operation: NSDragOperation) {
-        promisedItems.dragEnded(mayBeAskedFor: !operation.isEmpty && PanelDragDrop.current?.wasDroppedOnPanel != true)
-        PanelDragDrop.current = nil
+        promisedItems.dragEnded(mayBeAskedFor: !operation.isEmpty && dragSession?.wasDroppedOnPanel != true)
+        if PanelDragDrop.current === dragSession { PanelDragDrop.current = nil }
+        dragSession = nil
         if operation == .move { refreshAfterOperation() }
     }
 
@@ -264,9 +266,9 @@ extension PanelViewController {
 
     private func canMoveDrop(of session: PanelDragDrop.Session?) -> Bool {
         guard let from = session?.panel?.snapshot, let to = snapshot else { return true }
-        return PanelRules.canMoveDrop(fromArchive: from.isArchive ? from.archivePath : nil,
-                                      sourceIsReadOnly: from.chainIsReadOnly,
-                                      toArchive: to.isArchive ? to.archivePath : nil)
+        return PanelRules.canMoveDrop(fromArchive: from.isArchive, sourceIsReadOnly: from.chainIsReadOnly,
+                                      toArchive: to.isArchive,
+                                      sameArchive: MainWindowController.samePath(from.archivePath, to.archivePath))
     }
 
     private func volumeIdentifier(of path: String) -> String {

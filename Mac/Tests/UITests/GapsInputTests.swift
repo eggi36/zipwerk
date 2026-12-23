@@ -125,8 +125,9 @@ final class GapsInputTests: SevenZipUITestCase {
         XCTAssertTrue(sevenZip.waitForNoDialog(timeout: 5), "the drop left a dialog up")
     }
 
-    /// The keys held during a drag from one panel to the other: Option copies, Command moves, and out
-    /// of an archive, where nothing can be moved to disk, Command extracts as well.
+    /// The keys held during a drag from one panel to the other. Option copies where the default is a
+    /// move. A drag with Command arrives at all: AppKit could refuse it before the panel is asked. What
+    /// it does is the default here too (a move within the volume, a copy out of an archive).
     func testKeysHeldDuringADragBetweenPanels() throws {
         let scratch = try makeScratch("keys")
         launch(seed: .typed([SettingsDomain.Key.numPanels: 2,
