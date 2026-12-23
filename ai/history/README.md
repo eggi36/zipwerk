@@ -14,4 +14,3 @@ for example `PROGRESS 155` for line 155 of `PROGRESS.md`; so that file must not 
 | `PROGRESS.md` | the 496-item parity checklist | closed; 5 items stayed open |
 | `parity.md` | the detailed parity audit | [`docs/parity.md`](../../docs/parity.md) |
 | `zipwerk-plan.md` | the plan of the renaming (German) | released as 2.0.0 |
-| `icons.md` | the first icon pipeline | `Mac/scripts/make-mac-icons.sh` |

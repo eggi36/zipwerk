@@ -172,8 +172,6 @@ else
 | skipped | tests | 0s | the build failed |"
 fi
 
-PARITY="$("$MAC/scripts/parity-check.sh" 2>/dev/null || echo '(parity-check failed)')"
-
 {
   echo "# Verification run — $STAMP"
   echo
@@ -185,12 +183,6 @@ PARITY="$("$MAC/scripts/parity-check.sh" 2>/dev/null || echo '(parity-check fail
   echo "| result | step | time | detail |"
   echo "|---|---|---|---|"
   printf '%s\n' "$RESULTS" | sed '/^$/d'
-  echo
-  echo "## Parity (ai/history/PROGRESS.md)"
-  echo
-  echo '```'
-  printf '%s\n' "$PARITY"
-  echo '```'
   echo
   echo "Logs: \`Mac/build/build-$CONFIG.log\`, \`Mac/build/test-SevenZipKitTests.log\`,"
   echo "\`Mac/build/test-SevenZipAppTests.log\`, \`Mac/build/test-7-ZipUITests.log\`,"

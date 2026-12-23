@@ -28,7 +28,6 @@ Mac/scripts/verify.sh              # clean build + every suite, summary in Mac/b
 Mac/scripts/package.sh             # the universal disk image, Mac/build/7-Zip-26.06-macOS-1.3.0.dmg
 Mac/scripts/version.sh             # the version: 7-Zip 26.06 for macOS 1.3.0, build number, DMG name
 Mac/scripts/bump-version.sh minor  # raise the port version (major|minor|patch|X.Y.Z)
-Mac/scripts/parity-check.sh        # progress of the parity checklist (ai/history/PROGRESS.md)
 ```
 
 Everything generated goes to `Mac/build/` (git-ignored), including the Xcode derived data.

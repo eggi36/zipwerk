@@ -54,8 +54,6 @@ Mac/scripts/verify.sh                # clean build + unit + app-hosted + UI + ve
 Mac/scripts/verify.sh --fast         # same without the clean build
 Mac/scripts/verify.sh -S            # --shards: the fast plan for the test steps
 Mac/scripts/verify.sh --no-ui        # unit tests only (no display needed)
-Mac/scripts/parity-check.sh          # ticked/total per scope from ai/history/PROGRESS.md
-Mac/scripts/parity-check.sh --list panel      # the open items of one scope
 ```
 
 `--shards` is the fast path and the one to use by default:
