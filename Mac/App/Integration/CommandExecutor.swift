@@ -91,9 +91,10 @@ enum CommandExecutor {
     ///  * `7zFM.exe <path> [-t<type>]` -- a path opens as an archive or a folder (FM.cpp:646-656).
     ///
     /// `policy`: the one that allowed a command from another application (a URL, a Service). An
-    /// extraction then also checks where it writes while it runs.
+    /// extraction then also checks where it writes while it runs. nil: the app's own command or its
+    /// command line; without a default, so that no caller leaves it out by mistake.
     @discardableResult
-    static func run(argv: [String], temporaryFiles: [String] = [], policy: URLCommandPolicy? = nil,
+    static func run(argv: [String], temporaryFiles: [String] = [], policy: URLCommandPolicy?,
                     parentWindow: NSWindow? = nil) -> SevenZipExitCode {
         // The list files the sender wrote are consumed here; Windows releases its shared-memory
         // section at the same point (CEventSetEnd, ArchiveCommandLine.cpp:636-647).

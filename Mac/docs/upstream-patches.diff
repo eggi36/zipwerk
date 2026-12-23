@@ -394,7 +394,7 @@ index 8299902..42ebd40 100644
    if (Callback)
      return Callback->SetCompleted(completeValue);
 diff --git a/CPP/7zip/UI/Common/ArchiveExtractCallback.cpp b/CPP/7zip/UI/Common/ArchiveExtractCallback.cpp
-index d901b15..fc8eb1c 100644
+index d901b15..3dcefc8 100644
 --- a/CPP/7zip/UI/Common/ArchiveExtractCallback.cpp
 +++ b/CPP/7zip/UI/Common/ArchiveExtractCallback.cpp
 @@ -28,6 +28,18 @@
@@ -499,7 +499,7 @@ index d901b15..fc8eb1c 100644
  
 +#ifdef __APPLE__
 +
-+static const char * const kApple_ProtectedFolder = "Not written: a link leads to a protected folder";
++static const char * const kApple_ProtectedFolder = "Not written: the folder is protected";
 +
 +bool CArchiveExtractCallback::Apple_IsPathRefused(const FString &path) const
 +{
@@ -871,10 +871,10 @@ index d901b15..fc8eb1c 100644
        // because windows doesn't set timestamps, if file has read-only attribute
        CFiTimesCAM pt;
 diff --git a/CPP/7zip/UI/Common/ArchiveExtractCallback.h b/CPP/7zip/UI/Common/ArchiveExtractCallback.h
-index 0bfd582..0dfb5cc 100644
+index 0bfd582..d8c5a84 100644
 --- a/CPP/7zip/UI/Common/ArchiveExtractCallback.h
 +++ b/CPP/7zip/UI/Common/ArchiveExtractCallback.h
-@@ -69,6 +69,18 @@ struct CExtractNtOptions
+@@ -69,6 +69,19 @@ struct CExtractNtOptions
  
    UInt64 MemLimit;
  
@@ -882,7 +882,8 @@ index 0bfd582..0dfb5cc 100644
 +  // macOS: the caller's check of where the extraction writes (Mac/docs/upstream-patches.md).
 +  // NULL, the default: no check. It can be called from any thread that decodes.
 +  //   isOutDir: (path) is the output folder, with a name from the archive in it.
-+  //   else    : (path) is the folder of an item: (outDir) or a folder below it.
++  //   else    : (path) is the folder of an item: (outDir), a folder below it, or any folder
++  //             if the item is extracted to its absolute path.
 +  // true: nothing may be written there.
 +  typedef bool (*Func_Apple_IsRefused)(void *context,
 +      const FString &outDir, const FString &path, bool isOutDir);
@@ -893,7 +894,7 @@ index 0bfd582..0dfb5cc 100644
    CExtractNtOptions():
        ReplaceColonForAltStream(false),
        WriteToAltStreamIfColon(false),
-@@ -77,6 +89,10 @@ struct CExtractNtOptions
+@@ -77,6 +90,10 @@ struct CExtractNtOptions
        OpenShareForWrite(false),
        SymLinks_DangerousLevel(5),
        MemLimit((UInt64)(Int64)-1)
@@ -904,7 +905,7 @@ index 0bfd582..0dfb5cc 100644
    {
      SymLinks.Val = true;
      HardLinks.Val = true;
-@@ -477,8 +493,12 @@ public:
+@@ -477,8 +494,12 @@ public:
    HRESULT SendMessageError_with_LastError(const char *message, const FString &path) const;
    HRESULT SendMessageError2(HRESULT errorCode, const char *message, const FString &path1, const FString &path2) const;
    HRESULT SendMessageError2_with_LastError(const char *message, const FString &path1, const FString &path2) const;
@@ -918,7 +919,7 @@ index 0bfd582..0dfb5cc 100644
    NExtract::NZoneIdMode::EEnum ZoneMode;
    CByteBuffer ZoneBuf;
  #endif
-@@ -504,7 +524,7 @@ public:
+@@ -504,7 +525,7 @@ public:
      _multiArchives = multiArchives;
      _pathMode = pathMode;
      _overwriteMode = overwriteMode;

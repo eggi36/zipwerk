@@ -73,7 +73,8 @@ struct CExtractNtOptions
   // macOS: the caller's check of where the extraction writes (Mac/docs/upstream-patches.md).
   // NULL, the default: no check. It can be called from any thread that decodes.
   //   isOutDir: (path) is the output folder, with a name from the archive in it.
-  //   else    : (path) is the folder of an item: (outDir) or a folder below it.
+  //   else    : (path) is the folder of an item: (outDir), a folder below it, or any folder
+  //             if the item is extracted to its absolute path.
   // true: nothing may be written there.
   typedef bool (*Func_Apple_IsRefused)(void *context,
       const FString &outDir, const FString &path, bool isOutDir);

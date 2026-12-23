@@ -166,7 +166,7 @@ enum URLCommands {
                                                     settings: IntegrationSettings.loadFromPreferences())
         else { return .userError }
         return GMode.run {
-            CommandExecutor.run(argv: command.inlineArgv(for: selection.paths), parentWindow: nil)
+            CommandExecutor.run(argv: command.inlineArgv(for: selection.paths), policy: nil, parentWindow: nil)
         }
     }
 

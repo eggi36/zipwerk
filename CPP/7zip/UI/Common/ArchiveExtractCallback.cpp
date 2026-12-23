@@ -515,7 +515,7 @@ Z7_COM7F_IMF(CArchiveExtractCallback::SetRatioInfo(const UInt64 *inSize, const U
 
 #ifdef __APPLE__
 
-static const char * const kApple_ProtectedFolder = "Not written: a link leads to a protected folder";
+static const char * const kApple_ProtectedFolder = "Not written: the folder is protected";
 
 bool CArchiveExtractCallback::Apple_IsPathRefused(const FString &path) const
 {

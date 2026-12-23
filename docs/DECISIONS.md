@@ -63,6 +63,11 @@ apps, no `screencapture`) and the spec corrections in [`ai/requests.md`](../ai/r
   Unchecked, the items go into the path as typed, as on Windows. The maintainer chose it after
   comparing that release with Zipwerk ("Korrekturen + Unterordner"); the two fixes that came with
   it (the archive's folder as the proposal, a path through a file refused) are parity fixes.
+- **Commands from Finder, Services and URLs never write into a protected folder through a link or a
+  folder name from the archive** (2026-12-23, `ProtectedTargetTests`); it is an error. Links to other
+  folders are still followed, and **Extract Here** directly in the home folder still writes a
+  `Library` folder the archive holds. How it works:
+  [architecture.md](architecture.md#command-urls).
 
 ## Names
 

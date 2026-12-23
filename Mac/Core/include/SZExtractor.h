@@ -48,7 +48,7 @@ typedef NS_ENUM(NSInteger, SZZoneIDMode) {
 
 /// Whether nothing may be written to `path`. `isOutputFolder`: it is an output folder whose name
 /// came from the archive; otherwise the folder of an item, reached through a symbolic link below
-/// the output folder. Called on any thread, while the extraction runs.
+/// the output folder or, with absolute pathnames, outside it. Called on any thread, while the extraction runs.
 typedef BOOL (^SZProtectedPathTest)(NSString *path, BOOL isOutputFolder);
 
 /// Everything the Extract dialog and the command line (`-o -spe -snl -snh -sni -snz -spd -spf`)
@@ -106,8 +106,8 @@ typedef BOOL (^SZProtectedPathTest)(NSString *path, BOOL isOutputFolder);
 @property (nonatomic) uint64_t memoryLimit;
 
 /// macOS addition, for commands another application can send: asked before the engine writes to an
-/// output folder named by the archive, or through a symbolic link below the output folder. A
-/// refused item is an error of its own, a refused output folder ends the run. nil, the default:
+/// output folder named by the archive, through a symbolic link below the output folder, or outside
+/// it (absolute pathnames). A refused item is an error of its own, a refused output folder ends the run. nil, the default:
 /// no check.
 @property (nonatomic, copy, nullable) SZProtectedPathTest protectedPathTest;
 

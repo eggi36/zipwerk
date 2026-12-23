@@ -49,7 +49,10 @@ final class ProtectedTargetTests: XCTestCase {
             let body = item.type == "0" ? Data("planted".utf8) : Data()
             var header = [UInt8](repeating: 0, count: 512)
             func put(_ text: String, at offset: Int) { for (i, byte) in text.utf8.enumerated() { header[offset + i] = byte } }
-            put(item.name, at: 0)
+            // A name of more than 100 bytes goes into two fields, split at a "/".
+            let long = item.name.utf8.count > 100
+            put(long ? (item.name as NSString).lastPathComponent : item.name, at: 0)
+            if long { put((item.name as NSString).deletingLastPathComponent, at: 345) }
             put(String(format: "%07o", item.mode), at: 100)
             put("0000000", at: 108)
             put("0000000", at: 116)
@@ -94,7 +97,8 @@ final class ProtectedTargetTests: XCTestCase {
 
     /// What the Finder command `verb` does with `archives`, checked while it runs unless `checked`
     /// is false.
-    private func run(_ verb: String, _ archives: [String], checked: Bool = true) throws -> SZExtractResult {
+    private func run(_ verb: String, _ archives: [String], checked: Bool = true,
+                     pathMode: SZExtractPathMode = .fullPaths) throws -> SZExtractResult {
         let selection = FinderSelection(paths: archives, directoryFlags: archives.map { _ in false })
         let command = try XCTUnwrap(FinderMenuModel.command(verb: verb, selection: selection))
         guard case .allow(let argv, _) = policy.evaluate(argv: command.argv(for: archives).argv, temporaryFiles: []) else {
@@ -106,6 +110,7 @@ final class ProtectedTargetTests: XCTestCase {
         options.outputDirectory = target.directory
         options.outDirMode = try XCTUnwrap(SZExtractOutDirMode(rawValue: target.mode.rawValue))
         options.overwriteMode = .overwrite
+        options.pathMode = pathMode
         options.eliminateDuplicateRoot = NSNumber(value: argv.contains("-spe"))
         if checked {
             let policy = try XCTUnwrap(self.policy.whileExtracting(chosen: nil))
@@ -137,7 +142,7 @@ final class ProtectedTargetTests: XCTestCase {
 
         let result = try run("SevenZipExtractHere", [archive])
         XCTAssertFalse(result.isOK)
-        XCTAssertEqual(result.messages.filter { $0.contains("a link leads to a protected folder") }.count, 6, "\(result.messages)")
+        XCTAssertEqual(result.messages.filter { $0.contains("the folder is protected") }.count, 6, "\(result.messages)")
         XCTAssertEqual(names(agents), [])
         XCTAssertEqual(names(home + "/Library"), ["LaunchAgents"])
         XCTAssertTrue(fm.fileExists(atPath: downloads + "/good.txt"), "the other items are extracted")
@@ -156,7 +161,8 @@ final class ProtectedTargetTests: XCTestCase {
         XCTAssertEqual(try String(contentsOfFile: agents + "/a.plist", encoding: .utf8), "mine")
     }
 
-    /// A folder item with the name of the link does not change the folder it leads to.
+    /// A folder item with the name of the link does not change the folder it leads to. The engine
+    /// itself refuses it, so it is not asked about (the comment in `GetExtractStream`).
     func testTheProtectedFolderKeepsItsMode() throws {
         try link(downloads + "/x", to: agents)
         try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: agents)
@@ -168,13 +174,27 @@ final class ProtectedTargetTests: XCTestCase {
     }
 
     func testNoHardLinkToAFileBehindTheLink() throws {
-        try link(downloads + "/x", to: agents)
+        // In the home folder: a link that leaves the output folder is refused by an older check.
+        try link(home + "/x", to: agents)
         try "mine".write(toFile: agents + "/a.plist", atomically: true, encoding: .utf8)
-        let archive = downloads + "/a.tar"
+        let archive = home + "/a.tar"
         try write(tar([Item(name: "alias", type: "1", link: "x/a.plist")]), to: archive)
+        func links() throws -> Int? { try fm.attributesOfItem(atPath: agents + "/a.plist")[.referenceCount] as? Int }
         let result = try run("SevenZipExtractHere", [archive])
-        XCTAssertFalse(result.isOK)
-        XCTAssertEqual(try fm.attributesOfItem(atPath: agents + "/a.plist")[.referenceCount] as? Int, 1, "\(result.messages)")
+        XCTAssertTrue(result.messages.contains { $0.contains("the folder is protected") }, "\(result.messages)")
+        XCTAssertEqual(try links(), 1)
+        _ = try run("SevenZipExtractHere", [archive], checked: false)
+        XCTAssertEqual(try links(), 2)
+    }
+
+    /// "Absolute pathnames" of the Extract dialog.
+    func testAnAbsolutePathIntoAProtectedFolder() throws {
+        let archive = downloads + "/a.tar"
+        try write(tar([Item(name: agents + "/1.txt"), Item(name: home + "/Documents/2.txt")]), to: archive)
+        let result = try run("SevenZipExtractHere", [archive], pathMode: .absPaths)
+        XCTAssertEqual(result.messages.filter { $0.contains("the folder is protected") }.count, 1, "\(result.messages)")
+        XCTAssertEqual(names(agents), [])
+        XCTAssertEqual(names(home + "/Documents"), ["2.txt"])
     }
 
     func testOrdinaryLinksAreFollowed() throws {
@@ -205,7 +225,10 @@ final class ProtectedTargetTests: XCTestCase {
 
     func testAFolderNamedByTheArchiveIsNotAProtectedOne() throws {
         let archives = ["photos.zip", "more.zip"].map { home + "/" + $0 }
-        for name in ["Library", "library"] {
+        // On a case-sensitive volume "library" is another folder.
+        let sensitive = try URL(fileURLWithPath: home).resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey])
+            .volumeSupportsCaseSensitiveNames ?? false
+        for name in sensitive ? ["Library"] : ["library", "Library"] {
             for archive in archives {
                 try write(partitioned(tar([Item(name: "LaunchAgents/1.txt")]), name: name), to: archive)
             }

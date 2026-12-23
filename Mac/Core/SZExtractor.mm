@@ -880,7 +880,8 @@ HRESULT CSZExtractUICallback::Open_CryptoGetTextPassword(BSTR *password)
     eo.NtOptions.MemLimit = options.memoryLimit;
     eo.HashDir = SZUStringFromNSString(options.hashDirectory);
 
-    SZProtectedPathTest pathTest = options.protectedPathTest;   // alive until Extract() returns
+    // The engine holds the block as a plain pointer, so it must live until Extract() has returned.
+    __attribute__((objc_precise_lifetime)) SZProtectedPathTest pathTest = options.protectedPathTest;
     if (pathTest && !options.testMode)
     {
       eo.NtOptions.Apple_IsRefused = SZIsPathRefused;
