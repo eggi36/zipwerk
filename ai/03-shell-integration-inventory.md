@@ -4,7 +4,8 @@ Scope: everything 7-Zip 26.03 does to integrate with the Windows shell (Explorer
 menu, drag/drop handler, file associations, the `7zG.exe` GUI launcher contract, installer
 registrations), documented from source so that the macOS port can reproduce each behaviour
 through Finder. All paths are relative to the repository root; `file:line` references point
-at the 26.03 sources on the `macos` branch.
+at the 26.03 sources on the `macos` branch. The text was read against 26.06 in December 2026; a line
+number may still be the one of 26.03.
 
 Sources read: `CPP/7zip/UI/Explorer/*` (ContextMenu.cpp/.h, ContextMenuFlags.h,
 RegistryContextMenu.cpp, DllExportsExplorer.cpp, MyExplorerCommand.h, MyMessages.cpp,
@@ -548,9 +549,9 @@ FS folder = copy/move when the files come from 7-Zip, `k_AddToArc` when they com
 files, email=false, showDialog=true, waitFinish)` i.e. `7zG a -i#map -ad -saa -- "<dir>\<name>"`
 (the "Add to archive" dialog); without a target folder the archive goes next to the first file, or to
 `ROOT_FS_FOLDER` when that file lives in `%TEMP%` (`:2841-2846`); waiting is negotiated through the transfer flags
-(`:2855-2867`). Otherwise `CopyFsItems` / `CopyFromNoAsk` (`:2877-2899`). The target always
-reports `CFSTR_PERFORMEDDROPEFFECT = DROPEFFECT_COPY` (never MOVE) so Explorer never deletes
-the originals (`:2708-2731`, `:2748-2763`).
+(`:2855-2867`). Otherwise `CopyFsItems` / `CopyFromNoAsk` (`:2877-2899`). The target
+reports `CFSTR_PERFORMEDDROPEFFECT = DROPEFFECT_COPY` (`DROPEFFECT_NONE` after Cancel, never MOVE)
+so Explorer never deletes the originals (`:2708-2731`, `:2748-2763`).
 
 Related temp-dir users: F5/F6 copy between two non-FS panels goes through a `7zE` temp dir
 (`App.cpp:40`, `:769-776`); opening an archived item in an external app uses `7zO`

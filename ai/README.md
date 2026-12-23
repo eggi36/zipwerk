@@ -20,8 +20,8 @@ from a file here, they apply.
 The inventories are the default where nothing else is decided
 ([PRINCIPLES.md](../docs/PRINCIPLES.md#a-mac-app-of-its-own-with-7-zip-as-the-measure-for-archives)).
 Code comments cite them as `01 §3.7`, `01b §4.19`, `03 §2.6`: **never renumber a section**. They were
-written from 7-Zip 26.03, so a line number may be off by now. A change to a part of the app updates its
-note in `api/`.
+written from 7-Zip 26.03 and read against 26.06 in December 2026; a line number may still be the old
+one. A change to a part of the app updates its note in `api/`.
 
 ## History: leave as it is
 

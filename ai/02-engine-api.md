@@ -3,7 +3,8 @@
 Written from 7-Zip 26.03, branch `macos`; upstream patches: `Mac/docs/upstream-patches.md`.
 All paths below are relative to the repository root unless absolute. `file:line` references
 were taken from the tree at the time of writing (26.03 sources, `C/7zVersion.h:1-13`:
-`MY_VER_MAJOR 26`, `MY_VER_MINOR 3`, `MY_DATE "2026-09-03"`).
+`MY_VER_MAJOR 26`, `MY_VER_MINOR 3`, `MY_DATE "2026-09-03"`). The text was read against 26.06 in
+December 2026; a line number may still be the one of 26.03.
 
 How this document was produced (nothing in the tree was modified):
 
@@ -408,7 +409,7 @@ This header is pure interface declarations (no Win32 types except `BSTR`/`PROPVA
 | `IFolderOperationsExtractCallback : IProgress` (0x0B) | `AskWrite(const wchar_t *srcPath, Int32 srcIsFolder, const FILETIME *srcTime, const UInt64 *srcSize, const wchar_t *destPathRequest, BSTR *destPathResult, Int32 *writeAnswer)`; `ShowMessage(const wchar_t*)`; `SetCurrentFilePath(const wchar_t*)`; `SetNumFiles(UInt64)` | 58-73 |
 | `IFolderOperations` (0x13) | `CreateFolder(const wchar_t *name, IProgress*)`; `CreateFile(const wchar_t *name, IProgress*)`; `Rename(UInt32 index, const wchar_t *newName, IProgress*)`; `Delete(const UInt32 *indices, UInt32 numItems, IProgress*)`; `CopyTo(Int32 moveMode, const UInt32 *indices, UInt32 numItems, Int32 includeAltStreams, Int32 replaceAltStreamCharsMode, const wchar_t *path, IFolderOperationsExtractCallback*)`; `CopyFrom(Int32 moveMode, const wchar_t *fromFolderPath, const wchar_t * const *itemsPaths, UInt32 numItems, IProgress*)`; `SetProperty(UInt32 index, PROPID, const PROPVARIANT*, IProgress*)`; `CopyFromFile(UInt32 index, const wchar_t *fullFilePath, IProgress*)` | 76-89 |
 | `IFolderGetSystemIconIndex` (0x07) | `GetSystemIconIndex(UInt32 index, Int32 *iconIndex)` (Windows shell icons; not implemented by the Agent) | 98-100 |
-| `IFolderGetItemFullSize` (0x08) / `IFolderCalcItemFullSize` (0x14) | `GetItemFullSize(UInt32, PROPVARIANT*, IProgress*)`, `CalcItemFullSize(UInt32, IProgress*)` (FS folders only) | 102-108 |
+| `IFolderGetItemFullSize` (0x08) / `IFolderCalcItemFullSize` (0x14) | `GetItemFullSize(UInt32, PROPVARIANT*, IProgress*)`, `CalcItemFullSize(UInt32, IProgress*)` (the first in no folder, the second in FS folders only) | 102-108 |
 | `IFolderClone` (0x09) | `Clone(IFolderFolder**)` | 110-112 |
 | `IFolderSetFlatMode` (0x0A) | `SetFlatMode(Int32 flatMode)` — flat = recursive listing with `kpidPrefix` | 114-116 |
 | `IFolderProperties` (0x0E) | `GetNumberOfFolderProperties(UInt32*)`; `GetFolderPropertyInfo(UInt32 index, BSTR *name, PROPID*, VARTYPE*)` | 124-128 |
