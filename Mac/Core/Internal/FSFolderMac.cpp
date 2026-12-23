@@ -317,9 +317,9 @@ struct CCopyStateMac
   UInt64 StartPos;     // bytes already reported as completed
   IFolderOperationsExtractCallback *Callback;
   bool MoveMode;
-  unsigned NumNotCopyable;   // pipes, sockets and devices reported and left out
+  unsigned NumLeftOut;   // items reported and left out (LeaveOut)
 
-  CCopyStateMac(): TotalSize(0), StartPos(0), Callback(NULL), MoveMode(false), NumNotCopyable(0) {}
+  CCopyStateMac(): TotalSize(0), StartPos(0), Callback(NULL), MoveMode(false), NumLeftOut(0) {}
   HRESULT CallProgress() { return Callback->SetCompleted(&StartPos); }
 };
 
@@ -507,21 +507,30 @@ static bool IsSameFile(const FString &srcPath, const struct stat &srcStat, const
   return !StatParent(srcPath, srcDir) || !StatParent(destPath, destDir) || IsSameItem(srcDir, destDir);
 }
 
-// The same for a symlink and the file it leads to: in the place of its own target the link would lead
-// to itself, and the content would be gone.
-static bool IsSameFileOrItsTarget(const FString &srcPath, const struct stat &srcStat, const FString &destPath)
+// Whether the symlink `srcPath` leads to what is at `destPath`: the file itself, or another link on the
+// way to it. With the symlink in its place, no link would lead to the content any more, or it would be gone.
+static bool LinkLeadsTo(const FString &srcPath, const FString &destPath)
 {
-  if (IsSameFile(srcPath, srcStat, destPath))
-    return true;
-  if (!S_ISLNK(srcStat.st_mode))
-    return false;
-  char *resolved = realpath((const char *)srcPath, NULL);
-  if (!resolved)
-    return false;   // it leads nowhere
-  const FString target(resolved);
-  free(resolved);
   struct stat st;
-  return LStat(target, st) && IsSameFile(target, st, destPath);
+  if (!LStat(destPath, st) || S_ISDIR(st.st_mode))
+    return false;   // nothing to replace (AskWrite does not replace a folder)
+  FString path = srcPath;
+  for (unsigned i = 0; i < 32; i++)   // no more links than the system follows (MAXSYMLINKS)
+  {
+    const FString target = us2fs(ReadLinkTarget(path));
+    if (target.IsEmpty())
+      return false;   // not a link: the end of the chain
+    if (IsPathSepar(target[0]))
+      path.Empty();
+    else
+      path.DeleteFrom((unsigned)(path.ReverseFind_PathSepar() + 1));
+    path += target;
+    if (!LStat(path, st))
+      return false;
+    if (IsSameFile(path, st, destPath))
+      return true;
+  }
+  return false;
 }
 
 static HRESULT RefuseFileOntoItself(CCopyStateMac &state, const FString &destPath)
@@ -532,8 +541,16 @@ static HRESULT RefuseFileOntoItself(CCopyStateMac &state, const FString &destPat
   return E_ABORT;
 }
 
-// A pipe, socket or device has no data to copy (opening a pipe waits for a writer): it is reported
-// and left out, and the rest is copied. A rename still moves it.
+// Reports an item that cannot be copied; the rest is copied.
+static HRESULT LeaveOut(CCopyStateMac &state, const char *message, const FString &srcPath)
+{
+  state.NumLeftOut++;
+  RINOK(SendMessageError(state.Callback, message, srcPath))
+  return state.CallProgress();
+}
+
+// A pipe, socket or device has no data to copy (opening a pipe waits for a writer): it is left out.
+// A rename still moves it.
 static bool IsCopyable(const struct stat &st)
 {
   return S_ISREG(st.st_mode) || S_ISLNK(st.st_mode);
@@ -541,17 +558,18 @@ static bool IsCopyable(const struct stat &st)
 
 static HRESULT ReportNotCopyable(CCopyStateMac &state, const FString &srcPath)
 {
-  state.NumNotCopyable++;
-  RINOK(SendMessageError(state.Callback, "Cannot copy a pipe, socket or device", srcPath))
-  return state.CallProgress();
+  return LeaveOut(state, "Cannot copy a pipe, socket or device", srcPath);
 }
 
 static HRESULT CopyFile_Ask(CCopyStateMac &state, const FString &srcPath, const struct stat &st,
     const FString &destPath)
 {
   // Before AskWrite, which deletes the file to replace.
-  if (IsSameFileOrItsTarget(srcPath, st, destPath))
+  if (IsSameFile(srcPath, st, destPath))
     return RefuseFileOntoItself(state, destPath);
+  if (S_ISLNK(st.st_mode) && LinkLeadsTo(srcPath, destPath))
+    return LeaveOut(state, state.MoveMode ? "Cannot move a link onto the file it leads to"
+                                          : "Cannot copy a link onto the file it leads to", srcPath);
   // Before AskWrite as well. A move within the volume only renames.
   if (!IsCopyable(st))
   {
@@ -691,7 +709,7 @@ static HRESULT CopyFolder(CCopyStateMac &state,
       return S_OK;
   }
 
-  const unsigned numNotCopyable = state.NumNotCopyable;
+  const unsigned numLeftOut = state.NumLeftOut;
   if (!NDir::CreateComplexDir(destPath))
   {
     RINOK(SendMessageError(state.Callback, "Cannot create folder", destPath))
@@ -729,8 +747,8 @@ static HRESULT CopyFolder(CCopyStateMac &state,
 
   CopyAttributes(srcPath, destPath, srcStat);
 
-  // A folder that still holds a reported pipe, socket or device stays; the message was given.
-  if (state.MoveMode && state.NumNotCopyable == numNotCopyable)
+  // A folder that still holds an item left out stays; the message was given.
+  if (state.MoveMode && state.NumLeftOut == numLeftOut)
   {
     if (!RemoveDirForced(srcPath))
     {

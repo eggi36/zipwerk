@@ -53,6 +53,8 @@ pages.
 - **Protected folders**: commands from Finder, Services and URLs never write into `~/Library` or a
   system folder through a link or a folder name from the archive
   (the exceptions: [architecture.md](architecture.md#command-urls)).
+- **Nothing copied over what is still needed**: Copy and Move leave out a symbolic link that would
+  replace the file it leads to, and refuse a typed path that is an archive open in a window.
 - **Back / Forward** (Command-[ / Command-]) over each panel's folder history.
 - **Quick Look preview** (no Windows counterpart; 7-Zip has no Explorer preview handler): Finder's
   preview pane and the space-bar panel show an archive's summary (the Properties block: type,
