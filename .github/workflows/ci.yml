@@ -40,13 +40,12 @@ env:
 jobs:
   hygiene:
     name: Hygiene (links, paths, icons, versions)
-    runs-on: macos-26
+    runs-on: ubuntu-latest   # needs no Mac, and those are short at times (retry.yml)
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-toolchain
       - name: Repository hygiene (screenshots, personal paths, warnings-as-errors, version, changelog)
         run: Mac/scripts/check-hygiene.sh
       - name: Relative Markdown links

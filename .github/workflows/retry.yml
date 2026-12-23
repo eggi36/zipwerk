@@ -1,0 +1,48 @@
+# Starts the jobs of a CI or Release run again that never got a runner (Mac/scripts/ci-retry.sh,
+# docs/releasing.md "CI details"). Builds and tests that failed stay red.
+#
+# One job stays with the run through all its attempts: whether a re-run started with GITHUB_TOKEN
+# fires `workflow_run` once more is not documented, so nothing here depends on it, and only the
+# first attempt is taken up. By hand (workflow_dispatch) it takes up any run by its id.
+#
+# `workflow_run` always uses the files of the default branch, with a token that may start runs, also
+# for a pull request from a fork: never check out or run anything of the run's own commit here.
+name: Retry without a runner
+
+on:
+  workflow_run:
+    workflows: [CI, Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The number at the end of the run's address
+        required: true
+
+concurrency:
+  group: retry-${{ github.event.workflow_run.id || inputs.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  actions: write    # start the jobs again
+  checks: read      # why a job failed
+  contents: read
+
+jobs:
+  retry:
+    name: Start jobs without a runner again
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Stay with the run until it is green or a retry is no use
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+        run: Mac/scripts/ci-retry.sh "$RUN_ID"
