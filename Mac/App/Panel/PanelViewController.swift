@@ -222,8 +222,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     // MARK: - View construction (CPanel::OnCreate, Panel.cpp:383-597)
 
     override func loadView() {
-        let root = NSView()
-        root.translatesAutoresizingMaskIntoConstraints = false
+        let root = NSView()          // the split view sets its frame (MainWindowController.makePanel)
 
         pathCombo.isEditable = true
         pathCombo.completes = true

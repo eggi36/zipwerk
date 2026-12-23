@@ -143,7 +143,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSSplitV
     private func makePanel(_ index: Int) -> PanelViewController {
         let panel = PanelViewController(index: index)
         panel.delegate = self
-        panel.view.translatesAutoresizingMaskIntoConstraints = false
+        // NSSplitView places its arranged subviews by setting their frames. Only with the mask
+        // translated does that frame reach the panel's own constraints; without it a panel that
+        // was put into a window already on screen kept its smallest size, the list 0 pt high.
+        panel.view.translatesAutoresizingMaskIntoConstraints = true
         return panel
     }
 
@@ -310,10 +313,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSSplitV
     /// that already add up to the split view's width: called with a freshly inserted, zero-width
     /// subview it collapses *both* panels to zero (measured -- see ai/reports/polish.md).
     ///
-    /// Only these two calls. Assigning the arranged subviews' frames by hand as a fallback looks
-    /// safe and is not: the panels are constraint-driven, so a raw frame is not propagated to
-    /// their own subviews, and the second panel comes up with its address bar, header and status
-    /// line laid out for the width it had before -- all crammed into a strip at the top.
+    /// Only these two calls: NSSplitView sets the frames, and `makePanel` lets them through to the
+    /// panels' own constraints.
     @discardableResult
     private func applySplitterRatio() -> Bool {
         guard !isApplyingSplitter else { return true }       // setPosition can re-enter the layout
