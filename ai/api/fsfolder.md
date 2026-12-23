@@ -139,20 +139,24 @@ All of them are synchronous and must run off the main thread. Each takes an opti
   user BSD flags (`UF_IMMUTABLE`, `UF_HIDDEN`, `UF_NODUMP`, `UF_APPEND`, `UF_OPAQUE`) last, so
   locking the destination cannot block the other two steps.
 * **Symlinks are copied as links** (`readlink` + `symlink`), never followed, even when they point
-  at a directory. A link that would replace the file it leads to is left out, because the content would
-  be gone: `"Cannot copy a link onto the file it leads to : <path>"` (or `"Cannot move …"`) is sent
-  before anything is asked or deleted, and the operation goes on with the next item. In a move, what a
-  link leads to may have been moved just before; so a link that leads nowhere does not replace a file
-  either, unless it leads to another item from its new place (`"Cannot replace a file with a link that
-  leads nowhere : <path>"`). After a move, a folder that holds a link left out stays with it.
+  at a directory. The text is kept byte for byte; exFAT and FAT32 refuse one that is not UTF-8 and get it
+  converted.
+* **Items that are left out**: a message is sent before anything is asked or deleted, and the operation
+  goes on with the next item. After a move, a folder that holds such an item stays with it.
+  * A link that would replace the file it leads to, because the content would be gone: `"Cannot copy a
+    link onto the file it leads to : <path>"` (or `"Cannot move …"`). What the link leads to now counts,
+    and what it led to before the first item was touched (noted in the walk that adds up the sizes): a
+    move may have taken that file to its new place, and a link on the way there may have been replaced.
+  * A pipe, socket or device, which has no data to copy: `"Cannot copy a pipe, socket or device :
+    <path>"`. A move within the volume renames it.
+  * An item that cannot be read, when it would replace something: the `errno` text. A move within the
+    volume renames it.
 * **Errors** are sent as `ShowMessage("<text> : <path>")` and abort with `E_ABORT`, with the
   upstream wording: `"Cannot copy file onto itself"`, `"Cannot move file onto itself"`,
   `"Cannot copy folder onto itself"`, `"Cannot move folder onto itself"`, `"Cannot create folder"`,
-  `"Cannot remove folder"`; anything else is the `errno` text. An item that is gone is only reported
-  (`"Cannot find the file"`), and the operation goes on with the next one.
-* **A pipe, socket or device** has no data to copy: `"Cannot copy a pipe, socket or device : <path>"`
-  is sent before anything is asked or deleted, and the operation goes on with the next item. A move
-  within the volume renames it; a move to another volume leaves it, and the folder it is in, behind.
+  `"Cannot remove folder"`; anything else is the `errno` text. Only reported, and the operation goes on:
+  a selected item that is gone (`"Cannot find the file"`), and with the `errno` text an item in a folder
+  that cannot be looked at and a folder that cannot be read.
 * A cancelled or failed file copy removes the truncated destination.
 
 ### 5.2 Copy from outside — `copy(paths:move:delegate:)` and `SZFileSystemFolder.copy(paths:toDirectory:move:delegate:)`

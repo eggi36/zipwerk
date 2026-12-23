@@ -250,39 +250,117 @@ final class CoreEdgeTests: XCTestCase {
         }
     }
 
-    /// What a link leads to can have been moved before it. `b` led to the file in its place and stays;
-    /// `readme.txt` leads to its file again from the new place and replaces the old one, after the question.
+    /// What a link led to before the operation counts, not what it leads to when its turn comes. `docs/latest`
+    /// is replaced first, so `desk/report.txt` leads nowhere then; `one.txt` and `two.txt` in docs are one file.
+    func testALinkThatLedToTheFileBeforeTheCopy() throws {
+        try write("text", "docs/report.txt")
+        try write("both", "docs/one.txt")
+        try fm.linkItem(atPath: path("docs/one.txt"), toPath: path("docs/two.txt"))
+        try fm.createDirectory(atPath: path("desk"), withIntermediateDirectories: true)
+        for (name, target) in ["docs/latest": "report.txt", "desk/latest": "../docs/latest", "desk/report.txt": "latest",
+                               "desk/one.txt": "../docs/one.txt", "desk/two.txt": "../docs/one.txt"] {
+            try fm.createSymbolicLink(atPath: path(name), withDestinationPath: target)
+        }
+        let items = ["latest", "report.txt", "one.txt", "two.txt"].map { path("desk/" + $0) }
+        let progress = FSProgressStub()
+        try offMain {
+            try SZFileSystemFolder.copy(paths: items, toDirectory: self.path("docs"), move: false, delegate: progress)
+        }
+        XCTAssertEqual(progress.overwriteQuestions.count, 1)
+        XCTAssertEqual(progress.messages.count, 3, "\(progress.messages)")
+        XCTAssertEqual(read("docs/report.txt"), "text")
+        XCTAssertEqual(read("docs/one.txt"), "both")
+        XCTAssertEqual(read("docs/two.txt"), "both")
+    }
+
+    /// The same in a move: `b` stays. `readme.txt` leads to its own file, which was moved before it, and `dead`
+    /// to nothing; both replace a file as any item does, after the question.
     func testALinkMovedAfterWhatItLeadsTo() throws {
         try write("text", "to/b")
-        try write("old", "to/readme.txt")
+        for name in ["readme.txt", "dead"] { try write("old", "to/" + name) }
         try write("new", "from/docs/readme.txt")
-        for (name, target) in ["a": "../to/b", "b": "a", "readme.txt": "docs/readme.txt"] {
+        for (name, target) in ["a": "../to/b", "b": "a", "readme.txt": "docs/readme.txt", "dead": "nowhere"] {
             try fm.createSymbolicLink(atPath: path("from/" + name), withDestinationPath: target)
         }
         let folder = try SZFileSystemFolder.folder(withPath: path("from"))
-        let items = try ["a", "b", "docs", "readme.txt"].map { NSNumber(value: try index(of: $0, in: folder)) }
+        let items = try ["a", "b", "docs", "readme.txt", "dead"].map { NSNumber(value: try index(of: $0, in: folder)) }
         let progress = FSProgressStub()
         try offMain { try folder.copyItems(at: items, toPath: self.path("to") + "/", move: true, delegate: progress) }
         XCTAssertEqual(progress.messages.count, 1, "\(progress.messages)")
-        XCTAssertTrue(progress.messages.first?.contains("a link that leads nowhere") == true)
-        XCTAssertEqual(progress.overwriteQuestions.count, 1)
+        XCTAssertTrue(progress.messages.first?.contains("a link onto the file it leads to") == true)
+        XCTAssertEqual(progress.overwriteQuestions.count, 2)
         XCTAssertEqual(read("to/b"), "text")
         XCTAssertEqual(read("to/a"), "text")
         XCTAssertEqual(read("to/readme.txt"), "new")
+        XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: path("to/dead")), "nowhere")
         XCTAssertEqual(try fm.contentsOfDirectory(atPath: path("from")), ["b"])
     }
 
-    /// The text of a link is copied as it is, also when it is not UTF-8.
+    /// A file and a link to it from another folder, moved to one place, on this volume and on another: the link
+    /// does not replace the file that has just arrived, even when it leads to another one from there.
+    func testALinkDoesNotReplaceTheFileMovedBeforeIt() throws {
+        for dest in [path("dest"), try exFATFolder()] {
+            try write("new", "src/readme.txt")
+            for folder in [path("src/docs"), dest + "/docs"] {
+                try fm.createDirectory(atPath: folder, withIntermediateDirectories: true)
+            }
+            try Data("old".utf8).write(to: URL(fileURLWithPath: dest + "/readme.txt"))
+            try fm.createSymbolicLink(atPath: path("src/docs/readme.txt"), withDestinationPath: "../readme.txt")
+            let items = ["src/readme.txt", "src/docs/readme.txt"].map(path)
+            let progress = FSProgressStub()
+            try offMain {
+                try SZFileSystemFolder.copy(paths: items, toDirectory: dest + "/docs", move: true, delegate: progress)
+            }
+            XCTAssertEqual(progress.messages.count, 1, "\(progress.messages)")
+            XCTAssertTrue(progress.overwriteQuestions.isEmpty)
+            XCTAssertEqual(text(dest + "/docs/readme.txt"), "new")
+            XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: path("src/docs/readme.txt")), "../readme.txt")
+            try fm.removeItem(atPath: path("src"))
+        }
+    }
+
+    /// The text of a link is copied as it is, also when it is not UTF-8. A volume that takes only UTF-8 gets it
+    /// converted, and the rest is copied.
     func testTheTextOfALinkIsCopiedByteForByte() throws {
         for dir in ["src", "dest"] { try fm.createDirectory(atPath: path(dir), withIntermediateDirectories: true) }
-        let text: [UInt8] = [0x61, 0xFF, 0xFE, 0x62]
-        XCTAssertEqual(symlink(text.map { CChar(bitPattern: $0) } + [0], path("src/link")), 0)
-        let folder = try SZFileSystemFolder.folder(withPath: path("src"))
-        let link = NSNumber(value: try index(of: "link", in: folder))
-        try offMain { try folder.copyItems(at: [link], toPath: self.path("dest") + "/", progress: nil) }
+        try write("next", "src/next.txt")
+        let bytes: [UInt8] = [0x61, 0xFF, 0xFE, 0x62]
+        XCTAssertEqual(symlink(bytes.map { CChar(bitPattern: $0) } + [0], path("src/link")), 0)
+        let volume = try exFATFolder()
+        for dest in [path("dest"), volume] {
+            let items = ["src/link", "src/next.txt"].map(path)
+            let progress = FSProgressStub()
+            try offMain { try SZFileSystemFolder.copy(paths: items, toDirectory: dest, move: false, delegate: progress) }
+            XCTAssertEqual(progress.messages, [])
+            XCTAssertEqual(text(dest + "/next.txt"), "next")
+        }
         var copied = [UInt8](repeating: 0, count: 64)
         let length = copied.withUnsafeMutableBytes { readlink(path("dest/link"), $0.baseAddress!, $0.count) }
-        XCTAssertEqual(Array(copied.prefix(max(length, 0))), text)
+        XCTAssertEqual(Array(copied.prefix(max(length, 0))), bytes)
+        XCTAssertNoThrow(try fm.destinationOfSymbolicLink(atPath: volume + "/link"))
+    }
+
+    /// An item that cannot be read does not cost the file it was to replace. A move within the volume needs no
+    /// reading.
+    func testAnItemThatCannotBeReadReplacesNothing() throws {
+        try XCTSkipIf(geteuid() == 0, "root reads everything")
+        let names = ["file.txt", "link", "next.txt"]
+        for name in names { try write("old", "dest/" + name) }
+        for name in ["file.txt", "next.txt"] { try write("new", "src/" + name) }
+        try fm.createSymbolicLink(atPath: path("src/link"), withDestinationPath: "next.txt")
+        XCTAssertEqual(chmod(path("src/file.txt"), 0), 0)
+        XCTAssertEqual(lchmod(path("src/link"), 0), 0)
+        for move in [false, true] {
+            let progress = FSProgressStub()
+            try offMain {
+                try SZFileSystemFolder.copy(paths: names.map { self.path("src/" + $0) }, toDirectory: self.path("dest"),
+                                            move: move, delegate: progress)
+            }
+            XCTAssertEqual(progress.messages.count, move ? 0 : 2, "\(progress.messages)")
+            XCTAssertEqual(progress.overwriteQuestions.count, move ? 3 : 1)
+            if !move { XCTAssertEqual(names.map { read("dest/" + $0) }, ["old", "old", "new"]) }
+        }
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: path("src")), [])
     }
 
     /// The same inside a folder moved into one of its name: the folder stays with the link, and only with it.
