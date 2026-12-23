@@ -7,9 +7,11 @@ Thanks for helping. Bug reports, fixes and improvements to the Mac app are welco
 - **Engine bugs go upstream.** If 7-Zip on Windows or the console `7zz` behaves the same way
   (a format, compression ratio, a crash while parsing an archive), report it to 7-Zip at
   [7-zip.org](https://www.7-zip.org). This repository is about the macOS app.
-- **Parity with Windows 7-Zip is the specification.** A change that makes the Mac app behave
-  differently from the Windows File Manager needs a reason (a macOS convention, a missing
-  platform feature). [docs/parity.md](docs/parity.md) lists the existing differences.
+- **Zipwerk is a Mac app of its own, with 7-Zip as the measure for archives.** Formats, options, the
+  command line and exchange with Windows work as in 7-Zip; the interface follows the Mac. Where
+  nothing else is decided, the app does what the Windows File Manager does. The rules are in
+  [docs/PRINCIPLES.md](docs/PRINCIPLES.md#a-mac-app-of-its-own-with-7-zip-as-the-measure-for-archives);
+  a new difference gets a short entry in [docs/parity.md](docs/parity.md).
 - For a larger change, open an issue first so we can agree on the approach.
 
 ## Workflow

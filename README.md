@@ -2,10 +2,10 @@
 
 **Native Archive Manager for macOS, powered by 7-Zip.**
 
-Zipwerk is a native macOS version of the **7-Zip File Manager**: the real 7-Zip 26.06 engine with an
-AppKit interface that looks and behaves like a Mac app and keeps everything the Windows app has —
-the same two panels, menus, dialogs, keyboard map, settings and 93 languages — plus Finder
-integration, Quick Look and disc images.
+Zipwerk is an archive manager made for the Mac: the 7-Zip 26.06 engine under a native AppKit
+interface, with Finder integration, Quick Look and disc images. It opens and makes the same archives
+as 7-Zip on Windows and has the functions of its File Manager — two panels, every compression option,
+checksums, benchmark, 93 languages — and goes its own way where a Mac app should.
 
 > **Unofficial.** Zipwerk is not affiliated with or endorsed by Igor Pavlov or the 7-Zip
 > project. 7-Zip is Igor Pavlov's work ([7-zip.org](https://www.7-zip.org)). Zipwerk grew out of
@@ -44,7 +44,8 @@ Current version: **Zipwerk 2.2.0**, based on 7-Zip 26.06.
 - **Quick Look in the file manager** — Space previews the selected files, also files inside an
   archive (extracted to a temporary folder for the preview), and the preview follows the
   selection.
-- **Extract** with every path and overwrite mode; **Add to Archive** with the full set of
+- **Extract** with every path and overwrite mode, from an open archive also into a new folder named
+  after it; **Add to Archive** with the full set of
   compression options, AES-256 encryption (including file names), multi-volume and
   self-extracting archives.
 - **Leave out Mac files** — two settings for the files macOS writes next to your own (`._*`
@@ -59,7 +60,7 @@ Current version: **Zipwerk 2.2.0**, based on 7-Zip 26.06.
 - **Test**, **checksums** (CRC32, CRC64, SHA-1, SHA-256, SHA-512, BLAKE2sp, XXH64 and more),
   **Benchmark**, **Split**, **Combine**, **Link**, Properties and comments.
 - **Finder integration** — a Zipwerk submenu on Finder's right-click menu, Quick Actions, Services,
-  and document icons for 54 archive and disc-image types.
+  and document icons for 53 archive and disc-image types.
 - **Quick Look preview in Finder** — select an archive (or a one-file disc image) in Finder or
   press Space to see its summary and contents as 7-Zip lists them, without opening the app.
 - **93 languages** — the official 7-Zip translations, switchable while the app runs. In 35 of
@@ -67,8 +68,8 @@ Current version: **Zipwerk 2.2.0**, based on 7-Zip 26.06.
   menus, the new dialog labels, the status bar and the Finder texts.
 - **Light and Dark** — the app follows the system by default (Options ▸ Settings ▸ Theme fixes it
   to Light or Dark), and its icon has a Dark-mode look too.
-- **Native and offline**: Swift and AppKit on top of the unchanged C/C++ engine. No emulation, no
-  third-party code, no network access — the app does not check for updates.
+- **Native and offline**: Swift and AppKit on top of 7-Zip's own C/C++ engine, with a few small patches
+  that are [listed](Mac/docs/upstream-patches.md). No emulation, no other third-party code, no network access — the app does not check for updates.
 - The About box shows the exact build (number, time and commit), so every build can be told apart.
 
 **Add to Archive**
@@ -183,9 +184,10 @@ The app does not check for updates and makes no network request. New versions ar
 
 ## Differences from 7-Zip on Windows
 
-Zipwerk aims at parity with the Windows File Manager; the differences — its own name, Finder
-instead of Explorer, the Trash, Command shortcuts, the quarantine attribute instead of
-Zone.Identifier, the macOS additions — are summarised in [docs/parity.md](docs/parity.md). Known
+Archives, compression options and the command line work as in 7-Zip. The app around them is a Mac app
+of its own: it began as a port of the Windows File Manager, still has its functions, and differs where
+the Mac calls for it — Finder instead of Explorer, the Trash, Command shortcuts, the quarantine
+attribute instead of Zone.Identifier, and the macOS additions. The differences are summarised in [docs/parity.md](docs/parity.md). Known
 limitations: right-to-left languages are not mirrored, about a quarter of the upstream translations
 are incomplete, and in the languages without Mac texts the Mac additions stay English.
 
@@ -207,8 +209,8 @@ upstream at [7-zip.org](https://www.7-zip.org).
 
 Most of the port was written by AI agents (Claude Code) directed by the maintainers, one scoped
 agent per feature, each checked against the Windows app. The plans, specifications and per-feature
-reports are kept in [`ai/`](ai/README.md); commits written by an agent carry `Co-Authored-By` and
-`Claude-Session` trailers.
+reports are kept in [`ai/`](ai/README.md); commits written by an agent carry a
+`Co-Authored-By` trailer.
 
 ## License
 

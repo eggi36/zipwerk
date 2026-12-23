@@ -13,7 +13,7 @@ Where to read:
   pushes, language).
 - `ai/` — how the port was built with Claude Code: the orchestration contract
   (`ai/00-orchestration.md`), cross-scope requests and spec corrections (`ai/requests.md`), the
-  parity specification (`ai/01-fm-feature-inventory.md`, `ai/01b-fm-dialogs-settings.md`,
+  inventories of the Windows app (`ai/01-fm-feature-inventory.md`, `ai/01b-fm-dialogs-settings.md`,
   `ai/03-shell-integration-inventory.md`), the engine and toolchain notes (`ai/02-engine-api.md`,
   `ai/04-toolchain.md`), the per-scope public APIs (`ai/api/`) and reports (`ai/reports/`).
   `ai/README.md` explains the folder; `ai/HANDOFF.md` lists what a fresh machine needs.
@@ -30,9 +30,12 @@ Where to read:
 - Warnings are errors in `Mac/` code (`SWIFT_TREAT_WARNINGS_AS_ERRORS`,
   `GCC_TREAT_WARNINGS_AS_ERRORS`). Upstream warnings are tolerated.
 - No third-party dependencies. Swift + AppKit only, no SwiftUI, no storyboards/xibs.
-- Parity with Windows 7zFM is the specification. Cite the inventory section
-  (e.g. `01 §3.7`, `01b §4.19`) in code comments and reports, and keep the Windows resource
-  ID in a comment next to each menu item and dialog control.
+- Zipwerk is a Mac app of its own (`docs/PRINCIPLES.md`): the maintainer's decisions and Mac
+  conventions come first for the interface and security; 7-Zip is the measure for archives (formats,
+  options, command line, exchange with Windows); where nothing else is decided, Windows 7zFM is the
+  default. No existing function is dropped unless the maintainer decides it. Where code follows
+  Windows, cite the inventory section (e.g. `01 §3.7`, `01b §4.19`) and keep the Windows resource ID
+  in a comment next to the menu item or dialog control; where it differs, note it in `docs/parity.md`.
 - Tests write screenshots to `Mac/build/screenshots/` (git-ignored). Images for the docs live in
   `docs/images/` as AVIF: real window screenshots (main window 870x500 pt) that
   `Mac/scripts/showcase.sh` takes with XCUITest in the neutral demo folder (`ShowcaseUITests`), or
@@ -43,7 +46,7 @@ Where to read:
 Details and reasons in `docs/PRINCIPLES.md`; decisions in `docs/DECISIONS.md`, not to be reopened
 unasked.
 
-- A layout or behaviour the maintainer decided outranks parity, reviews and conventions; a review
+- A layout or behaviour the maintainer decided outranks Windows, reviews and conventions; a review
   finding against one is reported, not changed.
 - Mac-only texts use Apple's own terms per language (`Mac/Resources/LangMac`, `.lproj`); the 7-Zip
   `Mac/Resources/Lang/*.txt` stay as upstream ships them.
