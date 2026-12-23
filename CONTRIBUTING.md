@@ -17,7 +17,7 @@ Thanks for helping. Bug reports, fixes and improvements to the Mac app are welco
 
 ## Workflow
 
-1. Fork, branch from `macos` (the default branch). `main` mirrors upstream and takes no PRs.
+1. Fork, branch from `macos` (the default branch).
 2. Build and test as in [docs/building.md](docs/building.md) and [docs/testing.md](docs/testing.md).
 3. Open a pull request against `macos` and fill in the template.
 
@@ -33,7 +33,7 @@ request is responsible for it: read the diff, run the tests, and keep the agent'
   `#ifdef _WIN32` / `__APPLE__`, leave Windows behaviour unchanged, and be listed in
   [`Mac/docs/upstream-patches.md`](Mac/docs/upstream-patches.md).
 - Where code follows Windows, keep the Windows resource ID in a comment next to the menu item or
-  dialog control (`// IDM_FILE_OPEN`), and cite the inventory section (`01 §3.7`, see
+  dialog control (`// IDM_OPEN`), and cite the inventory section (`01 §3.7`, see
   [ai/](ai/README.md)).
 - User-visible strings go through `Lang` with their 7-Zip language IDs so the official
   translations keep working.

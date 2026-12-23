@@ -506,8 +506,7 @@ macOS treats Zipwerk as a new app. On its first launch Zipwerk:
     selection; Small Icons and List get the Mac row height. The address bar's history list opens
     as a macOS menu. About 7-Zip shows the app icon with the version and credits centred.
   - Space opens Quick Look for the selected files and folders, as in Finder, and an open
-    preview follows the selection -- the arrow keys move through the list while it is open -- (F3 still calculates a folder's size; items inside an archive
-    are not previewed).
+    preview follows the selection -- the arrow keys move through the list while it is open -- (F3 still calculates a folder's size).
   - The Quick Look preview of an archive in Finder matches: its list has the system font, striped rows, the native header and selection and the system's file
     icons.
 - **Disc images, as the Iso7z plugin adds them to 7-Zip on Windows**: CUE/BIN, CCD/IMG
@@ -793,9 +792,9 @@ First public release: a native macOS port of the 7-Zip File Manager on the 7-Zip
 [2.1.0]: https://github.com/eggi36/zipwerk/releases/tag/v2.1.0
 [2.0.1]: https://github.com/eggi36/zipwerk/releases/tag/v2.0.1
 [2.0.0]: https://github.com/eggi36/zipwerk/releases/tag/v2.0.0
-[1.3.2]: https://github.com/yrambler2001/7zip-macos/releases/tag/v1.3.2
-[1.3.1]: https://github.com/yrambler2001/7zip-macos/releases/tag/v1.3.1
-[1.3.0]: https://github.com/yrambler2001/7zip-macos/releases/tag/v1.3.0
+[1.3.2]: https://github.com/eggi36/zipwerk/releases/tag/v1.3.2
+[1.3.1]: https://github.com/eggi36/zipwerk/releases/tag/v1.3.1
+[1.3.0]: https://github.com/eggi36/zipwerk/releases/tag/v1.3.0
 [1.2.1]: https://github.com/yrambler2001/7zip-macos/releases/tag/v1.2.1
 [1.2.0]: https://github.com/yrambler2001/7zip-macos/releases/tag/v1.2.0
 [1.1.3]: https://github.com/yrambler2001/7zip-macos/releases/tag/v1.1.3

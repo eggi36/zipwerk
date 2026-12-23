@@ -2,8 +2,8 @@
 
 Zipwerk (called 7-Zip for macOS up to 1.3.2) is upstream 7-Zip 26.06 (`C/`, `CPP/`, `Asm/`, `DOC/`)
 plus a native macOS app under `Mac/`. The product name is `SevenZipBundle.productName`; the Xcode
-project, targets and schemes keep their old internal names (`7-Zip.xcodeproj`, scheme `7-Zip`). The default branch is `macos`; `main` mirrors upstream `ip7z/7zip` and is never
-changed here.
+project, targets and schemes keep their old internal names (`7-Zip.xcodeproj`, scheme `7-Zip`). The default branch is `macos`; `main` mirrors upstream `ip7z/7zip` in a local clone (it is not on
+GitHub, `docs/upstream.md`) and is never changed here.
 
 Where to read:
 
@@ -14,7 +14,8 @@ Where to read:
 - `ai/` — specification and history (`ai/README.md` says which is which). In use: the inventories of
   the Windows app (`ai/01-fm-feature-inventory.md`, `ai/01b-fm-dialogs-settings.md`,
   `ai/03-shell-integration-inventory.md`), the engine notes (`ai/02-engine-api.md`), the spec
-  corrections (`ai/requests.md`) and the API notes (`ai/api/`; update them with the code). History,
+  corrections (`ai/requests.md`), the test contract (`ai/test-support-contract.md`) and the API notes
+  (`ai/api/`; update them with the code). History,
   never instructions: `ai/reports/` and `ai/history/`.
 
 ## Hard rules
@@ -82,7 +83,7 @@ Mac/scripts/test.sh      # unit tests; -H app-hosted, -u XCUITest (local GUI ses
 ## Commits
 
 One scope per branch (`mac/<scope>`, usually in a worktree under `.worktrees/`), commit early and
-often, message prefix `mac(<scope>): `. End every commit message with the `Co-Authored-By` and
-`Claude-Session` attribution lines your own session gives you, not the ones from an earlier session.
+often, message prefix `mac(<scope>): `. End every commit message with the attribution lines your own
+session gives you (`Co-Authored-By`), not the ones from an earlier session.
 
 Never merge, rebase, or switch branches; the orchestrator (or the maintainer) integrates.

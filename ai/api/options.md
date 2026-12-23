@@ -81,7 +81,7 @@ public; every write posts the notifications of section 4.
 | `FM.Panels.numPanels` | Int | 1 | `numPanels` (clamped 1…2) |
 | `FM.Panels.currentPanel` | Int | 0 | `currentPanel` |
 | `FM.Panels.splitterPos` | Double (stored as a string) | 0.5 | `splitterPos` (ratio 0…1) |
-| `FM.Toolbars` | Int mask | `0x8000000D` | `toolbarsMask` (bit0 labels, bit1 large, bit2 standard, bit3 archive, bit31 defaults) |
+| `FM.Toolbars` | Int mask | `0x8000000C` (Windows: `0x8000000D`) | `toolbarsMask` (bit0 labels, bit1 large, bit2 standard, bit3 archive, bit31 defaults) |
 | `FM.ListMode0/1` | Int | 3 (details) | `listMode(_:)` / `setListMode(_:_:)` |
 | `FM.PanelPath0/1` | String | absent | `panelPath(_:)` / `setPanelPath(_:_:)` |
 | `FM.FlatViewArc0/1` | Bool | false | `flatView(_:)` / `setFlatView(_:_:)` |
@@ -94,7 +94,7 @@ public; every write posts the notifications of section 4.
 | `FM.TimestampShowUTC` | Bool | false | `timestampShowUTC` (not a Windows value) |
 | `FM.TimestampLevel` | Int | `SZTimestampLevel.min` (-1) | `timestampLevel` (not a Windows value) |
 | `FM.OptionsPage` | Int | 0 | `optionsLastPage` (not a Windows value: which Options tab to reopen) |
-| `FM.Theme` | String | absent = `system` | `Settings.theme: AppTheme` (`system` / `light` / `dark`, every choice stored; macOS only, Options > macOS, `Support/AppTheme.swift`; written -> `NSApp.appearance` at once) |
+| `FM.Theme` | String | absent = `system` | `Settings.theme: AppTheme` (`system` / `light` / `dark`, every choice stored; macOS only, Options > Settings, `Support/AppTheme.swift`; written -> `NSApp.appearance` at once) |
 | `FM.FirstLaunchIntegration` | Bool | absent | marker of `FirstLaunchIntegration` (macOS only: the first launch of an installed copy turned the Finder integration on) |
 
 `HKCU\Software\7-Zip\Extraction` (01b §5.4)
@@ -105,7 +105,7 @@ public; every write posts the notifications of section 4.
 | `Extraction.OverwriteMode` | Int? | absent = not forced | `extractOverwriteMode`, effective `extractOverwriteModeValue` (= `kAsk`) |
 | `Extraction.ShowPassword` | Bool? | absent | `extractShowPassword`, `extractShowPasswordValue` (false) |
 | `Extraction.SplitDest` | Bool? | absent | `extractSplitDest`, `extractSplitDestValue` (**true**) |
-| `Extraction.ElimDup` | Bool? | absent | `extractElimDup`, `extractElimDupValue` (**true**) |
+| `Extraction.ElimDup` | Bool? | absent | `extractElimDup`, `extractElimDupValue` (false) |
 | `Extraction.Security` | Bool? | absent | `extractNtSecurity` (compatibility only, 01 §9 #7) |
 | `Extraction.PathHistory` | [String] ≤ 16 | empty | `extractPathHistory`, `addToExtractPathHistory(_:)` |
 | `Extraction.MemLimit` | Int GB, `-1` = none | `-1` | `extractMemLimitGB`, `extractMemLimitEnabled` |
@@ -151,8 +151,26 @@ Per format, `Compression.Options.<FormatID>.<name>` ↔ `Settings.FormatOptions`
 | `Options.CascadedMenu` | Bool? | absent | `cascadedMenu`, `cascadedMenuValue` (**true**) |
 | `Options.MenuIcons` | Bool? | absent | `menuIcons`, `menuIconsValue` (false) |
 | `Options.ElimDupExtract` | Bool? | absent | `elimDupExtract`, `elimDupExtractValue` (**true**) |
-| `Options.WriteZoneIdExtract` | Int | `-1` | `writeZoneIdExtract` (`-1` unset/no, 0 no, 1 yes, 2 Office files only → `com.apple.quarantine`) |
+| `Options.WriteZoneIdExtract` | Int | **1** (Windows: no) | `writeZoneIdExtract` (0 no, 1 yes, 2 Office files only → `com.apple.quarantine`) |
 | `Options.ContextMenu` | Int mask | absent = every item | `contextMenuFlags` (`Settings.ContextMenuFlags` OptionSet), `contextMenuFlagsDefined` |
+
+macOS only: no Windows value, no property in the tables above unless named here.
+
+| Key | Type | Default | What it is |
+|---|---|---|---|
+| `FM.ShowHiddenFiles` | Bool | **true** | list dotfiles and hidden entries (`SZFileSystemFolderShowHiddenFilesKey`) |
+| `FM.ShowPathBar` | Bool | **true** | the path bar under each panel (`MacPathBar`) |
+| `FM.ProgressDetails` | Bool | false | the details of the progress window are open |
+| `FM.CompressMoreOptions` | Bool | false | "More Options" of Add to Archive is open |
+| `FM.RecentArchives` | [String] ≤ 50 | empty | File ▸ Open Recent, which shows 10 (`RecentArchives`) |
+| `FM.ListFont` | String | SF Pro 12.2 | the font of the lists; no control sets it (`ListFontChoice`) |
+| `FM.LaunchServicesStamp` | String | absent | what was last registered with Launch Services; other bundle identifiers append theirs to the key |
+| `FM.QuickLookFirstLaunch` | Bool | absent | launch marker of the Quick Look extension, like `FM.FirstLaunchIntegration` |
+| `Options.ArchiveNameCodePage` | Int | 0 = automatic | `archiveNameCodePage`: names in old archives; 65001 = UTF-8 only, else a code page |
+| `Extraction.ExcludeMacMetadata` | Bool | **true** | `extractExcludeMacMetadata`: leave `__MACOSX`, `._*` and `.DS_Store` out |
+| `Compression.ExcludeMacResourceForks` | Bool | false | `compressExcludeMacResourceForks`: the same when compressing |
+| `Integration.URLToken` | String | made at launch | the secret of the command URLs (`URLCommandTokenStore`) |
+| `Migration.FromLegacy`, `Migration.FromLegacy.Pending` | Bool | absent | markers of the move from 7-Zip for macOS 1.x (`LegacyMigration`) |
 
 `Settings.ContextMenuFlags` carries the `Explorer/ContextMenuFlags.h` bits:
 `extractFiles 1<<0`, `extractHere 1<<1`, `extractTo 1<<2`, `test 1<<4`, `open 1<<5`,
@@ -182,26 +200,26 @@ struct SevenZipFileType {
     var importedTypeIdentifier: String // "org.7-zip.<ext>-archive" for the ones it has none for
     var utType: UTType?                // systemUTType ?? UTType(importedTypeIdentifier)
 }
-FileTypes.all          // [SevenZipFileType], in 7z.dll STRINGTABLE 100 order
+FileTypes.all          // [SevenZipFileType], in 7z.dll STRINGTABLE 100 order, then the disc images
 FileTypes.extensions   // [String]
 FileTypes.iconNames    // [Int: String], icon index -> .ico file name
 FileTypes.type(forExtension:)   // case-insensitive
 ```
 
-**The list has 40 extensions.** The resource string
+**The list has 54 extensions.** The resource string
 (`CPP/7zip/Bundles/Format7zF/resource.rc:38`) holds 40 `ext:index` pairs, and the table in
-`03-shell-integration-inventory.md` section 3.1 lists them. `FileTypes.all` is the resource verbatim:
+`03-shell-integration-inventory.md` section 3.1 lists them. `FileTypes.all` is the resource verbatim,
+followed by the 14 disc-image extensions of the formats this port adds (`Mac/Core/Handlers`):
 
 ```
 7z:0 zip:1 rar:3 001:9 cab:7 iso:8 xz:23 txz:23 lzma:16 tar:13 cpio:12 bz2:2 bzip2:2 tbz2:2
 tbz:2 gz:14 gzip:14 tgz:14 tpz:14 zst:26 tzst:26 z:5 taz:5 lzh:6 lha:6 rpm:10 deb:11 arj:4
 vhd:20 vhdx:20 wim:15 swm:15 esd:15 fat:21 ntfs:22 dmg:17 hfs:18 xar:19 squashfs:24 apfs:25
+cue:8 ccd:8 gdi:8 mds:8 mdf:8 nrg:8 cdi:8 chd:8 cso:8 ciso:8 zso:8 isz:8 ecm:8 gcm:8
 ```
 
-`utType` is `nil` for an extension macOS does not declare **and** this app does not import yet
-(`bzip2`, `tbz`, `tzst`, `001`, `swm`, `esd`, `taz`, `tpz`, …). The System page shows those rows
-as not associable; adding the imported type declarations to `Mac/App/Info.plist` (the `finder`
-scope) is what turns them on — no change here is needed, `utType` picks them up automatically.
+`Mac/App/Info.plist` declares the types macOS does not know, so `utType` is set for every row. A new
+extension needs its declaration there, or the System page shows its row as not associable.
 
 ## 4. Change notifications
 
@@ -218,8 +236,8 @@ Every write through `Settings` posts two notifications on `NotificationCenter.de
 group), `.view` (every other `FM.*`), `.extraction`, `.compression`, `.workDir`
 (`Options.WorkDir*`, `Options.TempRemovableOnly`), `.contextMenu` (the other `Options.*`).
 
-A language switch also posts `Settings.Group.language.notificationName` **before** the `Lang` key
-is written, because the Options > Language page applies the switch live.
+A language switch posts `Settings.Group.language.notificationName` twice: when the `Lang` key is
+written, and again once the new language is loaded.
 
 ## 5. Opening the window, and what runs after it applies
 
@@ -240,10 +258,11 @@ implements the menu selector; no other scope needs to wire it.
 
 To add a page, subclass `OptionsPageBase` (`pageID` = the `IDD_*` id and the lang id of the tab
 title, `fallbackTitle` = the `.rc` caption, `helpTopic`, `pageDidLoad`, `applyPage() -> Bool`,
-`cancelPage`, `relabelPage`, and `changed()` when a control changes) and add it to the `pages`
-array in `OptionsWindowController.buildContent()`. `OptionsUI` has the control factory
-(`label`, `colonLabel`, `note`, `checkbox`, `radio`, `button`, `browseButton`, `textField`,
-`vstack`, `hstack`, `scrollTable`, `column`).
+`relabelPage`, and `changed()` when a control changes) and add it to the `pages`
+array in `OptionsWindowController.buildContent()`. The window has no OK, Cancel or Apply: `changed()`
+applies the page at once, a text field when its editing ends. `OptionsUI` has the control factory
+(`label`, `checkbox`, `radio`, `browseButton`, `textField`, `listTable`, `column`, `cellText`),
+`MacForm` (`Mac/App/Support/MacForm.swift`) the layout, and `installMac(_:)` puts it on the page.
 
 ## Note — 2026-10-03 (`mac/optgaps`)
 
@@ -254,10 +273,8 @@ Appended; the sections above still hold except where this note says so.
   package type `APPL`), else `io.github.eggi36.zipwerk` (the xctest runner, the extensions). The shipping
   app's identifier is that constant, so nothing moves for users. `SZSettings.defaultApplicationID`
   reports it; `usesOverrideSuite` now means "the variable is set to another domain than that".
-* **Page layout (§5).** `OptionsPageBase.install` caps every wrapping label at
-  `OptionsUI.wrappingLabelWidth` (520 pt) and `viewDidLayout` re-tells a narrower label its real width;
-  a page added later gets this for free. `OptionsUI.sizeColumnsToContent(_:texts:extra:)` sizes a
-  table's columns to header + widest cell, last column elastic. The window is 660 × 580.
+* **Page layout (§5).** The window is as high as the page on screen needs (`macContentHeight(for:)`);
+  its width is fixed.
 * **System page.** `OptionsSystemPage.formatIcon(for:)` (the `doc-<name>.icns` image, cached);
   `toggleRow(_:column:)` is NM_CLICK's body; `associationsDidChange()` is the SHCNE_ASSOCCHANGED step
   (`lsregister -f` + `NSUpdateDynamicServices`, Services only under `SZ_TEST_SUPPORT`), with
@@ -266,7 +283,7 @@ Appended; the sections above still hold except where this note says so.
   (`"<id> : <text>"`, LangPage.cpp:197-245); `SZLang.failedLanguageFiles`;
   `SZLang.languages(inDirectory:failedFiles:)` for any directory. `OptionsLanguagePage.langInfoText`
   is ShowLangInfo; `entries` and `reportedLoadErrors` are readable for tests.
-* **`OptionsPostApply.reloadLangItems()`** skips windows that are neither visible nor miniaturized.
+* **`OptionsPostApply.reloadLangItems()`** skips closed windows.
 
 ## Options > Settings: the macOS additions
 

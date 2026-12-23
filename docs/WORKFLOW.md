@@ -76,8 +76,8 @@ Old test builds in `.worktrees/*/Mac/build` share the app's bundle ID and can tu
   not a release. An approval covers what was asked, not the next commit.
 - The project's repository is [github.com/eggi36/zipwerk](https://github.com/eggi36/zipwerk).
   The original port, yrambler2001/7zip-macos, is someone else's: never push there. The examples in
-  [releasing.md](releasing.md) say `origin`; use whichever remote points to the project's
-  repository in your clone.
+  [releasing.md](releasing.md) and [building.md](building.md) say `origin`; use whichever remote points
+  to the project's repository in your clone.
 - Before a push the full app-hosted run (`test.sh -H`) should be green, when the maintainer has
   agreed to it. A release follows [releasing.md](releasing.md): CI green first, then the version
   commit (reviewed), then the tag; check the published release and its checksum afterwards.

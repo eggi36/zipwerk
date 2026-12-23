@@ -431,7 +431,7 @@ it into the list shown on the System page. 40 extensions (`CPP/7zip/Bundles/Form
 | | | | | | | apfs | 25 (apfs.ico) |
 
 Icon resources 0–26 map to `CPP/7zip/Archive/Icons/*.ico` (`resource.rc:6-32`). Not in the
-list (so never offered for association) although openable: `lz`, `tlz`, `zipx`, `jar`, `pkg`,
+list (so never offered for association) although openable: `zipx`, `jar`, `pkg`,
 `xip`, `msi`, `chm`, `nsis`, `exe`, etc.
 
 ### 3.2 Formats 7-Zip can open (for "Open With" / document types)
@@ -446,10 +446,11 @@ ppkg`), FAT (`fat img`), NTFS (`ntfs img`), Dmg (`dmg`), HFS (`hfs hfsx`), Xar (
 SquashFS (`squashfs`), APFS (`apfs img`), Chm (`chm chi chq chw`), Hxs (`hxs hxi hxr hxq hxw
 lit`), Compound (`msi msp msm doc xls ppt aaf`), Nsis (`nsis`), PE (`exe dll sys`), COFF
 (`obj`), TE (`te`), ELF (`elf`), MachO (`macho`), Mub (`mub`), MBR (`mbr`), GPT (`gpt mbr`),
-APM (`apm`), LP (`lpimg img`), AVB (`avb img`), Sparse (`simg img`), Ext (`ext ext2 ext3 ext4
-img`), QCOW (`qcow qcow2 qcow2c`), VDI (`vdi`), VMDK (`vmdk`), LVM (`lvm`), CramFS (`cramfs`),
+APM (`apm`), LP (`lpimg img`), Sparse (`simg img`), Ext (`ext ext2 ext3 ext4
+img`), QCOW (`qcow qcow2 qcow2c`), VDI (`vdi`), VMDK (`vmdk`), CramFS (`cramfs`),
 FLV (`flv`), SWF/SWFc (`swf`), MsLZ (`mslz`), IHex (`ihex`), Base64 (`b64`), UEFIc (`scap`),
-UEFIf (`uefif`), Ppmd (`pmd`), plus the "Hash" pseudo-format (3.1/2.6).
+UEFIf (`uefif`), Ppmd (`pmd`), plus the "Hash" pseudo-format (3.1/2.6). The handlers for AVB (`avb`) and
+LVM (`lvm`) are in the sources, but not in the build (`Bundles/Format7zF/Arc_gcc.mak:145-146`).
 
 ### 3.3 Registry shape written by "Associate 7-Zip with"
 
@@ -482,7 +483,7 @@ format icon (extracted from `7z.dll` via `ExtractIconExW`, `:56-84`). Cell text 
 install, `[7-Zip]` = a 7-Zip ProgID pointing at a different icon path (another install),
 otherwise the foreign ProgID name. Interaction: click a cell to toggle it (`:375-396`);
 `+` buttons / Enter toggle the selection or all rows (`:345-360`, `:419-432`); keyboard
-Space (current user), `+ - / *` (all users), Ctrl+A / numpad-* select all (`:435-472`).
+Space (current user), `+ - /` (all users), Ctrl+A / numpad-* select all (`:435-472`).
 Toggle logic (`:100-153`): cycles Clear → 7-Zip → Clear; rows owned by another program go to
 "Other" (kept) unless the whole group is being set. Apply (`:278-336`) writes/deletes per
 row and group, shows a system error box on failure. "Plugin selection": `CExtPlugins.Plugins`
@@ -540,12 +541,13 @@ deletes originals itself are documented at `:1694-1722`.
 `Drop` (`:2505-2768`): right-button → popup menu `Drag_OnContextMenu` (`:2904-2979`) with
 `Copy`/`Move` (to FS folder), `Copy to <Archive>` (into an open archive), `Add to archive`
 (create new), `Cancel` (`NDragMenu`, `:340-355`); left-button → app window = `k_AddToArc`,
-panel = copy/move into FS folder or `k_Copy_ToArc` into the open archive after a Yes/No box
-(`IDS_WANT_TO_COPY_FILES`, `:2611-2626`). `CPanel::CompressDropFiles` (`:2817-2900`):
+FS folder = copy/move when the files come from 7-Zip, `k_AddToArc` when they come from Explorer
+(`:2560-2571`), open archive = `k_Copy_ToArc` after a Yes/No/Cancel box (`IDS_WANT_TO_COPY_FILES`,
+`:2611-2626`). `CPanel::CompressDropFiles` (`:2817-2900`):
 `createNewArchive` → `CompressFiles(folder, CreateArchiveName(files), "", addExtension=true,
 files, email=false, showDialog=true, waitFinish)` i.e. `7zG a -i#map -ad -saa -- "<dir>\<name>"`
-(the "Add to archive" dialog); if the sources live in `%TEMP%` the archive goes to
-`ROOT_FS_FOLDER` instead (`:2841-2846`); waiting is negotiated through the transfer flags
+(the "Add to archive" dialog); without a target folder the archive goes next to the first file, or to
+`ROOT_FS_FOLDER` when that file lives in `%TEMP%` (`:2841-2846`); waiting is negotiated through the transfer flags
 (`:2855-2867`). Otherwise `CopyFsItems` / `CopyFromNoAsk` (`:2877-2899`). The target always
 reports `CFSTR_PERFORMEDDROPEFFECT = DROPEFFECT_COPY` (never MOVE) so Explorer never deletes
 the originals (`:2708-2731`, `:2748-2763`).

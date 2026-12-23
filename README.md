@@ -68,8 +68,8 @@ Current version: **Zipwerk 2.2.0**, based on 7-Zip 26.06.
   menus, the new dialog labels, the status bar and the Finder texts.
 - **Light and Dark** — the app follows the system by default (Options ▸ Settings ▸ Theme fixes it
   to Light or Dark), and its icon has a Dark-mode look too.
-- **Native and offline**: Swift and AppKit on top of 7-Zip's own C/C++ engine, with a few small patches
-  that are [listed](Mac/docs/upstream-patches.md). No emulation, no other third-party code, no network access — the app does not check for updates.
+- **Native and offline**: Swift and AppKit on top of 7-Zip's own C/C++ engine, with the patches it needs
+  on the Mac, all of them [listed](Mac/docs/upstream-patches.md). No emulation, no other third-party code, no network access — the app does not check for updates.
 - The About box shows the exact build (number, time and commit), so every build can be told apart.
 
 **Add to Archive**
@@ -84,8 +84,8 @@ Current version: **Zipwerk 2.2.0**, based on 7-Zip 26.06.
 
 <p align="center"><img src="docs/images/window-properties.avif" width="680" alt="Properties of an item inside an archive"></p>
 
-**Options ▸ Settings** (with the theme, the code page for old archives, Quick Look, the Mac-file
-options and Reset All Settings below them)
+**Options ▸ Settings** (under the settings 7-Zip has: the theme, the code page for old archives, Quick
+Look, the Mac-file options and Reset All Settings)
 
 <p align="center"><img src="docs/images/window-options-settings.avif" width="590" alt="Options ▸ Settings"></p>
 
@@ -105,7 +105,7 @@ Download `Zipwerk-2.2.0.dmg` (the version in the name changes with each release)
 
 ### From source
 
-See [docs/building.md](docs/building.md). In short, with Xcode 26 and
+See [docs/building.md](docs/building.md). In short, with Xcode 26 or newer and
 [XcodeGen](https://github.com/yonaskolb/XcodeGen):
 
 ```sh
@@ -144,15 +144,18 @@ They can be switched with **Options ▸ Zipwerk ▸ Integrate Zipwerk to shell c
 - under **Finder**, **Extract with Zipwerk** and **Compress with Zipwerk** — the Quick
   Actions.
 
+On macOS 14 these switches are in **System Settings ▸ Privacy & Security ▸ Extensions**.
+
 The five **Zipwerk: …** Services need nothing; they are in every app's Services menu. Options ▸
-Zipwerk chooses which of the eleven menu entries Finder shows, as on Windows. If the menu never
+Zipwerk chooses which of the 14 menu entries Finder shows, as on Windows. If the menu never
 appears, `pluginkit -m -p com.apple.FinderSync -v` shows whether the extension is enabled (`+`) and
 which copy of Zipwerk it belongs to — with several copies of the app on the Mac (a build folder, an
 old disk image), Finder may use the extension of another copy.
 
 The **Quick Look preview** is on from the first launch: select an archive in Finder and look at the
 preview pane, or press Space. Options ▸ Settings ▸ **Quick Look preview for archives** switches it
-off (it is the same switch as System Settings ▸ General ▸ Login Items & Extensions ▸ Quick Look).
+off (it is the same switch as System Settings ▸ General ▸ Login Items & Extensions ▸ Quick Look, on
+macOS 14 Privacy & Security ▸ Extensions ▸ Quick Look).
 If Finder still shows the plain icon right after installing, run `qlmanage -r` or log out and back in.
 
 The app itself is not sandboxed (it is a file manager), so macOS asks once for access to Desktop,
@@ -163,10 +166,11 @@ sandboxed and only see the files you selected.
 
 macOS keeps Apple's own apps as the default for many archive types (Archive Utility for `.zip`,
 `.gz`, `.tar`, `.xz`, `.bz2`; DiskImageMounter for `.iso` and `.dmg`), so installing Zipwerk does not
-change what a double-click opens in Finder. To open archives with Zipwerk — and to see its archive
-icons in Finder — choose the types in **Zipwerk ▸ Settings ▸ System**: click a type in the column
-with your user name to associate it (or `+` to associate every type). macOS asks you to confirm each
-change of default application. A single type can also be switched in Finder with **Get Info ▸ Open
+change what a double-click on one of these opens in Finder. Types that no other app on the Mac opens
+(often `.rar`, `.cab` or `.rpm`) open in Zipwerk right away. To open more archives with Zipwerk — and
+to see its archive icons in Finder — choose the types in **Zipwerk ▸ Settings ▸ System**: click a type
+in the column with your user name to associate it (or press `*` to select every type, then `+`). macOS
+asks you to confirm each change of default application. A single type can also be switched in Finder with **Get Info ▸ Open
 with ▸ Zipwerk ▸ Change All…**.
 
 ## Updates
@@ -180,8 +184,9 @@ Archives, compression options and the command line work as in 7-Zip. The app aro
 of its own: it began as a port of the Windows File Manager, still has its functions, and differs where
 the Mac calls for it — Finder instead of Explorer, the Trash, Command shortcuts, the quarantine
 attribute instead of Zone.Identifier, and the macOS additions. The differences are summarised in [docs/parity.md](docs/parity.md). Known
-limitations: right-to-left languages are not mirrored, about a quarter of the upstream translations
-are incomplete, and in the languages without Mac texts the Mac additions stay English.
+limitations: right-to-left languages are not mirrored; only 28 of the 92 upstream translations are
+complete and about a quarter have large gaps, which stay English; and in the languages without Mac
+texts the Mac additions stay English.
 
 ## Contributing
 

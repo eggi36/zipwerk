@@ -12,7 +12,7 @@ item, is [`ai/history/parity.md`](../ai/history/parity.md).
 Browsing archives as folders (including archives inside archives), two panels and four view modes,
 Extract and Add to Archive with every option, Test, checksums (all hash methods), Benchmark, Split,
 Combine, Link, Properties, comments, self-extracting archives (Windows SFX stubs), multi-volume
-archives, encryption, the Options pages, the 93 official translations switched live, and the help
+archives, encryption, the Options pages, the 93 official languages switched live, and the help
 pages.
 
 ## Deliberately different
@@ -26,12 +26,31 @@ pages.
 | Recycle Bin | the Trash; Shift-Command-Backspace deletes permanently |
 | `Zone.Identifier` stream ("Propagate Zone.Id"), default No | the `com.apple.quarantine` attribute; default **Yes** (1.1.3), so files extracted from a downloaded archive stay quarantined as with Archive Utility. A value you chose is kept |
 | Any program can start `7zG.exe` with any command | the Finder extension and Quick Actions hand commands to the app through a URL that carries a secret and must be one of the menu's own commands; the full command line is the app's executable |
-| Ctrl shortcuts, Insert key | Command shortcuts; Space selects; Option-Space toggles the selection |
+| Ctrl shortcuts, Insert key | Command shortcuts; Option-Space toggles the selection of the focused item; Space is Quick Look, and Insert only in alternative selection mode |
 | Drive letters, network neighbourhood | mounted volumes |
 | Alternate data streams, NT security | hidden; POSIX mode, owner, group and link target shown instead |
 | One `7zFM.exe` per window | one app, one window per launch; File ▸ New Window; a Dock click shows the open windows |
 | Names in archives compared without case | compared with case, so `Foo` and `foo` are two items ([DECISIONS.md](DECISIONS.md#names)) |
-| Language applied on OK | applied live; Cancel restores |
+| Options: OK, Cancel and Apply | a Settings window without them: every change, the language too, applies at once |
+
+## Smaller differences, not decided
+
+Found in December 2026, when the inventory of the Windows app was checked against 7-Zip 26.06 again. Most
+come from a mistake in the first inventory; none of them is a decision of the maintainer yet.
+
+| Windows | macOS |
+|---|---|
+| Files dropped from Explorer on a folder open Add to Archive; copying and moving are only in the menu of a right-button drag | files dropped from Finder on a folder are moved, or copied from another volume, as in Finder; Option copies, Command moves, Control asks |
+| Dragging items onto a folder of the same panel does nothing | moves them into that folder |
+| Unsorted keeps folders before files | Unsorted is the order of the archive or folder itself, folders and files mixed |
+| Shift+F5 and Shift+F6 propose the item's own name, to be changed | they propose the folder shown, and the new name has to be typed behind it; accepted as it is, the answer is "Cannot copy files onto itself" |
+| Alt+Left and Alt+Right show the focused folder in the other panel, on `..` the folder above; on a file nothing happens | on an archive they open it in the other panel; on `..` nothing happens |
+| A wildcard in a typed path opens the first match | opens the folder and selects the matches |
+| Five or more spaces in a row are shortened in a name in the list | four or more |
+| Edit in a read-only archive: that the file cannot be written back is said after it was changed | said before the editor starts |
+| Diff compares files in folders only | also two files of an archive |
+| Items cannot be moved from one archive into another | they are copied, and deleted from the first archive when all of them have arrived |
+| Open Outside on a folder of an archive hands the shell a path that it cannot open | extracts the folder and shows it in Finder |
 
 ## Added on macOS
 
@@ -69,8 +88,9 @@ pages.
 ## Known limitations
 
 - Right-to-left languages are translated but not mirrored.
-- About a quarter of the upstream translations are incomplete and fall back to English.
-- Finder's own context menu, a drag into Finder and a drop on the Dock icon are tested up to the
-  macOS boundary but have not been checked by hand on a signed build.
+- Only 28 of the 92 upstream translations are complete and about a quarter have large gaps; what is
+  missing falls back to English.
+- A drag into Finder and a drop on the Dock icon are tested up to the macOS boundary only: no test
+  makes the gesture itself.
 - The Windows-only parts — NTFS streams, drive imaging, the 32-bit limits, `.chm` help (replaced by
   the bundled HTML pages) — are not ported.

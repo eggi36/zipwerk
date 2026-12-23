@@ -65,8 +65,8 @@ synthesized input; the XCUITest suite checks what only real input can show.
 ## Why the app-hosted tests do not run on GitHub
 
 CI ([`ci.yml`](../.github/workflows/ci.yml)) runs only `SevenZipKitTests`, on both slices. The
-app-hosted suite ran there as an informational job in the first public CI run (run 37554507307)
-and was removed after it, because on a hosted `macos-26` runner it measures the runner, not the
+app-hosted suite ran there once, as an informational job in the first public CI run (in the repository
+of the original port), and was removed after it, because on a hosted `macos-26` runner it measures the runner, not the
 app, and a job that is red on every push teaches people to ignore red:
 
 - The runner's display is 1024 x 768 at 1x. Windows the tests size to 1200 x 800 or more are
@@ -103,10 +103,11 @@ TZ=America/Los_Angeles TEST_RUNNER_TZ=America/Los_Angeles Mac/scripts/test.sh
 Tests write their screenshots to `Mac/build/screenshots/` (git-ignored); the UI tests attach them to
 the result bundle and `test.sh` exports them there. Nothing a test writes ends up in git.
 
-The images in [`docs/images/`](images/) are full-window screenshots taken by hand with the macOS
-screenshot tool (window capture, main window sized 870x500 pt). `Mac/scripts/showcase.sh` renders
-reference shots of the same windows into `Mac/build/screenshots/` (opt-in tests
-`ShowcaseScreenshotTests` and `ShowcaseUITests`, in the neutral folder `/Users/Shared/Zipwerk Demo/`).
+The images in [`docs/images/`](images/) are real window screenshots (main window 870x500 pt), as AVIF.
+`Mac/scripts/showcase.sh` takes them with XCUITest (`ShowcaseUITests`, opt-in) in the neutral folder
+`/Users/Shared/Zipwerk Demo/` and leaves them in `Mac/build/screenshots/`; its header says how to
+convert them. It also renders reference images of the same windows in process
+(`ShowcaseScreenshotTests`). An image can also be taken by hand with the macOS screenshot tool.
 Look at every image before committing it: no user name or machine detail may be visible.
 
 ## Reference-data tests
@@ -124,5 +125,6 @@ made originally is in [`ai/reports/wincompare.md`](../ai/reports/wincompare.md) 
 
 `SEVENZIP_DEFAULTS_SUITE` gives a run its own preferences domain, and the app-launch lock
 (`.worktrees/.app-lock`, override with `SEVENZIP_APP_LOCK`) serializes the runs that launch the
-app; the scripts take it themselves. Details in [`ai/test-support-contract.md`](../ai/test-support-contract.md)
+app. `test.sh` (for the shard with real input) and `verify.sh` take it themselves; before `run.sh` take
+it by hand, as its header says. Details in [`ai/test-support-contract.md`](../ai/test-support-contract.md)
 and [`ai/api/harness.md`](../ai/api/harness.md).

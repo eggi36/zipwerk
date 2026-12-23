@@ -114,9 +114,9 @@ Made before 2026-12, still in force:
 
 ## Localization
 
-- **All 35 languages macOS offers get the Mac-only texts** (2026-12-07): Apple's terms where Apple
-  has them, translations otherwise ("Apple + Übersetzung"). The translations were made by agents;
-  no native speaker has checked them.
+- **35 languages get the Mac-only texts** (2026-12-07): 34 that macOS itself offers, and Kazakh
+  (`Mac/Resources/LangMac`). Apple's terms where Apple has them, translations otherwise ("Apple +
+  Übersetzung"). The translations were made by agents; no native speaker has checked them.
 
 ## Open questions
 

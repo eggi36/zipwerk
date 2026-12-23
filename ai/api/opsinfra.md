@@ -175,7 +175,7 @@ trio does.
 ```swift
 struct OperationRunner.Options {
     var title: String                       // operation name in the title ("Extracting")
-    var mainTitle: String = "7-Zip"         // message-box title
+    var mainTitle = SevenZipBundle.productName   // message-box title
     var initialStatus: SZProgressStatus = .none
     var showCompressionInfo = false         // Compressed size / Compression ratio rows
     var parentWindow: NSWindow?             // dialogs are centred over it
@@ -183,8 +183,8 @@ struct OperationRunner.Options {
     var okMessage: String?                  // info box after a clean run (test summary)
     var titleFileName: String = ""          // archive shown in the title and password prompt
     var asksPasswordForEncryption = false   // compress side (ICryptoGetTextPassword2)
-    var showsEncryptFileNames = false       // its "Encrypt file names" checkbox
     var password: String?                   // pre-seeded (CFolderLink remembers it)
+    var isStartedByUser = true              // false for an archive opened or written back on the way
     init(title: String)
 }
 
@@ -220,8 +220,8 @@ static func OperationRunner.run<T>(_ options: Options,
 * If messages were collected, the dialog stays open at the end (Cancel becomes Close), exactly
   like `MessagesDisplayed`; read them afterwards with `runner.collectedMessages` and re-show
   them with `MessagesDialog.show(messages:)`.
-* Useful properties after the run: `password`, `passwordWasAsked`, `encryptFileNames`,
-  `cancelWasPressed`, `collectedMessages`.
+* Useful properties after the run: `password`, `passwordWasAsked`, `passwordIsDoubtful`,
+  `overwriteWasAsked`, `cancelWasPressed`, `collectedMessages`.
 * Buttons: **Pause** parks the worker inside `progressCheckBreak` (100 ms loop) and retitles
   the window "Paused …"; **Background** switches the *process* to the Darwin background band
   (the macOS stand-in for `IDLE_PRIORITY_CLASS`) and adds "Background" to the title; **Cancel**
@@ -277,9 +277,8 @@ let answer: OverwriteDialog.Result = OverwriteDialog.run(
 
 // IDD_PASSWORD 3800; nil = Cancel
 let password: String? = PasswordDialog.askPassword(forPath: path, parent: window)
-var o = PasswordDialog.Options()            // compress side
-o.subject = "archive.7z"; o.requiresVerification = true; o.showsEncryptFileNames = true
-let r: PasswordDialog.Result? = PasswordDialog.run(o, parent: window)   // .password .showPassword .encryptFileNames
+var o = PasswordDialog.Options()            // .subject .showPassword .password
+let r: PasswordDialog.Result? = PasswordDialog.run(o, parent: window)   // .password .showPassword
 
 // IDD_MESSAGES 6602 (no-op when `messages` is empty)
 MessagesDialog.show(messages: [String], parent: window)
@@ -290,7 +289,7 @@ let mem: MemoryUseDialog.Result? = MemoryUseDialog.run(options, parent: window) 
 
 Reusable helpers in `ProgressDialogSupport.swift`: `ProgressSync` (the lock-protected
 worker/UI hand-off, `checkStop()`, `snapshot(background:)`), `ProgressSnapshot`,
-`ProgressFormatting` (`time`, `remaining`, `speed`, `ratio`, `percent`, `twoLinePath`,
+`ProgressFormatting` (`time`, `remaining`, `speed`, `size`, `ratio`, `percent`,
 `reduce`), `MessageListView` (numbered list with Cmd+A / Cmd+C), `DialogKit` (`label`,
 `value`, `button`, `checkbox`, `radio`, `window(title:resizable:)`, `install(_:in:parent:minimumWidth:)`).
 
@@ -301,7 +300,6 @@ worker/UI hand-off, `checkStop()`, `snapshot(background:)`), `ProgressSnapshot`,
 
 ## 7. Known gaps for the scopes that build on this
 
-* The Dock-tile progress mirror (`ITaskbarList3` equivalent) is not implemented.
 * `CVirtFileSystem` (in-memory extraction for "open item inside archive") and the
   `IOpenCallbackUI` chain belong to the `extract` scope; the adapters already implement
   `IArchiveOpenCallback` so an open callback can be QI'd from the same object.
@@ -316,7 +314,7 @@ worker/UI hand-off, `checkStop()`, `snapshot(background:)`), `ProgressSnapshot`,
 
 Appended; the sections above still describe what `opsinfra` shipped, except where this note says so.
 
-* **§7's Dock-tile gap is closed.** `ProgressDockTile.shared` (`Mac/App/Dialogs/ProgressDockTile.swift`)
+* **Progress on the Dock icon** (`ITaskbarList3`'s equivalent). `ProgressDockTile.shared` (`Mac/App/Dialogs/ProgressDockTile.swift`)
   mirrors every running `OperationRunner` that shows its dialog onto the Dock icon: `begin(owner)`,
   `update(owner, Entry(completed:total:paused:hasErrors:))`, `end(owner)`, all main-thread. The runner
   calls them itself; another long operation that does not go through the runner can register the
@@ -344,7 +342,7 @@ Appended; the sections above still describe what `opsinfra` shipped, except wher
   subclass). `NSApp.runModal(for:)` sends `center()` to a window it orders in, which used to put
   every dialog in the middle of the screen; `DialogWindow.center()` centres on its owner instead.
   `DialogKit.owner(for:parent:)` is the rule (a visible `parent`, else the key window, else the main
-  window, else the app's main 7-Zip window; nil when nothing is up) and `DialogKit.center(_:over:)`
+  window, else the app's main window; nil when nothing is up) and `DialogKit.center(_:over:)`
   applies it, kept inside the owner's screen. `install(...)` calls it, so passing `parent: nil` now
   means "the window the user is working in", not "the screen". `ProgressDialog` no longer calls
   `window.center()` itself.

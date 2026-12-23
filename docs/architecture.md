@@ -35,7 +35,8 @@ expects from Windows (string resources, settings, volume type) are implemented i
   value names, stored in `UserDefaults`),
 - `SZProgressDelegate` (progress, overwrite and password questions, messages).
 
-Long operations run off the main thread; callbacks are marshalled back to it. Errors are `NSError`s
+Long operations run off the main thread. Their callbacks arrive on that worker thread and must not
+touch AppKit; the app's `OperationRunner` brings them to the main thread. Errors are `NSError`s
 carrying the engine's HRESULT and message.
 
 ## App
@@ -69,8 +70,9 @@ app through the `zipwerk://` URL scheme — all but the Quick Look extension, wh
 
 ### Quick Look preview
 
-`Mac/QuickLook/` is a view-based `com.apple.quicklook.preview` extension for every archive type the
-app declares. It links the app's `SevenZipKit.framework` through
+`Mac/QuickLook/` is a view-based `com.apple.quicklook.preview` extension for 48 of the types the app
+declares: not for the sheet files CUE, CCD, GDI and MDS, nor for the generic "Archive (Zipwerk)" type
+of the extensions without a type of their own. It links the app's `SevenZipKit.framework` through
 `@executable_path/../../../../Frameworks`, so there is one engine in the bundle. On a background
 queue `ArchivePreviewBuilder` opens the archive with `SZArchiveOpener` (no password delegate: an
 archive with encrypted headers is reported, not unlocked), reads every item in flat mode into a
@@ -100,7 +102,7 @@ hold:
 - **The command is one the extensions build** (`URLCommandPolicy`): the argv must equal what the
   Finder menu model produces for the items it names (extract into the archive's folder, test, add
   next to the items, compress and email, checksums, open), with list files only from the
-  extensions' temporary folders, and no target in `~/Library` (except iCloud Drive and
+  temporary folders of the extensions and the app, and no target in `~/Library` (except iCloud Drive and
   `CloudStorage`) or a system folder once symbolic links are resolved. Services apply the same
   target checks.
 
@@ -124,7 +126,9 @@ grammar remains available to the command line (`Zipwerk.app/Contents/MacOS/Zipwe
 
 `Mac/Resources/`: `Lang/`, `SFX/`, `Help/` (from the official release, see
 [building.md](building.md#bundled-assets)), `Icons/` (the document icons) and `AppIcon.icon` (the app
-icon, an Icon Composer icon with a Dark-mode look), both drawn by `Mac/scripts/make-mac-icons.sh`, `Info.plist` files and entitlements.
+icon, an Icon Composer icon with a Dark-mode look), both drawn by `Mac/scripts/make-mac-icons.sh`,
+`LangMac/` (below) and `App.entitlements`. Each target's `Info.plist`, and the entitlements of the
+extensions, are in the target's own folder.
 
 ### Language files
 
