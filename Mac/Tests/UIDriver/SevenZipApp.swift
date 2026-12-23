@@ -94,6 +94,7 @@ public final class SevenZipApp {
         // The test-support contract: the affordances on, animations at zero duration, and a state
         // directory of this class's own so parallel shards cannot collide.
         env.merge(TestShard.environment(for: owner)) { mine, _ in mine }
+        let previousSeedFile = seedFile
         if env[SettingsDomain.suiteEnvironmentVariable] == nil {
             if let values = seed.preferences {
                 // A fresh domain per launch. A failure to write it would silently hand the app the
@@ -110,6 +111,8 @@ public final class SevenZipApp {
         TestShard.assertOnlyTestBuildRuns("before launching \(TestShard.appName)")
         guard TestShard.mayDriveTheApp else { return window }
         terminate()
+        // Nothing writes the last launch's domain any more. (`.keep` goes on with the same file.)
+        if let previousSeedFile, previousSeedFile.url != seedFile?.url { previousSeedFile.remove() }
         app.launch()
         if !window.waitForExistence(timeout: timeout) {
             // Rare flake: "Application has not loaded accessibility" / no window. One retry.
@@ -149,16 +152,20 @@ public final class SevenZipApp {
               testSupportIsImplemented else {
             return relaunch()
         }
-        // The app's whole settings domain is this file, so the seed is applied by rewriting it and
-        // telling the reset to reload from it.
+        // The seed goes into a file of its own; the domain's file is neither rewritten nor removed
+        // while the app runs. The app finds the keys it wrote itself (a sort order under
+        // FM.Columns.*) only in that file (`Settings.allDomainKeys`), and a key it no longer finds
+        // there outlives the reset.
+        let incoming: SettingsSeedFile
         do {
-            try domain.write(values)
+            incoming = try SettingsSeedFile.make(name: seedName + "-reset", values: values)
         } catch {
-            XCTFail("could not rewrite the settings domain at \(domain.url.path): \(error)")
+            XCTFail("could not write the settings seed for the reset of \(domain.url.path): \(error)")
             return relaunch()
         }
+        defer { incoming.remove() }
         var options = ResetOptions()
-        options.defaults = domain.url.path
+        options.defaults = incoming.url.path
         options.language = values[SettingsDomain.Key.lang] as? String
         options.panels = values[SettingsDomain.Key.numPanels] as? Int
         options.path0 = values[SettingsDomain.Key.panelPath0] as? String
