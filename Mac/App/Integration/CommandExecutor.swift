@@ -297,7 +297,7 @@ enum CommandExecutor {
                 outputDirectory = answer.directoryPath
                 options.pathMode = answer.pathMode
                 options.overwriteMode = answer.overwriteMode
-                options.eliminateDuplicateRoot = answer.eliminateDuplicateRoot.map { NSNumber(value: $0) }
+                options.eliminateDuplicateRoot = NSNumber(value: answer.eliminateDuplicateRoot)
                 options.restoreFileSecurity = answer.restoreFileSecurity.map { NSNumber(value: $0) }
                 if !answer.password.isEmpty { options.password = answer.password }
                 Settings.addToExtractPathHistory(answer.directoryPath)
