@@ -150,7 +150,7 @@ All of them are synchronous and must run off the main thread. Each takes an opti
   * A pipe, socket or device, which has no data to copy: `"Cannot copy a pipe, socket or device :
     <path>"`. A move within the volume renames it.
   * An item that would replace something but cannot be read, or in a move within the volume cannot be taken
-    from its folder (locked, no write permission): the `errno` text.
+    from its folder (locked, no write permission): the `errno` text. Such a move reads no file.
 * **Errors** are sent as `ShowMessage("<text> : <path>")` and abort with `E_ABORT`, with the
   upstream wording: `"Cannot copy file onto itself"`, `"Cannot move file onto itself"`,
   `"Cannot copy folder onto itself"`, `"Cannot move folder onto itself"`, `"Cannot create folder"`,
@@ -241,7 +241,7 @@ The bridge's own adapter maps it to `SZProgressDelegate`:
    `.noToAll` skip the rest, `.autoRename` rename this and every later collision
    (`AutoRenamePath`, i.e. `name_2.ext`; a non-nil `suggestedName` is used as the base),
    `.cancel` → `E_ABORT`.
-4. A skipped file's size is subtracted from the total and `SetTotal` is re-sent, so the
+4. A skipped or left-out file's size is subtracted from the total and `SetTotal` is re-sent, so the
    percentage stays right.
 5. With **no delegate** the adapter answers "overwrite" and never breaks.
 

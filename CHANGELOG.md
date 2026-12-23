@@ -13,8 +13,9 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
   Move dialog was taken as a folder, so a file gave an error and a folder ended up inside a new one.
 - A symbolic link copied or moved onto the file it leads to replaced that file, after a question, and the
   content was gone. The link is left out now, with a message.
-- Copying a file that cannot be read, or moving one that is locked, over an existing file deleted the
-  existing one after the question, and nothing took its place. The item is left out now, with a message.
+- Copying a file that cannot be read, or moving a locked one within the volume, over an existing file
+  deleted the existing one after the question, and nothing took its place. The item is left out now, with
+  a message.
 - Moving a folder to another volume, or into a folder of its name, stopped at a subfolder that cannot be
   read. The rest is moved now, and that one stays.
 - The text of a symbolic link that is not UTF-8 is copied unchanged, except to exFAT and FAT32, which do
