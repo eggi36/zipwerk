@@ -20,18 +20,18 @@ import XCTest
 @testable import SevenZipAppHost
 
 /// Answers modal windows while it runs: fills a password field when there is one, then clicks the
-/// button the rule names. Records each window's texts and the titles of the other visible windows.
+/// button the rule names (nil: not yet, or not this window). Records each window's texts and the titles of the other visible windows.
 private final class ModalAnswerer {
     struct Seen { let text: String; let otherWindowTitles: [String] }
     private(set) var seen: [Seen] = []
     private let password: String?
     private let onlyPasswordDialogs: Bool
-    private let button: (String) -> String
+    private let button: (String) -> String?
     private var timer: Timer?
     /// The windows themselves, not their addresses: a freed box's address can be the next one's.
     private var handled: [NSWindow] = []
 
-    init(password: String?, onlyPasswordDialogs: Bool, button: @escaping (String) -> String) {
+    init(password: String?, onlyPasswordDialogs: Bool, button: @escaping (String) -> String?) {
         self.password = password
         self.onlyPasswordDialogs = onlyPasswordDialogs
         self.button = button
@@ -54,7 +54,7 @@ private final class ModalAnswerer {
         // The "Opening" progress is a modal window too; only the password dialog is answered here.
         if onlyPasswordDialogs && secure.isEmpty { return }
         if let password, let field = secure.first { field.stringValue = password }
-        let title = button(text)
+        guard let title = button(text) else { return }
         guard let target = Self.views(of: NSButton.self, in: window.contentView).first(where: { $0.title == title }) else { return }
         handled.append(window)
         let others = NSApp.windows.filter { $0 !== window && $0.isVisible }.map(\.title)
@@ -143,7 +143,7 @@ final class NavGapsTests: AppHostTestCase {
     }
 
     private func answer(password: String? = nil, onlyPasswordDialogs: Bool = false,
-                        _ rule: @escaping (String) -> String) {
+                        _ rule: @escaping (String) -> String?) {
         let a = ModalAnswerer(password: password, onlyPasswordDialogs: onlyPasswordDialogs, button: rule)
         a.start()
         answerer = a
@@ -262,11 +262,10 @@ final class NavGapsTests: AppHostTestCase {
         var served = false
         var answeredInTime = false
         answer(password: password, onlyPasswordDialogs: password != nil) { shown in
-            // Not the "Opening" progress, which can come up before the box.
-            guard text.isEmpty || shown.contains(text) else { return "" }
+            guard text.isEmpty || shown.contains(text) else { return nil }
             looks += 1
             if looks == 1 { DispatchQueue.main.async { served = true } }
-            if looks < 200, !served { return "" }                   // no such button: look again
+            if looks < 200, !served { return nil }
             answeredInTime = served
             return self.ok
         }
@@ -303,21 +302,35 @@ final class NavGapsTests: AppHostTestCase {
         XCTAssertTrue(servedInTime())
     }
 
+    func testFilesOpenedTogetherStartOneAfterAnother() throws {
+        try checkItemsStartOneAfterAnother(inArchive: false)
+    }
+
+    func testArchiveItemsOpenedTogetherStartOneAfterAnother() throws {
+        try checkItemsStartOneAfterAnother(inArchive: true)
+    }
+
     /// The second item is opened while the box of the first is up: it waits for its turn.
-    func testItemsOpenedTogetherStartOneAfterAnother() throws {
+    private func checkItemsStartOneAfterAnother(inArchive: Bool) throws {
         let names = ["a      b.txt", "c      d.txt"]
-        for name in names { try Data("text\n".utf8).write(to: URL(fileURLWithPath: scratch + "/" + name)) }
+        let paths = names.map { scratch + "/" + $0 }
+        for path in paths { try Data("text\n".utf8).write(to: URL(fileURLWithPath: path)) }
+        if inArchive {
+            let options = SZUpdateOptions.options(archivePath: scratch + "/names.7z")
+            options.formatName = "7z"
+            _ = try SZUpdater.update(with: options, sourcePaths: paths, progress: nil)
+        }
         let controller = makeWindow()
         let panel = controller.focusedPanel
-        navigate(panel, to: scratch)
+        navigate(panel, to: inArchive ? scratch + "/names.7z" : scratch)
         let rows = try names.map { try row(panel, $0) }
         var looks = 0, mostBoxes = 0
         answer { shown in
-            guard shown.contains("virus") else { return "" }
+            guard shown.contains("virus") else { return nil }
             looks += 1
             mostBoxes = max(mostBoxes, WinMessageBox.visibleBoxes.count)
             if looks == 1 { panel.openRow(rows[1], insideOnly: false, formatHint: nil, tryInternal: false) }
-            return looks < 25 ? "" : self.ok                        // 0.5 s for the second to come
+            return looks < 25 ? nil : self.ok                       // 0.5 s for the second to come
         }
         panel.openRow(rows[0], insideOnly: false, formatHint: nil, tryInternal: false)
         XCTAssertTrue(wait(for: "both boxes were answered") { self.answerer?.seen.count == 2 })
