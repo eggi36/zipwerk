@@ -97,7 +97,7 @@ repository, at once:
 | A rule for writing code | [PRINCIPLES.md](PRINCIPLES.md), one line in [CLAUDE.md](../CLAUDE.md) |
 | A decision of the maintainer (what, when, why) | [DECISIONS.md](DECISIONS.md) |
 | How we work together | this file |
-| Spec corrections, cross-scope requests | [`ai/requests.md`](../ai/requests.md) |
+| A correction to an inventory | the inventory under [`ai/`](../ai/README.md) itself |
 
 The local memory then only points to the place in the repository. Personal or private details
 (names, e-mail addresses, home paths, machine and disk names, passwords, keys) never go into the

@@ -55,6 +55,17 @@ carrying the engine's HRESULT and message.
 The app is not sandboxed (it is a file manager); the extensions are, and forward commands to the
 app through the `zipwerk://` URL scheme — all but the Quick Look extension, which only reads.
 
+### Threading
+
+- No engine call on the main thread. Operations run on a worker of `OperationRunner` (the progress
+  window appears after 500 ms); a folder is loaded on the serial `queue` of its panel.
+- A worker's question (password, overwrite, memory) reaches the main thread through a run-loop block in
+  the common modes, **never** through `DispatchQueue.main.sync`: inside a modal session that waits for
+  ever. A panel queue uses `PanelViewController.performOnMainRunLoop`.
+- One `SZFolder` is never used by two threads: a command that works on a panel's folder first parks
+  every panel that shows the archive (`parkPanels(showing:)`).
+- `SZCodecs` is built on a worker at launch, once the window exists.
+
 ### Quick Look preview
 
 `Mac/QuickLook/` is a view-based `com.apple.quicklook.preview` extension for every archive type the
@@ -114,5 +125,20 @@ grammar remains available to the command line (`Zipwerk.app/Contents/MacOS/Zipwe
 [building.md](building.md#bundled-assets)), `Icons/` (the document icons) and `AppIcon.icon` (the app
 icon, an Icon Composer icon with a Dark-mode look), both drawn by `Mac/scripts/make-mac-icons.sh`, `Info.plist` files and entitlements.
 
-The detailed design notes and the per-component APIs are in [`ai/architecture.md`](../ai/architecture.md)
-and [`ai/api/`](../ai/api/).
+### Language files
+
+`Lang/*.txt` and `LangMac/*.txt` are not `key = value` files but lists of strings with a running
+number, read by `CLang` (`CPP/Common/Lang.cpp`):
+
+- UTF-8, an optional BOM, then the exact line `;!@Lang2@!UTF-8!`. Carriage returns are dropped.
+- A line of digits only sets the current ID, which may not go back. Any other line is the string of
+  the current ID, stored as it is, and the ID goes up by one.
+- An empty line and a comment (`;` first) also use up one ID and store nothing: the string is then
+  missing and the built-in English is shown.
+- `\n`, `\t` and `\\` are escapes. `&` marks the Windows access key, `{0}` and `{1}` are filled in
+  by the caller.
+- String 0 must be `7-Zip`, or the file is refused.
+
+## Component APIs
+
+What each part offers to the others is described in [`ai/api/`](../ai/api/).

@@ -1,5 +1,8 @@
 # `icons` — app icon, document icons, and the generator that makes them
 
+> **History, not kept up to date.** The first icon pipeline (converted Windows icons), since
+> removed. Today `Mac/scripts/make-mac-icons.sh` draws the icons.
+
 Everything under `Mac/Resources/Assets.xcassets` and `Mac/Resources/Icons` is **generated**.
 Never hand-edit a PNG, a `Contents.json` or an `.icns` there: change
 `Mac/scripts/make-icons.{sh,py,swift}`, re-run the generator and commit the result.

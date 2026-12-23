@@ -1,5 +1,5 @@
 // SevenZipBundle.swift -- the product name and the bundle identifiers of the app and its
-// extensions (Zipwerk; ai/zipwerk-plan.md), shared by every target. Foundation only.
+// extensions (Zipwerk; ai/history/zipwerk-plan.md), shared by every target. Foundation only.
 
 import Foundation
 

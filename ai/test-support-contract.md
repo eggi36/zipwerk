@@ -22,7 +22,7 @@ baseline to beat: 52 UI tests in 1490 s, 311 unit tests in 24 s.
 
 ## The reset command
 
-`sevenzip://test/reset?<query>` returns the running app to a known state without quitting. Accepted
+`zipwerk://test/reset?<query>` returns the running app to a known state without quitting. Accepted
 parameters, all optional:
 
 | Parameter | Effect |

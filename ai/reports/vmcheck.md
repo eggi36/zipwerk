@@ -8,7 +8,7 @@ XCUITest suite run on this VM with exactly the five failures already recorded in
 Recording permission, so AppleScript-driven workflows and `screencapture` do not work; the UI tests
 and the app itself are unaffected. Details in §5 and the numbered list in §7.
 
-Run on branch `mac/vmcheck` in `~/things/a.noindex/7zip/.worktrees/vmcheck`,
+Run on branch `mac/vmcheck` in `<checkout>/.worktrees/vmcheck`,
 2026-09-20, against `macos` commit `8d022fe`.
 
 ---
@@ -96,7 +96,7 @@ The previous machine's `verify-latest.md` recorded 377 s for the UI step; this V
 ### Harness infrastructure, confirmed working
 
 * **App-launch lock**: `== app lock acquired … == app lock released` around the run, on the shared
-  directory `~/things/a.noindex/7zip/.worktrees/.app-lock`. It was also taken and
+  directory `<checkout>/.worktrees/.app-lock`. It was also taken and
   released by hand for the manual launch of §6, and no stale lock was left behind.
 * **Preferences guard**: `com.yrambler2001.7zip` was exported to `Mac/build/prefs-backup.plist`,
   cleared for the run and imported back at the end — both lines printed.
@@ -154,7 +154,7 @@ with exit 1. That is the Screen Recording denial, not a missing display.
 ## 6. Launching the app for real
 
 Done by hand, holding the repository app-launch lock (`mkdir` on
-`~/things/a.noindex/7zip/.worktrees/.app-lock`, owner file written, released on
+`<checkout>/.worktrees/.app-lock`, owner file written, released on
 exit as `ai/api/harness.md` §1a prescribes) and with
 `SEVENZIP_DEFAULTS_SUITE=7zip-vmcheck`, so the real `com.yrambler2001.7zip` domain was never
 touched. The temporary domain was deleted afterwards.

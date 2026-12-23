@@ -2,11 +2,9 @@
 
 What the maintainer decided, when, and why, grouped by topic. Do not reopen a decision here
 without being asked; propose a change only with a new reason. Code rules are in
-[PRINCIPLES.md](PRINCIPLES.md), the way we work in [WORKFLOW.md](WORKFLOW.md). Older decisions
-made while the port was built are in
-[`ai/00-orchestration.md`](../ai/00-orchestration.md#locked-decisions) (its "Verification" row is
-superseded by the hard rules in [CLAUDE.md](../CLAUDE.md#hard-rules): no `osascript` driving other
-apps, no `screencapture`) and the spec corrections in [`ai/requests.md`](../ai/requests.md).
+[PRINCIPLES.md](PRINCIPLES.md), the way we work in [WORKFLOW.md](WORKFLOW.md). The ones
+from the time the port was built are under [From the original port](#from-the-original-port);
+corrections to the inventories are in [`ai/requests.md`](../ai/requests.md).
 
 ## Direction
 
@@ -26,6 +24,13 @@ apps, no `screencapture`) and the spec corrections in [`ai/requests.md`](../ai/r
 - **Title without a path subtitle, icon-only toolbar, Quick Look follows the selection**
   (2026-11-13, from the review of 1.3.0; checked in `NativeLookTests` and
   `UIProbe2/LaunchStateTests`). Done.
+
+- **Starting the app again opens a new window; a click on the Dock icon shows the ones there are**
+  (2026-10-03). The sender of the reopen event tells the two apart (`ReopenSender`).
+- **An archive opened from Finder always gets a window of its own** (2026-10-03).
+- **List and dialogs use SF Pro at 12.2 pt** (October 2026), measured against Segoe UI 9 on Windows
+  ([`ai/reports/sffont.md`](../ai/reports/sffont.md)). `FM.ListFont` overrides it.
+- **Option-Space toggles the selection of the focused item**, because Ctrl-Space belongs to macOS.
 
 ## Dialogs and settings
 
@@ -95,6 +100,17 @@ apps, no `screencapture`) and the spec corrections in [`ai/requests.md`](../ai/r
   (Zipwerk renamed itself after its own 1.3.2). Compared up to its 1.3.0 (2026-12-19): the 26.06
   engine and assets, the Split/Combine changes and the benchmark race fix were already in Zipwerk;
   the extract-from-an-open-archive changes above were taken over.
+
+## From the original port
+
+Made before 2026-12, still in force:
+
+- Swift and AppKit, with an Objective-C++ bridge (`SevenZipKit`) to the engine; `Mac/project.yml` is
+  the project, the `.xcodeproj` is generated.
+- macOS 14 is the oldest system.
+- Ad-hoc signed by default; a Developer ID only through build settings.
+- The official language files and the Windows self-extracting stubs stay. NTFS alternate streams and
+  Windows security information are hidden.
 
 ## Localization
 

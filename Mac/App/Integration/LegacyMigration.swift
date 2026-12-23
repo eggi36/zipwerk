@@ -1,6 +1,6 @@
 // LegacyMigration.swift -- zipwerk: the first launch of Zipwerk takes over from "7-Zip for macOS"
 // 1.x, the same app under its old name and bundle identifier (`com.yrambler2001.7zip`,
-// ai/zipwerk-plan.md step 4). macOS sees two different apps, so nothing carries over by itself.
+// ai/history/zipwerk-plan.md step 4). macOS sees two different apps, so nothing carries over by itself.
 //
 // Once, on the first launch of the real app:
 //

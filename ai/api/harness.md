@@ -54,7 +54,7 @@ Mac/scripts/verify.sh                # clean build + unit + app-hosted + UI + ve
 Mac/scripts/verify.sh --fast         # same without the clean build
 Mac/scripts/verify.sh -S            # --shards: the fast plan for the test steps
 Mac/scripts/verify.sh --no-ui        # unit tests only (no display needed)
-Mac/scripts/parity-check.sh          # ticked/total per scope from ai/PROGRESS.md
+Mac/scripts/parity-check.sh          # ticked/total per scope from ai/history/PROGRESS.md
 Mac/scripts/parity-check.sh --list panel      # the open items of one scope
 ```
 
@@ -109,7 +109,7 @@ and only the input shard takes it — the probe shards and the app-hosted target
 settings plist and an `SZ_STATE_DIR` of its own:
 
 ```
-~/things/a.noindex/7zip/.worktrees/.app-lock      # a directory; $SEVENZIP_APP_LOCK overrides
+<checkout>/.worktrees/.app-lock      # a directory; $SEVENZIP_APP_LOCK overrides
 ```
 
 `Mac/scripts/test.sh --ui` (or `--all`) and `Mac/scripts/verify.sh` take it for you and release it
@@ -129,11 +129,11 @@ on every exit path, including a failure or Ctrl-C:
 * `verify.sh` holds it for its whole run and exports `SEVENZIP_APP_LOCK_HELD=1`, so the `test.sh`
   calls inside it do not deadlock on their own lock.
 
-If you drive the app **without** these scripts (`run.sh`, `osascript`, a manual launch), take the
+If you drive the app **without** these scripts (`run.sh`, a manual launch), take the
 lock yourself:
 
 ```sh
-LOCK=~/things/a.noindex/7zip/.worktrees/.app-lock
+LOCK=<checkout>/.worktrees/.app-lock
 for i in $(seq 1 180); do mkdir "$LOCK" 2>/dev/null && break || sleep 5; done
 echo "<scope>" > "$LOCK/owner"
 trap 'rm -rf "$LOCK"' EXIT; trap 'exit 130' INT TERM
@@ -399,7 +399,7 @@ Fixtures (from `Mac/scripts/make-fixtures.sh`): `test.7z`, `test.zip`, `test.tar
   test order.
 * Never assert a behaviour that is not implemented yet — add it when the scope lands.
 * Prefer `menuItem(selector:)` over a title when a title may be localized.
-* Run `Mac/scripts/verify.sh` before reporting; it writes `ai/reports/verify-latest.md`.
+* Run `Mac/scripts/verify.sh` before reporting; it writes `Mac/build/verify-latest.md`.
 * Never drive the app outside the scripts without taking the app-launch lock (§1a), and never run
   two UI runs at once — expect to queue behind another agent.
 * **Put the assertion in the cheapest target that can hold it** (§0). A frame, a menu title, a
@@ -512,3 +512,102 @@ The three test-only app copies build from `Mac/Tests/AppVariants/Info.plist`, wh
 it is registered or not. `HostTargetTests.testTheVariantInfoPlistMatchesTheApps` fails if either half
 drifts, and `test.sh` also runs `lsregister -u` on the copies on every exit path so they do not
 linger in Finder's *Open With* list. **If you add an app target for a test, give it that plist.**
+
+## Layout audit and drag-out hook (from `polish`)
+
+Report and measurements: `ai/reports/polish.md`.
+
+### `LayoutAudit` — measure a window instead of trusting that it opened
+
+`Mac/Tests/UITests/LayoutAudit.swift`, UI test target. One accessibility snapshot per window, so
+it costs a single query.
+
+```swift
+LayoutAudit.report(window, name: "Copy")   // [String] -- every finding, warnings included
+LayoutAudit.defects(window, name: "Copy")  // only the ones a test must fail on
+LayoutAudit.isHardDefect(finding)          // the same filter, for a custom collector
+LayoutAudit.size(window)                   // "502x230", for a report table
+```
+
+| finding | meaning | hard? |
+|---|---|---|
+| `CLIPPED <path>: <frame> leaves <window frame>` | an element is drawn past its window's edge | yes |
+| `OVERLAP <a> <frame> and <b> <frame>` | two sibling controls cover each other | yes |
+| `OVERSIZE <name>: <frame> does not fit the screen (WxH)` | the window is larger than `NSScreen.main.visibleFrame`, so part of it cannot be reached | yes |
+| `ERROR <name>: ...` | no snapshot / an empty window frame | yes |
+| `TIGHT <path>: "text" needs N pt, has M pt` | the text does not fit its frame, so AppKit truncates it | **no** |
+
+`TIGHT` is a *warning on purpose*. It measures the string with the system font at the system size,
+which is wrong for a small-font note, an `NSBox` title or a toolbar item (whose accessibility frame
+is the icon, not the icon plus label), so it over-reports. Treat it as "look at the screenshot".
+
+A scroll view, a menu and the menu bar are clipping boundaries: the walk checks their own frame and
+does not descend. A panel's list is legitimately wider than the panel whenever its columns add up
+to more, which is what the horizontal scroller is for.
+
+**Add your dialog to the sweep** rather than writing a geometry test of your own:
+`Mac/Tests/UITests/LayoutSweepTests.swift` has `sweepMenuDialog([menu path], title:name:shot:)`
+for anything a menu opens, and `sweep(window, name, shot:)` for anything else. Both print a
+`SWEEP | name | size | verdict` line, attach a screenshot of *that window* and collect the hard
+defects, which `finish(_:)` asserts at the end of the test.
+
+Screenshot a dialog with `capture(element, name)`, not `SevenZipApp.screenshot`: the latter shoots
+the app's first window, which clips every dialog whose frame falls outside the main window.
+
+### `PanelDragOutVerification` — driving a drag to Finder from a test
+
+`Mac/App/Panel/PanelDragOutVerification.swift`, gated exactly like the other scopes' hooks.
+
+```sh
+SZ_POLISH_DRAGOUT=<directory>    # adds "Drag Out (verify)" to the Tools menu
+```
+
+Choosing the item runs the **real** promise path for the focused row: the provider comes from the
+panel's own `tableView(_:pasteboardWriterForRow:)` and the delegate runs on
+`PanelViewController.promiseQueue`, as a drop into Finder does. When it finishes it writes
+`drag-out-done.txt` into the directory containing `ok` or the error, so a test can wait for the
+operation instead of racing a file that is still being written.
+
+XCUITest cannot drag between applications, which is why this exists. Point it at a directory under
+`TestPaths.artifacts`: the sandboxed runner can read it and the unsandboxed app can write it.
+
+### Changed signatures
+
+```swift
+// Mac/App/Support/TempOpenCommands.swift -- new last parameter, defaulted, source compatible
+ArchiveDragOut.extract(indices:from:to:archiveDisplayPath:parentWindow:overwriteMode:
+                       password: String? = nil) -> (directory: String, paths: [String])?
+```
+
+Pass the password the caller already holds for the archive chain (7zFM remembers it per
+`CFolderLink`) and the extraction will not prompt again. Leaving it nil keeps the old behaviour,
+which for an encrypted archive means the promise path stops answering rather than prompting — the
+panel queue is already parked by then.
+
+```swift
+// Mac/App/MainMenu.swift -- MainMenu.item(...) now sets an explicit accessibility identifier
+it.setAccessibilityIdentifier(NSStringFromSelector(action))
+```
+
+Every menu item built through `item(...)` reports the selector it was **declared** with, not the
+one currently installed on it. `sevenZip.menuItem(selector:)` therefore keeps working after any
+runtime retarget. If you retarget a menu item, its accessibility identity no longer follows — set
+it yourself if you want it to.
+
+`ToolsCommands.install()` is an empty hook now: `MainWindowController.helpAbout` opens the real
+`IDD_ABOUT 2900` dialog, so nothing retargets IDM_ABOUT 961 any more.
+
+### `DialogKit.install` (`Mac/App/Dialogs/ProgressDialogSupport.swift`)
+
+Unchanged signature, two behaviour changes every dialog inherits:
+
+* the content is inset by `DialogKit.margin` (20 pt) on **all four** sides. It used to be pushed
+  20 pt below the window, so every dialog's bottom row was drawn past the edge.
+* `window.contentMinSize` is set to the fitting size, so a resizable dialog cannot be shrunk into
+  its own controls. If your dialog is meant to shrink further, set `contentMinSize` again after
+  calling `install`.
+
+A label that must not widen its dialog needs more than `lineBreakMode`: give it
+`usesSingleLineMode`, `maximumNumberOfLines = 1` and
+`setContentCompressionResistancePriority(.defaultLow, for: .horizontal)`. One label without them
+grew the Options window to 2191 pt, past the edge of the screen.

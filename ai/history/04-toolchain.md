@@ -1,11 +1,16 @@
 # 04 — Toolchain, console build, redistributable assets
 
+> **History, not kept up to date.** Notes from setting up the build with 7-Zip 26.03, with a
+> trial project and old bundle IDs. What still applies is in
+> [docs/building.md](../../docs/building.md#toolchain-traps) and
+> [docs/architecture.md](../../docs/architecture.md#language-files).
+
 Scope: everything the scaffold and packaging agents need to build the macOS port on this
 machine without rediscovering it: exact tool versions, the verified `7zz` console build, the
 inventory and format of the Windows assets we redistribute (`Lang/`, SFX stubs), a proven
 XcodeGen + `xcodebuild` recipe (app + Finder Sync extension + static library with the arm64
 assembly), and the licensing constraints. Source snapshot: 7-Zip 26.03, branch `macos`,
-repository root `~/things/a.noindex/7zip`. All paths are relative to the
+repository root `<checkout>`. All paths are relative to the
 repository root unless stated otherwise. Verified 2026-09-12.
 
 Nothing in this document required editing an upstream file. Every command below was run with

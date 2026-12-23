@@ -1,5 +1,11 @@
 # macOS 7-Zip File Manager port — orchestration rules
 
+> **History, not kept up to date.** The contract of the agents that built the port. Its rules no
+> longer apply: see [CLAUDE.md](../../CLAUDE.md), [docs/PRINCIPLES.md](../../docs/PRINCIPLES.md)
+> and [docs/WORKFLOW.md](../../docs/WORKFLOW.md). Driving other apps with `osascript` and
+> `screencapture` is forbidden today; the locked decisions still in force are in
+> [docs/DECISIONS.md](../../docs/DECISIONS.md#from-the-original-port).
+
 This file is the contract for every agent working on the port. Read it fully before touching anything.
 
 ## Goal

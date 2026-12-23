@@ -1,5 +1,5 @@
 # XcodeGen spec for the macOS 7-Zip port. Regenerate with:  xcodegen -s Mac/project.yml
-# Rules and gotchas: ai/04-toolchain.md section 5, ai/architecture.md.
+# Rules and gotchas: docs/building.md "Toolchain traps", docs/architecture.md.
 # Source paths must stay relative (../C, ../CPP, ../Asm); absolute or deep paths hang XcodeGen.
 name: 7-Zip
 options:

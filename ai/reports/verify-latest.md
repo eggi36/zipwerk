@@ -9,7 +9,7 @@
 
 | result | step | time | detail |
 |---|---|---|---|
-| ok | clean build (Debug) | 44s | OK: ~/things/a.noindex/7zip/.worktrees/newwindow/Mac/build/Debug/7-Zip.app -> ~/things/a.noindex/7zip/.worktrees/newwindow/Mac/build/DerivedData/Build/Products/Debug/7-Zip.app |
+| ok | clean build (Debug) | 44s | OK: <checkout>/.worktrees/newwindow/Mac/build/Debug/7-Zip.app -> <checkout>/.worktrees/newwindow/Mac/build/DerivedData/Build/Products/Debug/7-Zip.app |
 | ok | all tests (sharded) | 754s | OK: tests passed |
 
 ## Parity (ai/PROGRESS.md)

@@ -1,6 +1,6 @@
 // SZLang.h -- 7-Zip Lang/*.txt localisation (CPP/Common/Lang.cpp rules, see
-// 01-fm-feature-inventory.md section 7 and 04-toolchain.md section 4). String IDs are the
-// Windows resource IDs. The built-in English table is Lang/en.ttt from the framework bundle.
+// 01-fm-feature-inventory.md section 7 and docs/architecture.md "Language files"). String IDs
+// are the Windows resource IDs. The built-in English table is Lang/en.ttt from the framework bundle.
 
 #ifndef SZ_LANG_H
 #define SZ_LANG_H

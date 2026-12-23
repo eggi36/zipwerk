@@ -144,7 +144,7 @@ repeating, overflow fails.
 
 | Type | Windows original |
 |---|---|
-| `HashListDialogView` | `CListViewDialog` / `IDD_LISTVIEW 99` — 1 or 2 columns, `deleteIsAllowed`, `stringsWereChanged`, `focusedItemIndex`, `onActivate`, Cmd+A / Cmd+C / Del, Enter shows the row |
+| `ListViewDialog` (`Mac/App/Dialogs/ListViewDialog.swift`) | `CListViewDialog` / `IDD_LISTVIEW 99` — 1 or 2 columns, `deleteIsAllowed`, `stringsWereChanged`, `focusedItemIndex`, `onActivate`, Cmd+A / Cmd+C / Del, Enter shows the row |
 | `HashResultsDialog.show(results:title:parent:)` | `ShowHashResults` (title lang 7501, deletable rows, `SelectFirst = false`) |
 | `BenchmarkDialog.run(totalMode:parent:)` | `IDD_BENCH 7600` / `IDD_BENCH_TOTAL 7699` |
 | `SplitDialog.run(filePath:path:parent:) -> Result?` | `IDD_SPLIT 7300` |

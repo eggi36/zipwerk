@@ -92,7 +92,7 @@ Measured (section 8): 1.322 s against 1.756 s for the same dialog open-and-close
 
 | Path | Without a state directory | With one |
 |---|---|---|
-| settings domain | `com.yrambler2001.7zip` (or the suite) | `<state>/preferences.plist` unless a suite is named |
+| settings domain | `io.github.eggi36.zipwerk` (or the suite) | `<state>/preferences.plist` unless a suite is named |
 | temp root for `7zO*` / `7zE*` (temp-open, drag-out, compress-and-email) | `NSTemporaryDirectory()` | `<state>/tmp/`, created on demand |
 | `7zL-<uuid>.txt` selection list files | `NSTemporaryDirectory()` | `<state>/tmp/` |
 | the launch-time purge of stale `7zE-` folders, and Tools ▸ Delete Temporary Files | the shared temp root | `<state>/tmp/` only |
@@ -265,8 +265,8 @@ reset never blocks: it arms its own timer and returns) and dispatches anything e
 There is no lock file, pid file, single-instance guard, distributed notification or mach service
 anywhere in the app, so nothing else had to be unpicked.
 
-Verified with two copies carrying **different bundle identifiers** (`com.yrambler2001.7zip` and
-`com.yrambler2001.7zip.alt`, the second an `ad-hoc`-re-signed copy) running at the same time with
+Verified with two copies carrying **different bundle identifiers** (`io.github.eggi36.zipwerk` and
+`io.github.eggi36.zipwerk.alt`, the second an `ad-hoc`-re-signed copy) running at the same time with
 different `SZ_STATE_DIR` values: three interleaved rounds of resets, each instance's generation
 counting `1, 2, 3` independently, each instance's own `preferences.plist` holding its own
 `FM.PanelPath0` and `FM.Panels.numPanels`, and the user's real preferences domain untouched (22 keys

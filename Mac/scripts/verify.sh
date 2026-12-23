@@ -186,7 +186,7 @@ PARITY="$("$MAC/scripts/parity-check.sh" 2>/dev/null || echo '(parity-check fail
   echo "|---|---|---|---|"
   printf '%s\n' "$RESULTS" | sed '/^$/d'
   echo
-  echo "## Parity (ai/PROGRESS.md)"
+  echo "## Parity (ai/history/PROGRESS.md)"
   echo
   echo '```'
   printf '%s\n' "$PARITY"
