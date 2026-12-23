@@ -43,7 +43,8 @@ come from a mistake in the first inventory; none of them is a decision of the ma
 | Files dropped from Explorer on a folder open Add to Archive; copying and moving are only in the menu of a right-button drag | files dropped from Finder on a folder are moved, or copied from another volume, as in Finder; Option copies, Command moves, Control asks |
 | Dragging items onto a folder of the same panel does nothing | moves them into that folder |
 | Unsorted keeps folders before files | Unsorted is the order of the archive or folder itself, folders and files mixed |
-| Shift+F5 and Shift+F6 propose the item's own name, to be changed | they propose the folder shown; the new name is typed behind it or instead of it (in an archive only instead of it; Shift+F5 then puts the copy next to the archive). Accepted as it is, the answer is an error: "Cannot copy files onto itself", in an archive "Cannot create folder" |
+| Shift+F5 and Shift+F6 propose the item's own name, to be changed | they propose the folder shown; accepted as it is, the answer is an error: "Cannot copy files onto itself", in an archive "Cannot create folder" |
+| Copy or Move of one item of a folder to a path without a separator at the end: the last part is always the new name, and only the folder before it is created | when that path is an existing folder, the item goes into it; when the folder before the last part is missing, the whole path is created as a folder |
 | Alt+Left and Alt+Right show the focused folder in the other panel, on `..` the folder above; on a file nothing happens | on an archive they open it in the other panel, on any other file of a folder they show that folder there; on `..` nothing happens |
 | A wildcard in a typed path opens the first match when that is a folder, otherwise the folder it is in | opens the folder and selects the matches |
 | Five or more spaces in a row are shortened in a name in the list | four or more |
