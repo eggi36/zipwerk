@@ -188,8 +188,7 @@ FileTypes.iconNames    // [Int: String], icon index -> .ico file name
 FileTypes.type(forExtension:)   // case-insensitive
 ```
 
-**The list has 40 extensions, not 39.** `03-shell-integration-inventory.md` section 3.1 and
-`PROGRESS.md` section 7.2 say 39; the 26.03 resource string
+**The list has 40 extensions.** The resource string
 (`CPP/7zip/Bundles/Format7zF/resource.rc:38`) holds 40 `ext:index` pairs, and the table in that
 same section lists all 40. `FileTypes.all` is the resource verbatim:
 

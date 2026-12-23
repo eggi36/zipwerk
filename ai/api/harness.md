@@ -415,9 +415,8 @@ Fixtures (from `Mac/scripts/make-fixtures.sh`): `test.7z`, `test.zip`, `test.tar
 * Read values through the snapshot-based accessors (`names`, `columnTitles`, `itemTitles`,
   `toolbarButtonTitles`) or add new ones the same way; resolving many elements one at a time is slow
   and has crashed the test runner.
-* If a test needs something the app does not expose to accessibility, ask the owning scope for it
-  in your report and add a line to `ai/requests.md`, instead of touching their files
-  (`00-orchestration.md` ownership table).
+* If a test needs something the app does not expose to accessibility, add it to the app in the
+  same change.
 * **Never let a lookup that misses be silent.** Every one of the harness bugs found on `mac/harness2`
   had the same shape: an element query that matched nothing (or matched the wrong thing) turned into
   a wrong *assertion* rather than a failure — `if field.exists { … }` around the text to type,
@@ -517,42 +516,13 @@ linger in Finder's *Open With* list. **If you add an app target for a test, give
 
 Report and measurements: `ai/reports/polish.md`.
 
-### `LayoutAudit` — measure a window instead of trusting that it opened
+### `WindowAudit` — measure a window instead of trusting that it opened
 
-`Mac/Tests/UITests/LayoutAudit.swift`, UI test target. One accessibility snapshot per window, so
-it costs a single query.
-
-```swift
-LayoutAudit.report(window, name: "Copy")   // [String] -- every finding, warnings included
-LayoutAudit.defects(window, name: "Copy")  // only the ones a test must fail on
-LayoutAudit.isHardDefect(finding)          // the same filter, for a custom collector
-LayoutAudit.size(window)                   // "502x230", for a report table
-```
-
-| finding | meaning | hard? |
-|---|---|---|
-| `CLIPPED <path>: <frame> leaves <window frame>` | an element is drawn past its window's edge | yes |
-| `OVERLAP <a> <frame> and <b> <frame>` | two sibling controls cover each other | yes |
-| `OVERSIZE <name>: <frame> does not fit the screen (WxH)` | the window is larger than `NSScreen.main.visibleFrame`, so part of it cannot be reached | yes |
-| `ERROR <name>: ...` | no snapshot / an empty window frame | yes |
-| `TIGHT <path>: "text" needs N pt, has M pt` | the text does not fit its frame, so AppKit truncates it | **no** |
-
-`TIGHT` is a *warning on purpose*. It measures the string with the system font at the system size,
-which is wrong for a small-font note, an `NSBox` title or a toolbar item (whose accessibility frame
-is the icon, not the icon plus label), so it over-reports. Treat it as "look at the screenshot".
-
-A scroll view, a menu and the menu bar are clipping boundaries: the walk checks their own frame and
-does not descend. A panel's list is legitimately wider than the panel whenever its columns add up
-to more, which is what the horizontal scroller is for.
-
-**Add your dialog to the sweep** rather than writing a geometry test of your own:
-`Mac/Tests/UITests/LayoutSweepTests.swift` has `sweepMenuDialog([menu path], title:name:shot:)`
-for anything a menu opens, and `sweep(window, name, shot:)` for anything else. Both print a
-`SWEEP | name | size | verdict` line, attach a screenshot of *that window* and collect the hard
-defects, which `finish(_:)` asserts at the end of the test.
-
-Screenshot a dialog with `capture(element, name)`, not `SevenZipApp.screenshot`: the latter shoots
-the app's first window, which clips every dialog whose frame falls outside the main window.
+`Mac/Tests/AppTests/WindowAudit.swift` (app-hosted tests) walks a window's view tree; its header explains
+every finding. `CLIPPED`, `FIT`, `OVERSIZE` and `OVERLAP` are hard defects, `TIGHT` (a text that needs more
+room than its control has) is a warning to look at. In a subclass of `AppHostTestCase`, call
+`audit(window, "Copy", shot: "10-copy")` for each window and `finishAudit("dialogs")` once at the end. Add
+a new dialog to `DialogLayoutTests` rather than writing a geometry test of its own.
 
 ### `PanelDragOutVerification` — driving a drag to Finder from a test
 
@@ -571,31 +541,12 @@ operation instead of racing a file that is still being written.
 XCUITest cannot drag between applications, which is why this exists. Point it at a directory under
 `TestPaths.artifacts`: the sandboxed runner can read it and the unsandboxed app can write it.
 
-### Changed signatures
+### Dragging out, menu items
 
-```swift
-// Mac/App/Support/TempOpenCommands.swift -- new last parameter, defaulted, source compatible
-ArchiveDragOut.extract(indices:from:to:archiveDisplayPath:parentWindow:overwriteMode:
-                       password: String? = nil) -> (directory: String, paths: [String])?
-```
-
-Pass the password the caller already holds for the archive chain (7zFM remembers it per
-`CFolderLink`) and the extraction will not prompt again. Leaving it nil keeps the old behaviour,
-which for an encrypted archive means the promise path stops answering rather than prompting — the
-panel queue is already parked by then.
-
-```swift
-// Mac/App/MainMenu.swift -- MainMenu.item(...) now sets an explicit accessibility identifier
-it.setAccessibilityIdentifier(NSStringFromSelector(action))
-```
-
-Every menu item built through `item(...)` reports the selector it was **declared** with, not the
-one currently installed on it. `sevenZip.menuItem(selector:)` therefore keeps working after any
-runtime retarget. If you retarget a menu item, its accessibility identity no longer follows — set
-it yourself if you want it to.
-
-`ToolsCommands.install()` is an empty hook now: `MainWindowController.helpAbout` opens the real
-`IDD_ABOUT 2900` dialog, so nothing retargets IDM_ABOUT 961 any more.
+- `ArchiveDragOut.extract(…, password:)` (`Mac/App/Support/TempOpenCommands.swift`): pass the password the
+  caller already holds, or the extraction of an encrypted archive asks again.
+- `MainMenu.item(…)` sets the declared selector as the accessibility identifier, so
+  `sevenZip.menuItem(selector:)` finds an item even after its action was changed at run time.
 
 ### `DialogKit.install` (`Mac/App/Dialogs/ProgressDialogSupport.swift`)
 

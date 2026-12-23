@@ -586,8 +586,6 @@ Related temp-dir users: F5/F6 copy between two non-FS panels goes through a `7zE
 > app differs: command mode runs inside the app itself (no `7zG.app` helper), the URL scheme is
 > `zipwerk://` and needs a secret, and the bundle IDs start with `io.github.eggi36.zipwerk`. As built:
 > [`api/finder.md`](api/finder.md) and [`docs/architecture.md`](../docs/architecture.md#command-urls).
-> §6.3 says that monitoring `/Volumes` covers network volumes. It does not: every mounted volume has to
-> be registered itself ([`docs/DECISIONS.md`](../docs/DECISIONS.md#finder-integration)).
 
 ### 6.1 Mechanism evaluation
 

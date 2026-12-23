@@ -265,8 +265,8 @@ reset never blocks: it arms its own timer and returns) and dispatches anything e
 There is no lock file, pid file, single-instance guard, distributed notification or mach service
 anywhere in the app, so nothing else had to be unpicked.
 
-Verified with two copies carrying **different bundle identifiers** (`io.github.eggi36.zipwerk` and
-`io.github.eggi36.zipwerk.alt`, the second an `ad-hoc`-re-signed copy) running at the same time with
+Verified with two copies carrying **different bundle identifiers** (`com.yrambler2001.7zip` and
+`com.yrambler2001.7zip.alt`, the second an `ad-hoc`-re-signed copy) running at the same time with
 different `SZ_STATE_DIR` values: three interleaved rounds of resets, each instance's generation
 counting `1, 2, 3` independently, each instance's own `preferences.plist` holding its own
 `FM.PanelPath0` and `FM.Panels.numPanels`, and the user's real preferences domain untouched (22 keys

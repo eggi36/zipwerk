@@ -172,7 +172,7 @@ Info windows. The extensions keep their sandbox entitlement.
   `.entitlements` file that is only named by `path`. Every extension also needs
   `ENABLE_APP_SANDBOX: YES`, or Xcode strips the sandbox key and macOS never loads the extension.
   `package.sh` checks the key.
-- **`CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO`** stays: otherwise Xcode adds `get-task-allow`, which the
+- **`CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO`** stays in the Release settings: otherwise Xcode adds `get-task-allow`, which the
   notary service rejects.
 - **A Debug build is split** into a stub and `<App>.debug.dylib`: inspect the dylib with `otool` and
   `nm`. A Release build is one executable.

@@ -57,14 +57,15 @@ app through the `zipwerk://` URL scheme — all but the Quick Look extension, wh
 
 ### Threading
 
-- No engine call on the main thread. Operations run on a worker of `OperationRunner` (the progress
-  window appears after 500 ms); a folder is loaded on the serial `queue` of its panel.
-- A worker's question (password, overwrite, memory) reaches the main thread through a run-loop block in
-  the common modes, **never** through `DispatchQueue.main.sync`: inside a modal session that waits for
-  ever. A panel queue uses `PanelViewController.performOnMainRunLoop`.
+- Engine calls that open, read or write run off the main thread: operations on a worker of
+  `OperationRunner`, folder loads on the serial `queue` of their panel. The table of formats
+  (`SZCodecs`) is loaded early on a worker and may be used from the main thread.
+- **Never start a modal session from a block on the main dispatch queue.** That queue is serial: while
+  the block runs, a worker's `DispatchQueue.main.sync` (a password or overwrite question) is never
+  delivered, and both wait for ever. Use `PanelViewController.performOnMainRunLoop`, which goes through
+  the main run loop; `OperationRunner` asks its questions the same way.
 - One `SZFolder` is never used by two threads: a command that works on a panel's folder first parks
   every panel that shows the archive (`parkPanels(showing:)`).
-- `SZCodecs` is built on a worker at launch, once the window exists.
 
 ### Quick Look preview
 

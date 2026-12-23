@@ -26,7 +26,7 @@ corrections to the inventories are in [`ai/requests.md`](../ai/requests.md).
   `UIProbe2/LaunchStateTests`). Done.
 
 - **Starting the app again opens a new window; a click on the Dock icon shows the ones there are**
-  (2026-10-03). The sender of the reopen event tells the two apart (`ReopenSender`).
+  (2026-10-03; the Dock click since 2026-10-04). The sender of the reopen event tells the two apart (`ReopenSender`).
 - **An archive opened from Finder always gets a window of its own** (2026-10-03).
 - **List and dialogs use SF Pro at 12.2 pt** (October 2026), measured against Segoe UI 9 on Windows
   ([`ai/reports/sffont.md`](../ai/reports/sffont.md)). `FM.ListFont` overrides it.

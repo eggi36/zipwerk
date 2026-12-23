@@ -285,8 +285,9 @@ forces it.
 
 `Mac/App/Info.plist` declares:
 
-* **38 `CFBundleDocumentTypes` groups** covering all **40** association extensions
-  (`requests.md`: 40, not the 39 of `03 section 3.1`), one per UTI, each with
+* **54 `CFBundleDocumentTypes` entries**: 53 archive and disc-image types, which cover the **40**
+  association extensions of 7-Zip, and one for any file or folder (drop to compress). The types of the
+  40 are one per UTI, each with
   `CFBundleTypeIconFile = doc-<icon>`, `CFBundleTypeRole = Editor` and
   `LSHandlerRank = Alternate` (`Owner` for `7z`, the one type macOS itself names
   `org.7-zip.7-zip-archive`). 17 extensions reuse a declared system UTI
@@ -369,7 +370,7 @@ English resource text. A language change re-pushes the snapshot.
 
 ## 12. Grammar and command-layer changes, 2026-09-20 (`mac/cmdmode`)
 
-Closing items 10, 11, 14 and the command half of item 4 of `ai/parity.md`. Nothing below
+Closing items 10, 11, 14 and the command half of item 4 of `ai/history/parity.md`. Nothing below
 removes or renames anything the sections above document; every addition is new API.
 
 ### 12.1 `SevenZipCommandLine` now carries censor **entries**, not just names
