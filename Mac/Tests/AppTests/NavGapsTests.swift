@@ -252,6 +252,55 @@ final class NavGapsTests: AppHostTestCase {
         XCTAssertNil(panel.rememberedPassword, "an unrelated archive gets no password")
     }
 
+    // MARK: - dialogs leave the main queue working (docs/architecture.md, Threading)
+
+    /// Answers the next dialog with OK, but only once a block sent to the main queue while it was
+    /// up has run; after 200 looks (4 s) anyway, so a blocked queue fails the test and does not
+    /// hang it.
+    private func answerOnceTheMainQueueRuns(password: String? = nil) -> () -> Bool {
+        var looks = 0
+        var served = false
+        var answeredInTime = false
+        answer(password: password, onlyPasswordDialogs: password != nil) { _ in
+            looks += 1
+            if looks == 1 { DispatchQueue.main.async { served = true } }
+            if looks < 200, !served { return "" }                   // no such button: look again
+            answeredInTime = served
+            return self.ok
+        }
+        return { answeredInTime }
+    }
+
+    func testThePasswordQuestionLeavesTheMainQueueWorking() throws {
+        let controller = makeWindow()
+        let panel = controller.focusedPanel
+        navigate(panel, to: scratch)
+        let servedInTime = answerOnceTheMainQueueRuns(password: "secret")
+        panel.openRow(try row(panel, "secret.7z"), insideOnly: true, formatHint: nil)
+        XCTAssertTrue(wait(for: "inside secret.7z") { panel.snapshot?.isArchive ?? false })
+        XCTAssertTrue(servedInTime())
+    }
+
+    func testTheLaunchErrorLeavesTheMainQueueWorking() throws {
+        let controller = makeWindow()
+        let servedInTime = answerOnceTheMainQueueRuns()
+        controller.openStartupPath(scratch + "/off.zip", formatHint: nil, closesWindowOnFailure: true)
+        XCTAssertTrue(wait(for: "the window closed") { !(controller.window?.isVisible ?? false) })
+        XCTAssertTrue(servedInTime())
+    }
+
+    func testTheSuspiciousNameBoxLeavesTheMainQueueWorking() throws {
+        let name = "a      b.txt"
+        try Data("text\n".utf8).write(to: URL(fileURLWithPath: scratch + "/" + name))
+        let controller = makeWindow()
+        let panel = controller.focusedPanel
+        navigate(panel, to: scratch)
+        let servedInTime = answerOnceTheMainQueueRuns()
+        panel.openRow(try row(panel, name), insideOnly: false, formatHint: nil)
+        XCTAssertTrue(wait(for: "the box was answered") { !(self.answerer?.seen.isEmpty ?? true) })
+        XCTAssertTrue(servedInTime())
+    }
+
     // MARK: - BindToPath (address bar)
 
     /// A file on the path that is not an archive binds its folder, silently (OpenAsArc without _Msg).

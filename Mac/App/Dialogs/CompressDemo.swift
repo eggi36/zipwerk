@@ -25,7 +25,7 @@ enum CompressDemo {
               !mode.isEmpty else { return }
         NotificationCenter.default.addObserver(forName: NSApplication.didFinishLaunchingNotification,
                                                object: nil, queue: .main) { _ in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { run(mode: mode) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { MainRunLoop.perform { run(mode: mode) } }
         }
     }
 

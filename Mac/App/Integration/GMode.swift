@@ -202,8 +202,12 @@ enum GMode {
         guard !SevenZipCommandLineEntry.isCommandMode else { return }
         DispatchQueue.main.async {
             guard shouldQuit else { return }
-            log.log("command-only launch is done: quitting")
-            terminate()
+            // Quitting may ask about an edited item: not from inside the main queue's block.
+            MainRunLoop.perform {
+                guard shouldQuit else { return }
+                log.log("command-only launch is done: quitting")
+                terminate()
+            }
         }
     }
 

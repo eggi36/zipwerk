@@ -398,7 +398,7 @@ final class OptionsWindowController: NSWindowController, NSWindowDelegate, NSTab
         guard !isApplying, let field = note.object as? NSView, field.window === window,
               pages.contains(where: { $0.pageIsChanged }) else { return }
         // After AppKit has finished ending the edit (the field editor is gone then).
-        DispatchQueue.main.async { [weak self] in self?.macApplyNow() }
+        MainRunLoop.perform { [weak self] in self?.macApplyNow() }
     }
 
     @objc private func macAppWillTerminate(_ note: Notification) {

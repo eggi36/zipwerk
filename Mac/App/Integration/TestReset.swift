@@ -500,7 +500,7 @@ enum TestResetWatcher {
         if url.host?.lowercased() == CommandURL.testHost {
             URLCommands.handle(url)
         } else {
-            DispatchQueue.main.async { URLCommands.handle(url) }
+            MainRunLoop.perform { URLCommands.handle(url) }
         }
     }
 }

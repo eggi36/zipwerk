@@ -126,8 +126,8 @@ enum LegacyMigration {
 
         takeOverFileTypes()
 
-        // The question waits until the main window is up.
-        DispatchQueue.main.async { offerToTrashLegacyApp() }
+        // The question waits until the main window is up, and then leaves the main queue.
+        DispatchQueue.main.async { MainRunLoop.perform { offerToTrashLegacyApp() } }
     }
 
     /// The registration PlugInKit reports for one of the old copy's extensions, nil when none.

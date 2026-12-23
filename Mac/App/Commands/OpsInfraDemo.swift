@@ -26,7 +26,7 @@ enum OpsInfraDemo {
         NotificationCenter.default.addObserver(forName: NSApplication.didFinishLaunchingNotification,
                                               object: nil, queue: .main) { _ in
             // let the main window come up first
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { run(mode: mode) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { MainRunLoop.perform { run(mode: mode) } }
         }
     }
 

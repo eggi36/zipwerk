@@ -693,7 +693,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     func parkForPromise() -> FolderParking {
         while true {
             var parking: FolderParking?
-            Self.performOnMainRunLoop {
+            MainRunLoop.performAndWait {
                 if !self.isOperating { parking = FolderParking(panels: [self]) }
             }
             if let parking {

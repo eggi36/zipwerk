@@ -79,7 +79,7 @@ enum ExternalTool {
             configuration.arguments = leadingArguments
             NSWorkspace.shared.open(urls, withApplicationAt: URL(fileURLWithPath: program),
                                     configuration: configuration) { app, error in
-                DispatchQueue.main.async { completion(app, error) }
+                MainRunLoop.perform { completion(app, error) }
             }
             return true
         }
@@ -104,7 +104,7 @@ enum ExternalTool {
         }
         NSWorkspace.shared.open(urls, withApplicationAt: appURL,
                                 configuration: NSWorkspace.OpenConfiguration()) { app, error in
-            DispatchQueue.main.async { completion(app, error) }
+            MainRunLoop.perform { completion(app, error) }
         }
         return true
     }
@@ -135,14 +135,14 @@ enum ExternalTool {
         guard let first = urls.first else { return false }
         if urls.count == 1 {
             NSWorkspace.shared.open(first, configuration: NSWorkspace.OpenConfiguration()) { app, _ in
-                DispatchQueue.main.async { completion?(app, nil) }
+                MainRunLoop.perform { completion?(app, nil) }
             }
             return true
         }
         guard let appURL = NSWorkspace.shared.urlForApplication(toOpen: first) else { return false }
         NSWorkspace.shared.open(urls, withApplicationAt: appURL,
                                 configuration: NSWorkspace.OpenConfiguration()) { app, _ in
-            DispatchQueue.main.async { completion?(app, nil) }
+            MainRunLoop.perform { completion?(app, nil) }
         }
         return true
     }
@@ -434,7 +434,8 @@ final class TempOpenSession: NSObject {
                           let terminated = note.userInfo?[NSWorkspace.applicationUserInfoKey]
                             as? NSRunningApplication,
                           terminated.processIdentifier == app.processIdentifier else { return }
-                    self.applicationDidTerminate()
+                    // It asks about the edit, and this block may be one of the main queue's.
+                    MainRunLoop.perform { [weak self] in self?.applicationDidTerminate() }
                 }
         }
     }

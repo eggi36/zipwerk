@@ -62,10 +62,8 @@ app through the `zipwerk://` URL scheme — all but the Quick Look extension, wh
   (`SZCodecs`) is loaded early on a worker and may be used from the main thread.
 - **Never start a modal session from a block on the main dispatch queue.** That queue is serial:
   while the block runs, a worker's `DispatchQueue.main.sync` is never delivered, and both wait for
-  ever. Use `PanelViewController.performOnMainRunLoop`, which goes through the main run loop;
-  `OperationRunner` asks its questions the same way. Some older places still do it, for example
-  the password question when a panel opens an archive (`PanelViewController.passwordForArchive`);
-  do not add new ones.
+  ever. Anything that may show a dialog goes to the main thread through `MainRunLoop`
+  (`perform`, or `performAndWait` for an answer), which uses the main run loop instead.
 - One `SZFolder` is never used by two threads: a command that works on a panel's folder first parks
   every panel that shows the archive (`parkPanels(showing:)`).
 
