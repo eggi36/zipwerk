@@ -6,6 +6,7 @@ Releases are built by GitHub Actions from a tag. Nothing is built or uploaded by
 |---|---|---|
 | [`ci.yml`](../.github/workflows/ci.yml) | every push to `macos`, every pull request into it | hygiene checks, universal Debug and Release builds and the disk image, unit tests on arm64 and on x86_64 under Rosetta 2 |
 | [`release.yml`](../.github/workflows/release.yml) | a pushed tag `v*` | checks the tag against `Mac/VERSION`, runs the unit tests on both slices, builds and packages the universal app, signs and notarizes it if the secrets exist, publishes the GitHub Release |
+| [`retry.yml`](../.github/workflows/retry.yml) ("Retry without a runner") | after a failed run of the two above, or by hand with a run's id | starts jobs again that never got a runner |
 | [`build.yml`](../.github/workflows/build.yml) ("macOS Build") | by hand only | upstream's own workflow: builds the console `7zz`, not the app |
 
 The app-hosted tests (`Mac/scripts/test.sh -H`) and the XCUITest suites (`Mac/scripts/test.sh -u`)
@@ -140,6 +141,7 @@ When upstream publishes, say, 7-Zip 26.07 after Zipwerk 2.2.0:
   runner image drops that Xcode, the job fails with the list of installed ones; change the default
   there.
 - The runner is `macos-26` (Apple silicon). Its image has Rosetta 2, which the x86_64 unit tests use.
+  The hygiene job, the retries and the publishing of a release run on `ubuntu-latest`.
 
 ## CI details
 
@@ -149,6 +151,13 @@ When upstream publishes, say, 7-Zip 26.07 after Zipwerk 2.2.0:
   produce a stale object; DerivedData's build products, which Xcode trusts by file time, are not
   cached. `Mac/scripts/ci-trim-cache.sh` drops a cache over 2 GB so it starts afresh; to drop all
   of them, bump `CACHE_VERSION` in `ci.yml`. Releases never use the cache.
+- **No runner.** GitHub is short of Macs at times. A job that none takes within about 15 minutes is
+  cancelled ("The job was not acquired by Runner of type hosted"), and the run turns red although
+  nothing is wrong. `retry.yml` then starts the failed jobs again up to four times: at once, then after
+  10, 20 and 30 minutes (`Mac/scripts/ci-retry.sh`). It leaves a run alone when any job failed for
+  another reason, when there is a newer run for the same branch, or a release when there is a newer
+  tag. If that was not enough, *Re-run failed jobs* on the run's page starts them once, and `retry.yml`
+  by hand up to four times more.
 - **Hygiene** (`Mac/scripts/check-hygiene.sh`, runnable locally): no committed screenshots, no
   personal `/Users/<name>` paths, warnings-as-errors still set for every port target and no warning
   in the port's code in the build logs, `Mac/VERSION` consistent with the engine, a CHANGELOG section
