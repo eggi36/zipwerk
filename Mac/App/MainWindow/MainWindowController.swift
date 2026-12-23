@@ -35,7 +35,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSSplitV
     /// that panel 0 gets. This value is authoritative: the divider position is always derived from
     /// it, and it is only ever recomputed from the live subview frames after the user has dragged
     /// the divider. Deriving it during a layout pass is what collapsed the split, because a
-    /// subview that has just been inserted still has a zero-width frame (ai/reports/polish.md).
+    /// subview that has just been inserted has a frame unrelated to its share (ai/reports/polish.md).
     private var splitterRatio = 0.5
     private var isApplyingSplitter = false
     /// kPanelSizeMin (App.cpp): neither panel may be narrower than this.
@@ -143,7 +143,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSSplitV
     private func makePanel(_ index: Int) -> PanelViewController {
         let panel = PanelViewController(index: index)
         panel.delegate = self
-        panel.view.translatesAutoresizingMaskIntoConstraints = false
+        // NSSplitView places its arranged subviews by setting their frames. Only with the mask
+        // translated does that frame reach the panel's own constraints; without it a panel that
+        // was put into a window already on screen kept its smallest size, the list 0 pt high.
+        panel.view.translatesAutoresizingMaskIntoConstraints = true
         return panel
     }
 
@@ -307,13 +310,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSSplitV
 
     /// Puts the divider where `splitterRatio` says, never closer than kPanelSizeMin to either
     /// edge. `adjustSubviews()` first, because `setPosition(_:ofDividerAt:)` needs subview frames
-    /// that already add up to the split view's width: called with a freshly inserted, zero-width
-    /// subview it collapses *both* panels to zero (measured -- see ai/reports/polish.md).
+    /// that already add up to the split view's width, and a freshly inserted one does not fit in:
+    /// with a zero-width one it collapsed *both* panels to zero (measured, ai/reports/polish.md).
     ///
-    /// Only these two calls. Assigning the arranged subviews' frames by hand as a fallback looks
-    /// safe and is not: the panels are constraint-driven, so a raw frame is not propagated to
-    /// their own subviews, and the second panel comes up with its address bar, header and status
-    /// line laid out for the width it had before -- all crammed into a strip at the top.
+    /// Only these two calls: NSSplitView sets the frames, and `makePanel` lets them through to the
+    /// panels' own constraints.
     @discardableResult
     private func applySplitterRatio() -> Bool {
         guard !isApplyingSplitter else { return true }       // setPosition can re-enter the layout
@@ -531,8 +532,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSSplitV
     func splitView(_ splitView: NSSplitView, resizeSubviewsWithOldSize oldSize: NSSize) {
         // Keep the stored ratio while the window resizes (7zFM stores the position as a ratio).
         // The ratio comes from `splitterRatio`, never from the live frames: during the layout pass
-        // that follows an insertion the new subview is still zero wide, which used to turn the
-        // ratio into ~1.0 and flash a collapsed panel.
+        // that follows an insertion the new subview does not have its share yet, which used to
+        // turn the ratio into ~1.0 and flash a collapsed panel.
         if !applySplitterRatio() { splitView.adjustSubviews() }
     }
 

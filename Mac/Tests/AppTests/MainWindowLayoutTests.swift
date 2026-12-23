@@ -202,4 +202,30 @@ final class MainWindowLayoutTests: AppHostTestCase {
         }
         finishAudit("minimum window size")
     }
+
+    /// A panel put into a window that is already on screen fills its half, contents included: it
+    /// used to keep its smallest size, with the list 0 pt high and the path bar over the header.
+    /// The window is laid out and at rest before each toggle, which is when it went wrong.
+    func testSecondPanelFillsItsHalfInAWindowOnScreen() throws {
+        continueAfterFailure = true
+        Settings.splitterPos = 0.5
+        let controller = makeWindow()
+        let split = try XCTUnwrap(firstSplitView(in: controller))
+        for trial in 1...3 {
+            waitForSplitToSettle(controller)
+            controller.switchOnOffOnePanel()                // on
+            waitForSplitToSettle(controller)
+            XCTAssertEqual(controller.numPanels, 2, "trial \(trial)")
+            for (index, panel) in controller.panels.enumerated() {
+                let what = "trial \(trial), panel \(index)"
+                let list = try XCTUnwrap(panel.tableView.enclosingScrollView, what)
+                XCTAssertEqual(panel.view.frame.height, split.bounds.height, accuracy: 1, what)
+                XCTAssertEqual(panel.view.frame.width, split.bounds.width / 2, accuracy: 2, what)
+                XCTAssertEqual(list.convert(list.bounds, to: panel.view).width, panel.view.bounds.width,
+                               accuracy: 4, "\(what): list width")
+                XCTAssertGreaterThan(list.frame.height, split.bounds.height / 2, "\(what): list height")
+            }
+            controller.switchOnOffOnePanel()                // off
+        }
+    }
 }
