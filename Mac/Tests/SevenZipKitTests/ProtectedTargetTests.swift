@@ -161,22 +161,24 @@ final class ProtectedTargetTests: XCTestCase {
         XCTAssertEqual(try String(contentsOfFile: agents + "/a.plist", encoding: .utf8), "mine")
     }
 
-    /// A folder item sets the mode and the date of a folder that exists.
+    /// A folder item sets the mode of a folder that exists. The start mode has no owner write bit,
+    /// which the engine always gives a folder, so the test does not depend on the umask.
     func testAProtectedFolderKeepsItsMode() throws {
         let library = home + "/Library"
         try link(downloads + "/up", to: "..")
         try link(downloads + "/x", to: library)
-        try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: library)
+        try fm.setAttributes([.posixPermissions: 0o500], ofItemAtPath: library)
+        defer { try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: library) }
         func mode() throws -> Int? { try fm.attributesOfItem(atPath: library)[.posixPermissions] as? Int }
         let archive = downloads + "/a.tar"
         for (name, pathMode) in [("x", .fullPaths), ("up/Library", .fullPaths), (library, .absPaths)] as [(String, SZExtractPathMode)] {
             try write(tar([Item(name: name, type: "5", mode: 0o755)]), to: archive)
             let result = try run("SevenZipExtractHere", [archive], pathMode: pathMode)
             XCTAssertTrue(result.messages.contains { $0.contains("the folder is protected") }, "\(name): \(result.messages)")
-            XCTAssertEqual(try mode(), 0o700, name)
+            XCTAssertEqual(try mode(), 0o500, name)
         }
         _ = try run("SevenZipExtractHere", [archive], checked: false, pathMode: .absPaths)
-        XCTAssertEqual(try mode(), 0o755)
+        XCTAssertNotEqual(try mode(), 0o500)
     }
 
     func testNoHardLinkToAFileBehindTheLink() throws {

@@ -95,7 +95,8 @@ hold:
 What an archive holds is only known while it is extracted, so for these commands and the Services
 the engine asks the policy again as it writes (`SZExtractOptions.protectedPathTest`,
 `URLCommandPolicy.refusesWriting`): an item whose folder is reached through a symbolic link that
-leads into a protected folder is an error and is not written, and an output folder that the archive
+leads into a protected folder is an error and is not written, a folder item that is the protected
+folder itself does not change its mode or date, and an output folder that the archive
 itself names (the partition of a disk image) may not be a protected folder or lie above one. Links
 to other folders are followed. With *Absolute pathnames* an item for a protected folder
 outside the output folder is refused as well. **Extract Here** in the home folder still writes a `Library` folder
