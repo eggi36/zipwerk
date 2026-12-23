@@ -144,7 +144,7 @@ repeating, overflow fails.
 
 | Type | Windows original |
 |---|---|
-| `HashListDialogView` | `CListViewDialog` / `IDD_LISTVIEW 99` — 1 or 2 columns, `deleteIsAllowed`, `stringsWereChanged`, `focusedItemIndex`, `onActivate`, Cmd+A / Cmd+C / Del, Enter shows the row |
+| `ListViewDialog` (`Mac/App/Dialogs/ListViewDialog.swift`) | `CListViewDialog` / `IDD_LISTVIEW 99` — 1 or 2 columns, `deleteIsAllowed`, `stringsWereChanged`, `focusedItemIndex`, `onActivate`, Cmd+A / Cmd+C / Del, Enter shows the row |
 | `HashResultsDialog.show(results:title:parent:)` | `ShowHashResults` (title lang 7501, deletable rows, `SelectFirst = false`) |
 | `BenchmarkDialog.run(totalMode:parent:)` | `IDD_BENCH 7600` / `IDD_BENCH_TOTAL 7699` |
 | `SplitDialog.run(filePath:path:parent:) -> Result?` | `IDD_SPLIT 7300` |
@@ -158,11 +158,7 @@ repeating, overflow fails.
 
 ### What other scopes should reuse
 
-* **`panel`**: `HashListDialogView` is the generic list dialog you need for Properties /
-  archive info (`PanelMenu.cpp:183`) and Folders History (`PanelFolderChange.cpp:868`). Lift it
-  into `Mac/App/Dialogs/ListViewDialog.swift` (yours) unchanged and delete the copy here; the
-  hash dialog will just use it. Please also replace `ToolsPanelAccess.operatedItems(of:)` with a
-  real `PanelViewController.operatedItems` (see §8). The About menu item
+* **`panel`**: The About menu item
   points at `MainWindowController.helpAbout`, which shows the real dialog.
 * **`compress`**: `SZBenchmark.memoryUsage(forThreads:level:dictionary:totalMode:)`,
   `ramSize`, `ramSizeLimit` and `isMemoryUsageOK(_:)` are the same numbers the Compress
@@ -264,5 +260,5 @@ on an item inside an archive, each matching the console `7zz` value — screensh
   `optionsMenu`, `optionsFolders`, `optionsEditor`, `optionsSettings`, `optionsLanguage`, `plugins`),
   `url(for:)`, `bundledURL(for:in:)` (case-blind, anchor kept, refuses `..`) and `show(topic:)`, which
   opens the page in the default browser. `Help.opener` replaces the launch in tests.
-* **`HashListDialogView` is view-based**: each cell is an `NSTableCellView` with a label, so rows are
-  visible to accessibility (and XCUITest); `displayedRows` returns what the list shows.
+* **`ListViewDialog` is view-based**: each cell is an `NSTableCellView` with a label, so rows are
+  visible to accessibility (and XCUITest).

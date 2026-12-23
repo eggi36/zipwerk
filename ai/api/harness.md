@@ -54,8 +54,6 @@ Mac/scripts/verify.sh                # clean build + unit + app-hosted + UI + ve
 Mac/scripts/verify.sh --fast         # same without the clean build
 Mac/scripts/verify.sh -S            # --shards: the fast plan for the test steps
 Mac/scripts/verify.sh --no-ui        # unit tests only (no display needed)
-Mac/scripts/parity-check.sh          # ticked/total per scope from ai/PROGRESS.md
-Mac/scripts/parity-check.sh --list panel      # the open items of one scope
 ```
 
 `--shards` is the fast path and the one to use by default:
@@ -109,7 +107,7 @@ and only the input shard takes it — the probe shards and the app-hosted target
 settings plist and an `SZ_STATE_DIR` of its own:
 
 ```
-~/things/a.noindex/7zip/.worktrees/.app-lock      # a directory; $SEVENZIP_APP_LOCK overrides
+<checkout>/.worktrees/.app-lock      # a directory; $SEVENZIP_APP_LOCK overrides
 ```
 
 `Mac/scripts/test.sh --ui` (or `--all`) and `Mac/scripts/verify.sh` take it for you and release it
@@ -129,11 +127,11 @@ on every exit path, including a failure or Ctrl-C:
 * `verify.sh` holds it for its whole run and exports `SEVENZIP_APP_LOCK_HELD=1`, so the `test.sh`
   calls inside it do not deadlock on their own lock.
 
-If you drive the app **without** these scripts (`run.sh`, `osascript`, a manual launch), take the
+If you drive the app **without** these scripts (`run.sh`, a manual launch), take the
 lock yourself:
 
 ```sh
-LOCK=~/things/a.noindex/7zip/.worktrees/.app-lock
+LOCK=<checkout>/.worktrees/.app-lock
 for i in $(seq 1 180); do mkdir "$LOCK" 2>/dev/null && break || sleep 5; done
 echo "<scope>" > "$LOCK/owner"
 trap 'rm -rf "$LOCK"' EXIT; trap 'exit 130' INT TERM
@@ -399,7 +397,7 @@ Fixtures (from `Mac/scripts/make-fixtures.sh`): `test.7z`, `test.zip`, `test.tar
   test order.
 * Never assert a behaviour that is not implemented yet — add it when the scope lands.
 * Prefer `menuItem(selector:)` over a title when a title may be localized.
-* Run `Mac/scripts/verify.sh` before reporting; it writes `ai/reports/verify-latest.md`.
+* Run `Mac/scripts/verify.sh` before reporting; it writes `Mac/build/verify-latest.md`.
 * Never drive the app outside the scripts without taking the app-launch lock (§1a), and never run
   two UI runs at once — expect to queue behind another agent.
 * **Put the assertion in the cheapest target that can hold it** (§0). A frame, a menu title, a
@@ -415,9 +413,8 @@ Fixtures (from `Mac/scripts/make-fixtures.sh`): `test.7z`, `test.zip`, `test.tar
 * Read values through the snapshot-based accessors (`names`, `columnTitles`, `itemTitles`,
   `toolbarButtonTitles`) or add new ones the same way; resolving many elements one at a time is slow
   and has crashed the test runner.
-* If a test needs something the app does not expose to accessibility, ask the owning scope for it
-  in your report and add a line to `ai/requests.md`, instead of touching their files
-  (`00-orchestration.md` ownership table).
+* If a test needs something the app does not expose to accessibility, add it to the app in the
+  same change.
 * **Never let a lookup that misses be silent.** Every one of the harness bugs found on `mac/harness2`
   had the same shape: an element query that matched nothing (or matched the wrong thing) turned into
   a wrong *assertion* rather than a failure — `if field.exists { … }` around the text to type,
@@ -512,3 +509,54 @@ The three test-only app copies build from `Mac/Tests/AppVariants/Info.plist`, wh
 it is registered or not. `HostTargetTests.testTheVariantInfoPlistMatchesTheApps` fails if either half
 drifts, and `test.sh` also runs `lsregister -u` on the copies on every exit path so they do not
 linger in Finder's *Open With* list. **If you add an app target for a test, give it that plist.**
+
+## Layout audit and drag-out hook (from `polish`)
+
+Report and measurements: `ai/reports/polish.md`.
+
+### `WindowAudit` — measure a window instead of trusting that it opened
+
+`Mac/Tests/AppTests/WindowAudit.swift` (app-hosted tests) walks a window's view tree; its header explains
+every finding. `CLIPPED`, `FIT`, `OVERSIZE` and `OVERLAP` are hard defects, `TIGHT` (a text that needs more
+room than its control has) is a warning to look at. In a subclass of `AppHostTestCase`, call
+`audit(window, "Copy", shot: "10-copy")` for each window and `finishAudit("dialogs")` once at the end. Add
+a new dialog to `DialogLayoutTests` rather than writing a geometry test of its own.
+
+### `PanelDragOutVerification` — driving a drag to Finder from a test
+
+`Mac/App/Panel/PanelDragOutVerification.swift`, gated exactly like the other scopes' hooks.
+
+```sh
+SZ_POLISH_DRAGOUT=<directory>    # adds "Drag Out (verify)" to the Tools menu
+```
+
+Choosing the item runs the **real** promise path for the focused row: the provider comes from the
+panel's own `tableView(_:pasteboardWriterForRow:)` and the delegate runs on
+`PanelViewController.promiseQueue`, as a drop into Finder does. When it finishes it writes
+`drag-out-done.txt` into the directory containing `ok` or the error, so a test can wait for the
+operation instead of racing a file that is still being written.
+
+XCUITest cannot drag between applications, which is why this exists. Point it at a directory under
+`TestPaths.artifacts`: the sandboxed runner can read it and the unsandboxed app can write it.
+
+### Dragging out, menu items
+
+- `ArchiveDragOut.extract(…, password:)` (`Mac/App/Support/TempOpenCommands.swift`): pass the password the
+  caller already holds, or the extraction of an encrypted archive asks again.
+- `MainMenu.item(…)` sets the declared selector as the accessibility identifier, so
+  `sevenZip.menuItem(selector:)` finds an item even after its action was changed at run time.
+
+### `DialogKit.install` (`Mac/App/Dialogs/ProgressDialogSupport.swift`)
+
+Unchanged signature, two behaviour changes every dialog inherits:
+
+* the content is inset by `DialogKit.margin` (20 pt) on **all four** sides. It used to be pushed
+  20 pt below the window, so every dialog's bottom row was drawn past the edge.
+* `window.contentMinSize` is set to the fitting size, so a resizable dialog cannot be shrunk into
+  its own controls. If your dialog is meant to shrink further, set `contentMinSize` again after
+  calling `install`.
+
+A label that must not widen its dialog needs more than `lineBreakMode`: give it
+`usesSingleLineMode`, `maximumNumberOfLines = 1` and
+`setContentCompressionResistancePriority(.defaultLow, for: .horizontal)`. One label without them
+grew the Options window to 2191 pt, past the edge of the screen.

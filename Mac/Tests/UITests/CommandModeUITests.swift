@@ -26,7 +26,7 @@
 //     (03 section 2.6, ExtractGUI.cpp:129-152).
 //
 // The Dock **gesture** is not reachable either: Automation permission is not granted on this machine
-// and XCUITest cannot drag onto the Dock. `ai/parity.md` F.4 records the one manual check a
+// and XCUITest cannot drag onto the Dock. `ai/history/parity.md` F.4 records the one manual check a
 // human still owes; the routing, the argv, the Apple-event sender detection and the `Info.plist`
 // claim are unit-tested in `CommandModeTests`.
 

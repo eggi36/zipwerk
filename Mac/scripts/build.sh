@@ -81,7 +81,7 @@ mkdir -p "$MAC/build"
 LOG="$MAC/build/build-$CONFIG.log"
 
 say "== xcodegen"
-# macOS has no timeout(1); XcodeGen can hang on bad source paths (04-toolchain.md 5.4).
+# macOS has no timeout(1); XcodeGen can hang on bad source paths (docs/building.md "Toolchain traps").
 perl -e 'alarm 120; exec @ARGV' xcodegen generate -s "$MAC/project.yml" -q
 
 # One target instead of the scheme. Xcode 26's xcodebuild refuses -target together with

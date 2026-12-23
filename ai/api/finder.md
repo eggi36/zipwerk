@@ -6,7 +6,7 @@ need to read the sources.
 Parity references: `03-shell-integration-inventory.md` sections 1 (the Explorer context menu), 2
 (the `7zG.exe` contract), 3 (file associations), 6 (the macOS mapping) and 7 (the current state of
 the extension points); `01-fm-feature-inventory.md` section 9 #1, #22, #23, #32;
-`ai/api/icons.md` (the document icons), `ai/api/options.md` (the `Options.*` settings).
+`ai/api/options.md` (the `Options.*` settings).
 
 ---
 
@@ -185,7 +185,9 @@ case .settings(let show): …
   read). `CommandURL.removeTemporaryFiles(_:)` deletes only files matching that name, so a
   hand-written `-i@list` is never destroyed. The executor deletes both the files named in the URL
   and the ones the parser consumed.
-* URL shapes: `zipwerk:///run?argv=<base64url JSON array>[&tmp=<base64url JSON array>]` and
+* URL shapes: `zipwerk:///run?argv=<base64url JSON array>&token=<secret>[&tmp=<base64url JSON array>]`
+  (a URL without the app's secret, or with a command the extensions do not build, is refused:
+  [docs/architecture.md](../../docs/architecture.md#command-urls)) and
   `zipwerk:///settings[?show=1]`. `x-zipwerk` is registered as well, because `03 section 6.4` spells
   the scheme that way.
 
@@ -207,7 +209,7 @@ FinderSettingsBridge.snapshot()                    // what push() writes, from `
 Two ways in, tried in order:
 
 1. the **snapshot** the app writes into each extension's container
-   (`~/Library/Containers/<appex id>/Data/Library/Preferences/com.yrambler2001.7zip.integration.plist`).
+   (`~/Library/Containers/<appex id>/Data/Library/Preferences/io.github.eggi36.zipwerk.integration.plist`).
    The app is unsandboxed, so it can write there; the extension can always read its own container.
    This is the path that works in an ad-hoc build, and it also carries the resolved lang texts (see
    §9 "Menu labels").
@@ -228,21 +230,21 @@ the bridge; a test asserts the two agree.
 
 | Bundle | Extension point | Turned on in | Enables |
 |---|---|---|---|
-| `com.yrambler2001.7zip.FinderSync` | `com.apple.FinderSync` | System Settings ▸ General ▸ Login Items & Extensions ▸ **File Providers** (15.2+) | the whole 7-Zip submenu and the Finder toolbar button |
-| `com.yrambler2001.7zip.QuickActionExtract` | `com.apple.ui-services` | … ▸ **Finder** | "Extract with 7-Zip" (= `Extract to "<name>/"`) |
-| `com.yrambler2001.7zip.QuickActionCompress` | `com.apple.ui-services` | … ▸ **Finder** | "Compress with 7-Zip" (= `Add to archive…`) |
+| `io.github.eggi36.zipwerk.FinderSync` | `com.apple.FinderSync` | System Settings ▸ General ▸ Login Items & Extensions ▸ **File Providers** (15.2+) | the whole 7-Zip submenu and the Finder toolbar button |
+| `io.github.eggi36.zipwerk.QuickActionExtract` | `com.apple.ui-services` | … ▸ **Finder** | "Extract with 7-Zip" (= `Extract to "<name>/"`) |
+| `io.github.eggi36.zipwerk.QuickActionCompress` | `com.apple.ui-services` | … ▸ **Finder** | "Compress with 7-Zip" (= `Add to archive…`) |
 | the app itself | `NSServices` | System Settings ▸ Keyboard ▸ Keyboard Shortcuts ▸ **Services** | the five "7-Zip: …" items, with no extension enabled |
 
 ```sh
-APP=/Applications/7-Zip.app          # or Mac/build/Debug/7-Zip.app
+APP=/Applications/Zipwerk.app          # or Mac/build/Debug/Zipwerk.app
 pluginkit -a "$APP/Contents/PlugIns/FinderSync.appex"
 pluginkit -a "$APP/Contents/PlugIns/QuickActionExtract.appex"
 pluginkit -a "$APP/Contents/PlugIns/QuickActionCompress.appex"
-pluginkit -e use -i com.yrambler2001.7zip.FinderSync
-pluginkit -e use -i com.yrambler2001.7zip.QuickActionExtract
-pluginkit -e use -i com.yrambler2001.7zip.QuickActionCompress
+pluginkit -e use -i io.github.eggi36.zipwerk.FinderSync
+pluginkit -e use -i io.github.eggi36.zipwerk.QuickActionExtract
+pluginkit -e use -i io.github.eggi36.zipwerk.QuickActionCompress
 pluginkit -m -p com.apple.FinderSync -v        # `+` enabled, `-` disabled, `!` blocked
-pluginkit -m -p com.apple.ui-services -v | grep 7zip
+pluginkit -m -p com.apple.ui-services -v | grep zipwerk
 ```
 
 If Finder never spawns `FinderSyncExtensionHost`, reset Launch Services
@@ -283,9 +285,10 @@ forces it.
 
 `Mac/App/Info.plist` declares:
 
-* **38 `CFBundleDocumentTypes` groups** covering all **40** association extensions
-  (`requests.md`: 40, not the 39 of `03 section 3.1`), one per UTI, each with
-  `CFBundleTypeIconFile = doc-<icon>` from `ai/api/icons.md`, `CFBundleTypeRole = Editor` and
+* **54 `CFBundleDocumentTypes` entries**: 53 archive and disc-image types, which cover the **40**
+  association extensions of 7-Zip, and one for any file or folder (drop to compress). The types of the
+  40 are one per UTI, each with
+  `CFBundleTypeIconFile = doc-<icon>`, `CFBundleTypeRole = Editor` and
   `LSHandlerRank = Alternate` (`Owner` for `7z`, the one type macOS itself names
   `org.7-zip.7-zip-archive`). 17 extensions reuse a declared system UTI
   (`public.zip-archive`, `com.microsoft.cab`, `public.iso-image`, `org.tukaani.xz-archive`,
@@ -295,7 +298,7 @@ forces it.
   `com.apple.xar-archive`, `org.7-zip.7-zip-archive`); the other **23** get a
   `UTImportedTypeDeclarations` entry `org.7-zip.<ext>-archive` conforming to
   `public.data, public.archive`.
-* **one alternate-role viewer entry** with the 78 further extensions of the `REGISTER_ARC*` table
+* **one alternate-role viewer entry** with the 79 further extensions of the `REGISTER_ARC*` table
   (`03 section 3.2`: `jar xpi docx apk img qcow2 vmdk vdi msi chm exe …`) so "Open With" offers
   7-Zip for them without claiming them.
 * `CFBundleURLTypes` for `zipwerk` and `x-zipwerk`.
@@ -346,7 +349,7 @@ English resource text. A language change re-pushes the snapshot.
    already-running file manager, which is why the extension uses `NSWorkspace.open(URL)` rather
    than `openApplication(arguments:)` — one instance, no duplicate window, and the sandbox allows
    both.
-7. **`rn` is refused.** The rename command needs old/new pairs, which no shell command generates.
+7. **`rn`** renames items in an archive; see §12.2.
 8. **The Quick Actions are two appexes**, because one appex is one flat Quick Action entry; there
    are no submenus in that extension point.
 
@@ -354,15 +357,8 @@ English resource text. A language change re-pushes the snapshot.
 
 ## 11. Known gaps
 
-* `-scrc` **on** `x`/`t` (hash while extracting) is not wired here: the executor passes the methods
-  to `SZHasher` only for `h`. `mac/cleanup` has since added `SZExtractOptions.hashMethods` and
-  `SZExtractResult.hashResults` (see `requests.md`), so this becomes a two-line change once that is
-  merged.
 * No `Contents/Helpers/7zG.app` helper bundle (`03 section 6.4` variant (a)); command mode inside
   the main app covers the same argv contract.
-* `-snz` reaches the engine but the engine's `ReadZoneFile_Of_BaseFile` is `_WIN32`-only, so plain
-  extraction does not yet write `com.apple.quarantine`; `SZTempOpen.applyQuarantine` is the helper
-  that would post-process it (`extract` scope's gap, `api/extract.md` section 6).
 * The Finder Sync menu shows no key equivalents (Finder ignores them) and `NSMenuItem.image` is
   best-effort, as Apple documents.
 * The Quick Actions use `NSActionTemplate` for `NSExtensionServiceFinderPreviewIconName`; a bundled
@@ -374,7 +370,7 @@ English resource text. A language change re-pushes the snapshot.
 
 ## 12. Grammar and command-layer changes, 2026-09-20 (`mac/cmdmode`)
 
-Closing items 10, 11, 14 and the command half of item 4 of `ai/parity.md`. Nothing below
+Closing items 10, 11, 14 and the command half of item 4 of `ai/history/parity.md`. Nothing below
 removes or renames anything the sections above document; every addition is new API.
 
 ### 12.1 `SevenZipCommandLine` now carries censor **entries**, not just names
@@ -416,7 +412,7 @@ Two measured differences between the two walks, both upstream's:
 * Both report files only. A *matched directory* is walked whole even without `-r` (`7z a arc *`
   behaves the same way).
 
-### 12.2 `rn` is implemented (this replaces §10 point 7)
+### 12.2 `rn`
 
 `SevenZipArguments.parse` turns the positional strings of an `rn` command into
 `[SevenZipRenamePair]` (`CRenamePair`) instead of item paths, exactly as
@@ -546,7 +542,7 @@ What changed between a click in Finder and `URLCommands.handle` (report: `ai/rep
 - **`QuickActionInput.fileURLs(from:completion:)`** resolves Quick Action attachments: `public.file-url`
   when offered, else `loadInPlaceFileRepresentation` of the content type (in place only, never a
   temporary copy), else `loadItem` of the content type when it returns a file URL.
-- **Logging.** Subsystem `com.yrambler2001.7zip`, categories `FinderSync` and `QuickAction` (the hand-off logs under its caller's category)
-  and `URL` (the app): `log stream --predicate 'subsystem == "com.yrambler2001.7zip"'`
+- **Logging.** Subsystem `io.github.eggi36.zipwerk`, categories `FinderSync` and `QuickAction` (the hand-off logs under its caller's category)
+  and `URL` (the app): `log stream --predicate 'subsystem == "io.github.eggi36.zipwerk"'`
   shows the menu, the click, the hand-off outcome and the URL the app received. Paths are private.
 - **Compress Quick Action** activates on `UTI-CONFORMS-TO "public.item"` (any file or folder).

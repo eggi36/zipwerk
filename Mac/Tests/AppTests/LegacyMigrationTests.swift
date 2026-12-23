@@ -1,5 +1,5 @@
 // LegacyMigrationTests.swift -- zipwerk: what the first launch of Zipwerk takes over from
-// "7-Zip for macOS" 1.x (`LegacyMigration.swift`, ai/zipwerk-plan.md step 4). The decisions are
+// "7-Zip for macOS" 1.x (`LegacyMigration.swift`, ai/history/zipwerk-plan.md step 4). The decisions are
 // pure; nothing here touches the user's real preferences domains.
 
 import AppKit

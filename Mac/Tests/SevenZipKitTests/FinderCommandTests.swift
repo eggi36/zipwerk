@@ -869,7 +869,7 @@ final class FinderCommandTests: XCTestCase {
         XCTAssertEqual(SevenZipBundle.preferencesDomain, SZSettings.applicationID)
     }
 
-    // MARK: - 13. Info.plist declarations (03 section 3.1, section 6.1; api/icons.md)
+    // MARK: - 13. Info.plist declarations (03 section 3.1, section 6.1)
 
     private func appInfoPlist() throws -> [String: Any] {
         let url = Self.macDirectory.appendingPathComponent("App/Info.plist")

@@ -92,7 +92,7 @@ Measured (section 8): 1.322 s against 1.756 s for the same dialog open-and-close
 
 | Path | Without a state directory | With one |
 |---|---|---|
-| settings domain | `com.yrambler2001.7zip` (or the suite) | `<state>/preferences.plist` unless a suite is named |
+| settings domain | `io.github.eggi36.zipwerk` (or the suite) | `<state>/preferences.plist` unless a suite is named |
 | temp root for `7zO*` / `7zE*` (temp-open, drag-out, compress-and-email) | `NSTemporaryDirectory()` | `<state>/tmp/`, created on demand |
 | `7zL-<uuid>.txt` selection list files | `NSTemporaryDirectory()` | `<state>/tmp/` |
 | the launch-time purge of stale `7zE-` folders, and Tools ▸ Delete Temporary Files | the shared temp root | `<state>/tmp/` only |

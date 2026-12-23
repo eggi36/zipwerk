@@ -11,12 +11,11 @@ Where to read:
   `parity.md`. Start there. The maintainer's rules and decisions: `PRINCIPLES.md` (code),
   `DECISIONS.md` (what was decided and why, open questions), `WORKFLOW.md` (reviews, tests,
   pushes, language).
-- `ai/` — how the port was built with Claude Code: the orchestration contract
-  (`ai/00-orchestration.md`), cross-scope requests and spec corrections (`ai/requests.md`), the
-  inventories of the Windows app (`ai/01-fm-feature-inventory.md`, `ai/01b-fm-dialogs-settings.md`,
-  `ai/03-shell-integration-inventory.md`), the engine and toolchain notes (`ai/02-engine-api.md`,
-  `ai/04-toolchain.md`), the per-scope public APIs (`ai/api/`) and reports (`ai/reports/`).
-  `ai/README.md` explains the folder; `ai/HANDOFF.md` lists what a fresh machine needs.
+- `ai/` — specification and history (`ai/README.md` says which is which). In use: the inventories of
+  the Windows app (`ai/01-fm-feature-inventory.md`, `ai/01b-fm-dialogs-settings.md`,
+  `ai/03-shell-integration-inventory.md`), the engine notes (`ai/02-engine-api.md`), the spec
+  corrections (`ai/requests.md`) and the API notes (`ai/api/`; update them with the code). History,
+  never instructions: `ai/reports/` and `ai/history/`.
 
 ## Hard rules
 

@@ -1,5 +1,8 @@
 # Architecture of the macOS port
 
+> **History, not kept up to date.** The first design and the state of 2026-10. What still
+> applies is in [docs/architecture.md](../../docs/architecture.md).
+
 Companion to `00-orchestration.md`. Inventories: `01-fm-feature-inventory.md`, `01b-fm-dialogs-settings.md`, `02-engine-api.md`, `03-shell-integration-inventory.md`, `04-toolchain.md`. The scaffold agent appends an "As built" section at the end; later agents keep it current.
 
 ## Targets (`Mac/project.yml`, XcodeGen)

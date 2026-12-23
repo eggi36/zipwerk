@@ -10,12 +10,12 @@ sections 7 and 9. Corrections to those documents are listed in `ai/requests.md`.
 
 ## 1. The preferences domain (and how to isolate it)
 
-Everything is stored with CFPreferences in one domain: `com.yrambler2001.7zip` by default, or the
+Everything is stored with CFPreferences in one domain: `io.github.eggi36.zipwerk` by default, or the
 domain named by the **`SEVENZIP_DEFAULTS_SUITE`** environment variable when it is set and not
 empty:
 
 ```sh
-SEVENZIP_DEFAULTS_SUITE=7zip-uitests Mac/build/Debug/7-Zip.app/Contents/MacOS/7-Zip
+SEVENZIP_DEFAULTS_SUITE=7zip-uitests Mac/build/Debug/Zipwerk.app/Contents/MacOS/Zipwerk
 defaults read 7zip-uitests          # everything the run stored
 defaults delete 7zip-uitests        # clean up
 ```
@@ -94,11 +94,8 @@ public; every write posts the notifications of section 4.
 | `FM.TimestampShowUTC` | Bool | false | `timestampShowUTC` (not a Windows value) |
 | `FM.TimestampLevel` | Int | `SZTimestampLevel.min` (-1) | `timestampLevel` (not a Windows value) |
 | `FM.OptionsPage` | Int | 0 | `optionsLastPage` (not a Windows value: which Options tab to reopen) |
-| `FM.Theme` | String | absent = `light` (fix112; `system` before 1.1.2, stored as no key) | `Settings.theme: AppTheme` (`system` / `light` / `dark`, every choice stored; macOS only, Options > macOS, `Support/AppTheme.swift`; written -> `NSApp.appearance` at once) |
+| `FM.Theme` | String | absent = `system` | `Settings.theme: AppTheme` (`system` / `light` / `dark`, every choice stored; macOS only, Options > macOS, `Support/AppTheme.swift`; written -> `NSApp.appearance` at once) |
 | `FM.FirstLaunchIntegration` | Bool | absent | marker of `FirstLaunchIntegration` (macOS only: the first launch of an installed copy turned the Finder integration on) |
-| `FM.CheckUpdates` | Bool | absent = true | `Settings.checkUpdates` (macOS only, Options > macOS "Check for updates at startup", `Support/UpdateCheck.swift`, pub3) |
-| `FM.UpdateLastCheck` | Int | absent | `Settings.updateLastCheck: Date?` (seconds since 1970 of the last startup check; at most one per 24 h) |
-| `FM.UpdateSkippedVersion` | String | absent | `Settings.updateSkippedVersion` (the port version "Skip This Version" was pressed for; not offered at startup again) |
 
 `HKCU\Software\7-Zip\Extraction` (01b §5.4)
 
@@ -191,10 +188,9 @@ FileTypes.iconNames    // [Int: String], icon index -> .ico file name
 FileTypes.type(forExtension:)   // case-insensitive
 ```
 
-**The list has 40 extensions, not 39.** `03-shell-integration-inventory.md` section 3.1 and
-`PROGRESS.md` section 7.2 say 39; the 26.03 resource string
-(`CPP/7zip/Bundles/Format7zF/resource.rc:38`) holds 40 `ext:index` pairs, and the table in that
-same section lists all 40. `FileTypes.all` is the resource verbatim:
+**The list has 40 extensions.** The resource string
+(`CPP/7zip/Bundles/Format7zF/resource.rc:38`) holds 40 `ext:index` pairs, and the table in
+`03-shell-integration-inventory.md` section 3.1 lists them. `FileTypes.all` is the resource verbatim:
 
 ```
 7z:0 zip:1 rar:3 001:9 cab:7 iso:8 xz:23 txz:23 lzma:16 tar:13 cpio:12 bz2:2 bzip2:2 tbz2:2
@@ -255,7 +251,7 @@ Appended; the sections above still hold except where this note says so.
 
 * **Preferences domain (§1).** Without `SEVENZIP_DEFAULTS_SUITE` the domain is now
   `NMacPrefs::DefaultApplicationID()` = the running application's bundle identifier (main bundle of
-  package type `APPL`), else `com.yrambler2001.7zip` (the xctest runner, the extensions). The shipping
+  package type `APPL`), else `io.github.eggi36.zipwerk` (the xctest runner, the extensions). The shipping
   app's identifier is that constant, so nothing moves for users. `SZSettings.defaultApplicationID`
   reports it; `usesOverrideSuite` now means "the variable is set to another domain than that".
 * **Page layout (§5).** `OptionsPageBase.install` caps every wrapping label at
@@ -272,16 +268,10 @@ Appended; the sections above still hold except where this note says so.
   is ShowLangInfo; `entries` and `reportedLoadErrors` are readable for tests.
 * **`OptionsPostApply.reloadLangItems()`** skips windows that are neither visible nor miniaturized.
 
-## Options > macOS (theme scope)
+## Options > Settings: the macOS additions
 
-`OptionsMacPage` (`Mac/App/Dialogs/OptionsMacPage.swift`) is a seventh, macOS-only page after
-Language (pageID 0, title "macOS"), laid out from its own DLU template with `RcPlace`
-(`RcDialog(template:)`). It holds the Theme drop-down (`FM.Theme`, lang IDs 9900-9903, "System"
-falls back to 2200) and a "Show grid lines" checkbox bound to `FM.ShowGrid`, the same value as the
-Settings page's IDX_SETTINGS_SHOW_GRID 2505; the two checkboxes mirror each other through
-`OptionsGridLines.toggled` while the sheet is open. See `reports/theme.md`. Since pub3 it also has
-"Check for updates at startup" (control 9930, lang 9950, `FM.CheckUpdates`, default on; see
-`reports/pub3.md`). Since fix112 it has the "Reset All Settings..." push button (control 9940, lang
-9960; the question is lang 9961), `Support/SettingsReset.swift`: Yes empties the active domain except
-`FM.FirstLaunchIntegration` and `FM.LaunchServicesStamp*`, suspends every later write
-(`SZSettings.writesSuspended`), and relaunches the bundle; see `reports/fix112.md`.
+`OptionsMacSettings.swift` adds them under the Windows controls of the Settings page (there is no page of
+its own any more): theme, code page for names in old archives, the Quick Look and Mac-files checkboxes and
+**Reset All Settings…** (`Support/SettingsReset.swift`: empties the domain except a few launch markers,
+suspends later writes and relaunches the app). The app does not check for updates.
+

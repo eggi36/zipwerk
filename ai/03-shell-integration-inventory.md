@@ -412,7 +412,8 @@ resource `100` of `7z.dll` (`CPP/7zip/Bundles/Format7zF/resource.rc:36-39`), par
 and exposed through `IFolderManager::GetExtensions`/`GetIconPath`
 (`ArchiveFolderOpen.cpp:164-215`; icon path = `7z.dll` for external-codec builds or the
 executable itself for internal builds). `CExtDatabase::Read` (`FilePlugins.cpp:19-78`) turns
-it into the list shown on the System page. Exactly 39 extensions in 26.03:
+it into the list shown on the System page. 40 extensions (`CPP/7zip/Bundles/Format7zF/resource.rc:38`); the app declares more, see
+`Mac/App/Info.plist`:
 
 | Ext | Icon | Ext | Icon | Ext | Icon | Ext | Icon |
 |---|---|---|---|---|---|---|---|
@@ -581,6 +582,11 @@ Related temp-dir users: F5/F6 copy between two non-FS panels goes through a `7zE
 
 ## 6. macOS mapping proposal
 
+> This was the proposal from before the app was built, kept because code comments cite its sections. The
+> app differs: command mode runs inside the app itself (no `7zG.app` helper), the URL scheme is
+> `zipwerk://` and needs a secret, and the bundle IDs start with `io.github.eggi36.zipwerk`. As built:
+> [`api/finder.md`](api/finder.md) and [`docs/architecture.md`](../docs/architecture.md#command-urls).
+
 ### 6.1 Mechanism evaluation
 
 | Mechanism | What it gives | Constraints |
@@ -611,7 +617,7 @@ Related temp-dir users: F5/F6 copy between two non-FS panels goes through a `7zE
 | Eliminate duplication of root folder | Port `Extract.cpp:83-97` unchanged; expose the toggle in Settings and in the Extract sheet. | |
 | Propagate Zone.Id | Quarantine-xattr propagation switch `-snz{0,1,2}`; "For Office files" → apply only to `com.microsoft.*`/`org.openxmlformats.*` UTIs. | |
 | 16-item reduction / `<base>_` labels | Not needed: `selectedItemURLs()` is complete. | |
-| Options > System (Associate) | Settings pane listing the 39 extensions with the format icon (`Archive/Icons/*.ico` converted to `.icns`/PNG), one "This user" column; toggling calls `NSWorkspace.setDefaultApplication(at:toOpen: UTType)`; current handler shown via `urlForApplication(toOpen:)` and `LSCopyDefaultRoleHandlerForContentType` display name. | No HKLM/"All users" column. Provide `defaults`-style CLI parity via `open -a`? Optional. |
+| Options > System (Associate) | Settings pane listing the 40 extensions with the format icon (`Archive/Icons/*.ico` converted to `.icns`/PNG), one "This user" column; toggling calls `NSWorkspace.setDefaultApplication(at:toOpen: UTType)`; current handler shown via `urlForApplication(toOpen:)` and `LSCopyDefaultRoleHandlerForContentType` display name. | No HKLM/"All users" column. Provide `defaults`-style CLI parity via `open -a`? Optional. |
 | Options > 7-Zip (menu page) | Settings pane: "Enable Finder integration" (opens `x-apple.systempreferences:com.apple.LoginItems-Settings.extension` and, for CLI users, prints the `pluginkit -e use -i` line), Cascaded, Icons, ElimDup, Quarantine combo, item check-list persisted to shared defaults. | The extension must re-read the flags on every `menu(for:)`; it cannot be told "settings changed" by Finder. |
 | Dragging out of 7zFM into Explorer | `NSFilePromiseProvider` per selected item; delegate extracts the item into the URL Finder supplies (use `CopyTo`-equivalent code path). For drags into another 7-Zip window, add a private pasteboard type carrying archive path + item indices so the target can call the in-process extractor directly (replaces `7-Zip::GetTransfer`). | `NSPasteboard.PasteboardType.fileURL` promises are what Finder expects; also add `.fileURL` for FS-folder sources. |
 | Dropping Explorer items into 7zFM | `registerForDraggedTypes([.fileURL])`; `draggingUpdated` decides copy vs "add to archive" by target (panel background of an FS folder = copy/move; open archive = "Copy to archive" with confirmation; window title bar/toolbar = "Add to archive…"). | |

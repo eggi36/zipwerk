@@ -28,7 +28,6 @@ Mac/scripts/verify.sh              # clean build + every suite, summary in Mac/b
 Mac/scripts/package.sh             # the universal disk image, Mac/build/7-Zip-26.06-macOS-1.3.0.dmg
 Mac/scripts/version.sh             # the version: 7-Zip 26.06 for macOS 1.3.0, build number, DMG name
 Mac/scripts/bump-version.sh minor  # raise the port version (major|minor|patch|X.Y.Z)
-Mac/scripts/parity-check.sh        # progress of the parity checklist (ai/PROGRESS.md)
 ```
 
 Everything generated goes to `Mac/build/` (git-ignored), including the Xcode derived data.
@@ -162,4 +161,23 @@ Info windows. The extensions keep their sandbox entitlement.
   build and test scripts hand the extension back to the copy that had it before
   (`Mac/scripts/finderext-registration.sh`); `pluginkit -m -D -A -v -i io.github.eggi36.zipwerk.FinderSync`
   lists all registered copies.
-- More toolchain traps are recorded in [`ai/04-toolchain.md`](../ai/04-toolchain.md).
+
+### Toolchain traps
+
+- **XcodeGen hangs (100 % CPU) on source paths that climb far out of the spec's folder** or are
+  absolute. Keep the spec at `Mac/project.yml` and use `../Asm`, `../C`, `../CPP`; the scripts give
+  XcodeGen a time limit.
+- **Entitlements belong into `Mac/project.yml`** (`entitlements.properties`): XcodeGen overwrites an
+  `.entitlements` file that is only named by `path`. Every extension also needs
+  `ENABLE_APP_SANDBOX: YES`, or Xcode strips the sandbox key and macOS never loads the extension.
+  `package.sh` checks the key.
+- **`CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO`** stays in the Release settings: otherwise Xcode adds `get-task-allow`, which the
+  notary service rejects.
+- **A Debug build is split** into a stub and `<App>.debug.dylib`: inspect the dylib with `otool` and
+  `nm`. A Release build is one executable.
+- **`Asm/arm64/LzmaDecOpt.S` needs `Z7_LZMA_DEC_OPT=1`** on the target that compiles `C/LzmaDec.c`,
+  or the C code is used and the assembly is dead weight. `7zAsm.S` is an include, not a source.
+- **`NSLog` with a pointer argument does not compile**; use `os.Logger`. `info` messages show only in
+  `log stream`, not in `log show`.
+- **`xcodebuild` registers every built extension**, a copy per derived-data folder; remove a stale one
+  with `pluginkit -r <path to the .appex>`.

@@ -1,5 +1,9 @@
 # Handoff: moving this port to another machine
 
+> **History, not kept up to date.** The state of 2026-10-03. Do not follow its steps: the
+> branches are merged long ago, and the UI tests need the maintainer's consent. Requirements:
+> [docs/building.md](../../docs/building.md#requirements).
+
 State of branch `macos` plus `mac/release` (2026-10-03). Update the status lines as work lands.
 
 ## What the machine needs

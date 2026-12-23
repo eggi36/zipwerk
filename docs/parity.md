@@ -5,7 +5,7 @@ its `7zG` launcher and its Explorer menu. Formats, options and the command line 
 where nothing else is decided, the app does what the Windows one does
 ([PRINCIPLES.md](PRINCIPLES.md#a-mac-app-of-its-own-with-7-zip-as-the-measure-for-archives)). This page
 lists what is different, so a new difference gets an entry here. The audit made for the port, item by
-item, is [`ai/parity.md`](../ai/parity.md).
+item, is [`ai/history/parity.md`](../ai/history/parity.md).
 
 ## The same
 

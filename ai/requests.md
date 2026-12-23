@@ -1,7 +1,41 @@
-# Cross-scope requests
+# Spec corrections and old requests
 
-Requests one scope makes of another. The orchestrator assigns each to the owning scope's next
-agent. Add a line, never rewrite someone else's.
+## Spec corrections
+
+Found while the port was built. They outrank the inventories (`01`, `01b`, `03`). Plain mistakes are
+corrected in the inventory itself; a new correction goes there too.
+
+- `NWorkDir::CInfo::Load` falls back to the system temp folder only when `WorkDirPath` is **absent**, not
+  when it is present but empty.
+- 7zFM has **no "Auto Rename Existing" button**: 3425 is an overwrite mode of the Extract dialog, not an
+  answer of the overwrite question (`NOverwriteAnswer`).
+- `SZEngineCopyrightString()` is built without `USE_COPYRIGHT_CR`, so it reads "Igor Pavlov : Public
+  domain : <date>". Use `SZBenchmark.engineCopyrightText` for the copyright line.
+- Button lang IDs are positional in `en.ttt`: 401 OK, 402 Cancel, **406 Yes, 407 No, 408 Close,
+  409 Help**, 411 Continue.
+- `NWindows::NSystem::CProcessAffinity` cannot restrict a process to certain CPUs on macOS
+  (`Z7_AFFINITY_SUPPORTED` is not defined).
+- `GetSysInfo(s1, s2)` (`Windows/SystemInfo.cpp`) returns two **empty** strings on macOS.
+- `AutoRenamePath` (`CPP/7zip/Common/FilePathAutoRename.cpp`) renames to `name_1.ext`, not
+  `name (1).ext`.
+- The Extract dialog's path-mode and overwrite-mode controls are **combo boxes**, not radio buttons.
+- The class name `SZExtractor` collides with a private class of Apple's `StreamingZip.framework`; the
+  bridge's class is `SZArchiveExtractor` (the header is still `SZExtractor.h`).
+- (`mac/release`) **Settings key names and shapes** differ from `01b §5.7` in five places, by design of the `options` / bridge layer, and the code is authoritative: `FM.Panels.numPanels`, `FM.Panels.currentPanel`, `FM.Panels.splitterPos` (a ratio stored as a string) instead of `FM.NumPanels` / `CurrentPanel` / `SplitterPos`; `FM.Columns.<FolderTypeID>` is a JSON string, not a dictionary; `Compression.Options.<Format>.<Name>` are flat keys, not one dictionary per format; the 64-bit memory value is `MemUse64`; `FM.Position` is an `NSStringFromRect` frame, not frame autosave. Every default matches Windows.
+- (`mac/release`) `01b §5.7` / `03 §6.4` ask for `Compression.*` and `Extraction.*` to be readable by the Finder extension. Windows' shell extension reads only `CContextMenuInfo` (`ContextMenu.cpp:632-640`), so only the `Options.*` context-menu values have to travel, and they do; 7zG (here: the app) reads the rest.
+- (`mac/release`) `IDS_SET_FOLDER 6007` has no string in the Windows resources, but the reference template `Lang/en.ttt` has one, "Select destination folder.", which is the port's English fallback.
+- (`mac/release`) The `-m tm/tc/ta` pre-parse of `UpdateGUI.cpp:92-94` (PROGRESS 8.x dialog rules) has no visible effect on Windows: `CCompressDialog::OnOK` overwrites `Info.MTime/CTime/ATime` from the format options (`CompressDialog.cpp:1201-1205`). What survives is the command line's `-m` list itself, ahead of the dialog's properties.
+- (`mac/finder-volumes`) Adding `/Volumes` to `directoryURLs` does not cover other volumes (`03 §6.3`, corrected there): Finder asks a Finder Sync extension about items on an SMB/AFP/NFS volume only when that volume's mount point is itself registered. The same holds for a local external disk. The extension registers every mounted volume (hidden network mounts included, hidden local ones and `/Volumes/.timemachine` left out). Finder's sidebar shows a registered volume with the app's `CFBundleSymbolName` (`externaldrive` in `Mac/App/Info.plist`), or with the app icon when there is none. The extension refreshes the set on `EVFILT_FS` mount events and NSWorkspace mount/unmount/rename notifications (`FinderSyncDirectories.swift`, `VolumeWatcher.swift`).
+- `AddMemSize` (CompressDialog.cpp:2717) switches to GB only at **>= 2 GB** (`size >= 1 << 31`), so the memory-use combo shows `1024 MB`, not `1 GB`, and its top 64-bit item is `2 << 43` = `16384 GB`.
+- `AddMemUsage` (CompressDialog.cpp:3072) uses MB up to **and including** 16 GB, so the memory line reads `16384 MB / … / 16384 MB` on a 16 GB machine.
+- The static `CCodecs::Load()` (`LoadCodecs.cpp:808-...`) never copied `CArcInfo::TimeFlags`, so `Get_TimePrecFlags()` / `Get_DefaultTimePrec()` were 0 in this build and the Compress Options timestamp-precision combo was empty. Patched under `#ifdef __APPLE__` (`Mac/docs/upstream-patches.md`). Windows uses the 7z.dll path, which reads the same value from `NHandlerPropID::kTimeFlags`.
+
+## Old requests (history)
+
+Requests one scope made of another while the port was built, kept because code comments cite them. No
+longer maintained: "open" is the state of then, and settings domains and paths are the old ones. New work
+is an issue, or an entry under *Open questions* in
+[`docs/DECISIONS.md`](../docs/DECISIONS.md#open-questions).
 
 | From | To | Request | State |
 |---|---|---|---|
@@ -94,49 +128,11 @@ agent. Add a line, never rewrite someone else's.
 | `archgaps` | orchestrator | New upstream patch: `CPP/7zip/UI/Agent/AgentProxy.cpp` (`CProxyArc2::Load` use-after-free that blanked every tree-handler name on macOS), `#ifdef __APPLE__`, recorded in `upstream-patches.md` / `.diff`. | **done** (`mac/release`): `git diff --stat main -- C CPP Asm DOC` lists 15 files and `upstream-patches.md` documents exactly those 15. |
 | `archgaps` | `panel` / `fsfolder` (next agent) | Left open after the audit (`reports/archgaps.md`): warnings shown when a panel enters an archive and the per-level open error text (PROGRESS §2.3 line 155); an "Opening..." progress with cancel (153); a password per archive level rather than per panel (168); a failed launch-argument open closing its window (78); per-volume case sensitivity (140). | **done** (`mac/navgaps`): all five, `reports/navgaps.md` §1-§5. Note 155: 7zFM shows only the text of a level that could *not* be opened; warnings of opened levels (data after the end, ...) are not shown on entering, by the 26.03 source. |
 | `uiverify` | orchestrator | **XCUITest automation mode is intermittent on this machine.** Three UI runs between 13:52 and 13:58 on 2026-10-03 (an input-shard and a probe-shard test) died before their first test with `Failed to initialize for UI testing: Timed out while enabling automation mode.`, and `automationmodetool` reports "Automation Mode is disabled. This device requires user authentication". Restarting `testmanagerd` did not help. Twenty minutes later, with nothing changed, `verify.sh -S` ran all five shards (and twice more after), and `automationmodetool` still printed the same text. So it is not a hard block, and it is not the Accessibility toggle (that one reads "Not authorized for performing UI testing actions"). If it sticks, a human can run `sudo automationmodetool enable-automationmode-without-authentication` once. `test.sh` could also retry a shard once on that exact message. | **done** (`mac/release`): `test.sh` retries a target or shard once (after 15 s) when its log has `Timed out while enabling automation mode` and no test case ran; the retry is printed. The `automationmodetool` command for a human stays in `reports/release.md`'s manual list. |
-
-## Spec corrections found during implementation
-
-These override the inventory documents. Trust this list over the inventory when they disagree.
-
-- The association list has **40** extensions, not 39 (`CPP/7zip/Bundles/Format7zF/resource.rc:38`), correcting `03-shell-integration-inventory.md` section 3.
-- The zone-handling combo lang IDs are `406 = Yes`, `407 = No`; `01b-fm-dialogs-settings.md` section 4.13 has them swapped.
-- `NWorkDir::CInfo::Load` falls back to the system temp folder only when `WorkDirPath` is **absent**, not when it is present but empty.
-- 7zFM has **no "Auto Rename Existing" button**: `NOverwriteAnswer` has no such value and 3425 is
-- `SZEngineCopyrightString()` is built without `USE_COPYRIGHT_CR`, so it reads
-- Button lang IDs (the run that starts at 401 in `Lang/*.txt`): 401 OK, 402 Cancel,
-- `NWindows::NSystem::CProcessAffinity` has **no**
-- `GetSysInfo(s1, s2)` (`Windows/SystemInfo.cpp:490`) returns two **empty** strings on
-- `AutoRenamePath` (`CPP/7zip/Common/FilePathAutoRename.cpp`) renames to `name_1.ext`, not
-- Button lang IDs are positional in `en.ttt`: **406 = Yes, 407 = No, 408 = Close, 409 = Help**
-- The Extract dialog's path-mode and overwrite-mode controls are **combo boxes**
-- The obvious bridge class name `SZExtractor` collides with a private Objective-C class in
-
-- (`mac/release`) **Settings key names and shapes** differ from `01b §5.7` in five places, by design of the `options` / bridge layer, and the code is authoritative: `FM.Panels.numPanels`, `FM.Panels.currentPanel`, `FM.Panels.splitterPos` (a ratio stored as a string) instead of `FM.NumPanels` / `CurrentPanel` / `SplitterPos`; `FM.Columns.<FolderTypeID>` is a JSON string, not a dictionary; `Compression.Options.<Format>.<Name>` are flat keys, not one dictionary per format; the 64-bit memory value is `MemUse64`; `FM.Position` is an `NSStringFromRect` frame, not frame autosave. Every default matches Windows.
-- (`mac/release`) `01b §5.7` / `03 §6.4` ask for `Compression.*` and `Extraction.*` to be readable by the Finder extension. Windows' shell extension reads only `CContextMenuInfo` (`ContextMenu.cpp:632-640`), so only the `Options.*` context-menu values have to travel, and they do; 7zG (here: the app) reads the rest.
-- (`mac/release`) `IDS_SET_FOLDER 6007` has no string in the Windows resources, but the reference template `Lang/en.ttt` has one, "Select destination folder.", which is the port's English fallback.
-- (`mac/release`) The `-m tm/tc/ta` pre-parse of `UpdateGUI.cpp:92-94` (PROGRESS 8.x dialog rules) has no visible effect on Windows: `CCompressDialog::OnOK` overwrites `Info.MTime/CTime/ATime` from the format options (`CompressDialog.cpp:1201-1205`). What survives is the command line's `-m` list itself, ahead of the dialog's properties.
-- (`mac/finder-volumes`) `03 §6.3` says adding `/Volumes` to `directoryURLs` covers network volumes. It does not: Finder asks a Finder Sync extension about items on an SMB/AFP/NFS volume only when that volume's mount point is itself registered. The same holds for a local external disk. The extension registers every mounted volume (hidden network mounts included, hidden local ones and `/Volumes/.timemachine` left out). Finder's sidebar shows a registered volume with the app's `CFBundleSymbolName` (`externaldrive` in `Mac/App/Info.plist`), or with the app icon when there is none. The extension refreshes the set on `EVFILT_FS` mount events and NSWorkspace mount/unmount/rename notifications (`FinderSyncDirectories.swift`, `VolumeWatcher.swift`).
-
-## Wave status
-
-- Merged into `macos`: `fsfolder`, `opsinfra`, `options`. Each ran a clean build plus test pass.
-- `mac/harness` merged: UI suite 9/9 green, `verify.sh` green end to end, the app-launch lock is wired into `test.sh --ui` and `verify.sh`.
-- In progress: `mac/tools`, `mac/panel`, `mac/extract`, `mac/compress`.
-- Follow-up after the merge: `harness` replaces the two `Mac/Tests/SevenZipKitTests/` symlinks with
-- `mac/tools` merged: hashing, Benchmark, Split, Combine, Link, About, Help, temp browser. Its
-- Retroactive tick needed: the `scaffold` section of `PROGRESS.md` is 0/57 because the checklist
-- `mac/harness` (4 commits, work staged): needs its `verify.sh` run, which waits on the shared
-- `mac/tools` in progress.
-- `AddMemSize` (CompressDialog.cpp:2717) switches to GB only at **>= 2 GB** (`size >= 1 << 31`), so the memory-use combo shows `1024 MB`, not `1 GB`, and its top 64-bit item is `2 << 43` = `16384 MB`, not `3 << 43`; `01b-fm-dialogs-settings.md` section 4.23 says `3 << 43`.
-- `AddMemUsage` (CompressDialog.cpp:3072) uses MB up to **and including** 16 GB, so the memory line reads `16384 MB / … / 16384 MB` on a 16 GB machine.
-- The static `CCodecs::Load()` (`LoadCodecs.cpp:808-...`) never copied `CArcInfo::TimeFlags`, so `Get_TimePrecFlags()` / `Get_DefaultTimePrec()` were 0 in this build and the Compress Options timestamp-precision combo was empty. Patched under `#ifdef __APPLE__` (`Mac/docs/upstream-patches.md`). Windows uses the 7z.dll path, which reads the same value from `NHandlerPropID::kTimeFlags`.
 | `navgaps` | orchestrator | New upstream patch: `CPP/7zip/UI/Common/WorkDir.cpp` (`#elif defined(__APPLE__)` branch of `GetWorkDir` for "removable drives only"), recorded in `upstream-patches.md` / `.diff`. New paths: `Mac/Core/Platform/MacVolume.cpp`, `Mac/App/Panel/PanelArchiveOpen.swift`, `Mac/App/Commands/PanelVerCtrl.swift`, 14 `toolbar-*.imageset` in `Mac/Resources/Assets.xcassets` (converted from `CPP/7zip/UI/FileManager/*.bmp`). `Mac/App/AppDelegate.swift` (unowned) got one argument: `openStartupPath(..., closesWindowOnFailure: true)`. | **done** (`mac/release`): the patch is in `upstream-patches.md` (and the 15-file diff check above); the new paths are in the ownership table. |
 | `navgaps` | every scope | **Never run a modal session inside `DispatchQueue.main.sync` from a worker or a panel queue.** The main queue is serial: while that block runs, a worker's own `DispatchQueue.main.sync` (the password dialog, the overwrite question, `OperationRunner`'s questions) is never delivered, and both wait forever (measured: an "Opening" progress with a password dialog hung its test for 5 minutes). Hop with `PanelViewController.performOnMainRunLoop(_:)` (`CFRunLoopPerformBlock` in the common modes) instead; `PanelNestedArchives` was switched to it. | **done** (`mac/release`): the two remaining offenders are fixed -- `OperationRunner.onMain` (every worker question) now hops with a common-modes run-loop block plus a semaphore instead of `main.sync`, so a runner started inside a main-queue block (Open Outside from `PanelNavigation`, the test reset's URL commands) no longer deadlocks on a password question; and the drag-out promise uses `performOnMainRunLoop`. No `main.sync` around a modal session is left in `Mac/App` (audit in `reports/release.md` §3). |
 | `navgaps` | `extract` (`SZTempOpen.mm`, `SZExtractor.h`) | Edited: `createTemporaryDirectory(prefix:)` makes `<prefix><8 hex>` (CTempDir::Create, mode 0700) instead of `mkdtemp`'s `<prefix>-XXXXXX`, and `SZArchiveOpener` uses it for the nested-archive copy. Anything that matches temp folders by `hasPrefix("7zO")` / `"7zE"` still works. | **acknowledged** (`mac/release`) for `extract`: no code matches on `7zO-` / `7zE-` with a dash except the e-mail purge, which is deliberate (row below); the new launch sweep (`TempOpenJanitor`) uses the bare prefixes. |
 | `navgaps` | `extract` / `compress` / `tools` | The panel's password is per archive level now: `panel.rememberedPassword` is the innermost level's `SZArchive.password` (nil outside an archive, and nil for a level that needed none). A command that asks for a password while working on a level should store the answer back with `folder.archive?.password = runner.password` (what `PanelOperations.rememberPassword(of:in:)` does), as 7zFM writes `fl.Password` after `CopyTo`. | **done** (`mac/release`): Extract and Test inside an archive (`ExtractCommands`), Open / View / Edit into a temp folder (`TempOpenCommands.extractToTemp`) and hashing archive items (`ToolsCommands.calculateHash`) now seed the runner with the level's password and store an asked one back (`PanelViewController.rememberPassword`). Compress's add-into-archive asks for an *encryption* password, which is not the level's. |
 | `navgaps` | `compress` (`CompressCommands.swift`) | The e-mail temp folder is still `7zE-<uuid>`, not `7zE<8 hex>`: `purgeStaleEmailDirectories` recognises its own folders by that dash, and a `7zE<8 hex>` purge would also hit drag-and-drop folders of the same instance. Left as is on purpose. | **acknowledged** (`mac/release`) for `compress`: kept on purpose; the launch sweep gives `7zE-*` the same one-day rule as `purgeStaleEmailDirectories`. |
-
 | `wincompare` | `extract` (`ExtractCommands.swift`, `ExtractDialog.swift`) | The Extract dialog opened for archives on disk shows a summary of the archives (name, Files, Size) under the controls. IDD_EXTRACT has no such control, and 7zG 25.01 shows none (`reports/wincompare.md` §5). Drop it, or record it as a deliberate addition in `parity.md` §C. | **done** (`mac/winmatch`): the archives-on-disk path and the 7zG command line (`CommandExecutor`) no longer pass a summary; the field stays only for Extract *inside* an archive, where 7zFM shows CCopyDialog and the lines are its info text. `WinMatchTests.testExtractDialogHasNoArchiveSummary`. |
 | `wincompare` | `opsinfra` (`ProgressDialog.swift`) | A finished progress window with errors shows an extra "Errors: N" status line (IDT 103/102 stay empty in 7zFM 25.01; the count is only in the Errors row). The "Files:" / "Packed Size:" colons are fixed on `mac/wincompare`. | **done** (`mac/winmatch`): `operationDidFinish` leaves IDT_PROGRESS_STATUS empty; the labels are now the .rc's "Files:" / "Compressed size:" (IDD_PROGRESS's own texts, `Lang.dialogTextColon`). `WinMatchTests.testFinishedProgressHasNoErrorsStatusLine`. |
 | `wincompare` | orchestrator | The port's built-in English comes from `Lang/en.ttt`, so a few captions differ in case from 7zFM with no language file, which uses the .rc strings: "Add to archive" / "Add to Archive", "Solid block size:" / "&Solid Block size:", "Show password" / "Show Password". Decide whether built-in English should prefer the .rc text (`reports/wincompare.md` §8). | **done** (`mac/winmatch`): `SZLang` looks an ID up in the .rc resources' English before en.ttt (`Mac/scripts/make-rc-strings.py` -> `Mac/Core/Internal/SZRcStrings.h`: 403 IDs from STRINGTABLEs, captions and controls, plus 149 per-dialog texts); a language file still wins. The five IDs whose dialogs disagree (3801, 3803, 3903, 4009, 7302) are asked for with their dialog (`Lang.dialogText`). `WinMatchTests.testBuiltInEnglishIsTheRcText`. |

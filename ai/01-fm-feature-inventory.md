@@ -2,7 +2,7 @@
 
 Verified against source by a second pass on 2026-09-12.
 
-Source snapshot: 7-Zip 26.03, branch `macos`, repository root `~/things/a.noindex/7zip`.
+Source snapshot: 7-Zip 26.03, branch `macos`, the repository root.
 All paths below are relative to `CPP/` unless stated otherwise. `file:line` references point at
 the Windows sources that define the behaviour; IDs are the resource / command IDs used by the
 Windows build (they double as localization keys, see §7, so they must be preserved verbatim).
@@ -508,6 +508,10 @@ Keys that exist only in the menu (no key handler): Ctrl+PgDn text on "Open Insid
 * Results: `ShowHashResults(hb, hwnd)` (`GUI/HashGUI.cpp`) — `CListViewDialog` with 2 columns (`Name`/`Value`): `Files`, `Folders`, `Size`, `AltStreams`, `AltStreams size`, `Errors`, then for each method `<Method> for data:`, `<Method> for data and names:`, `<Method> for streams and names:` and for a single file the plain `<Method>: <hex>`; Ctrl+C copies `name: value` lines.
 
 ### 3.14 Split / Combine — `PanelSplitFile.cpp`, `SplitUtils.cpp`
+
+> Written from 26.03. Upstream has rewritten `PanelSplitFile.cpp` since: in 26.06 the question about many
+> volumes comes from 100 volumes on and names their number, and 2^29 volumes or more are refused. Line
+> numbers here no longer match.
 
 **Split** (`CApp::Split()` `PanelSplitFile.cpp:235-353`): requires exactly one FS file (`IDS_SELECT_ONE_FILE 3014`). `CSplitDialog` (§4.20) pre-filled with the current folder as destination and volume presets from `AddVolumeItems` (`SplitUtils.cpp:75`: `"10M"`, `"100M"`, `"1000M"`, `"650M - CD"`, `"700M - CD"`, `"4092M - FAT"`, `"4480M - DVD"`, `"8128M - DVD DL"`, `"23040M - BD"`). `ParseVolumeSizes` (`SplitUtils.cpp:9-73`): numbers with suffix `b/k/m/g/t` (case-insensitive, 1024-based), `-` terminates parsing (so the display suffix after `-` is ignored), space-separated list = successive sizes with the last repeated. Checks: a volume size ≥ file size → `IDS_SPLIT_VOL_MUST_BE_SMALLER 7306`; more than 100 volumes → confirmation `IDS_SPLIT_CONFIRM_TITLE 7304` / `IDS_SPLIT_CONFIRM_MESSAGE 7305` (`"Specified volume size: {0} bytes. Are you sure…"`). Output names `<name>.001`, `.002`, … (`CVolSeqName` `:29`, minimum 3 digits, grows to 4+ when needed). `CThreadSplit` (`:80-137`) copies with a `kBufSize = 1 MiB` buffer (`:139`), pre-allocates volumes, runs under a progress dialog titled `IDS_SPLITTING 7303`; an I/O error aborts the thread (already written volumes are left on disk) and is reported through the progress dialog's error list.tination and volume presets from `AddVolumeItems` (`SplitUtils.cpp:75`: `"10M"`, `"100M"`, `"1000M"`, `"650M - CD"`, `"700M - CD"`, `"4092M - FAT"`, `"4480M - DVD"`, `"8128M - DVD DL"`, `"23040M - BD"`). `ParseVolumeSizes` (`SplitUtils.cpp:9-73`): numbers with suffix `b/k/m/g/t` (case-insensitive, 1024-based), `-` terminates parsing (so the display suffix after `-` is ignored), space-separated list = successive sizes with the last repeated. Checks: a volume size ≥ file size → `IDS_SPLIT_VOL_MUST_BE_SMALLER 7306`; more than 100 volumes → confirmation `IDS_SPLIT_CONFIRM_TITLE 7304` / `IDS_SPLIT_CONFIRM_MESSAGE 7305` (`"Specified volume size: {0} bytes. Are you sure…"`). Output names `<name>.001`, `.002`, … (`CVolSeqName` `:29`, minimum 3 digits, grows to 4+ when needed). `CThreadSplit` (`:80-137`) copies with a `kBufSize = 1 MiB` buffer (`:139`), pre-allocates volumes, runs under a progress dialog titled `IDS_SPLITTING 7303`; an I/O error aborts the thread (already written volumes are left on disk) and is reported through the progress dialog's error list.
 

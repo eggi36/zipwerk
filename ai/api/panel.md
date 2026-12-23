@@ -170,9 +170,8 @@ PanelFormat.itemsInfo(rows:)                        // GetItemsInfoString, ≤ 1
 BrowseDialog.forFolder(title:initialPath:parent:) -> String?
 BrowseDialog.forFile(title:initialPath:allowedExtensions:save:parent:) -> String?
 
-// IDS_PROPERTIES 6600 and IDS_COMMENT 6400
+// IDS_PROPERTIES 6600
 PropertiesDialog.show(lines:parent:)                // build the lines with PanelProperties.build
-CommentDialog.run(value:parent:) -> String?
 ```
 
 `PanelProperties.build(folder:itemIndices:snapshot:level:)` must run on the panel queue (it reads
@@ -319,7 +318,7 @@ Supersedes parts of §3 and §7.9; the text above still describes what `mac/pane
 ## Note — 2026-10-03 (`mac/optgaps`)
 
 * `ListViewDialog` (IDD_LISTVIEW 99) is view-based: each cell is an `NSTableCellView` whose label is
-  the accessibility value, as in `HashListDialogView`.
+  the accessibility value.
 * Right-to-left: `Bidi` (`Mac/App/Support/Bidi+OptGaps.swift`) — `isolate`, `join`, `labelValue`,
   `stripped`, `makeLeftToRight`. The status line text and `PanelFormat.itemsInfo` now contain
   U+2068 / U+2069 around each segment; compare with `Bidi.stripped` when asserting exact text

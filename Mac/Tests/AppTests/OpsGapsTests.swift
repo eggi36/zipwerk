@@ -1,4 +1,4 @@
-// OpsGapsTests.swift -- the operation-level gaps of `ai/parity.md` closed by `mac/opsgaps`,
+// OpsGapsTests.swift -- the operation-level gaps of `ai/history/parity.md` closed by `mac/opsgaps`,
 // asserted in the app's own process (`SevenZipAppTests`, see AppHostTestCase):
 //
 //   * bundled HTML help: every Windows kHelpTopic resolves to a page inside the app bundle, anchors

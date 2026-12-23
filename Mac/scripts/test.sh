@@ -396,7 +396,7 @@ trap 'exit 143' TERM
 needs_input_shard() { printf '%s\n' $TARGETS | grep -qx "$UI_TARGET"; }
 
 echo "== xcodegen"
-# macOS has no timeout(1); XcodeGen can hang on bad source paths (04-toolchain.md 5.4).
+# macOS has no timeout(1); XcodeGen can hang on bad source paths (docs/building.md "Toolchain traps").
 perl -e 'alarm 120; exec @ARGV' xcodegen generate -s "$MAC/project.yml" -q
 
 SUMMARY=""

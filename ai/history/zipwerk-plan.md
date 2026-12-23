@@ -1,5 +1,7 @@
 # Plan: Umbenennung in Zipwerk (Version 2.0.0)
 
+> **History, not kept up to date.** Der Plan der Umbenennung, umgesetzt mit Version 2.0.0.
+
 Stand 2026-11-28. Noch nichts davon ist umgesetzt.
 
 ## Entscheidungen
@@ -107,7 +109,7 @@ Neu `Mac/App/Integration/LegacyMigration.swift`, läuft einmal beim ersten Start
 
 - `Mac/scripts/verify.sh`: alle Suiten inklusive UI-Tests.
 - Von Hand auf diesem Mac: 1.3.2 installiert lassen, Zipwerk-Build starten. Erwartet: Einstellungen
-  übernommen, Frage nach der alten App, genau ein Finder-Menü „Zipwerk“, auch auf `/Volumes/Files`,
+  übernommen, Frage nach der alten App, genau ein Finder-Menü „Zipwerk“, auch auf einem Netzlaufwerk,
   Doppelklick auf .7z öffnet Zipwerk, Quick Look und beide Quick Actions gehen.
 - `git grep yrambler2001` darf nur noch Herkunftsangaben, `ai/`-Geschichte und
   `Brand.legacyBundleID` finden.
@@ -117,7 +119,7 @@ Neu `Mac/App/Integration/LegacyMigration.swift`, läuft einmal beim ersten Start
 1. Repo umbenennen: `eggi36/7zip-macos` → `eggi36/zipwerk` (GitHub leitet alte Links weiter).
 2. Vom Fork-Netz lösen: in den Repo-Einstellungen („Leave fork network“), falls angeboten,
    sonst über den GitHub-Support.
-3. Lokale Remote-URL anpassen; der Ordner `~/Repos/7Zip-macOS` kann bleiben oder umbenannt werden.
+3. Lokale Remote-URL anpassen; der lokale Ordner kann bleiben oder umbenannt werden.
 4. Tag `v2.0.0` → Release „Zipwerk 2.0.0“ mit `Zipwerk-2.0.0.dmg`.
 5. Optional: ein letztes 1.3.3 ist nicht nötig; die 1.3.2-Release-Notiz bekommt den Hinweis
    „Weiter als Zipwerk“.

@@ -1,6 +1,6 @@
 # 02 — 7-Zip engine API surface for the macOS app
 
-Repository: `~/things/a.noindex/7zip` (7-Zip 26.03, branch `macos`).
+Written from 7-Zip 26.03, branch `macos`; upstream patches: `Mac/docs/upstream-patches.md`.
 All paths below are relative to the repository root unless absolute. `file:line` references
 were taken from the tree at the time of writing (26.03 sources, `C/7zVersion.h:1-13`:
 `MY_VER_MAJOR 26`, `MY_VER_MINOR 3`, `MY_DATE "2026-09-03"`).
@@ -1235,7 +1235,7 @@ Ctrl-C (`ConsoleClose.cpp:63-84`): `SIGINT`/`SIGTERM` increment `g_BreakCounter`
 
 ## Appendix A. Smoke-test recipe (scratch only; nothing in the tree was changed)
 
-Scratchpad: `/private/tmp/claude-501/-Users-user-things-a-noindex-7zip/b4d1b51c-0613-4961-b8bd-030e239365dd/scratchpad` (`$SP`).
+Scratchpad: any empty folder (`$SP`).
 
 1. Build 7zz out of tree (all 323 objects land in `$SP/b/m_arm64`):
 

@@ -1,5 +1,8 @@
 # Parity: what a user gets today, compared with the Windows 7-Zip File Manager
 
+> **History, not kept up to date.** The audit of 2026-10-03. The current differences are in
+> [docs/parity.md](../../docs/parity.md).
+
 First written by the `packaging` scope as the project's final audit (2026-09-20), refreshed by
 **`mac/release` on 2026-10-03** so that every section describes the current branch. It is meant to
 be read by someone deciding whether to use this app, not by someone defending it.
