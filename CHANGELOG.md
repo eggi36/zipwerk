@@ -37,6 +37,8 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
   again at that moment, for example after pressing Delete twice in a large folder. They now find
   the items shown by name.
 - A list that reloads while a name is being edited no longer applies the new name to another file.
+- The second panel, switched on in a window already on screen, was too narrow and its list empty. It
+  now fills its half.
 - In the flat view, sorting or refreshing selected every item with the same name as a selected one.
 - Copying or moving a file into its own folder reached through a symbolic link deleted the file.
   It is now refused, as is copying a folder into itself that way.
