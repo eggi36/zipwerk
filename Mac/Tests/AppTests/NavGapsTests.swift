@@ -310,7 +310,8 @@ final class NavGapsTests: AppHostTestCase {
         try checkItemsStartOneAfterAnother(inArchive: true)
     }
 
-    /// The second item is opened while the box of the first is up: it waits for its turn.
+    /// The second item is opened while the box of the first is up: it waits for its turn. Not
+    /// covered: a second item that arrives while the first is still being extracted.
     private func checkItemsStartOneAfterAnother(inArchive: Bool) throws {
         let names = ["a      b.txt", "c      d.txt"]
         let paths = names.map { scratch + "/" + $0 }
@@ -326,7 +327,7 @@ final class NavGapsTests: AppHostTestCase {
         let rows = try names.map { try row(panel, $0) }
         var looks = 0, mostBoxes = 0
         answer { shown in
-            guard shown.contains("virus") else { return nil }
+            guard shown.contains("virus") else { return self.ok }       // an error box: fails below
             looks += 1
             mostBoxes = max(mostBoxes, WinMessageBox.visibleBoxes.count)
             if looks == 1 { panel.openRow(rows[1], insideOnly: false, formatHint: nil, tryInternal: false) }
@@ -335,6 +336,7 @@ final class NavGapsTests: AppHostTestCase {
         panel.openRow(rows[0], insideOnly: false, formatHint: nil, tryInternal: false)
         XCTAssertTrue(wait(for: "both boxes were answered") { self.answerer?.seen.count == 2 })
         XCTAssertEqual(mostBoxes, 1)
+        XCTAssertEqual(answerer?.seen.filter { !$0.text.contains("virus") }.map(\.text), [])
     }
 
     // MARK: - BindToPath (address bar)
