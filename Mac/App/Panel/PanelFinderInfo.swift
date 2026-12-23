@@ -40,7 +40,7 @@ enum FinderInfo {
     }
 
     /// At most this many Get Info windows for one command (Finder opens one per item; the
-    /// Windows sheet is one window for any number). kMaxOpenItems, PanelItems.cpp:1096.
+    /// Windows sheet is one window for any number); the limit of OpenSelectedItems, PanelItems.cpp:1100.
     static let maxWindows = 20
 
     /// The routing rule of CPanel::Properties / InvokeSystemCommand.

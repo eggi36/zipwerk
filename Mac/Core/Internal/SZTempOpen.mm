@@ -479,8 +479,8 @@ static NSError *SZBadItemError(Int32 opRes, NSString *message, NSString *name)
 
 + (NSArray<NSString *> *)temporaryDirectories
 {
-  // DeleteOldTempFiles (PanelItemOpen.cpp:1815) enumerates "7zO*" and "7zE*"; Windows never
-  // calls it, only Tools > Delete Temporary Files does (01 §3.9, §9 #11).
+  // The folders of both prefixes. 7zFM's DeleteOldTempFiles is commented out (PanelItemOpen.cpp:
+  // 1806-1836); there only Tools > Delete Temporary Files shows them (01 §2.5, §3.9, §9 #11).
   NSString *temp = SZSettings.temporaryDirectory;
   NSArray<NSString *> *entries = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:temp error:NULL];
   NSMutableArray<NSString *> *out = [NSMutableArray array];

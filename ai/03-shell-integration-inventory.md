@@ -373,7 +373,7 @@ fixed `.7z/.zip/.sha256` names.
 `UpdateOptions.EMailMode/EMailAddress/EMailRemoveAfter` (`ArchiveCommandLine.cpp:1798-1808`).
 In `UpdateArchive` (`CPP/7zip/UI/Common/Update.cpp`): e-mail + stdout is rejected
 (`:1134-1135`), volumes are rejected in e-mail mode (`:1164`); with `EMailRemoveAfter` the
-archive is created inside a fresh `%TEMP%\7zE*.tmp` directory that is deleted on return
+archive is created inside a fresh `%TEMP%\7zE<8 hex>` directory that is deleted on return
 (`:49`, `:1445-1453`) — this is why the context menu passes no directory for e-mail items.
 After the archive is written (`:1704-1849`): `LoadLibrary("Mapi32.dll")` (error "cannot load
 Mapi32.dll"), `MAPISendMailW` (fallback ANSI `MAPISendMail`, error "7-Zip cannot find
@@ -502,7 +502,7 @@ only ever contains the built-in `CArchiveFolderManager` — plugin enumeration i
 
 1. Right-button drags are only allowed from file-system folders (`:1516-1519`).
 2. FS folder as source → `dirPrefix` = real path, `UsePreGlobal=false` (`:1550-1555`).
-3. Archive as source → create `%TEMP%\7zE<rand>.tmp` (`kTempDirPrefix "7zE"`, `:76`,
+3. Archive as source → create `%TEMP%\7zE<8 hex>` (`kTempDirPrefix "7zE"`, `:76`,
    `CTempDir`, `:1558-1563`), `IsTempFiles=true`, `UsePreGlobal=true`, and
    `m_hGlobal_HDROP_Pre` = `[tempdir]` (`:1564-1571`).
 4. `m_hGlobal_HDROP_Final` = `tempdir\Get_Correct_FsFile_Name(item)` for every selected item
@@ -555,7 +555,7 @@ so Explorer never deletes the originals (`:2708-2731`, `:2748-2763`).
 
 Related temp-dir users: F5/F6 copy between two non-FS panels goes through a `7zE` temp dir
 (`App.cpp:40`, `:769-776`); opening an archived item in an external app uses `7zO`
-(`PanelItemOpen.cpp:48`, `:1507-1508`, stale `7zO*.tmp` cleanup `:1823`).
+(`PanelItemOpen.cpp:48`, `:1507-1508`; the cleanup of old ones, `:1806-1836`, is commented out).
 
 ---
 

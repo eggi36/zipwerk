@@ -43,7 +43,7 @@ come from a mistake in the first inventory; none of them is a decision of the ma
 | Files dropped from Explorer on a folder open Add to Archive; copying and moving are only in the menu of a right-button drag | files dropped from Finder on a folder are moved, or copied from another volume, as in Finder; Option copies, Command moves, Control asks |
 | Dragging items onto a folder of the same panel does nothing | moves them into that folder |
 | Unsorted keeps folders before files | Unsorted is the order of the archive or folder itself, folders and files mixed |
-| Shift+F5 and Shift+F6 propose the item's own name, to be changed | they propose the folder shown; the new name is typed behind it or instead of it. Accepted as it is, the answer is an error: "Cannot copy files onto itself", in an archive "Cannot create folder" |
+| Shift+F5 and Shift+F6 propose the item's own name, to be changed | they propose the folder shown; the new name is typed behind it or instead of it (in an archive only instead of it; Shift+F5 then puts the copy next to the archive). Accepted as it is, the answer is an error: "Cannot copy files onto itself", in an archive "Cannot create folder" |
 | Alt+Left and Alt+Right show the focused folder in the other panel, on `..` the folder above; on a file nothing happens | on an archive they open it in the other panel, on any other file of a folder they show that folder there; on `..` nothing happens |
 | A wildcard in a typed path opens the first match when that is a folder, otherwise the folder it is in | opens the folder and selects the matches |
 | Five or more spaces in a row are shortened in a name in the list | four or more |
@@ -91,7 +91,7 @@ come from a mistake in the first inventory; none of them is a decision of the ma
 - Right-to-left languages are translated but not mirrored.
 - Only 28 of the 92 upstream translations are complete, and 44 lack more than a hundred of the 444
   texts; what is missing falls back to English.
-- A drag into Finder, a drop from Finder with a key held down and a drop on the Dock icon are tested up
-  to the macOS boundary at most: no test makes the gesture itself.
+- A drag into Finder, a drop from Finder and a drop on the Dock icon are tested up to the macOS boundary
+  at most, a key held down during a drop not at all: no test makes the gesture itself.
 - The Windows-only parts — NTFS streams, drive imaging, the 32-bit limits, `.chm` help (replaced by
   the bundled HTML pages) — are not ported.
