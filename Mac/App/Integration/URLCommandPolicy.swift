@@ -18,7 +18,7 @@
 // archive's own folder, a list file the extension did not write -- is refused by construction; the
 // explicit checks below only give the log a precise reason.
 //
-// The full 7zG grammar stays available to a real command line (`open -a 7-Zip --args …`, the
+// The full 7zG grammar stays available to a real command line (`open -a Zipwerk --args …`, the
 // `7zG` argv), which already needs local code execution.
 //
 // Foundation only: the app, the Services and the unit tests share it.

@@ -9,8 +9,8 @@
 //      (FM.Position, FM.Panels.*, FM.PanelPath*, FM.ListMode*, FM.Toolbars), the per-folder-type
 //      column layouts and sorts (FM.Columns.*), the histories (FM.FolderHistory, FM.CopyHistory,
 //      Extraction.PathHistory, Compression.ArcHistory), the favorites, the compression and
-//      extraction options, the theme, the update-check state, and anything AppKit put there
-//      (NSTableView / NSWindow / NSSplitView autosave keys, the open panel's last folder);
+//      extraction options, the theme, and anything AppKit put there (NSTableView / NSWindow /
+//      NSSplitView autosave keys, the open panel's last folder);
 //   2. removes the window-restoration archive (~/Library/Saved Application State/<id>.savedState)
 //      when the domain is the app's own (never in a suite run, whose state is elsewhere);
 //   3. suspends every settings write for the rest of the process (`SZSettings.writesSuspended`),
@@ -29,7 +29,7 @@
 // Decision on the first-launch marker: `FM.FirstLaunchIntegration` is **kept**. Removing it would
 // make the next launch of an installed copy run `FirstLaunchIntegration` again, which re-elects the
 // Finder extension and both Quick Actions -- re-enabling what the user may have switched off in
-// Options > 7-Zip or System Settings. Keeping it means the integration stays as the user left it.
+// Options > Zipwerk or System Settings. Keeping it means the integration stays as the user left it.
 // The Launch Services stamp (`FM.LaunchServicesStamp*`) is kept too: it only records that this
 // bundle was registered, and dropping it would just re-run `lsregister` for no change.
 

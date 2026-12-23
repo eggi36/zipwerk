@@ -15,7 +15,7 @@
 // (`URLCommandToken`, read by the extensions from the settings snapshot or the app's domain) and
 // must have one of the shapes the extensions build (`URLCommandPolicy`). `settings` and `error` stay
 // token-free: the first only re-pushes settings and may show the Options window, the second only
-// shows one of three fixed texts -- neither reads, writes or runs anything.
+// shows one of the fixed texts of `ExtensionFailure` -- neither reads, writes or runs anything.
 //
 // `tmp` names the temporary list files the sender created; the receiver deletes them once the
 // command line has been parsed, which is what the Win32 side achieves with `CEventSetEnd`
@@ -59,7 +59,7 @@ enum CommandURL {
     enum Action: Equatable {
         /// Run a 7zG command line. `temporaryFiles` must be deleted by the receiver.
         case run(argv: [String], temporaryFiles: [String])
-        /// Push the current settings to the extensions; `show` also opens Options > 7-Zip.
+        /// Push the current settings to the extensions; `show` also opens Options > Zipwerk.
         case settings(show: Bool)
         /// Return the running app to a known state (test support only).
         case testReset(TestResetRequest)

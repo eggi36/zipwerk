@@ -35,7 +35,7 @@ extension MainWindowController: PanelContextCommands {
     /// in its own File Manager window, never in this panel (feel3, the user's finding 5). The
     /// port's equivalent of a new 7zFM process is a new window (MainWindows, newwindow.md), opened
     /// exactly as a Finder / command-line `7zFM <path>` is (`CommandExecutor.openInFileManager`).
-    /// Enter / File > Open (IDM_FILE_OPEN 540) and "Open Inside" (541) stay in the panel.
+    /// Enter / File > Open (IDM_OPEN 540) and "Open Inside" (541) stay in the panel.
     @objc func sevenZipOpenArchive(_ sender: Any?) {
         openArchiveInNewWindow(formatHint: nil)
     }

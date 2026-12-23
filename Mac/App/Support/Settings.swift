@@ -106,7 +106,7 @@ enum Settings {
         case extraction     // Extraction.*
         case compression    // Compression.*
         case workDir        // Options.WorkDir* + TempRemovableOnly      (Options > Folders)
-        case contextMenu    // the other Options.*                      (Options > 7-Zip)
+        case contextMenu    // the other Options.*                      (Options > Zipwerk)
 
         var notificationName: Notification.Name { Notification.Name("SZSettings.\(rawValue)DidChange") }
     }

@@ -18,7 +18,8 @@ extension PanelViewController {
     // MARK: - BindToPathAndRefresh
 
     /// BindToPathAndRefresh (PanelFolderChange.cpp:315): opens `path` ("" = root). A wildcard in
-    /// the last component opens the parent and uses the component as the selection mask; a file on
+    /// the last component opens the parent and uses the component as the selection mask (7zFM opens
+    /// the first match, docs/parity.md); a file on
     /// the way is opened as an archive and binding continues inside it (nested archives included,
     /// handled by SZFolder.folder(forPath:)).
     /// - Parameter reportErrors: false logs a failed bind instead of showing it. Used by
@@ -371,8 +372,9 @@ extension PanelViewController {
         }
     }
 
-    /// IsVirus_Message (PanelItemOpen.cpp:867): 5+ consecutive spaces, an RLO override, or an
-    /// executable extension hidden behind trailing dots and spaces asks for confirmation (3012).
+    /// IsVirus_Message (PanelItemOpen.cpp:867): a name with 5+ consecutive spaces, an RLO override, or
+    /// an executable extension hidden behind trailing dots and spaces is refused with the error box
+    /// IDS_VIRUS 3012; true = nothing suspicious, go on.
     func confirmSuspiciousName(_ name: String) -> Bool {
         // One list and one text for every caller: SuspiciousName (TempOpen.swift) carries the
         // macOS executables of 01 §9 #27 as well.
@@ -383,7 +385,7 @@ extension PanelViewController {
     // MARK: - Address bar drop-down (01 §3.9)
 
     /// CBN_DROPDOWN (OnComboBoxCommand, PanelFolderChange.cpp:627-837): one entry per path
-    /// component with the current path first, then Documents and Computer with the volumes.
+    /// component from the root down to the current folder, then Documents and Computer with the volumes.
     func rebuildAddressDropdown() {
         let entries = AddressDropdown.entries(currentPath: currentPath,
                                               documents: NSHomeDirectory() + "/Documents/",

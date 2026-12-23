@@ -2,7 +2,7 @@
 //
 //   1. a header click sorts whatever settings were saved: with Show ".." on, every folder that
 //      implements IFolderCompare (the file system, every archive) dropped the click;
-//   2. Options > macOS > Reset All Settings (the decision, the wipe, nothing saved afterwards);
+//   2. Options > Settings > Reset All Settings (the decision, the wipe, nothing saved afterwards);
 //   3. the theme defaults to System (Light in 1.1.2-1.2.x).
 
 import AppKit

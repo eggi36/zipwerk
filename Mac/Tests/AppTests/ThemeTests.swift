@@ -1,4 +1,4 @@
-// ThemeTests.swift -- the theme scope (ai/reports/theme.md): Options > macOS (Theme, Show
+// ThemeTests.swift -- the theme scope (ai/reports/theme.md): Options > Settings (Theme, Show
 // grid lines), the forced Light / Dark themes through the setting, the contrast of every text in
 // the main window and the dialogs under each, the screenshots, and the first-launch Finder
 // integration decision (pure logic, no PlugInKit call ever reaches the machine).
@@ -168,7 +168,7 @@ final class ThemeTests: AppHostTestCase {
         XCTAssertEqual(NSApp.appearance?.name, .darkAqua, "re-applied after a domain reset")
     }
 
-    // MARK: - Options > macOS
+    // MARK: - Options > Settings
 
     // MARK: - Show grid lines
 

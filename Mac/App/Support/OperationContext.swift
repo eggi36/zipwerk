@@ -22,9 +22,9 @@ struct OperationContext {
     let isArchive: Bool
     /// True when the folder is a file-system folder.
     let isFileSystem: Bool
-    /// Item indices in `folder` the command applies to: the selection, or the
-    /// focused item when nothing is selected, matching 7zFM's "operated items"
-    /// rule (01 §3).
+    /// Item indices in `folder` the command applies to, by 7zFM's "operated
+    /// items" rule (01, terms at the top): the selection. The focused item
+    /// counts only in alternative selection mode.
     let indices: [Int]
     /// Names of `indices`, in the same order.
     let names: [String]

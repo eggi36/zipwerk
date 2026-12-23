@@ -1,12 +1,11 @@
 // OptionsWindow.swift -- the Options window (Tools > Options, IDM_OPTIONS 900): the macOS
 // equivalent of 7zFM's property sheet, OptionsDialog.cpp:13-50 / 01b-fm-dialogs-settings.md
-// section 4.22. One NSTabView with the Windows page order and the Windows page titles
-// (LangString_OnlyFromLangFile(IDD_*) with the .rc caption as fallback), OK / Cancel / Apply /
-// Help, and per-page change tracking so a page writes only what the user touched.
+// section 4.22. A Mac Settings window: a toolbar of panes in the Windows page order with the Windows
+// page titles (LangString_OnlyFromLangFile(IDD_*) with the .rc caption as fallback), Help, and
+// per-page change tracking so a page writes only what the user touched.
 //
-// Windows property sheets apply per page: Apply and OK run every changed page's OnApply, a page
-// that returns "invalid" keeps the sheet open on that page, and a page that has already been
-// applied is not rolled back by Cancel. This window behaves the same way.
+// There is no OK, Cancel or Apply: every change runs the page's OnApply at once (a text field when
+// its editing ends), and a page that returns "invalid" keeps the window open on that page.
 
 import Cocoa
 import SevenZipKit
@@ -27,8 +26,6 @@ protocol OptionsPage: AnyObject {
     func applyPage() -> Bool
     /// Whether anything on the page changed since the last apply (Changed()).
     var pageIsChanged: Bool { get }
-    /// Undo anything the page applied live (only the Language page does that).
-    func cancelPage()
     /// Re-read every Lang string (the Language page switched language).
     func relabelPage()
 }
@@ -68,7 +65,7 @@ class OptionsPageBase: NSViewController, OptionsPage {
         ])
     }
 
-    /// Changed(): enables the Apply button.
+    /// Changed(): the window applies the page at once (`macApplyNow`).
     func changed() {
         guard !initMode else { return }
         wasChanged = true
@@ -79,7 +76,6 @@ class OptionsPageBase: NSViewController, OptionsPage {
 
     func pageDidLoad() {}
     func applyPage() -> Bool { true }
-    func cancelPage() {}
     func relabelPage() {}
 
     /// Runs `body` with change tracking suppressed.

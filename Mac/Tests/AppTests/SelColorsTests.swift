@@ -124,7 +124,7 @@ final class SelColorsTests: AppHostTestCase {
         savedTheme = Settings.string(Settings.Key.theme)
     }
 
-    /// theme: Light / Dark go through Options > macOS > Theme (FM.Theme -> NSApp.appearance), the
+    /// theme: Light / Dark go through Options > Settings > Theme (FM.Theme -> NSApp.appearance), the
     /// forced themes the user can choose, rather than setting the appearance behind its back.
     private var savedTheme: String?
     private func forceTheme(_ dark: Bool) {

@@ -11,19 +11,18 @@
 //                               such control; Windows uses the system OEM code page (7z -mcp).
 //   [x] Quick Look preview for archives  quicklook: the preview extension's PlugInKit election
 //                               (`QuickLookExtensionControl`, default on), lang 9970. Read from
-//                               `pluginkit` when the page opens, written on Apply, exactly like
-//                               Options > 7-Zip's "Integrate 7-Zip to shell context menu"
+//                               `pluginkit` when the page opens, switched by a click, exactly like
+//                               Options > Zipwerk's "Integrate Zipwerk to shell context menu"
 //                               (OptionsMenuPage). Disabled in a copy without the extension.
 //   [ ] Leave out Mac files when compressing   Compression.ExcludeMacResourceForks: every way of
 //                               compressing, the Add to Archive dialog's box starts from it.
 //   [x] Leave out Mac files when extracting    Extraction.ExcludeMacMetadata (default on).
-//                               Both written on Apply; texts from `MacTerm` (no lang ID).
+//                               Texts of both from `MacTerm` (no lang ID).
 //   [Reset All Settings...]     fix112: PUSHBUTTON, lang 9960. Asks (WinMessageBox, Yes / No, lang
 //                               9961), then empties the settings domain and restarts the app
-//                               (`SettingsReset`). Acts at once, not on Apply: the sheet's pending
-//                               changes are dropped with everything else.
+//                               (`SettingsReset`).
 //
-// Apply / OK write what changed; the theme takes effect at once (`AppTheme` follows FM.Theme).
+// Every change is written at once, and the theme takes effect with it (`AppTheme` follows FM.Theme).
 
 import Cocoa
 

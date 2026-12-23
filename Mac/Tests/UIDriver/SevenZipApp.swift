@@ -233,7 +233,7 @@ public final class SevenZipApp {
         return "audtexlbih".unicodeScalars.contains(c)
     }
 
-    /// CApp::RefreshTitle: the focused panel's path, "7-Zip" when it is empty.
+    /// The name of the focused panel's folder or archive, the product name when there is none.
     public var windowTitle: String { window.title }
     private var splitGroup: XCUIElement { window.splitGroups.element(boundBy: 0) }
 

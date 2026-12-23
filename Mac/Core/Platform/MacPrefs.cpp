@@ -130,7 +130,7 @@ static CFPropertyListRef CopyValue(const char *key)
   return v;
 }
 
-// fix112: Options > macOS > Reset All Settings stops every write for the rest of the process, so
+// fix112: Options > Settings > Reset All Settings stops every write for the rest of the process, so
 // the instance that is about to quit cannot put its window and panel state back into the domain it
 // just emptied. Every write of the app and of the engine comes through SetValue / Sync.
 static volatile bool g_WritesSuspended = false;

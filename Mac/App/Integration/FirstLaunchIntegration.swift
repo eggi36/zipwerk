@@ -27,7 +27,7 @@
 //     (`Mac/build`, DerivedData) or from Downloads *defers*: nothing is written, and the first
 //     launch of the copy the user installs does it;
 //   * the marker is already there, or `Options.CascadedMenu` was already written (the user has
-//     been through Options > 7-Zip before): the marker is set and nothing else is touched.
+//     been through Options > Zipwerk before): the marker is set and nothing else is touched.
 
 import Foundation
 

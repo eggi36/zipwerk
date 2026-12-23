@@ -1,5 +1,5 @@
 // FinderExtensionControl.swift -- the state of *this* app copy's Finder Sync extension, and the
-// switch behind Options > 7-Zip > "Integrate 7-Zip to shell context menu" (IDX_SYSTEM_INTEGRATE_TO_MENU
+// switch behind Options > Zipwerk > "Integrate Zipwerk to shell context menu" (IDX_SYSTEM_INTEGRATE_TO_MENU
 // 2301; 01b §4.13, 03 §1.3 / §6.4 / §7).
 //
 // Windows: the checkbox is checked when *this* installation's 7-zip.dll is the registered context-
