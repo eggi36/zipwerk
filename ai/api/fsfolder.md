@@ -139,14 +139,17 @@ All of them are synchronous and must run off the main thread. Each takes an opti
   user BSD flags (`UF_IMMUTABLE`, `UF_HIDDEN`, `UF_NODUMP`, `UF_APPEND`, `UF_OPAQUE`) last, so
   locking the destination cannot block the other two steps.
 * **Symlinks are copied as links** (`readlink` + `symlink`), never followed, even when they point
-  at a directory. A link that would replace the file it leads to, or another link on the way there, is
-  left out: the content would be gone. `"Cannot copy a link onto the file it leads to : <path>"` (or
-  `"Cannot move …"`) is sent before anything is asked or deleted, and the operation goes on with the
-  next item; after a move, a folder that holds such a link stays with it.
+  at a directory. A link that would replace the file it leads to is left out, because the content would
+  be gone: `"Cannot copy a link onto the file it leads to : <path>"` (or `"Cannot move …"`) is sent
+  before anything is asked or deleted, and the operation goes on with the next item. In a move, what a
+  link leads to may have been moved just before; so a link that leads nowhere does not replace a file
+  either, unless it leads to another item from its new place (`"Cannot replace a file with a link that
+  leads nowhere : <path>"`). After a move, a folder that holds a link left out stays with it.
 * **Errors** are sent as `ShowMessage("<text> : <path>")` and abort with `E_ABORT`, with the
   upstream wording: `"Cannot copy file onto itself"`, `"Cannot move file onto itself"`,
   `"Cannot copy folder onto itself"`, `"Cannot move folder onto itself"`, `"Cannot create folder"`,
-  `"Cannot remove folder"`, `"Cannot find the file"`; anything else is the `errno` text.
+  `"Cannot remove folder"`; anything else is the `errno` text. An item that is gone is only reported
+  (`"Cannot find the file"`), and the operation goes on with the next one.
 * **A pipe, socket or device** has no data to copy: `"Cannot copy a pipe, socket or device : <path>"`
   is sent before anything is asked or deleted, and the operation goes on with the next item. A move
   within the volume renames it; a move to another volume leaves it, and the folder it is in, behind.

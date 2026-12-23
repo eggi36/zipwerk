@@ -84,14 +84,15 @@ static bool LStat(const FString &path, struct stat &st)
   return lstat(path, &st) == 0;
 }
 
-static UString ReadLinkTarget(const FString &path)
+// The text of a symlink as it is stored (it need not be UTF-8), or an empty string.
+static FString ReadLinkText(const FString &path)
 {
   char buf[4096];
   const ssize_t len = readlink(path, buf, sizeof(buf) - 1);
   if (len <= 0)
-    return UString();
+    return FString();
   buf[len] = 0;
-  return MultiByteToUnicodeString(AString(buf), CP_UTF8);
+  return FString(buf);
 }
 
 /* Windows attribute bits from the POSIX mode + the BSD flags, so the Attributes column
@@ -344,15 +345,14 @@ static void CopyAttributes(const FString &src, const FString &dest, const struct
 static HRESULT CopySymLink(CCopyStateMac &state, const FString &srcPath, const FString &destPath,
     const struct stat &st)
 {
-  const UString target = ReadLinkTarget(srcPath);
-  if (target.IsEmpty())
+  const FString text = ReadLinkText(srcPath);
+  if (text.IsEmpty())
   {
     RINOK(SendLastErrorMessage(state.Callback, srcPath))
     return E_ABORT;
   }
-  const AString targetUtf = UnicodeStringToMultiByte(target, CP_UTF8);
   remove(destPath);   // symlink() fails on an existing name
-  if (symlink((const char *)targetUtf, (const char *)destPath) != 0)
+  if (symlink((const char *)text, (const char *)destPath) != 0)
   {
     RINOK(SendLastErrorMessage(state.Callback, destPath))
     return E_ABORT;
@@ -507,30 +507,30 @@ static bool IsSameFile(const FString &srcPath, const struct stat &srcStat, const
   return !StatParent(srcPath, srcDir) || !StatParent(destPath, destDir) || IsSameItem(srcDir, destDir);
 }
 
-// Whether the symlink `srcPath` leads to what is at `destPath`: the file itself, or another link on the
-// way to it. With the symlink in its place, no link would lead to the content any more, or it would be gone.
-static bool LinkLeadsTo(const FString &srcPath, const FString &destPath)
+// Why the symlink `srcPath` must not replace the file `destPath`, or NULL: it leads to that file, whose
+// content would be gone. (Not the content of a file that has a second name, a hard link.)
+static const char *WhyLinkMustNotReplace(const FString &srcPath, const FString &destPath, bool moveMode)
 {
-  struct stat st;
-  if (!LStat(destPath, st) || S_ISDIR(st.st_mode))
-    return false;   // nothing to replace (AskWrite does not replace a folder)
-  FString path = srcPath;
-  for (unsigned i = 0; i < 32; i++)   // no more links than the system follows (MAXSYMLINKS)
+  struct stat dest, target;
+  if (!LStat(destPath, dest) || !S_ISREG(dest.st_mode) || dest.st_nlink > 1)
+    return NULL;
+  if (stat((const char *)srcPath, &target) == 0)
   {
-    const FString target = us2fs(ReadLinkTarget(path));
-    if (target.IsEmpty())
-      return false;   // not a link: the end of the chain
-    if (IsPathSepar(target[0]))
-      path.Empty();
-    else
-      path.DeleteFrom((unsigned)(path.ReverseFind_PathSepar() + 1));
-    path += target;
-    if (!LStat(path, st))
-      return false;
-    if (IsSameFile(path, st, destPath))
-      return true;
+    if (!IsSameItem(target, dest))
+      return NULL;
+    return moveMode ? "Cannot move a link onto the file it leads to"
+                    : "Cannot copy a link onto the file it leads to";
   }
-  return false;
+  if (!moveMode)
+    return NULL;
+  // It leads nowhere, perhaps because what it leads to was moved just before, maybe to `destPath`. It
+  // may still replace that file when it leads to something else from there.
+  FString path = ReadLinkText(srcPath);
+  if (!IsPathSepar(path[0]))
+    path.Insert(0, destPath.Left((unsigned)(destPath.ReverseFind_PathSepar() + 1)));
+  if (stat((const char *)path, &target) == 0 && !IsSameItem(target, dest))
+    return NULL;
+  return "Cannot replace a file with a link that leads nowhere";
 }
 
 static HRESULT RefuseFileOntoItself(CCopyStateMac &state, const FString &destPath)
@@ -567,9 +567,9 @@ static HRESULT CopyFile_Ask(CCopyStateMac &state, const FString &srcPath, const 
   // Before AskWrite, which deletes the file to replace.
   if (IsSameFile(srcPath, st, destPath))
     return RefuseFileOntoItself(state, destPath);
-  if (S_ISLNK(st.st_mode) && LinkLeadsTo(srcPath, destPath))
-    return LeaveOut(state, state.MoveMode ? "Cannot move a link onto the file it leads to"
-                                          : "Cannot copy a link onto the file it leads to", srcPath);
+  if (S_ISLNK(st.st_mode))
+    if (const char *message = WhyLinkMustNotReplace(srcPath, destPath, state.MoveMode))
+      return LeaveOut(state, message, srcPath);
   // Before AskWrite as well. A move within the volume only renames.
   if (!IsCopyable(st))
   {
@@ -930,7 +930,7 @@ void CFSFolderMac::FillItem(CFSItem &item, const FString &fullPath, const struct
   item.PackSize = (UInt64)st.st_blocks * 512;
   if (item.IsLink)
   {
-    item.LinkTarget = ReadLinkTarget(fullPath);
+    item.LinkTarget = MultiByteToUnicodeString(ReadLinkText(fullPath), CP_UTF8);
     struct stat st2;
     if (stat(fullPath, &st2) == 0 && S_ISDIR(st2.st_mode))
       item.IsDir = true;   // a symlink to a directory navigates like a directory

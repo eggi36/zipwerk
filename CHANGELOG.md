@@ -12,7 +12,8 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 - Copying or moving one file or folder under a new name: the name typed behind the folder in the Copy or
   Move dialog was taken as a folder, so a file gave an error and a folder ended up inside a new one.
 - A symbolic link copied or moved onto the file it leads to replaced that file, after a question, and the
-  content was gone. The link is left out now, with a message.
+  content was gone. The link is left out now, with a message; in a move, so is a link that leads nowhere
+  and would replace a file. The text of a link that is not UTF-8 is copied unchanged.
 - Several dialogs, such as the password question when an archive is opened, blocked other work of the
   app while they were open, and in rare cases could have made it hang.
 

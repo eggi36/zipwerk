@@ -222,7 +222,7 @@ final class CoreEdgeTests: XCTestCase {
                        ["b.txt", "c.txt", "taken.txt", "tree2", "tree3"])
     }
 
-    /// A symlink in the place of the file it leads to, or of a link on the way there, would take the
+    /// A symlink in the place of the file it leads to, by itself or through another link, would take the
     /// content away: it is reported and left out, and the rest is copied.
     func testALinkDoesNotReplaceTheFileItLeadsTo() throws {
         try write("text", "real/report.txt")
@@ -230,26 +230,59 @@ final class CoreEdgeTests: XCTestCase {
             try fm.createDirectory(atPath: path(dir), withIntermediateDirectories: true)
             try fm.createSymbolicLink(atPath: path(dir + "/report.txt"), withDestinationPath: target)
         }
-        for move in [false, true] {
-            for dest in ["docs", "real"] {
-                try write("next", "desk/next.txt")
-                let folder = try SZFileSystemFolder.folder(withPath: path("desk"))
+        for dir in ["docs", "desk"] {
+            for move in [false, true] {
+                try write("next", dir + "/next.txt")
+                let folder = try SZFileSystemFolder.folder(withPath: path(dir))
                 let items = try ["report.txt", "next.txt"].map { NSNumber(value: try index(of: $0, in: folder)) }
                 let progress = FSProgressStub()
                 try offMain {
-                    try folder.copyItems(at: items, toPath: self.path(dest) + "/", move: move, delegate: progress)
+                    try folder.copyItems(at: items, toPath: self.path("real") + "/", move: move, delegate: progress)
                 }
                 XCTAssertEqual(progress.messages.count, 1, "\(progress.messages)")
                 XCTAssertTrue(progress.messages.first?.contains("a link onto the file it leads to") == true)
                 XCTAssertTrue(progress.overwriteQuestions.isEmpty)
-                XCTAssertEqual(read(dest + "/next.txt"), "next")
-                XCTAssertEqual(fm.fileExists(atPath: path("desk/next.txt")), !move)
-                XCTAssertEqual(read("desk/report.txt"), "text")
-                try fm.removeItem(atPath: path(dest + "/next.txt"))
+                XCTAssertEqual(read("real/next.txt"), "next")
+                XCTAssertEqual(fm.fileExists(atPath: path(dir + "/next.txt")), !move)
+                XCTAssertEqual(read(dir + "/report.txt"), "text")
+                try fm.removeItem(atPath: path("real/next.txt"))
             }
         }
-        XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: path("docs/report.txt")), "../real/report.txt")
-        XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: path("desk/report.txt")), "../docs/report.txt")
+    }
+
+    /// What a link leads to can have been moved before it. `b` led to the file in its place and stays;
+    /// `readme.txt` leads to its file again from the new place and replaces the old one, after the question.
+    func testALinkMovedAfterWhatItLeadsTo() throws {
+        try write("text", "to/b")
+        try write("old", "to/readme.txt")
+        try write("new", "from/docs/readme.txt")
+        for (name, target) in ["a": "../to/b", "b": "a", "readme.txt": "docs/readme.txt"] {
+            try fm.createSymbolicLink(atPath: path("from/" + name), withDestinationPath: target)
+        }
+        let folder = try SZFileSystemFolder.folder(withPath: path("from"))
+        let items = try ["a", "b", "docs", "readme.txt"].map { NSNumber(value: try index(of: $0, in: folder)) }
+        let progress = FSProgressStub()
+        try offMain { try folder.copyItems(at: items, toPath: self.path("to") + "/", move: true, delegate: progress) }
+        XCTAssertEqual(progress.messages.count, 1, "\(progress.messages)")
+        XCTAssertTrue(progress.messages.first?.contains("a link that leads nowhere") == true)
+        XCTAssertEqual(progress.overwriteQuestions.count, 1)
+        XCTAssertEqual(read("to/b"), "text")
+        XCTAssertEqual(read("to/a"), "text")
+        XCTAssertEqual(read("to/readme.txt"), "new")
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: path("from")), ["b"])
+    }
+
+    /// The text of a link is copied as it is, also when it is not UTF-8.
+    func testTheTextOfALinkIsCopiedByteForByte() throws {
+        for dir in ["src", "dest"] { try fm.createDirectory(atPath: path(dir), withIntermediateDirectories: true) }
+        let text: [UInt8] = [0x61, 0xFF, 0xFE, 0x62]
+        XCTAssertEqual(symlink(text.map { CChar(bitPattern: $0) } + [0], path("src/link")), 0)
+        let folder = try SZFileSystemFolder.folder(withPath: path("src"))
+        let link = NSNumber(value: try index(of: "link", in: folder))
+        try offMain { try folder.copyItems(at: [link], toPath: self.path("dest") + "/", progress: nil) }
+        var copied = [UInt8](repeating: 0, count: 64)
+        let length = copied.withUnsafeMutableBytes { readlink(path("dest/link"), $0.baseAddress!, $0.count) }
+        XCTAssertEqual(Array(copied.prefix(max(length, 0))), text)
     }
 
     /// The same inside a folder moved into one of its name: the folder stays with the link, and only with it.
