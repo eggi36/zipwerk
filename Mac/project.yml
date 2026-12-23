@@ -920,6 +920,7 @@ targets:
       - path: App/Panel/PanelLogic.swift
       # extract scope: the watcher of an opened item, and a file promise's last step.
       - path: App/Support/EditedItemWatcher.swift
+      - path: App/Support/MainRunLoop.swift
       - path: App/Support/PromisedFile.swift
       # the command line of a configured viewer / editor / diff tool.
       - path: App/Support/ToolCommandLine.swift

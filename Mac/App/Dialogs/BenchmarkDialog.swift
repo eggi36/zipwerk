@@ -553,13 +553,17 @@ final class BenchmarkDialog: NSObject, SZBenchmarkDelegate, NSWindowDelegate {
             closeWindow()
             return
         }
+        // This is a block of the main queue; a box must not start its modal session in it.
         if let error {
-            showError("ERROR: " + error.localizedDescription)
+            WinMessageBox.show("ERROR: " + error.localizedDescription, icon: .error, owner: window)
             return
         }
         errorMessage.stringValue = ""
         if needRestart {
-            startBenchmark()
+            MainRunLoop.perform { [weak self] in
+                guard let self, self.needRestart, !self.exitWasAskedInGUI else { return }
+                self.startBenchmark()
+            }
         }
     }
 

@@ -352,7 +352,7 @@ extension PanelViewController: NSFilePromiseProviderDelegate {
             // dialog, maybe a password question from its worker), and a main-queue block is not
             // re-entered by the nested run loop, so a worker question would wait for ever
             // (requests.md, navgaps -> every scope).
-            Self.performOnMainRunLoop {
+            MainRunLoop.performAndWait {
                 ok = self.extractForPromise(item, to: url)
                 parking.release()
             }

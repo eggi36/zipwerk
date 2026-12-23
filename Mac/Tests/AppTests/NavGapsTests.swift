@@ -20,18 +20,18 @@ import XCTest
 @testable import SevenZipAppHost
 
 /// Answers modal windows while it runs: fills a password field when there is one, then clicks the
-/// button the rule names. Records each window's texts and the titles of the other visible windows.
+/// button the rule names (nil: not yet, or not this window). Records each window's texts and the titles of the other visible windows.
 private final class ModalAnswerer {
     struct Seen { let text: String; let otherWindowTitles: [String] }
     private(set) var seen: [Seen] = []
     private let password: String?
     private let onlyPasswordDialogs: Bool
-    private let button: (String) -> String
+    private let button: (String) -> String?
     private var timer: Timer?
     /// The windows themselves, not their addresses: a freed box's address can be the next one's.
     private var handled: [NSWindow] = []
 
-    init(password: String?, onlyPasswordDialogs: Bool, button: @escaping (String) -> String) {
+    init(password: String?, onlyPasswordDialogs: Bool, button: @escaping (String) -> String?) {
         self.password = password
         self.onlyPasswordDialogs = onlyPasswordDialogs
         self.button = button
@@ -54,7 +54,7 @@ private final class ModalAnswerer {
         // The "Opening" progress is a modal window too; only the password dialog is answered here.
         if onlyPasswordDialogs && secure.isEmpty { return }
         if let password, let field = secure.first { field.stringValue = password }
-        let title = button(text)
+        guard let title = button(text) else { return }
         guard let target = Self.views(of: NSButton.self, in: window.contentView).first(where: { $0.title == title }) else { return }
         handled.append(window)
         let others = NSApp.windows.filter { $0 !== window && $0.isVisible }.map(\.title)
@@ -143,7 +143,7 @@ final class NavGapsTests: AppHostTestCase {
     }
 
     private func answer(password: String? = nil, onlyPasswordDialogs: Bool = false,
-                        _ rule: @escaping (String) -> String) {
+                        _ rule: @escaping (String) -> String?) {
         let a = ModalAnswerer(password: password, onlyPasswordDialogs: onlyPasswordDialogs, button: rule)
         a.start()
         answerer = a
@@ -250,6 +250,93 @@ final class NavGapsTests: AppHostTestCase {
         XCTAssertNil(panel.rememberedPassword)
         navigate(panel, to: scratch + "/test.7z")
         XCTAssertNil(panel.rememberedPassword, "an unrelated archive gets no password")
+    }
+
+    // MARK: - dialogs leave the main queue working (docs/architecture.md, Threading)
+
+    /// Answers the dialog whose text contains `text` with OK, but only once a block sent to the main queue while it was
+    /// up has run; after 200 looks (4 s) anyway, so a blocked queue fails the test and does not
+    /// hang it.
+    private func answerOnceTheMainQueueRuns(password: String? = nil, text: String = "") -> () -> Bool {
+        var looks = 0
+        var served = false
+        var answeredInTime = false
+        answer(password: password, onlyPasswordDialogs: password != nil) { shown in
+            guard text.isEmpty || shown.contains(text) else { return nil }
+            looks += 1
+            if looks == 1 { DispatchQueue.main.async { served = true } }
+            if looks < 200, !served { return nil }
+            answeredInTime = served
+            return self.ok
+        }
+        return { answeredInTime }
+    }
+
+    func testThePasswordQuestionLeavesTheMainQueueWorking() throws {
+        let controller = makeWindow()
+        let panel = controller.focusedPanel
+        navigate(panel, to: scratch)
+        let servedInTime = answerOnceTheMainQueueRuns(password: "secret")
+        panel.openRow(try row(panel, "secret.7z"), insideOnly: true, formatHint: nil)
+        XCTAssertTrue(wait(for: "inside secret.7z") { panel.snapshot?.isArchive ?? false })
+        XCTAssertTrue(servedInTime())
+    }
+
+    func testTheLaunchErrorLeavesTheMainQueueWorking() throws {
+        let controller = makeWindow()
+        let servedInTime = answerOnceTheMainQueueRuns(text: "Cannot open file")
+        controller.openStartupPath(scratch + "/off.zip", formatHint: nil, closesWindowOnFailure: true)
+        XCTAssertTrue(wait(for: "the window closed") { !(controller.window?.isVisible ?? false) })
+        XCTAssertTrue(servedInTime())
+    }
+
+    func testTheSuspiciousNameBoxLeavesTheMainQueueWorking() throws {
+        let name = "a      b.txt"
+        try Data("text\n".utf8).write(to: URL(fileURLWithPath: scratch + "/" + name))
+        let controller = makeWindow()
+        let panel = controller.focusedPanel
+        navigate(panel, to: scratch)
+        let servedInTime = answerOnceTheMainQueueRuns(text: "virus")
+        panel.openRow(try row(panel, name), insideOnly: false, formatHint: nil)
+        XCTAssertTrue(wait(for: "the box was answered") { !(self.answerer?.seen.isEmpty ?? true) })
+        XCTAssertTrue(servedInTime())
+    }
+
+    func testFilesOpenedTogetherStartOneAfterAnother() throws {
+        try checkItemsStartOneAfterAnother(inArchive: false)
+    }
+
+    func testArchiveItemsOpenedTogetherStartOneAfterAnother() throws {
+        try checkItemsStartOneAfterAnother(inArchive: true)
+    }
+
+    /// The second item is opened while the box of the first is up: it waits for its turn. Not
+    /// covered: a second item that arrives while the first is still being extracted.
+    private func checkItemsStartOneAfterAnother(inArchive: Bool) throws {
+        let names = ["a      b.txt", "c      d.txt"]
+        let paths = names.map { scratch + "/" + $0 }
+        for path in paths { try Data("text\n".utf8).write(to: URL(fileURLWithPath: path)) }
+        if inArchive {
+            let options = SZUpdateOptions.options(archivePath: scratch + "/names.7z")
+            options.formatName = "7z"
+            _ = try SZUpdater.update(with: options, sourcePaths: paths, progress: nil)
+        }
+        let controller = makeWindow()
+        let panel = controller.focusedPanel
+        navigate(panel, to: inArchive ? scratch + "/names.7z" : scratch)
+        let rows = try names.map { try row(panel, $0) }
+        var looks = 0, mostBoxes = 0
+        answer { shown in
+            guard shown.contains("virus") else { return self.ok }       // an error box: fails below
+            looks += 1
+            mostBoxes = max(mostBoxes, WinMessageBox.visibleBoxes.count)
+            if looks == 1 { panel.openRow(rows[1], insideOnly: false, formatHint: nil, tryInternal: false) }
+            return looks < 25 ? nil : self.ok                       // 0.5 s for the second to come
+        }
+        panel.openRow(rows[0], insideOnly: false, formatHint: nil, tryInternal: false)
+        XCTAssertTrue(wait(for: "both boxes were answered") { self.answerer?.seen.count == 2 })
+        XCTAssertEqual(mostBoxes, 1)
+        XCTAssertEqual(answerer?.seen.filter { !$0.text.contains("virus") }.map(\.text), [])
     }
 
     // MARK: - BindToPath (address bar)

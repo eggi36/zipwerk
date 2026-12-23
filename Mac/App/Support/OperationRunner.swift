@@ -676,16 +676,6 @@ final class OperationRunner: NSObject, SZProgressDelegate, ProgressDialogDelegat
             defer { self.questionDepth -= 1 }
             return body()
         }
-        if Thread.isMainThread { return question() }
-        var value: T?
-        let done = DispatchSemaphore(value: 0)
-        let mainLoop = CFRunLoopGetMain()
-        CFRunLoopPerformBlock(mainLoop, CFRunLoopMode.commonModes.rawValue) {
-            value = question()
-            done.signal()
-        }
-        CFRunLoopWakeUp(mainLoop)
-        done.wait()
-        return value!
+        return MainRunLoop.performAndWait(question)
     }
 }

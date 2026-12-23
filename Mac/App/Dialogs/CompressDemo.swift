@@ -25,7 +25,7 @@ enum CompressDemo {
               !mode.isEmpty else { return }
         NotificationCenter.default.addObserver(forName: NSApplication.didFinishLaunchingNotification,
                                                object: nil, queue: .main) { _ in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { run(mode: mode) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { MainRunLoop.perform { run(mode: mode) } }
         }
     }
 
@@ -64,7 +64,7 @@ enum CompressDemo {
             NSLog("compress-demo: quick archive exists=%d at %@",
                   FileManager.default.fileExists(atPath: expected) ? 1 : 0, expected)
         case "options":
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { clickOptionsButton() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { MainRunLoop.perform { clickOptionsButton() } }
             CompressCommands.addToArchive(email: false)
             NSLog("compress-demo: dialog closed")
         default:

@@ -359,7 +359,7 @@ Supersedes parts of §3 and §7.9; the text above still describes what `mac/pane
 * **Opening an archive** (`Panel/PanelArchiveOpen.swift`). `panel.runArchiveOpen(name:_:)` runs an
   open under 7zFM's "Opening" progress (IDS_OPENNING 3303, WaitMode 500 ms, Cancel = E_ABORT,
   silent). Call it on the panel queue; it hops to the main thread with
-  `PanelViewController.performOnMainRunLoop(_:)` (never `DispatchQueue.main.sync`, see requests.md)
+  `MainRunLoop.performAndWait(_:)` (never `DispatchQueue.main.sync`, see requests.md)
   and the worker gets the runner as its progress. `ArchiveOpenFailure(error)` classifies a failure
   the way OpenAsArc_Msg does: `.panelMessage(virtualPath:)` (3006 for an encrypted archive, the
   HRESULT text for a real error, nothing for "not an archive" or cancel) and

@@ -185,7 +185,7 @@ extension PanelViewController {
             guard let folder = self.folder else { return }
             let lines = PanelProperties.build(folder: folder, itemIndices: engineIndices,
                                               snapshot: snap, level: level)
-            DispatchQueue.main.async {
+            MainRunLoop.perform {
                 PropertiesDialog.show(lines: lines, parent: self.view.window)
             }
         }

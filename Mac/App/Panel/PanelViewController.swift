@@ -153,6 +153,10 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     /// outermost archive when browsing inside one.
     var pathToPersist: String { snapshot?.fileSystemPath ?? "" }
 
+    /// Items to open in their application, started one by one (`startOneAfterAnother`). Main thread.
+    var waitingExternalStarts: [() -> Void] = []
+    var isStartingExternally = false
+
     /// Where the last Properties command went (PanelFinderInfo.swift); read by tests.
     var lastPropertiesRoute: FinderInfo.Route?
     /// ComboBoxPaths: the path each address drop-down entry binds (PanelAddressDropdown.swift).
@@ -693,7 +697,7 @@ final class PanelViewController: NSViewController, NSMenuItemValidation {
     func parkForPromise() -> FolderParking {
         while true {
             var parking: FolderParking?
-            Self.performOnMainRunLoop {
+            MainRunLoop.performAndWait {
                 if !self.isOperating { parking = FolderParking(panels: [self]) }
             }
             if let parking {

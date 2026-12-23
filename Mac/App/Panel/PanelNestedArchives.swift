@@ -131,9 +131,8 @@ extension PanelViewController {
                           owner: hostWindow)
     }
 
-    /// Through the main run loop, not the main queue: the body runs OperationRunner, whose worker
-    /// may need `DispatchQueue.main.sync` for a question (PanelArchiveOpen.performOnMainRunLoop).
+    /// Through the main run loop, not the main queue: the body asks and runs OperationRunner.
     private static func onMain(_ body: @escaping () -> Void) {
-        performOnMainRunLoop(body)
+        MainRunLoop.performAndWait(body)
     }
 }

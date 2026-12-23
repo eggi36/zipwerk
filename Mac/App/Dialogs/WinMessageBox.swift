@@ -126,7 +126,7 @@ enum WinMessageBox {
                      owner: NSWindow?, completion: ((Result) -> Void)? = nil) {
         weak let weakOwner = owner
         let hadOwner = owner != nil
-        CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) {
+        MainRunLoop.perform {
             // The window it was for closed in the meantime: nobody to tell (ErrorAlert.present).
             if hadOwner, weakOwner == nil || weakOwner?.isVisible == false && weakOwner?.isMiniaturized == false {
                 NSLog("7-Zip: %@ (its window is gone)", text)
@@ -135,7 +135,6 @@ enum WinMessageBox {
             let result = run(text, caption: caption, buttons: buttons, icon: icon, owner: weakOwner, asynchronous: true)
             completion?(result)
         }
-        CFRunLoopWakeUp(CFRunLoopGetMain())
     }
 
     /// The boxes on screen, innermost last.
