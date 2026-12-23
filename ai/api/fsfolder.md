@@ -149,14 +149,15 @@ All of them are synchronous and must run off the main thread. Each takes an opti
     move may have taken that file to its new place, and a link on the way there may have been replaced.
   * A pipe, socket or device, which has no data to copy: `"Cannot copy a pipe, socket or device :
     <path>"`. A move within the volume renames it.
-  * An item that cannot be read, when it would replace something: the `errno` text. A move within the
-    volume renames it.
+  * An item that would replace something but cannot be read, or in a move within the volume cannot be taken
+    from its folder (locked, no write permission): the `errno` text.
 * **Errors** are sent as `ShowMessage("<text> : <path>")` and abort with `E_ABORT`, with the
   upstream wording: `"Cannot copy file onto itself"`, `"Cannot move file onto itself"`,
   `"Cannot copy folder onto itself"`, `"Cannot move folder onto itself"`, `"Cannot create folder"`,
   `"Cannot remove folder"`; anything else is the `errno` text. Only reported, and the operation goes on:
   a selected item that is gone (`"Cannot find the file"`), and with the `errno` text an item in a folder
-  that cannot be looked at and a folder that cannot be read.
+  that cannot be looked at and a folder that cannot be read. A move leaves these two where they are, with
+  the folders above them.
 * A cancelled or failed file copy removes the truncated destination.
 
 ### 5.2 Copy from outside — `copy(paths:move:delegate:)` and `SZFileSystemFolder.copy(paths:toDirectory:move:delegate:)`

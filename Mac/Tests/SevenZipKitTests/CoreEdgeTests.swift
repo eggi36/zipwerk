@@ -358,9 +358,50 @@ final class CoreEdgeTests: XCTestCase {
             }
             XCTAssertEqual(progress.messages.count, move ? 0 : 2, "\(progress.messages)")
             XCTAssertEqual(progress.overwriteQuestions.count, move ? 3 : 1)
-            if !move { XCTAssertEqual(names.map { read("dest/" + $0) }, ["old", "old", "new"]) }
+            if !move {
+                XCTAssertEqual(names.map { read("dest/" + $0) }, ["old", "old", "new"])
+                XCTAssertEqual(progress.total, 3, "only what is copied counts")
+            }
         }
         XCTAssertEqual(try fm.contentsOfDirectory(atPath: path("src")), [])
+    }
+
+    /// The same for an item that a move within the volume cannot take from its folder: a locked file, and one in
+    /// a folder that may not be changed.
+    func testAnItemThatCannotBeMovedReplacesNothing() throws {
+        try XCTSkipIf(geteuid() == 0, "root may do everything")
+        let names = ["src/locked.txt", "shut/file.txt", "src/next.txt"]
+        for name in names {
+            try write("new", name)
+            try write("old", "dest/" + (name as NSString).lastPathComponent)
+        }
+        XCTAssertEqual(chflags(path("src/locked.txt"), UInt32(UF_IMMUTABLE)), 0)
+        XCTAssertEqual(chmod(path("shut"), 0o555), 0)
+        defer { chflags(path("src/locked.txt"), 0); chmod(path("shut"), 0o755) }
+        let progress = FSProgressStub()
+        try offMain {
+            try SZFileSystemFolder.copy(paths: names.map(self.path), toDirectory: self.path("dest"), move: true, delegate: progress)
+        }
+        XCTAssertEqual(progress.messages.count, 2, "\(progress.messages)")
+        XCTAssertEqual(progress.overwriteQuestions.count, 1)
+        XCTAssertEqual(["locked.txt", "file.txt", "next.txt"].map { read("dest/" + $0) }, ["old", "old", "new"])
+        XCTAssertEqual(names.map { fm.fileExists(atPath: path($0)) }, [true, true, false])
+    }
+
+    /// A folder that cannot be read stays, with the folders above it, and the rest is moved.
+    func testMovingAFolderThatCannotBeRead() throws {
+        try XCTSkipIf(geteuid() == 0, "root reads everything")
+        let volume = try exFATFolder()
+        for name in ["tree/one.txt", "tree/closed/two.txt", "next.txt"] { try write(name, "src/" + name) }
+        XCTAssertEqual(chmod(path("src/tree/closed"), 0), 0)
+        defer { chmod(path("src/tree/closed"), 0o755) }
+        let items = ["src/tree", "src/next.txt"].map(path)
+        let progress = FSProgressStub()
+        try offMain { try SZFileSystemFolder.copy(paths: items, toDirectory: volume, move: true, delegate: progress) }
+        XCTAssertEqual(progress.messages.count, 1, "\(progress.messages)")
+        for name in ["tree/one.txt", "next.txt"] { XCTAssertEqual(text(volume + "/" + name), name) }
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: path("src/tree")), ["closed"])
+        XCTAssertFalse(fm.fileExists(atPath: path("src/next.txt")))
     }
 
     /// The same inside a folder moved into one of its name: the folder stays with the link, and only with it.

@@ -6,6 +6,7 @@
 
 #include <dirent.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <grp.h>
 #include <pwd.h>
 #include <stdio.h>
@@ -376,6 +377,17 @@ struct CCopyStateMac
 
   CCopyStateMac(): TotalSize(0), StartPos(0), Callback(NULL), MoveMode(false), NumLeftOut(0) {}
   HRESULT CallProgress() { return Callback->SetCompleted(&StartPos); }
+
+  // An item that is not copied does not count in the total.
+  HRESULT Skip(UInt64 size)
+  {
+    if (TotalSize >= size)
+    {
+      TotalSize -= size;
+      RINOK(Callback->SetTotal(TotalSize))
+    }
+    return CallProgress();
+  }
 };
 
 // Restores the source's metadata on the destination: mode / owner / ACL / xattrs (and with
@@ -573,11 +585,11 @@ static HRESULT RefuseFileOntoItself(CCopyStateMac &state, const FString &destPat
 }
 
 // Reports an item that cannot be copied; the rest is copied.
-static HRESULT LeaveOut(CCopyStateMac &state, const UString &message, const FString &srcPath)
+static HRESULT LeaveOut(CCopyStateMac &state, const UString &message, const FString &srcPath, UInt64 size)
 {
   state.NumLeftOut++;
   RINOK(SendMessageError(state.Callback, message, srcPath))
-  return state.CallProgress();
+  return state.Skip(size);
 }
 
 // A pipe, socket or device has no data to copy (opening a pipe waits for a writer): it is left out.
@@ -587,9 +599,9 @@ static bool IsCopyable(const struct stat &st)
   return S_ISREG(st.st_mode) || S_ISLNK(st.st_mode);
 }
 
-static HRESULT ReportNotCopyable(CCopyStateMac &state, const FString &srcPath)
+static HRESULT ReportNotCopyable(CCopyStateMac &state, const FString &srcPath, UInt64 size)
 {
-  return LeaveOut(state, UString("Cannot copy a pipe, socket or device"), srcPath);
+  return LeaveOut(state, UString("Cannot copy a pipe, socket or device"), srcPath, size);
 }
 
 // Whether a file can be opened, or the text of a link read; `errno` tells why not.
@@ -601,26 +613,33 @@ static bool IsReadable(const FString &path, const struct stat &st)
   return file.Open(path);
 }
 
+// Whether an item can be taken from its folder: it is not locked, and the folder may be changed. `errno`
+// tells why not.
+static bool IsMovable(const FString &path)
+{
+  return faccessat(AT_FDCWD, path, _DELETE_OK, AT_SYMLINK_NOFOLLOW) == 0
+      || (errno != EPERM && errno != EACCES);   // the question itself failed
+}
+
 static HRESULT CopyFile_Ask(CCopyStateMac &state, const FString &srcPath, const struct stat &st,
     const FString &destPath)
 {
+  const UInt64 srcSize = (UInt64)st.st_size;
   // All of this before AskWrite, which deletes the file to replace.
   if (IsSameFile(srcPath, st, destPath))
     return RefuseFileOntoItself(state, destPath);
   if (S_ISLNK(st.st_mode) && state.Links.LeadsTo(srcPath, destPath))
     return LeaveOut(state, UString(state.MoveMode ? "Cannot move a link onto the file it leads to"
-                                                  : "Cannot copy a link onto the file it leads to"), srcPath);
+                                                  : "Cannot copy a link onto the file it leads to"),
+        srcPath, srcSize);
   struct stat destDir, dest;
-  if (!state.MoveMode || !StatParent(destPath, destDir) || destDir.st_dev != st.st_dev)
-  {
-    // It is copied; a move within the volume only renames.
-    if (!IsCopyable(st))
-      return ReportNotCopyable(state, srcPath);
-    if (LStat(destPath, dest) && !IsReadable(srcPath, st))
-      return LeaveOut(state, LastErrorMessage(), srcPath);
-  }
+  // A move within the volume only renames; everything else reads the item.
+  const bool renames = state.MoveMode && StatParent(destPath, destDir) && destDir.st_dev == st.st_dev;
+  if (!renames && !IsCopyable(st))
+    return ReportNotCopyable(state, srcPath, srcSize);
+  if (LStat(destPath, dest) && !(renames ? IsMovable(srcPath) : IsReadable(srcPath, st)))
+    return LeaveOut(state, LastErrorMessage(), srcPath, srcSize);
 
-  const UInt64 srcSize = (UInt64)st.st_size;
   FILETIME srcTime;
   {
     CFiTime mTime = st.st_mtimespec;
@@ -638,14 +657,7 @@ static HRESULT CopyFile_Ask(CCopyStateMac &state, const FString &srcPath, const 
       &writeAskResult))
 
   if (!IntToBool(writeAskResult))
-  {
-    if (state.TotalSize >= srcSize)
-    {
-      state.TotalSize -= srcSize;
-      RINOK(state.Callback->SetTotal(state.TotalSize))
-    }
-    return state.CallProgress();
-  }
+    return state.Skip(srcSize);
 
   const FString destPathNew = destPathResult
       ? us2fs((LPCOLESTR)destPathResult)
@@ -668,7 +680,7 @@ static HRESULT CopyFile_Ask(CCopyStateMac &state, const FString &srcPath, const 
     }
     // different volume: copy + delete, like MOVEFILE_COPY_ALLOWED
     if (!IsCopyable(st))
-      return ReportNotCopyable(state, srcPath);
+      return ReportNotCopyable(state, srcPath, srcSize);
   }
 
   if (S_ISLNK(st.st_mode))
@@ -768,10 +780,7 @@ static HRESULT CopyFolder(CCopyStateMac &state,
       CDirEntry de;
       bool found;
       if (!enumerator.Next(de, found))
-      {
-        RINOK(SendLastErrorMessage(state.Callback, srcPath))
-        return S_OK;
-      }
+        return LeaveOut(state, LastErrorMessage(), srcPath, 0);
       if (!found)
         break;
       const FString srcPath2 = CombinePath(srcPath, de.Name);
@@ -779,6 +788,8 @@ static HRESULT CopyFolder(CCopyStateMac &state,
       struct stat st;
       if (!LStat(srcPath2, st))
       {
+        if (errno != ENOENT)   // not gone meanwhile
+          state.NumLeftOut++;
         RINOK(SendLastErrorMessage(state.Callback, srcPath2))
         continue;
       }

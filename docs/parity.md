@@ -54,8 +54,8 @@ pages.
   system folder through a link or a folder name from the archive
   (the exceptions: [architecture.md](architecture.md#command-urls)).
 - **Nothing copied over what is still needed**: Copy and Move leave out a symbolic link that would
-  replace the file it leads to, and an item that cannot be read when it would replace something; they
-  refuse a typed path that is an archive open in a window.
+  replace the file it leads to, and an item that would replace something but cannot be read or moved
+  itself; they refuse a typed path that is an archive open in a window.
 - **Back / Forward** (Command-[ / Command-]) over each panel's folder history.
 - **Quick Look preview** (no Windows counterpart; 7-Zip has no Explorer preview handler): Finder's
   preview pane and the space-bar panel show an archive's summary (the Properties block: type,
