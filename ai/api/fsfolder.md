@@ -139,7 +139,8 @@ All of them are synchronous and must run off the main thread. Each takes an opti
   user BSD flags (`UF_IMMUTABLE`, `UF_HIDDEN`, `UF_NODUMP`, `UF_APPEND`, `UF_OPAQUE`) last, so
   locking the destination cannot block the other two steps.
 * **Symlinks are copied as links** (`readlink` + `symlink`), never followed, even when they point
-  at a directory.
+  at a directory. A link put in the place of the file it leads to is refused like a copy onto itself:
+  it would lead to itself, and the content would be gone.
 * **Errors** are sent as `ShowMessage("<text> : <path>")` and abort with `E_ABORT`, with the
   upstream wording: `"Cannot copy file onto itself"`, `"Cannot move file onto itself"`,
   `"Cannot copy folder onto itself"`, `"Cannot move folder onto itself"`, `"Cannot create folder"`,

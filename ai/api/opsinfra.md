@@ -44,7 +44,7 @@ operation the folder does not provide, `.wrongPassword`, `.engine`, …).
 ### Operations
 
 ```swift
-// Copy / move the selected items out of this folder into a directory.
+// Copy / move the selected items out of this folder into a directory, or one item to its new path.
 try folder.copyItems(at: [NSNumber], toPath: String, progress: SZProgressDelegate?)
 try folder.moveItems(at: [NSNumber], toPath: String, progress: SZProgressDelegate?)
 

@@ -507,6 +507,23 @@ static bool IsSameFile(const FString &srcPath, const struct stat &srcStat, const
   return !StatParent(srcPath, srcDir) || !StatParent(destPath, destDir) || IsSameItem(srcDir, destDir);
 }
 
+// The same for a symlink and the file it leads to: in the place of its own target the link would lead
+// to itself, and the content would be gone.
+static bool IsSameFileOrItsTarget(const FString &srcPath, const struct stat &srcStat, const FString &destPath)
+{
+  if (IsSameFile(srcPath, srcStat, destPath))
+    return true;
+  if (!S_ISLNK(srcStat.st_mode))
+    return false;
+  char *resolved = realpath((const char *)srcPath, NULL);
+  if (!resolved)
+    return false;   // it leads nowhere
+  const FString target(resolved);
+  free(resolved);
+  struct stat st;
+  return LStat(target, st) && IsSameFile(target, st, destPath);
+}
+
 static HRESULT RefuseFileOntoItself(CCopyStateMac &state, const FString &destPath)
 {
   RINOK(SendMessageError(state.Callback,
@@ -533,7 +550,7 @@ static HRESULT CopyFile_Ask(CCopyStateMac &state, const FString &srcPath, const 
     const FString &destPath)
 {
   // Before AskWrite, which deletes the file to replace.
-  if (IsSameFile(srcPath, st, destPath))
+  if (IsSameFileOrItsTarget(srcPath, st, destPath))
     return RefuseFileOntoItself(state, destPath);
   // Before AskWrite as well. A move within the volume only renames.
   if (!IsCopyable(st))

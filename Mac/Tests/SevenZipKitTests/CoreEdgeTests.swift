@@ -215,8 +215,30 @@ final class CoreEdgeTests: XCTestCase {
         XCTAssertEqual(read("dest/taken.txt"), "one")
         try offMain { try folder.moveItems(at: [file], toPath: self.path("dest/c.txt"), progress: nil) }
         XCTAssertEqual(read("dest/c.txt"), "one")
-        XCTAssertEqual(try fm.contentsOfDirectory(atPath: path("src")), ["tree"])
-        XCTAssertEqual(try fm.contentsOfDirectory(atPath: path("dest")).sorted(), ["b.txt", "c.txt", "taken.txt", "tree2"])
+        try offMain { try folder.moveItems(at: [tree], toPath: self.path("dest/tree3"), progress: nil) }
+        XCTAssertEqual(read("dest/tree3/two.txt"), "two")
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: path("src")), [])
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: path("dest")).sorted(),
+                       ["b.txt", "c.txt", "taken.txt", "tree2", "tree3"])
+    }
+
+    /// A symlink in the place of the file it leads to would lead to itself, and the content be gone.
+    func testALinkDoesNotReplaceTheFileItLeadsTo() throws {
+        try write("text", "docs/report.txt")
+        try fm.createDirectory(atPath: path("desk"), withIntermediateDirectories: true)
+        try fm.createSymbolicLink(atPath: path("desk/report.txt"), withDestinationPath: "../docs/report.txt")
+        let folder = try SZFileSystemFolder.folder(withPath: path("desk"))
+        let link = NSNumber(value: try index(of: "report.txt", in: folder))
+        for move in [false, true] {
+            let progress = FSProgressStub()
+            XCTAssertThrowsError(try offMain {
+                try folder.copyItems(at: [link], toPath: self.path("docs") + "/", move: move, delegate: progress)
+            })
+            XCTAssertTrue(progress.overwriteQuestions.isEmpty)
+            XCTAssertEqual(progress.messages.filter { $0.contains("onto itself") }.count, 1, "\(progress.messages)")
+            XCTAssertEqual(read("docs/report.txt"), "text")
+        }
+        XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: path("desk/report.txt")), "../docs/report.txt")
     }
 
     // MARK: - opening an item from an archive

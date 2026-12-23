@@ -91,6 +91,17 @@ final class ExtractFixTests: AppHostTestCase {
         return controller
     }
 
+    /// An operation that goes wrong keeps a window open, its messages or a question, and `present` would
+    /// not return: after 10 s it is closed, so that the test fails and the run goes on.
+    private func closingLeftOverWindows() -> Timer {
+        let watchdog = Timer(timeInterval: 10, repeats: true) { _ in
+            OperationRunner.cancelActiveOperations()
+            if NSApp.modalWindow != nil { NSApp.stopModal() }
+        }
+        RunLoop.main.add(watchdog, forMode: .common)
+        return watchdog
+    }
+
     private func views<T: NSView>(_ type: T.Type, in root: NSView?) -> [T] {
         guard let root else { return [] }
         return root.subviews.flatMap { ($0 as? T).map { [$0] } ?? [] } + root.subviews.flatMap { views(type, in: $0) }
@@ -238,16 +249,37 @@ final class ExtractFixTests: AppHostTestCase {
     func testANameTypedBehindTheFolderIsTheNameOfTheCopy() throws {
         let dir = makeScratch("newname")
         let controller = try openFolder(dir)
+        let watchdog = closingLeftOverWindows()
+        defer { watchdog.invalidate() }
         let shown = ModalProbe.present({ controller.performCopyOrMove(move: false, copyToSame: false) }) { window in
             guard let parts = try? self.parts(of: window) else { return XCTFail("Copy dialog controls") }
             parts.combo.stringValue = dir + "/b.txt"
             parts.ok.performClick(nil)
         }
         XCTAssertTrue(shown)
-        XCTAssertTrue(wait(for: "the copy") { FileManager.default.fileExists(atPath: dir + "/b.txt") },
-                      "boxes: \(recordedBoxes.map(\.text))")
         XCTAssertEqual(try String(contentsOfFile: dir + "/b.txt", encoding: .utf8), "a")
         XCTAssertTrue(FileManager.default.fileExists(atPath: dir + "/a.txt"), "a copy, not a move")
+    }
+
+    /// Without the "/" behind it, the path of an archive is the name of a file to replace: refused while a
+    /// panel, here the one of another window, is inside that archive.
+    func testAnArchiveInAPanelIsNotReplaced() throws {
+        let dir = makeScratch("inapanel")
+        _ = try openArchive(in: dir)
+        let zipData = try Data(contentsOf: URL(fileURLWithPath: dir + "/dvr1.zip"))
+        let controller = try openFolder(makeScratch("inapanel-source"))
+        let watchdog = closingLeftOverWindows()
+        defer { watchdog.invalidate() }
+        recordedBoxes = []
+        let shown = ModalProbe.present({ controller.performCopyOrMove(move: false, copyToSame: false) }) { window in
+            guard let parts = try? self.parts(of: window) else { return XCTFail("Copy dialog controls") }
+            parts.combo.stringValue = dir + "/dvr1.zip"
+            parts.ok.performClick(nil)
+        }
+        XCTAssertTrue(shown)
+        XCTAssertTrue(wait(for: "the error box") { !self.recordedBoxes.isEmpty })
+        XCTAssertEqual(recordedBoxes.map(\.text), [Lang.text(6008, "The operation is not supported.")])
+        XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: dir + "/dvr1.zip")), zipData, "the archive is untouched")
     }
 
     func testARelativePathWithTheSubfolderIsResolvedAndRemembered() throws {
