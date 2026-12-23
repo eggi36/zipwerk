@@ -430,6 +430,23 @@ struct URLCommandPolicy {
         return linkDestination(base + next + rest, depth: depth + 1)
     }
 
+    /// What an allowed command may still not write to while it runs (`SZProtectedPathTest`): the
+    /// name of an output folder and the links in it are only known then. An output folder named by
+    /// the archive may not be above a protected folder either: the archive holds any path below it.
+    func refusesWriting(to path: String, isOutputFolder: Bool) -> Bool {
+        guard let real = Self.linkDestination(path) else { return true }
+        return isProtected(real) || (isOutputFolder && containsProtected(real))
+    }
+
+    /// The policy for the extraction itself. `chosen` is the folder the user confirmed in the
+    /// Extract dialog; nil when that is a protected one, which is their decision.
+    func whileExtracting(chosen: String?) -> URLCommandPolicy? {
+        var policy = self
+        policy.resolvedHome = Self.realPath(homeDirectory)       // once, not for every path
+        if let chosen, policy.refusesWriting(to: chosen, isOutputFolder: false) { return nil }
+        return policy
+    }
+
     /// The names directly in the resolved `folder` that are a protected folder or lead to one.
     private func protectedNames(in folder: String) -> [String] {
         let prefix = folder == "/" ? "/" : folder + "/"

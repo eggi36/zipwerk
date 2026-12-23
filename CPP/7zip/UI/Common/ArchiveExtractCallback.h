@@ -69,6 +69,19 @@ struct CExtractNtOptions
 
   UInt64 MemLimit;
 
+#ifdef __APPLE__
+  // macOS: the caller's check of where the extraction writes (Mac/docs/upstream-patches.md).
+  // NULL, the default: no check. It can be called from any thread that decodes.
+  //   isOutDir: (path) is the output folder, with a name from the archive in it.
+  //   else    : (path) is a folder item, or the folder of another item: (outDir), a folder below it, or any folder
+  //             if the item is extracted to its absolute path.
+  // true: nothing may be written there.
+  typedef bool (*Func_Apple_IsRefused)(void *context,
+      const FString &outDir, const FString &path, bool isOutDir);
+  Func_Apple_IsRefused Apple_IsRefused;
+  void *Apple_IsRefused_Context;
+#endif
+
   CExtractNtOptions():
       ReplaceColonForAltStream(false),
       WriteToAltStreamIfColon(false),
@@ -77,6 +90,10 @@ struct CExtractNtOptions
       OpenShareForWrite(false),
       SymLinks_DangerousLevel(5),
       MemLimit((UInt64)(Int64)-1)
+#ifdef __APPLE__
+      , Apple_IsRefused(NULL)
+      , Apple_IsRefused_Context(NULL)
+#endif
   {
     SymLinks.Val = true;
     HardLinks.Val = true;
@@ -477,6 +494,10 @@ public:
   HRESULT SendMessageError_with_LastError(const char *message, const FString &path) const;
   HRESULT SendMessageError2(HRESULT errorCode, const char *message, const FString &path1, const FString &path2) const;
   HRESULT SendMessageError2_with_LastError(const char *message, const FString &path1, const FString &path2) const;
+#ifdef __APPLE__
+  // whether CExtractNtOptions::Apple_IsRefused refuses (path), or the folder of (path) if (!isDir)
+  bool Apple_IsPathRefused(const FString &path, bool isDir) const;
+#endif
 
 #if ((defined(_WIN32) && !defined(UNDER_CE)) || defined(__APPLE__)) && !defined(Z7_SFX) // __APPLE__: com.apple.quarantine (Mac/docs/upstream-patches.md)
   NExtract::NZoneIdMode::EEnum ZoneMode;

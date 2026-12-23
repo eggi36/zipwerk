@@ -236,6 +236,20 @@ static HRESULT DecompressArchive(
   const bool outDirIsNew = !outDir.IsEmpty() && !NFind::DoesDirExist(outDir);
 #endif
 
+#ifdef __APPLE__
+  // The archive's default name can be a name stored in it (the partition of a disk image), which
+  // the caller could not check before the start (Mac/docs/upstream-patches.md).
+  if (options.NtOptions.Apple_IsRefused
+      && !options.TestMode && !options.StdOutMode
+      && outDir != options.OutputDir
+      && options.NtOptions.Apple_IsRefused(options.NtOptions.Apple_IsRefused_Context, outDir, outDir, true))
+  {
+    const HRESULT res = HRESULT_FROM_WIN32(EACCES);
+    SetErrorMessage("The output folder is protected", outDir, res, errorMessage);
+    return res;
+  }
+#endif
+
   if (outDir.IsEmpty())
     outDir = "." STRING_PATH_SEPARATOR;
   /*

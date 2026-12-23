@@ -67,7 +67,8 @@ enum URLCommands {
                 return refuse(CommandURL.token(in: url) == nil ? "no token" : "wrong token",
                               sender: sender, parentWindow: parentWindow)
             }
-            switch URLCommandPolicy.standard().evaluate(argv: argv, temporaryFiles: temporaryFiles) {
+            let policy = URLCommandPolicy.standard()
+            switch policy.evaluate(argv: argv, temporaryFiles: temporaryFiles) {
             case .refuse(let reason):
                 return refuse(reason, sender: sender, parentWindow: parentWindow)
             case .allow(let checkedArgv, let checkedTemporaryFiles):
@@ -77,7 +78,7 @@ enum URLCommands {
                 // it ends.
                 return GMode.run {
                     CommandExecutor.run(argv: checkedArgv, temporaryFiles: checkedTemporaryFiles,
-                                        parentWindow: parentWindow)
+                                        policy: policy, parentWindow: parentWindow)
                 }
             }
         case .settings(let show):
@@ -165,7 +166,7 @@ enum URLCommands {
                                                     settings: IntegrationSettings.loadFromPreferences())
         else { return .userError }
         return GMode.run {
-            CommandExecutor.run(argv: command.inlineArgv(for: selection.paths), parentWindow: nil)
+            CommandExecutor.run(argv: command.inlineArgv(for: selection.paths), policy: nil, parentWindow: nil)
         }
     }
 

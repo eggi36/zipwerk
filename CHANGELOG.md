@@ -37,6 +37,8 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
   again at that moment, for example after pressing Delete twice in a large folder. They now find
   the items shown by name.
 - A list that reloads while a name is being edited no longer applies the new name to another file.
+- The second panel, switched on in a window already on screen, was too narrow and its list empty. It
+  now fills its half.
 - In the flat view, sorting or refreshing selected every item with the same name as a selected one.
 - Copying or moving a file into its own folder reached through a symbolic link deleted the file.
   It is now refused, as is copying a folder into itself that way.
@@ -52,6 +54,10 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
   refused when a symbolic link beside those folders leads into a protected folder such as
   `~/Library`, and the Services no longer extract into the home folder when an archive comes from
   elsewhere.
+- The same commands also check while they extract: nothing is written through a symbolic link in the
+  output folder that leads into a protected folder, nor into a protected folder whose name comes
+  from inside the archive (the partition of a disk image). An error is shown instead. Links to other
+  folders work as before.
 - CRC in the flat view of an archive computes the selected items; Link, Split and Combine use the
   item's real folder.
 - Dragging an item out of an archive never overwrites an existing file. Items whose names begin with

@@ -89,8 +89,12 @@ enum CommandExecutor {
     /// Two shapes are accepted, exactly as the two Windows binaries do:
     ///  * `7zG.exe <command> [switches] [archive] [items]` -- the full grammar;
     ///  * `7zFM.exe <path> [-t<type>]` -- a path opens as an archive or a folder (FM.cpp:646-656).
+    ///
+    /// `policy`: the one that allowed a command from another application (a URL, a Service). An
+    /// extraction then also checks where it writes while it runs. nil: the app's own command or its
+    /// command line; without a default, so that no caller leaves it out by mistake.
     @discardableResult
-    static func run(argv: [String], temporaryFiles: [String] = [],
+    static func run(argv: [String], temporaryFiles: [String] = [], policy: URLCommandPolicy?,
                     parentWindow: NSWindow? = nil) -> SevenZipExitCode {
         // The list files the sender wrote are consumed here; Windows releases its shared-memory
         // section at the same point (CEventSetEnd, ArchiveCommandLine.cpp:636-647).
@@ -162,7 +166,7 @@ enum CommandExecutor {
             BenchmarkDialog.run(totalMode: isTotalBenchmark(command), parent: parentWindow)
             return .success
         case .test, .extractFull, .extractNoPaths:
-            return runExtractGroup(command, parentWindow: parentWindow)
+            return runExtractGroup(command, policy: policy, parentWindow: parentWindow)
         case .add, .update, .delete, .rename:
             return runUpdateGroup(command, parentWindow: parentWindow)
         case .hash:
@@ -195,7 +199,7 @@ enum CommandExecutor {
 
     // MARK: - t / x / e  (GUI.cpp:245-326)
 
-    private static func runExtractGroup(_ command: SevenZipCommandLine,
+    private static func runExtractGroup(_ command: SevenZipCommandLine, policy: URLCommandPolicy?,
                                         parentWindow: NSWindow?) -> SevenZipExitCode {
         let archives: [String]
         do {
@@ -302,6 +306,9 @@ enum CommandExecutor {
                                                                 outDirMode: command.outDirMode, in: options) {
                 showError(message, parent: parentWindow)
                 return .fatalError
+            }
+            if let policy = policy?.whileExtracting(chosen: command.showDialog ? options.outputDirectory : nil) {
+                options.protectedPathTest = { policy.refusesWriting(to: $0, isOutputFolder: $1) }
             }
         }
 
