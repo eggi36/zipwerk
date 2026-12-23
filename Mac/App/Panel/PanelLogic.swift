@@ -80,6 +80,15 @@ enum PanelRules {
         return row
     }
 
+    /// Whether dropped items can be moved rather than copied; the archives are the paths of those the
+    /// panels show, nil for a folder. Out of an archive only into another one (`transferItems`): the
+    /// engine cannot move to disk, and within one archive file or out of a read-only one nothing is moved.
+    static func canMoveDrop(fromArchive source: String?, sourceIsReadOnly: Bool, toArchive target: String?) -> Bool {
+        guard let source else { return true }
+        guard let target, !sourceIsReadOnly else { return false }
+        return source != target
+    }
+
     /// The name an edited label gives the item, nil when it stays as it is. Compared before white
     /// space is trimmed: a name can begin or end with it.
     static func newName(typed: String, old: String) -> String? {

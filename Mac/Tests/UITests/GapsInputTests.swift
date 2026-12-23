@@ -125,6 +125,35 @@ final class GapsInputTests: SevenZipUITestCase {
         XCTAssertTrue(sevenZip.waitForNoDialog(timeout: 5), "the drop left a dialog up")
     }
 
+    /// The keys held during a drag from one panel to the other: Option copies, Command moves, and out
+    /// of an archive, where nothing can be moved to disk, Command extracts as well.
+    func testKeysHeldDuringADragBetweenPanels() throws {
+        let scratch = try makeScratch("keys")
+        launch(seed: .typed([SettingsDomain.Key.numPanels: 2,
+                             SettingsDomain.Key.panelPath0: scratch,
+                             SettingsDomain.Key.panelPath1: scratch + "/dir"]))
+        let source = sevenZip.panel(0), folder = sevenZip.panel(1)
+        func drag(_ name: String, holding key: XCUIElement.KeyModifierFlags) {
+            XCTAssertTrue(source.waitForRow(named: name), "\(name) is not in \(source.names)")
+            let cell = source.nameCell(named: name)
+            XCUIElement.perform(withKeyModifiers: key) { cell.click(forDuration: 0.6, thenDragTo: folder.table) }
+        }
+        let exists = FileManager.default.fileExists(atPath:)
+
+        drag("beta.txt", holding: .option)
+        XCTAssertTrue(waitForFile(scratch + "/dir/beta.txt"), "Option: nothing arrived")
+        XCTAssertTrue(exists(scratch + "/beta.txt"), "Option moved the file")
+
+        drag("alpha.txt", holding: .command)
+        XCTAssertTrue(waitForFile(scratch + "/dir/alpha.txt", timeout: 10), "Command: nothing arrived")
+        XCTAssertTrue(waitFor("alpha.txt to be gone", timeout: 10) { !exists(scratch + "/alpha.txt") }, "Command copied the file")
+
+        source.open("arc.zip")
+        drag("readme.txt", holding: .command)
+        XCTAssertTrue(waitForFile(scratch + "/dir/readme.txt", timeout: 10), "Command, from the archive: nothing arrived")
+        XCTAssertTrue(sevenZip.waitForNoDialog(timeout: 5), "the drop left a dialog up")
+    }
+
     // MARK: - navgaps: cancelling an open (01 §6.7, PROGRESS 153)
 
     /// Double-click an archive with encrypted headers: the "Opening" progress (IDS_OPENNING 3303)

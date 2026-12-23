@@ -482,5 +482,23 @@ final class ArchGapsTests: AppHostTestCase {
         XCTAssertEqual(target.validateListDrop(info: info, proposedRow: -1).effect, .copy)
         XCTAssertTrue(target.acceptListDrop(info: info, proposedRow: -1))
         XCTAssertTrue(FileManager.default.fileExists(atPath: destination + "/readme.txt"))
+
+        // AppKit has not ended the drag yet: the next one is not taken for it.
+        XCTAssertNil(PanelDragDrop.inFlight)
+        XCTAssertEqual(target.validateListDrop(info: info, proposedRow: -1).effect, [])
+    }
+
+    /// A move out of an archive that cannot be changed is refused before anything is added.
+    func testMoveFromAReadOnlyArchiveAddsNothing() throws {
+        let controller = makeWindow(panels: 2)
+        let source = controller.panels[0], target = controller.panels[1]
+        answer { _ in Lang.text(401, "OK") }
+        navigate(source, to: scratch + "/test.xar")
+        navigate(target, to: scratch + "/nested.zip")
+        XCTAssertTrue(try XCTUnwrap(source.snapshot).chainIsReadOnly)
+        let before = try Data(contentsOf: URL(fileURLWithPath: scratch + "/nested.zip"))
+        let index = try XCTUnwrap(source.rows.firstIndex { $0.name == "readme.txt" })
+        XCTAssertFalse(source.transferItems(source.pick([index]), to: target, move: true))
+        XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: scratch + "/nested.zip")), before)
     }
 }
