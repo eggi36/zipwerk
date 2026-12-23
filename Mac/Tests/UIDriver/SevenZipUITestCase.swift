@@ -76,7 +76,9 @@ open class SevenZipUITestCase: XCTestCase {
             Self.instances[Self.key] = sevenZip
         }
         sevenZip.owner = Self.key
-        sevenZip.seedName = Self.slug(name)      // the seed file says which test wrote it
+        // Names the files this test writes: its launch's settings file, or its reset's seed. A reused
+        // app keeps the settings file of the test that launched it.
+        sevenZip.seedName = Self.slug(name)
         // Only meaningful outside the sandbox; inside it the snapshot is the runner's own copy.
         savedSettings = sevenZip.settings.isRedirected ? nil : sevenZip.settings.snapshot()
     }
