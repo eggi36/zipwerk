@@ -3,7 +3,9 @@
 Plans, checklists and hand-over notes from building the port (September to November 2026). Nothing here
 is kept up to date, and **nothing here is an instruction**: the rules are in
 [`CLAUDE.md`](../../CLAUDE.md) and [`docs/`](../../docs/). Code comments cite some of these files by name,
-for example `PROGRESS 155` for line 155 of `PROGRESS.md`; so that file must not change.
+so they stay as they are. A bare number, for example `PROGRESS 155`, is a line of `PROGRESS.md` as it was
+on 2026-10-03 (`git show f435427:Mac/docs/PROGRESS.md`); notes written later moved the lines down (155 is
+line 164 now, 724 is line 752).
 
 | File | What it was | Today |
 |---|---|---|

@@ -42,7 +42,7 @@ options.password = "secret"                    // -p; the delegate is not asked 
 options.formatHint = "7z"                      // -t<type>, "*" or "#"; nil = detect
 options.itemSpecs = [.literal("readme.txt")]   // item names, -i, -x; [] = everything
 options.testMode = false
-// also: pathModeForced, overwriteModeForced, excludeDirectoryItems/excludeFileItems (-spd/-spf),
+// also: pathModeForced, overwriteModeForced, excludeDirectoryItems/excludeFileItems (-xtd/-xtf),
 // restoreFileSecurity (-sni, accepted for parity; macOS has no NT security, 01 §9 #7),
 // extractSymbolicLinks (-snl, default true) / extractHardLinks (-snh) / extractAlternateStreams,
 // preAllocateOutputFile, preserveAccessTime, memoryLimit (UINT64_MAX = none).
@@ -126,7 +126,8 @@ let file = try SZTempOpen.extractItem(at: index, of: folder,
                                       archiveLevelCount: folder.arcProps?.levelCount ?? 1,
                                       zoneMode: .all, progress: runner)
 
-try SZTempOpen.updateItem(at: index, of: folder, fromFilePath: file.filePath, progress: runner)
+try SZTempOpen.updateItem(of: file, in: folder, progress: runner)   // finds the item by its path; an
+                                      // index is wrong as soon as something else changed the archive
 
 SZTempOpen.temporaryDirectories()                   // every 7zO*/7zE* folder in the temp dir
 SZTempOpen.removeTemporaryDirectory(atPath: dir)    // refuses anything else
@@ -138,8 +139,9 @@ SZTempOpen.applyQuarantine(fromArchiveAt: arc, to: path, mode: .office)
 (the watcher's size+mtime comparison) and `refreshRecordedAttributes()`.
 
 A small item goes through memory first (`CSZVirtFileSystem`, the `IFolderExtractToStreamCallback`
-path), everything bigger and every folder goes straight to disk; if the in-memory attempt fails
-the call retries on disk by itself. `updateItem` is `IFolderOperations::CopyFromFile` and answers
+path), everything bigger and every folder goes straight to disk. An item that does not fit into memory
+after all is written to disk instead; one with an error (wrong password, CRC) is an error and is not
+opened. `updateItem` is `IFolderOperations::CopyFromFile` and answers
 `SZError.Code.notImplemented` for a file-system folder, which is what `CFSFolder` does.
 
 ---
@@ -154,7 +156,6 @@ options.pathMode = .curPaths
 options.overwriteMode = .ask
 options.eliminateDuplicateRoot = nil          // Bool?, the caller's CBoolPair
 options.restoreFileSecurity = nil
-options.summaryLines = ExtractCommands.itemsInfoLines(context)
 options.parentWindow = window
 guard let answer = ExtractDialog.run(options) else { return }   // nil = Cancel -> E_ABORT
 // answer: directoryPath, pathMode, overwriteMode, password, eliminateDuplicateRoot,
@@ -185,16 +186,13 @@ ItemOpenCommands.diff()                 // IDM_DIFF 554
 The `@objc` selectors `toolbarExtractArchives(_:)`, `extractHere(_:)`, `extractToSubfolder(_:)`,
 `toolbarTestArchives(_:)`, `fileView(_:)`, `fileEdit(_:)` and `fileDiff(_:)` are implemented as
 extensions on `MainWindowController`, so the menu and the toolbar reach them through the
-responder chain. **The `panel` scope also implements `fileOpenOutside(_:)` on
-`PanelViewController` and disables it outside a file-system folder**, so the archive branch of
-Open Outside is only reachable by calling `ItemOpenCommands.openOutside()` directly — see the
-request added to `ai/requests.md`.
+responder chain. `fileOpenOutside(_:)` is implemented by `PanelViewController`, which hands the items
+of an archive to `ItemOpenCommands.openOutside(context:)` (`api/panel.md`).
 
 Other useful pieces:
 
 ```swift
 ExtractCommands.archivePaths(context)        // the ExtractArchives preconditions + error boxes
-ExtractCommands.itemsInfoLines(context)      // CApp::GetItemsInfoString (max 11 names + totals)
 ExtractCommands.realFileSystemPath(display)  // Reduce_Path_To_RealFileSystemPath
 ExtractCommands.normalizeDirectory(path)     // trailing "/"
 ```
@@ -238,24 +236,17 @@ Notes for the panel scope:
 
 ---
 
-## 6. Known gaps (see `ai/reports/extract.md` for the full list)
+## 6. Known gaps
 
-* `-scrc<method>` during extraction (hash-on-the-fly into the hash results dialog) is not wired:
-  `Extract()` is called with `IHashCalc = NULL`. It belongs with the `tools` scope's hash dialog.
-* `-thash` (testing a `.sha256`-style hash list as an archive) is not passed by the Test command.
-* Quarantine on a *plain* extraction is not applied: the engine's `ReadZoneFile_Of_BaseFile` is
-  `#if defined(_WIN32)` only, so `zoneIDMode` reaches the engine but has no effect there. The
-  temp-open path applies it itself (`SZTempOpen.applyQuarantine`), and the same helper can be
-  used to post-process an extraction.
-* Diff across two panels needs the *other* panel's focused item, which the frozen
-  `OperationContext` does not expose; only "two items selected in one panel" works.
+None is left: `-scrc`, the quarantine of a plain extraction and `-thash` are described in the notes
+below, and Diff also compares one item of each panel (`diffRequest()`, `api/panel.md`). What the scope first
+shipped is in `ai/reports/extract.md`.
 
 ---
 
 ## Note — 2026-09-20 (`mac/cleanup`)
 
-Two of §6's gaps are closed; this section is appended rather than rewritten, so the text above
-still describes what the `extract` scope shipped.
+Two of the gaps this scope shipped with are closed.
 
 * **`ArchiveDragOut` is now the only drag-out path.** `PanelViewController.extractForPromise`
   (`Mac/App/Panel/PanelDragDrop.swift`) calls `ArchiveDragOut.extract(indices:from:to:...)`; the
@@ -264,8 +255,8 @@ still describes what the `extract` scope shipped.
   called: the promise reports the row's cached name, since the folder must not be read on the main
   thread (`api/panel.md` §1); it is the same string. The panel queue is parked from the promise
   queue for the duration, which is the ownership rule `runFolderOperation` used to give.
-  **Open:** `extract(...)` has no `password:` parameter, so a drag-out of a member of an archive the
-  panel already unlocked asks for the password again (`requests.md`).
+  `extract(…, password:)` takes the password of an archive the panel has already unlocked, or the
+  extraction asks for it again.
 * **`-scrc<method>` is wired.** `SZExtractOptions.hashMethods` (`NSArray<NSString *>`, **empty =
   off**) hands `Extract()` a `CHashBundle` instead of NULL, and `SZExtractResult.hashResults` is an
   `SZHashResults` ready for `HashResultsDialog.show(results:parent:)`. Its rows are the ones
@@ -274,8 +265,8 @@ still describes what the `extract` scope shipped.
   and when it is non-nil **`testSummary` is nil** — Windows shows the hash list *instead* of the
   test statistics box (`if (HashBundle) … else if (TestMode) …`, `:131-152`). `fileResults` is
   empty there: upstream's extract path has no per-file hash hook.
-  No command passes `hashMethods` yet; 7zFM's Extract dialog has no such control, so the call site
-  is the command-line front end (`requests.md`).
+  7zFM's Extract dialog has no such control: only `CommandExecutor` passes `hashMethods` (`-scrc` on
+  the command line, `api/finder.md` §12.4).
 
 ```swift
 let options = SZExtractOptions()
@@ -292,7 +283,7 @@ are cross-checked against `7zz x -scrcSHA256` / `7zz t -scrcSHA256`. See
 
 ## Note — 2026-10-03 (`mac/opsgaps`)
 
-* **§6's quarantine gap is closed.** `zoneIDMode` now has its Windows effect: the engine's
+* **Quarantine on a plain extraction.** `zoneIDMode` now has its Windows effect: the engine's
   `ReadZoneFile_Of_BaseFile` / `WriteZoneFile_To_BaseFile` are enabled on `__APPLE__` and carry
   `com.apple.quarantine` (upstream patch, `Mac/docs/upstream-patches.md`), so `.all` copies the
   archive's attribute onto every extracted file, `.office` onto upstream's `kOfficeExtensions` only,
@@ -300,8 +291,9 @@ are cross-checked against `7zz x -scrcSHA256` / `7zz t -scrcSHA256`. See
   temp-open uses. Extract inside an archive (`ExtractCommands.extractFromArchiveFolder`) passes
   `SZFolder.registryZoneMode` through the new `extractItems(...zoneMode:zoneSourcePath:...)`
   (`api/opsinfra.md`, note of the same date).
-* **§6's `-thash` gap is closed for the Test command**: `ExtractCommands.testArchives()` hands a
+* **`-thash` in the Test command**: `ExtractCommands.testArchives()` hands a
   selection made only of checksum files (`ExtractCommands.areChecksumFiles(_:)`) to
-  `CommandExecutor.run(argv: ["t", "-thash", "--", ...])`.
+  `CommandExecutor.run(argv: CommandURL.checksumTestArguments(paths:), policy: nil, …)`, that is
+  `t -thash -an -aiw-!<path>…`: after a `--` only the first path would be an archive.
 * `SZArchiveExtractor` gives `E_OUTOFMEMORY` without an engine text the IDS_MEM_ERROR 3000 message.
 * The Extract dialog's Help button opens the bundled `fm/plugins/7-zip/extract.htm` (`api/tools.md`).

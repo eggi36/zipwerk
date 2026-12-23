@@ -4,9 +4,9 @@
 // As on Windows (LangPage.cpp, dlgfeel finding 21): one drop-down list (IDC_LANG_LANG 100,
 // CBS_DROPDOWNLIST, 240 px) of "<English name> : <native name>" with the "---" / "***" / "+++"
 // marks, the built-in English first and the rest by name; and the static IDT_LANG_INFO 101 under
-// it with ShowLangInfo's text. Picking an entry only shows its info and enables Apply
-// (CBN_SELCHANGE); Apply / OK store the `Lang` value and switch the language (OnApply ->
-// SaveRegLang + ReloadLang), and the sheet re-labels everything (OptionsDialog.cpp:31-50).
+// it with ShowLangInfo's text. Picking an entry shows its info (CBN_SELCHANGE), stores the `Lang`
+// value and switches the language at once (OnApply -> SaveRegLang + ReloadLang), and the window
+// re-labels everything (OptionsDialog.cpp:66-75).
 
 import Cocoa
 import SevenZipKit
@@ -177,7 +177,7 @@ final class OptionsLanguagePage: OptionsPageBase {
         appendLines(&s, lines)
     }
 
-    /// CBN_SELCHANGE (LangPage.cpp:282-292): the info, and Apply.
+    /// CBN_SELCHANGE (LangPage.cpp:288-298): the info, and the change (`applyPage` switches).
     @objc private func comboChanged(_ sender: Any?) {
         showLangInfo()
         guard !initMode else { return }
@@ -195,7 +195,7 @@ final class OptionsLanguagePage: OptionsPageBase {
         Settings.language = code
         originalCode = code
         needSave = false
-        // ReloadLang(); LangWasChanged = true -> the sheet and the main window re-label.
+        // ReloadLang(); LangWasChanged = true -> this window and the main window re-label.
         do {
             try SZLang.shared.loadLanguage(code: code)
         } catch {
@@ -208,10 +208,5 @@ final class OptionsLanguagePage: OptionsPageBase {
                                         userInfo: [Settings.keyUserInfoKey: Settings.Key.lang,
                                                    Settings.groupUserInfoKey: Settings.Group.language])
         return true
-    }
-
-    /// Cancel: nothing was switched before Apply.
-    override func cancelPage() {
-        needSave = false
     }
 }

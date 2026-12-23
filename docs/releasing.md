@@ -6,6 +6,7 @@ Releases are built by GitHub Actions from a tag. Nothing is built or uploaded by
 |---|---|---|
 | [`ci.yml`](../.github/workflows/ci.yml) | every push to `macos`, every pull request into it | hygiene checks, universal Debug and Release builds and the disk image, unit tests on arm64 and on x86_64 under Rosetta 2 |
 | [`release.yml`](../.github/workflows/release.yml) | a pushed tag `v*` | checks the tag against `Mac/VERSION`, runs the unit tests on both slices, builds and packages the universal app, signs and notarizes it if the secrets exist, publishes the GitHub Release |
+| [`build.yml`](../.github/workflows/build.yml) ("macOS Build") | by hand only | upstream's own workflow: builds the console `7zz`, not the app |
 
 The app-hosted tests (`Mac/scripts/test.sh -H`) and the XCUITest suites (`Mac/scripts/test.sh -u`)
 do not run on GitHub: the hosted runner's GUI session is not one they can be trusted on, and the UI
@@ -21,14 +22,13 @@ export DEVELOPER_DIR=/Applications/Xcode.app
 Mac/scripts/bump-version.sh minor          # or patch, major, X.Y.Z; see "Upstream" below for --upstream
 $EDITOR CHANGELOG.md                       # fill in the new section, replace "unreleased" with the date
 Mac/scripts/verify.sh                      # optional but recommended: every suite, including the UI tests
-git commit -am "Version 2.0.0"
-git tag -a v2.0.0 -m "Zipwerk 2.0.0"
-git push origin macos v2.0.0
+git commit -am "Version 2.3.0"
+git tag -a v2.3.0 -m "Zipwerk 2.3.0"
+git push origin macos v2.3.0
 ```
 
 The tag must be `v` + `PORT_VERSION` from `Mac/VERSION`; the release workflow fails at once
-otherwise. For the first release, 1.0.0 is already in `Mac/VERSION`: date its CHANGELOG section,
-commit, tag `v1.0.0`, push.
+otherwise.
 
 What the release workflow then does:
 
@@ -47,22 +47,24 @@ What the release workflow then does:
    with the image and its `.sha256`. The body is the version's CHANGELOG section, then the install
    steps (with the *Open Anyway* steps while the build is not notarized) and the SHA-256. Re-running the job
    replaces the assets and the notes of the existing release.
+
 **Dry run.** *Actions ▸ Release ▸ Run workflow* on a branch builds, tests and packages that commit
 and uploads the disk image as a workflow artifact, and publishes nothing.
 
 **If a release fails** after the tag is pushed: fix the cause on `macos`, delete the tag
-(`git push origin :v1.3.0 && git tag -d v1.3.0`) and the draft or partial release if one was
+(`git push origin :v2.3.0 && git tag -d v2.3.0`) and the draft or partial release if one was
 created, then tag again.
 
 ## One-time setup on GitHub
 
 ### The repository
 
-- Default branch `macos`; `main` mirrors upstream ([upstream.md](upstream.md)).
+- Default branch `macos`, the only branch there; `main`, the mirror of upstream, is made locally
+  ([upstream.md](upstream.md#what-the-port-changes-upstream)).
 - *Settings ▸ Actions ▸ General*: allow GitHub Actions; workflow permissions *Read repository
   contents* (the default). The release job asks for `contents: write` for itself only.
-- Optionally protect `macos` with the required checks *Hygiene*, *Build* and *Unit tests (arm64)*,
-  *Unit tests (x86_64)*.
+- Optionally protect `macos` with the required checks *Hygiene (links, paths, icons, versions)*,
+  *Build (universal Debug + Release, disk image)*, *Unit tests (arm64)* and *Unit tests (x86_64)*.
 - Optionally protect tags `v*` (*Settings ▸ Rules ▸ Rulesets*) so only maintainers can push them.
 
 ### Signing and notarization (later, with an Apple Developer ID)
@@ -108,23 +110,23 @@ after adding the secrets and check the log for `signing: Developer ID Applicatio
 
 ## Upstream: merging a new 7-Zip release
 
-When upstream publishes, say, 7-Zip 26.04 after port 1.0.0:
+When upstream publishes, say, 7-Zip 26.07 after Zipwerk 2.2.0:
 
 1. Merge it as [upstream.md](upstream.md) describes (`main` fast-forwards to upstream, a branch
-   from `macos` merges `main`, conflicts only in the patched files).
+   from `macos` merges `main`, conflicts only in the files the port changed).
 2. Raise both versions in one go:
 
    ```sh
-   Mac/scripts/bump-version.sh minor --upstream 26.04    # Zipwerk 1.1.0, based on 7-Zip 26.04
+   Mac/scripts/bump-version.sh minor --upstream 26.07    # Zipwerk 2.3.0, based on 7-Zip 26.07
    ```
 
    A new engine is a minor release of the port at least; `VersionTests` and `check-hygiene.sh` fail
    until `UPSTREAM_VERSION` equals `MY_VERSION` in `C/7zVersion.h`.
 3. Re-fetch the bundled assets for the new release (`Mac/scripts/fetch-assets.sh` with the new tag
    and hashes), regenerate `Mac/docs/upstream-patches.diff`, and note "Updated the engine to 7-Zip
-   26.04" under *Changed* in the new CHANGELOG section.
+   26.07" under *Changed* in the new CHANGELOG section.
 4. Open a pull request into `macos`; when CI is green, merge it and cut the release as above. The
-   image is then `Zipwerk-1.1.0.dmg`.
+   image is then `Zipwerk-2.3.0.dmg`.
 
 ## Pinned actions and tools
 

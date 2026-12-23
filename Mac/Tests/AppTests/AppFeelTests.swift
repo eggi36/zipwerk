@@ -2,8 +2,8 @@
 //
 //  1. a reopen Apple event from the Dock shows the open windows, one from anywhere else opens a new
 //     window, and one with no sender falls back to showing (user request 7);
-//  2. Options > 7-Zip > "Integrate 7-Zip to shell context menu" (IDX_SYSTEM_INTEGRATE_TO_MENU 2301,
-//     01b §4.13) reflects whether Finder uses *this* copy's extension and Apply switches it
+//  2. Options > Zipwerk > "Integrate Zipwerk to shell context menu" (IDX_SYSTEM_INTEGRATE_TO_MENU 2301,
+//     01b §4.13) reflects whether Finder uses *this* copy's extension and a click switches it
 //     (user request 16).
 //
 // PlugInKit is never touched for real here: `FinderExtensionControl.runner` is a fake database

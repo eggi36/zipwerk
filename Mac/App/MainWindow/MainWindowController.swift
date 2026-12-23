@@ -443,7 +443,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSSplitV
         refreshTitle()
     }
 
-    /// CApp::RefreshTitle (App.cpp:963): the focused panel's path, "7-Zip" when empty.
+    /// CApp::RefreshTitle (App.cpp:963): the focused panel's path, the product name when empty.
     /// native-look: the Mac look names the folder (or archive) in the title, as Finder does, and
     /// gives a file-system folder its proxy icon and path menu (Cmd-click on the title). No path
     /// subtitle: the address bar shows the path already (the user's finding).
@@ -745,11 +745,9 @@ extension NSToolbarItem.Identifier {
     static let szInfo = NSToolbarItem.Identifier("sz.info")
 }
 
-/// The two-panel splitter: kSplitterWidth = 4 (FM.cpp, 01 §1.2) instead of AppKit's 9 pt thick
-/// divider. 7zFM draws nothing there: the 4 px between the panels show the window's
-/// COLOR_BTNFACE (recheck §2, two-screen.png x 719-722).
+/// The two-panel splitter: AppKit's thin divider, 1 pt. 7zFM keeps 4 px between the panels
+/// (kSplitterWidth, FM.cpp, 01 §1.2) that show nothing but the window's COLOR_BTNFACE.
 final class PanelSplitView: NSSplitView {
-    /// AppKit's thin divider.
     override var dividerThickness: CGFloat { 1 }
 }
 

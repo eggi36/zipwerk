@@ -7,7 +7,7 @@
 //   * Open Outside for an item inside an archive gets an archive context for exactly that row;
 //   * drag and drop in the Large Icons / Small Icons / List modes (the NSCollectionView overlay);
 //   * a drop on the window background compresses the *dropped* files (CompressDropFiles, 01 §3.15);
-//   * View > Back / Forward keep their titles in a translation;
+//   * Go > Back / Forward keep their titles in a translation;
 //   * the File-menu rules of 01 §2.1 that live on the window (Split / Combine / Link / Diff).
 //
 // No synthesized input: a context menu is built with `makeItemContextMenu()` and its item is sent

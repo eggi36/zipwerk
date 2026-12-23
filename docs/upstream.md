@@ -5,18 +5,21 @@ mirror by Igor Pavlov.
 
 | Branch | Contents |
 |---|---|
-| `main` | an exact mirror of upstream; never committed to here |
+| `main` | an exact mirror of upstream; never committed to here. It exists only in a local clone, not on GitHub (below) |
 | `macos` | the default branch: upstream plus the port (`Mac/`, `docs/`, `ai/`, the root community files) |
 
 ## What the port changes upstream
 
 The port lives in its own directories. Inside upstream's tree (`C/`, `CPP/`, `Asm/`, `DOC/`) it
-only adds a handful of guarded hunks — `#ifdef _WIN32` / `#ifndef _WIN32` splits, `__APPLE__`
+only adds guarded hunks to 17 files — `#ifdef _WIN32` / `#ifndef _WIN32` splits, `__APPLE__`
 branches and Windows-typedef fixes — so Windows builds are unaffected. Every one is listed with its
 reason in [`Mac/docs/upstream-patches.md`](../Mac/docs/upstream-patches.md), and the exact diff is
-[`Mac/docs/upstream-patches.diff`](../Mac/docs/upstream-patches.diff). To see the current state:
+[`Mac/docs/upstream-patches.diff`](../Mac/docs/upstream-patches.diff). To see the current state (the first two lines once per clone; the tag is the `UPSTREAM_VERSION` in
+`Mac/VERSION`):
 
 ```sh
+git remote add upstream https://github.com/ip7z/7zip.git && git fetch upstream --tags
+git branch main 26.06
 git diff main macos -- C CPP Asm DOC
 ```
 
@@ -26,16 +29,17 @@ At the root the port replaces upstream's two-line `README.md` with its own and a
 ## Merging a new upstream release
 
 ```sh
-git fetch upstream                       # remote: https://github.com/ip7z/7zip.git
-git checkout main && git merge --ff-only upstream/main && git push origin main
+git fetch upstream --tags                # remote: https://github.com/ip7z/7zip.git
+git checkout main && git merge --ff-only upstream/main
 git checkout -b mac/upstream-XX.YY macos
-git merge main                           # conflicts can only be in the patched files or README.md
+git merge main                           # conflicts can only be in the patched files, README.md
+                                         # or .github/workflows/build.yml
 ```
 
 Then:
 
 1. Resolve conflicts in the patched files by re-applying each hunk from `upstream-patches.md` to the
-   new code; keep `README.md` as the port's.
+   new code; keep `README.md` as the port's, and in `build.yml` the pinned actions and `permissions`.
 2. Check whether upstream added, removed or renamed engine sources the `SevenZipCore` target lists
    (`Mac/project.yml`; the source set is explained in [`ai/02-engine-api.md`](../ai/02-engine-api.md)).
 3. Update the bundled assets for the new release: bump `VERSION_TAG` and the pinned hashes in

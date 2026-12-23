@@ -12,20 +12,22 @@ the extension points); `01-fm-feature-inventory.md` section 9 #1, #22, #23, #32;
 
 ## 1. One executor, four routes
 
-Everything funnels into **`CommandExecutor.run(argv:temporaryFiles:parentWindow:)`**, which is
+Everything funnels into **`CommandExecutor.run(argv:temporaryFiles:policy:parentWindow:)`**, which is
 `Main2` (`CPP/7zip/UI/GUI/GUI.cpp:137-402`) plus `WinMain`'s exception mapping (`:408-494`). It
-returns a `SevenZipExitCode` and must be called on the main thread.
+returns a `SevenZipExitCode` and must be called on the main thread. `policy` has no default: a command
+from outside (a URL, a Service) passes the `URLCommandPolicy` that allowed it, so that an extraction
+also checks where it writes; nil is for the app's own commands and its command line.
 
 | Route | Entry point | Who uses it |
 |---|---|---|
 | real `argv` | `SevenZipCommandLineEntry.runLaunchCommandIfNeeded()` | a terminal, `open --args`, `NSWorkspace.OpenConfiguration.arguments` |
-| `zipwerk://` URL | `URLCommands.handle(_:)` | the Finder Sync extension, the two Quick Actions, AppleScript, `open` |
+| `zipwerk://` URL | `URLCommands.handle(_:)` | the Finder Sync extension and the two Quick Actions; a `run` URL needs the app's secret, so any other sender gets only `settings` and `error` |
 | `NSServices` | `ServicesProvider` (`NSApp.servicesProvider`) | Finder's Services submenu, any app's Services menu |
 | document open | `URLCommands.openDocuments(_:)` | double-click, Open With, a drop on the Dock icon |
 
 ```swift
 // Anything a scope wants to run as if 7zG had been launched with it:
-let code = CommandExecutor.run(argv: ["x", "-o/tmp/out/", "-y", "-an", "-aiw-!/tmp/a.7z"])
+let code = CommandExecutor.run(argv: ["x", "-o/tmp/out/", "-y", "-an", "-aiw-!/tmp/a.7z"], policy: nil)
 
 // The 7zFM shape is recognised too (the first token is a path, not a command word):
 CommandExecutor.openInFileManager(paths: ["/tmp/a.7z"], formatHint: "7z")
@@ -153,7 +155,7 @@ supports for the Dock-drop path and for the tests.
 | `SevenZip.Checksum.Generate.SHA256` | SHA-256 -> `<hname>.sha256` | same | `a` + SEL + `-thash -sae -- <dir><hname>.sha256` |
 | `SevenZip.Checksum.Test.Hash` | Test archive : Checksum | same | `t -thash` + SEL |
 
-Nesting: cascaded mode puts A1…B10 in one **7-Zip** submenu and `CRC SHA` inside it when
+Nesting: cascaded mode puts A1…B10 in one **Zipwerk** submenu and `CRC SHA` inside it when
 `kCRC_Cascaded` is set, else beside it; flat mode inserts a separator and the items inline
 (`ContextMenu.cpp:667-675`, `:1013-1069`).
 
@@ -169,7 +171,7 @@ let sel = CommandURL.selectionArguments(paths: paths, kind: .archives)   // or .
 sel.arguments        // ["-an", "-aiw-!/a.7z", …]   or   ["-an", "-aiw-@/…/7zL-<uuid>.txt"]
 sel.temporaryFiles   // the list file, to be named in the URL so the receiver deletes it
 
-let url = CommandURL.url(argv: argv, temporaryFiles: sel.temporaryFiles)
+let url = CommandURL.url(argv: argv, temporaryFiles: sel.temporaryFiles, token: token)   // the URL secret
 switch try CommandURL.parse(url) {
 case .run(let argv, let temporaryFiles): …
 case .settings(let show): …
@@ -197,7 +199,7 @@ case .settings(let show): …
 
 `Mac/App/Integration/IntegrationSettings.swift`. `CContextMenuInfo` (`03 section 1.3`) with the
 documented defaults: `cascadedMenu` **true**, `menuIcons` false, `eliminateDuplicateRoot` **true**,
-`writeZoneIdExtract` -1, `flags` = every item.
+`flags` = every item; `writeZoneIdExtract` is 1 when nothing is stored (Windows: no).
 
 ```swift
 IntegrationSettings.current(extensionBundleID: SevenZipBundle.finderSync)
@@ -230,10 +232,10 @@ the bridge; a test asserts the two agree.
 
 | Bundle | Extension point | Turned on in | Enables |
 |---|---|---|---|
-| `io.github.eggi36.zipwerk.FinderSync` | `com.apple.FinderSync` | System Settings ▸ General ▸ Login Items & Extensions ▸ **File Providers** (15.2+) | the whole 7-Zip submenu and the Finder toolbar button |
-| `io.github.eggi36.zipwerk.QuickActionExtract` | `com.apple.ui-services` | … ▸ **Finder** | "Extract with 7-Zip" (= `Extract to "<name>/"`) |
-| `io.github.eggi36.zipwerk.QuickActionCompress` | `com.apple.ui-services` | … ▸ **Finder** | "Compress with 7-Zip" (= `Add to archive…`) |
-| the app itself | `NSServices` | System Settings ▸ Keyboard ▸ Keyboard Shortcuts ▸ **Services** | the five "7-Zip: …" items, with no extension enabled |
+| `io.github.eggi36.zipwerk.FinderSync` | `com.apple.FinderSync` | System Settings ▸ General ▸ Login Items & Extensions ▸ **File Providers** (15.2+) | the whole Zipwerk submenu and the Finder toolbar button |
+| `io.github.eggi36.zipwerk.QuickActionExtract` | `com.apple.ui-services` | … ▸ **Finder** | "Extract with Zipwerk" (= `Extract to "<name>/"`) |
+| `io.github.eggi36.zipwerk.QuickActionCompress` | `com.apple.ui-services` | … ▸ **Finder** | "Compress with Zipwerk" (= `Add to archive…`) |
+| the app itself | `NSServices` | System Settings ▸ Keyboard ▸ Keyboard Shortcuts ▸ **Services** | the five "Zipwerk: …" items, with no extension enabled |
 
 ```sh
 APP=/Applications/Zipwerk.app          # or Mac/build/Debug/Zipwerk.app
@@ -249,8 +251,8 @@ pluginkit -m -p com.apple.ui-services -v | grep zipwerk
 
 If Finder never spawns `FinderSyncExtensionHost`, reset Launch Services
 (`lsregister -kill -r -domain local -domain user`) or test on a clean VM; an MDM profile that
-denies public extension points blocks the extension silently (`03 section 7`). The Options ▸ 7-Zip
-page (`options` scope) already shows the `pluginkit` state and the enabling command.
+denies public extension points blocks the extension silently (`03 section 7`). The first checkbox of
+Options ▸ Zipwerk shows whether Finder uses this copy's extension, and switches it.
 
 `LaunchServicesRegistration.registerIfNeeded()` runs `lsregister -f <bundle>` plus
 `NSUpdateDynamicServices()` once per bundle path and version, so the document types, the URL scheme
@@ -261,13 +263,14 @@ forces it.
 
 ## 8. Signing and sandboxing
 
-* Both appex kinds are sandboxed (`com.apple.security.app-sandbox`). An unsandboxed appex is
+* Every extension is sandboxed (`com.apple.security.app-sandbox`). An unsandboxed appex is
   refused by the system.
 * **`ENABLE_APP_SANDBOX: YES` is required in `project.yml`.** Xcode 15+ drives that one entitlement
   from the build setting and *strips* the key from `CODE_SIGN_ENTITLEMENTS` when the setting is NO,
   which silently produced an unsandboxed, non-loading appex.
-* **XcodeGen owns the two entitlements files.** They are listed under `entitlements.properties`, so
-  `Mac/FinderSync/FinderSync.entitlements` and `Mac/QuickAction/QuickAction.entitlements` are
+* **XcodeGen owns the extensions' entitlements files.** They are listed under
+  `entitlements.properties`, so `Mac/FinderSync/FinderSync.entitlements`,
+  `Mac/QuickAction/QuickAction.entitlements` and `Mac/QuickLook/QuickLook.entitlements` are
   generated artefacts — edit `project.yml`, not the plists. (With only a `path:` and no
   `properties:`, XcodeGen overwrites them with an empty dict on every run.)
 * `com.apple.security.temporary-exception.shared-preference.read-only` **does** survive the ad-hoc
@@ -300,9 +303,9 @@ forces it.
   `public.data, public.archive`.
 * **one alternate-role viewer entry** with the 79 further extensions of the `REGISTER_ARC*` table
   (`03 section 3.2`: `jar xpi docx apk img qcow2 vmdk vdi msi chm exe …`) so "Open With" offers
-  7-Zip for them without claiming them.
+  Zipwerk for them without claiming them.
 * `CFBundleURLTypes` for `zipwerk` and `x-zipwerk`.
-* `NSServices` with the five `7-Zip: …` items.
+* `NSServices` with the five `Zipwerk: …` items.
 
 A unit test asserts that every `FileTypes.all` extension has a document type with the right icon and
 a UTI, and that every 7-Zip-owned UTI has a matching imported declaration.
@@ -310,13 +313,10 @@ a UTI, and that every 7-Zip-owned UTI has a matching imported declaration.
 **Does the Options ▸ System page's default-application switching take effect against these
 declarations?** Yes. That page (`options` scope) calls
 `NSWorkspace.setDefaultApplication(at:toOpen:)` with `SevenZipFileType.utType`, which is
-`systemUTType ?? UTType(importedTypeIdentifier)`. Before this scope's plist existed,
-`UTType("org.7-zip.rar-archive")` was undeclared and `utType` was `nil` for 23 of the 40 rows, so
-those rows were shown as not associable. With the imported declarations in place and Launch
+`systemUTType ?? UTType(importedTypeIdentifier)`. With the imported declarations in place and Launch
 Services refreshed, `UTType(filenameExtension:)` resolves them (measured: after the build,
-`rar`, `lzma`, `zst`, `wim`, … all report a declared, non-`dyn.` identifier), so all 40 rows are
-now toggleable and `urlForApplication(toOpen:)` reports the current handler. Two caveats to keep in
-the report: the page needs the app to have been registered once
+`rar`, `lzma`, `zst`, `wim`, … all report a declared, non-`dyn.` identifier), so every row can be
+switched and `urlForApplication(toOpen:)` reports the current handler. Two caveats: the page needs the app to have been registered once
 (`LaunchServicesRegistration.registerIfNeeded()` does that on first launch), and macOS has no
 "All users" scope, so the Windows HKLM column stays absent.
 
@@ -363,8 +363,9 @@ English resource text. A language change re-pushes the snapshot.
   best-effort, as Apple documents.
 * The Quick Actions use `NSActionTemplate` for `NSExtensionServiceFinderPreviewIconName`; a bundled
   asset would look better.
-* Finder's contextual menu itself cannot be asserted from a test on this machine (no Automation
-  permission); the numbered manual checks in `ai/reports/finder.md` cover it.
+* Finder's own context menu is tested by `FinderContextMenuTests` (a real right-click through XCUITest,
+  no Automation permission needed), but only where Finder uses this build's copy of the extension;
+  elsewhere the test is skipped.
 
 ---
 
@@ -457,7 +458,7 @@ SevenZipFailureLadder.exitCode(for: error)                               // when
 bridge's `SZHandleCurrentException` maps an allocation failure to `E_OUTOFMEMORY` and exit 8 is
 reachable. `SZUpdater` and `SZHasher` also substitute IDS_MEM_ERROR for `MyFormatMessage`'s errno
 text on `E_OUTOFMEMORY`, which is what `HResultToMessage` does, so the Progress dialog's own final
-message says what Windows says too. `SZExtractor` still does not — filed in `requests.md`.
+message says what Windows says too; `SZExtractor` does the same.
 
 ### 12.4 `-scrc` on `x` / `t`
 
@@ -531,11 +532,11 @@ What changed between a click in Finder and `URLCommands.handle` (report: `ai/rep
   `FinderMenuModel.resolveInvocation(tag:title:nodes:)` rebuilds the tree for the current selection
   and returns the command (tag first, the title must agree; a stale tag falls back to a unique
   title; nil otherwise).
-- **`ExtensionHandoff.send(_:to:log:completion:)`** (AppKit, compiled into the three appexes) opens
+- **`ExtensionHandoff.send(_:to:log:completion:)`** (AppKit, compiled into the Finder Sync extension and both Quick Actions) opens
   the URL with `NSWorkspace.open(_:withApplicationAt:)` aimed at `SevenZipBundle.containingAppURL`
   and falls back to `NSWorkspace.open(URL)` only when that fails. Outcome `.aimed` / `.scheme` /
   `.failed`. `aimedOpener` and `schemeOpener` are replaceable for tests.
-- **`zipwerk:///error?code=<noitems|command|unavailable>`** (`CommandURL.errorURL(_:)`,
+- **`zipwerk:///error?code=<noitems|command|unavailable|notready>`** (`CommandURL.errorURL(_:)`,
   `CommandURL.Action.extensionFailure`, `CommandURL.ExtensionFailure`): an extension that cannot
   build a command asks the app to show the fixed message for that code in an error box. Unknown codes
   are rejected like any unsupported URL, so a URL cannot make the app show text of its choosing.

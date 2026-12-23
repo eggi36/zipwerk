@@ -76,6 +76,7 @@ One-to-one with `CUpdateOptions` plus the dialog's option set. Tri-states are `N
 | `volumeSizes: [NSNumber]` | `-v` | empty = one archive |
 | `password`, `asksPassword` | `-p` | `asksPassword` = `-p` with no value: the delegate's `progressAskPassword(forEncryptionCancelled:)` is used |
 | `deleteAfterCompressing` | `-sdel` | |
+| `excludeMacMetadata` | — | macOS only: leaves `__MACOSX`, `._*` and `.DS_Store` out ("Leave out Mac files when compressing") |
 | `setArchiveMTime` | `-stl` | |
 | `openShareForWrite` | `-ssw` | |
 | `stopAfterOpenError` | `-sse` | |
@@ -167,8 +168,8 @@ Also public and useful on their own:
 | `CompressVolumes` | `presets` (the Split dialog's nine), `parse(_:)` = `ParseVolumeSizes`, `count(forSize:volumeSizes:)` |
 | `CompressTimePrecision` | `win/unix/dos/ns1` + `propVarBase` 16 … `propVarMax` 25, `title(_:secText:nsText:)` = `AddPrec`, `available(timeFlags:defaultPrecision:)`, `defaultPrecision(timeFlags:isGZip:)` |
 
-`CompressModel` is AppKit-free on purpose so it compiles into the test bundle
-(`Mac/Tests/SevenZipKitTests/CompressModel.swift` is a symlink, like `Settings.swift`).
+`CompressModel` is AppKit-free on purpose so it compiles into the test bundle (it is listed as a source
+of the `SevenZipKitTests` target in `Mac/project.yml`, like `Settings.swift`).
 
 ---
 
@@ -260,17 +261,10 @@ provider is untouched.
 
 ## 8. Known gaps
 
-* The archive **opener** has no `IArchiveOpenVolumeCallback`, so a volume set that this scope
-  creates (`x.7z.001`, …) cannot be re-opened through `SZFolder`/`SZArchiveOpener`; the console
-  opens it fine. Recorded in `ai/requests.md` for the `extract` scope.
 * External `Codecs\` DLL methods (`SetMethods(userCodecs)`) do not exist on macOS, so
   `CompressModel.externalMethods` is always empty.
 * Alternate data streams and Windows file security are hidden in the Options sheet (01 §9
   #6, #7); the settings keys still round-trip.
-* The browse panel uses `NSSavePanel` with "allow other file types" instead of one filter per
-  format: `NSSavePanel` has no equivalent of a filter combo whose selection changes the
-  archive type, so the type is taken from the extension the user types (which is the part of
-  `OnButtonSetArchive` that matters).
 * `Mac/Resources/SFX` is a resource of the **app** target only, so the unit tests locate the
   stubs through `SEVENZIP_SFX_DIR`. Adding the folder to the `SevenZipKit` framework's
   resources would remove the need.

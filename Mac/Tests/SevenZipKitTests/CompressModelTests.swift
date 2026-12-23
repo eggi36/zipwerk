@@ -2,8 +2,8 @@
 // Each test names the CompressDialog.cpp function it pins down; the expected item lists come
 // from 01b-fm-dialogs-settings.md section 4.23 "Automatic values" and the sources it cites.
 //
-// CompressModel.swift is symlinked into this target (like Settings.swift and FileTypes.swift)
-// because it is deliberately AppKit-free.
+// CompressModel.swift is compiled into this target as well (Mac/project.yml; like Settings.swift and
+// FileTypes.swift), which works because it is deliberately AppKit-free.
 
 import XCTest
 import SevenZipKit

@@ -4,7 +4,8 @@ Scope: everything 7-Zip 26.03 does to integrate with the Windows shell (Explorer
 menu, drag/drop handler, file associations, the `7zG.exe` GUI launcher contract, installer
 registrations), documented from source so that the macOS port can reproduce each behaviour
 through Finder. All paths are relative to the repository root; `file:line` references point
-at the 26.03 sources on the `macos` branch.
+at the 26.03 sources on the `macos` branch. The text was read against 26.06 in December 2026; a line
+number may still be the one of 26.03.
 
 Sources read: `CPP/7zip/UI/Explorer/*` (ContextMenu.cpp/.h, ContextMenuFlags.h,
 RegistryContextMenu.cpp, DllExportsExplorer.cpp, MyExplorerCommand.h, MyMessages.cpp,
@@ -372,7 +373,7 @@ fixed `.7z/.zip/.sha256` names.
 `UpdateOptions.EMailMode/EMailAddress/EMailRemoveAfter` (`ArchiveCommandLine.cpp:1798-1808`).
 In `UpdateArchive` (`CPP/7zip/UI/Common/Update.cpp`): e-mail + stdout is rejected
 (`:1134-1135`), volumes are rejected in e-mail mode (`:1164`); with `EMailRemoveAfter` the
-archive is created inside a fresh `%TEMP%\7zE*.tmp` directory that is deleted on return
+archive is created inside a fresh `%TEMP%\7zE<8 hex>` directory that is deleted on return
 (`:49`, `:1445-1453`) — this is why the context menu passes no directory for e-mail items.
 After the archive is written (`:1704-1849`): `LoadLibrary("Mapi32.dll")` (error "cannot load
 Mapi32.dll"), `MAPISendMailW` (fallback ANSI `MAPISendMail`, error "7-Zip cannot find
@@ -431,7 +432,7 @@ it into the list shown on the System page. 40 extensions (`CPP/7zip/Bundles/Form
 | | | | | | | apfs | 25 (apfs.ico) |
 
 Icon resources 0–26 map to `CPP/7zip/Archive/Icons/*.ico` (`resource.rc:6-32`). Not in the
-list (so never offered for association) although openable: `lz`, `tlz`, `zipx`, `jar`, `pkg`,
+list (so never offered for association) although openable: `zipx`, `jar`, `pkg`,
 `xip`, `msi`, `chm`, `nsis`, `exe`, etc.
 
 ### 3.2 Formats 7-Zip can open (for "Open With" / document types)
@@ -446,10 +447,11 @@ ppkg`), FAT (`fat img`), NTFS (`ntfs img`), Dmg (`dmg`), HFS (`hfs hfsx`), Xar (
 SquashFS (`squashfs`), APFS (`apfs img`), Chm (`chm chi chq chw`), Hxs (`hxs hxi hxr hxq hxw
 lit`), Compound (`msi msp msm doc xls ppt aaf`), Nsis (`nsis`), PE (`exe dll sys`), COFF
 (`obj`), TE (`te`), ELF (`elf`), MachO (`macho`), Mub (`mub`), MBR (`mbr`), GPT (`gpt mbr`),
-APM (`apm`), LP (`lpimg img`), AVB (`avb img`), Sparse (`simg img`), Ext (`ext ext2 ext3 ext4
-img`), QCOW (`qcow qcow2 qcow2c`), VDI (`vdi`), VMDK (`vmdk`), LVM (`lvm`), CramFS (`cramfs`),
+APM (`apm`), LP (`lpimg img`), Sparse (`simg img`), Ext (`ext ext2 ext3 ext4
+img`), QCOW (`qcow qcow2 qcow2c`), VDI (`vdi`), VMDK (`vmdk`), CramFS (`cramfs`),
 FLV (`flv`), SWF/SWFc (`swf`), MsLZ (`mslz`), IHex (`ihex`), Base64 (`b64`), UEFIc (`scap`),
-UEFIf (`uefif`), Ppmd (`pmd`), plus the "Hash" pseudo-format (3.1/2.6).
+UEFIf (`uefif`), Ppmd (`pmd`), plus the "Hash" pseudo-format (3.1/2.6). The handlers for AVB (`avb`) and
+LVM (`lvm`) are in the sources, but not in the build (`Bundles/Format7zF/Arc_gcc.mak:145-146`).
 
 ### 3.3 Registry shape written by "Associate 7-Zip with"
 
@@ -482,7 +484,7 @@ format icon (extracted from `7z.dll` via `ExtractIconExW`, `:56-84`). Cell text 
 install, `[7-Zip]` = a 7-Zip ProgID pointing at a different icon path (another install),
 otherwise the foreign ProgID name. Interaction: click a cell to toggle it (`:375-396`);
 `+` buttons / Enter toggle the selection or all rows (`:345-360`, `:419-432`); keyboard
-Space (current user), `+ - / *` (all users), Ctrl+A / numpad-* select all (`:435-472`).
+Space (current user), `+ - /` (all users), Ctrl+A / numpad-* select all (`:435-472`).
 Toggle logic (`:100-153`): cycles Clear → 7-Zip → Clear; rows owned by another program go to
 "Other" (kept) unless the whole group is being set. Apply (`:278-336`) writes/deletes per
 row and group, shows a system error box on failure. "Plugin selection": `CExtPlugins.Plugins`
@@ -500,7 +502,7 @@ only ever contains the built-in `CArchiveFolderManager` — plugin enumeration i
 
 1. Right-button drags are only allowed from file-system folders (`:1516-1519`).
 2. FS folder as source → `dirPrefix` = real path, `UsePreGlobal=false` (`:1550-1555`).
-3. Archive as source → create `%TEMP%\7zE<rand>.tmp` (`kTempDirPrefix "7zE"`, `:76`,
+3. Archive as source → create `%TEMP%\7zE<8 hex>` (`kTempDirPrefix "7zE"`, `:76`,
    `CTempDir`, `:1558-1563`), `IsTempFiles=true`, `UsePreGlobal=true`, and
    `m_hGlobal_HDROP_Pre` = `[tempdir]` (`:1564-1571`).
 4. `m_hGlobal_HDROP_Final` = `tempdir\Get_Correct_FsFile_Name(item)` for every selected item
@@ -540,19 +542,20 @@ deletes originals itself are documented at `:1694-1722`.
 `Drop` (`:2505-2768`): right-button → popup menu `Drag_OnContextMenu` (`:2904-2979`) with
 `Copy`/`Move` (to FS folder), `Copy to <Archive>` (into an open archive), `Add to archive`
 (create new), `Cancel` (`NDragMenu`, `:340-355`); left-button → app window = `k_AddToArc`,
-panel = copy/move into FS folder or `k_Copy_ToArc` into the open archive after a Yes/No box
-(`IDS_WANT_TO_COPY_FILES`, `:2611-2626`). `CPanel::CompressDropFiles` (`:2817-2900`):
+FS folder = copy/move when the files come from 7-Zip, `k_AddToArc` when they come from Explorer
+(`:2560-2571`), open archive = `k_Copy_ToArc` after a Yes/No/Cancel box (`IDS_WANT_TO_COPY_FILES`,
+`:2611-2626`). `CPanel::CompressDropFiles` (`:2817-2900`):
 `createNewArchive` → `CompressFiles(folder, CreateArchiveName(files), "", addExtension=true,
 files, email=false, showDialog=true, waitFinish)` i.e. `7zG a -i#map -ad -saa -- "<dir>\<name>"`
-(the "Add to archive" dialog); if the sources live in `%TEMP%` the archive goes to
-`ROOT_FS_FOLDER` instead (`:2841-2846`); waiting is negotiated through the transfer flags
-(`:2855-2867`). Otherwise `CopyFsItems` / `CopyFromNoAsk` (`:2877-2899`). The target always
-reports `CFSTR_PERFORMEDDROPEFFECT = DROPEFFECT_COPY` (never MOVE) so Explorer never deletes
-the originals (`:2708-2731`, `:2748-2763`).
+(the "Add to archive" dialog); without a target folder the archive goes next to the first file, or to
+`ROOT_FS_FOLDER` when that file lives in `%TEMP%` (`:2841-2846`); waiting is negotiated through the transfer flags
+(`:2855-2867`). Otherwise `CopyFsItems` / `CopyFromNoAsk` (`:2877-2899`). The target
+reports `CFSTR_PERFORMEDDROPEFFECT = DROPEFFECT_COPY` (`DROPEFFECT_NONE` after Cancel, never MOVE)
+so Explorer never deletes the originals (`:2708-2731`, `:2748-2763`).
 
 Related temp-dir users: F5/F6 copy between two non-FS panels goes through a `7zE` temp dir
 (`App.cpp:40`, `:769-776`); opening an archived item in an external app uses `7zO`
-(`PanelItemOpen.cpp:48`, `:1507-1508`, stale `7zO*.tmp` cleanup `:1823`).
+(`PanelItemOpen.cpp:48`, `:1507-1508`; the cleanup of old ones, `:1806-1836`, is commented out).
 
 ---
 

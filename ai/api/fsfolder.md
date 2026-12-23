@@ -46,15 +46,15 @@ reparse slots replaced by their macOS equivalents (§9 #7, #8):
 | 5 | `kpidChangeTime` 98 | Metadata Changed | `st_ctimespec` |
 | 6 | `kpidAttrib` 9 | Attributes | Windows bits, see §3 |
 | 7 | `kpidPackSize` 8 | Packed Size | physical size on disk = `st_blocks * 512`; empty for directories until calculated |
-| 8 | `kpidPosixAttrib` 53 | Mode | `st_mode` |
-| 9 | `kpidUser` 25 | User | `getpwuid`, resolved lazily |
-| 10 | `kpidGroup` 26 | Group | `getgrgid`, resolved lazily |
-| 11 | `kpidNtReparse` 89 | Link | `readlink()` target, empty for non-links |
-| 12 | `kpidINode` 91 | iNode | `st_ino` |
-| 13 | `kpidLinks` 37 | Links | `st_nlink` |
-| 14 | `kpidComment` 28 | Comment | `descript.ion` in this folder |
-| 15 | `kpidNumSubDirs` 31 | Folders | only after `calculateFullSize` |
-| 16 | `kpidNumSubFiles` 32 | Files | only after `calculateFullSize` |
+| 8 | `kpidINode` 91 | iNode | `st_ino` |
+| 9 | `kpidLinks` 37 | Links | `st_nlink` |
+| 10 | `kpidComment` 28 | Comment | `descript.ion` in this folder |
+| 11 | `kpidNumSubDirs` 31 | Folders | only after `calculateFullSize` |
+| 12 | `kpidNumSubFiles` 32 | Files | only after `calculateFullSize` |
+| 13 | `kpidNtReparse` 89 | Link | `readlink()` target, empty for non-links |
+| 14 | `kpidPosixAttrib` 53 | Mode | `st_mode` |
+| 15 | `kpidUser` 25 | User | `getpwuid`, resolved lazily |
+| 16 | `kpidGroup` 26 | Group | `getgrgid`, resolved lazily |
 | 17 | `kpidPrefix` 30 | Path Prefix | **flat view only**: `GetNumberOfProperties` returns 17 instead of 18 when flat mode is off, exactly like Windows |
 
 Additional item values that are **not** columns (answered by `GetProperty`, as on Windows):
@@ -166,8 +166,8 @@ other scopes that already have an `IFolderOperationsExtractCallback`.
   immutable / append BSD flags first, like `DeleteFileAlways` clears `FILE_ATTRIBUTE_READONLY`.
 * A symlink is unlinked, never followed.
 * `IFolderOperations::Delete` follows the `deleteToTrash` property (default `YES`), so the panel
-  can bind plain Delete to the Trash and Option-Delete to a permanent delete without a second
-  interface.
+  can bind Move to Trash to the one and Delete Immediately (Option-Command-Delete) to the other without a
+  second interface.
 * Progress is `SetTotal(numItems)` + `SetCompleted(i + 1)`, as in `FSFolder::Delete`.
 * Errors: reported per item through `ShowMessage` and the first one is returned at the end, so a
   multi-item delete is not stopped by a single protected file. With no message sink the call
@@ -228,7 +228,7 @@ The bridge's own adapter maps it to `SZProgressDelegate`:
 3. otherwise `progressAskOverwriteExisting:…` with both names, times and sizes.
    `.yes` overwrite once, `.yesToAll` overwrite for the rest of the operation, `.no` skip once,
    `.noToAll` skip the rest, `.autoRename` rename this and every later collision
-   (`AutoRenamePath`, i.e. `name_2.ext`; a non-nil `suggestedName` is used as the base),
+   (`AutoRenamePath`, i.e. `name_1.ext`; a non-nil `suggestedName` is used as the base),
    `.cancel` → `E_ABORT`.
 4. A skipped file's size is subtracted from the total and `SetTotal` is re-sent, so the
    percentage stays right.
@@ -315,6 +315,3 @@ threads); a delegate shared with the UI must marshal to the main thread itself.
   (Windows behaves the same for `CopyFileEx`).
 * `kpidComment` is `descript.ion` only; the Finder comment xattr is not read (§9 #19 leaves the
   choice open).
-* Case sensitivity: comparisons use the engine's case-insensitive `CompareFileNames`, not the
-  per-volume `volumeSupportsCaseSensitiveNames` flag (§9 #24). This only matters for the
-  "onto itself" checks on a case-sensitive volume, where it is conservative.

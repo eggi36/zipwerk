@@ -1,8 +1,8 @@
 // TempOpenJanitor.swift -- the launch-time sweep of stale `7zO*` / `7zE*` temp folders.
 //
 // **Not Windows parity, an improvement documented as such** (01 §1.1 "Startup actions", §9 #11,
-// PROGRESS 186 / 724): `DeleteOldTempFiles()` (PanelItemOpen.cpp:1815) exists in 7zFM but has no
-// caller, so a 7zFM that crashed or was killed leaves its `7zO…` (open / edit) and `7zE…` (drag,
+// PROGRESS 186 / 724): 7zFM's `DeleteOldTempFiles()` is commented out (PanelItemOpen.cpp:1806-1836),
+// so a 7zFM that crashed or was killed leaves its `7zO…` (open / edit) and `7zE…` (drag,
 // e-mail) folders in %TEMP% for ever; only Tools > Delete Temporary Files removes them by hand.
 //
 // The sweep is deliberately conservative, because a folder another live process still uses must

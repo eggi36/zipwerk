@@ -115,7 +115,7 @@ Static information other scopes will want:
 | `minimumDictionarySize` `maximumDictionarySize` `minimumDictionaryLog` | 256 KB, 4 GB, 18 |
 | `processThreadCount` `systemThreadCount` `hardwareThreadsText` | the affinity numbers and the `"/ <n> …"` static |
 | `cpuName` `cpuFeaturesText` `systemInfoLine1` `systemInfoLine2` | `GetCpuName_MultiLine`, `GetOsInfoText + " : " + AddCpuFeatures`, `GetSysInfo` (**both empty on macOS**, upstream fills them only under `_WIN32`) |
-| `versionWithCPUText` | `"7-Zip 26.03 (arm64)"` — About and the Compress dialog want this |
+| `versionWithCPUText` | `"7-Zip 26.06 (arm64)"`, the engine's own version, shown by About and Benchmark |
 | `engineDateText` | `MY_DATE` |
 | `engineCopyrightText` | `"Copyright (c) 1999-2026 Igor Pavlov"`. Use this, **not** `SZEngineCopyrightString()`, which is compiled without `USE_COPYRIGHT_CR` and reads `"Igor Pavlov : Public domain : <date>"` |
 
@@ -144,7 +144,7 @@ repeating, overflow fails.
 
 | Type | Windows original |
 |---|---|
-| `ListViewDialog` (`Mac/App/Dialogs/ListViewDialog.swift`) | `CListViewDialog` / `IDD_LISTVIEW 99` — 1 or 2 columns, `deleteIsAllowed`, `stringsWereChanged`, `focusedItemIndex`, `onActivate`, Cmd+A / Cmd+C / Del, Enter shows the row |
+| `ListViewDialog` (`Mac/App/Dialogs/ListViewDialog.swift`) | `CListViewDialog` / `IDD_LISTVIEW 99` — 1 or 2 columns, `deleteIsAllowed`, `stringsWereChanged`, `focusedItemIndex`, Cmd+A / Cmd+C / Del, Enter shows the row |
 | `HashResultsDialog.show(results:title:parent:)` | `ShowHashResults` (title lang 7501, deletable rows, `SelectFirst = false`) |
 | `BenchmarkDialog.run(totalMode:parent:)` | `IDD_BENCH 7600` / `IDD_BENCH_TOTAL 7699` |
 | `SplitDialog.run(filePath:path:parent:) -> Result?` | `IDD_SPLIT 7300` |
@@ -177,8 +177,8 @@ repeating, overflow fails.
 ## 7. Deliberate differences from Windows
 
 1. **Link types.** macOS has hard links and POSIX symlinks only. `IDR_LINK_TYPE_JUNCTION 7714`
-   and `IDR_LINK_TYPE_WSL 7715` are NTFS reparse-point flavours and are absent; the dialog says
-   so in a footnote rather than silently dropping them. "File Symbolic Link" and "Directory
+   and `IDR_LINK_TYPE_WSL 7715` are NTFS reparse-point flavours and are not shown.
+   "File Symbolic Link" and "Directory
    Symbolic Link" both call `symlink(2)` and differ only in the kind check that produces
    "Incorrect link type", which is what the Windows check does too.
 2. **The Link dialog completes a directory `from`.** When "Link from" names an existing
@@ -193,8 +193,8 @@ repeating, overflow fails.
    them as folders with no contents, because a flat listing already contains every file.
 5. **`IDT_BENCH_SYS1` / `SYS2` are empty**: upstream `GetSysInfo` is `_WIN32`-only. The Darwin
    version and page size are part of `cpuFeaturesText` instead, and the empty statics are hidden.
-6. **The temp-files browser lists `NSTemporaryDirectory()`**, the app's own per-user container,
-   and its filter matches `7z` + `E|O|S` + 8 hex characters as on Windows. There is no
+6. **The temp-files browser lists `NSTemporaryDirectory()`**, the user's own temporary folder, which
+   every program that is not sandboxed shares, and its filter matches `7z` + `E|O|S` + 8 hex characters as on Windows. There is no
    `Open Outside : 7-Zip` *new process*: the item is opened in the current window instead
    (a notification the window controller answers).
 7. **Benchmark "Total Rating" appears only after the last pass**, as on Windows; the port has no
@@ -204,10 +204,6 @@ repeating, overflow fails.
 
 ## 8. Known gaps
 
-* `ToolsPanelAccess.operatedItems(of:)` reads the panel's selection through its `NSTableView`
-  and maps rows by displayed name, because `PanelViewController`'s selection helpers are
-  `private` and belong to the `panel` scope. It is correct (names are unique inside a folder)
-  but should become a one-line forward once `panel` exposes the operated items.
 * `Mac/App/Dialogs/ToolsTempFilesDialog.swift` and `Mac/Core/SZSplitFile.{h,mm}` are new paths
   this scope claims; they are not in the Wave 2 ownership table (which lists only
   `Hash*/Benchmark*/Split*/Combine*/Link*/About*` under `Dialogs/` and `SZHasher`/`SZBenchmark`
@@ -216,17 +212,14 @@ repeating, overflow fails.
   reaches it: `IDM_BENCHMARK2 902` exists only in the Windows CE build (01 §2.5).
 * Sorting in the temp browser is by header click and Cmd+F3/F5/F6 only; there is no persisted
   sort order (Windows does not persist it either).
-* No bundled HTML help ships yet, so `Help.show` falls back to the online documentation. Drop
-  the CHM contents into `Mac/Resources/Help/` and the same topic paths resolve locally.
 
 ---
 
 ## Note — 2026-09-20 (`mac/cleanup`)
 
-* **§8's first gap is closed.** `ToolsPanelAccess.operatedItems(of:)` no longer reads the panel's
-  `NSTableView`: it calls `ActiveContext.current()`, the frozen `OperationContext` contract, like
-  the `extract` and `compress` command scopes. `ToolsPanelItems.rows: [PanelRow]` is therefore
-  gone; it is now `items: [ToolsPanelItems.Item]` with `index` / `name` / `path` / `isDirectory`
+* **The operated items.** `ToolsPanelAccess.operatedItems(of:)` calls `ActiveContext.current()`, the
+  frozen `OperationContext` contract, like
+  the `extract` and `compress` command scopes. Its result has `items: [ToolsPanelItems.Item]` with `index` / `name` / `path` / `isDirectory`
   (`names` and `fullPaths` are unchanged). The panel argument is still taken, for `panel.flatMode`
   alone — the contract does not carry it and `CApp::CalculateCrc2` needs it as
   `CDirEnumerator::EnterToDirs = !flatMode`.
@@ -253,7 +246,7 @@ on an item inside an archive, each matching the console `7zz` value — screensh
 
 ## Note — 2026-10-03 (`mac/opsgaps`)
 
-* **§8's last gap is closed: the help is bundled.** `Mac/Resources/Help/` holds the 78 pages of the
+* **The help is bundled.** `Mac/Resources/Help/` holds the 70 pages and 8 style sheets of the
   shipped `7-zip.chm` (unpacked by `Mac/scripts/fetch-assets.sh`, pinned hash) and is copied into
   every app target. `Help` (in `AboutDialog.swift`) now has a constant for every Windows `kHelpTopic`
   (`start`, `contents`, `benchmark`, `tempFiles`, `add`, `addOptions`, `extract`, `optionsSystem`,

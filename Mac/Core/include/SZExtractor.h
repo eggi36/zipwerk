@@ -66,14 +66,16 @@ typedef BOOL (^SZProtectedPathTest)(NSString *path, BOOL isOutputFolder);
 @property (nonatomic) SZOverwriteMode overwriteMode;
 @property (nonatomic) BOOL overwriteModeForced;
 @property (nonatomic) SZExtractOutDirMode outDirMode;
-/// `-spe`, IDX_EXTRACT_ELIM_DUP 3430, a CBoolPair: nil = not defined (engine default false;
-/// the FM's own default is true, see Settings.extractElimDupValue).
+/// `-spe`, IDX_EXTRACT_ELIM_DUP 3430, a CBoolPair: nil = not defined, for the engine the same as
+/// false. The app's defaults: off in the Extract dialog (`Settings.extractElimDupValue`), on for
+/// "Extract to" (`Settings.elimDupExtractValue`).
 @property (nonatomic, copy, nullable) NSNumber *eliminateDuplicateRoot;
 /// `-snz`: quarantine propagation.
 @property (nonatomic) SZZoneIDMode zoneIDMode;
 /// Test only: nothing is written (7zG `t`, "Test archive").
 @property (nonatomic) BOOL testMode;
-/// `-spd` / `-spf` counterparts of CExtractOptionsBase::ExcludeDirItems / ExcludeFileItems.
+/// `-xtd` / `-xtf` (ArchiveCommandLine.cpp:728-737), the counterparts of
+/// CExtractOptionsBase::ExcludeDirItems / ExcludeFileItems.
 @property (nonatomic) BOOL excludeDirectoryItems;
 @property (nonatomic) BOOL excludeFileItems;
 /// The item names, `-i` and `-x` of `x` / `e` / `t`: only what they select is extracted or tested
@@ -207,7 +209,8 @@ typedef BOOL (^SZProtectedPathTest)(NSString *path, BOOL isOutputFolder);
     NS_SWIFT_NAME(subfolderName(forArchiveNamed:));
 
 /// CreateComplexDir + the IDS_CANNOT_CREATE_FOLDER 3003 message ("Cannot create folder '{0}'"),
-/// which is what ExtractGUI reports before starting (01 §8.3 step 2).
+/// asked for before an extraction starts. ExtractGUI has this commented out; there Extract() makes
+/// the folder of each archive later (01 §8.3 step 2).
 + (BOOL)createOutputDirectory:(NSString *)path error:(NSError **)error
     NS_SWIFT_NAME(createOutputDirectory(_:));
 

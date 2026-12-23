@@ -71,13 +71,13 @@ Mac/scripts/verify.sh --no-ui        # unit tests only (no display needed)
 Every run passes `-test-timeouts-enabled YES` with a 300 s default allowance, so a hung test fails
 instead of stalling the suite; `SevenZipUITestCase.timeAllowance` overrides it per class.
 
-Every script takes `--help`, works from any directory, exports `DEVELOPER_DIR` itself and exits
-non-zero on failure.
+`build.sh`, `test.sh` and `verify.sh` take `--help`. Every script works from any directory and exits
+non-zero on failure; those that call Xcode's tools export `DEVELOPER_DIR` themselves.
 
 `--only` no longer guesses which target owns the test from its name (which sent every UI class but
 `*Smoke*`/`*UI*` to the unit target, where the filter matched nothing, `xcodebuild` still exited 0
-and the empty run read as a pass). It looks the class up in `Mac/Tests/UITests` and
-`Mac/Tests/SevenZipKitTests` and uses the target that declares it. A `--only` naming a class or a
+and the empty run read as a pass). It looks the class up in the folders of all five targets and uses
+the target that declares it. A `--only` naming a class or a
 test function that does not exist exits **2** before anything is built, and a run that executed no
 test at all — no pass, no failure, no skip — exits **4** instead of reporting success. `build.sh` prints the first real compiler error with context instead of the
 whole log; the full logs stay in `Mac/build/*.log`.
@@ -158,8 +158,7 @@ and `sevenZip.lastPreparation` says which happened (`.reset(generation:)` / `.re
   (pass it to `launch(environment:)`);
 * an app that does not implement the contract yet — `sevenZip.testSupportIsImplemented` is a pure
   read (the main window's accessibility value is the reset generation), so nothing is sent to an app
-  that would answer with an "Unsupported URL command" box. Until `mac/resetcmd` merges this is every
-  app, and the suite behaves exactly as it did before.
+  that would answer with an "Unsupported URL command" box.
 
 Every launch also gets `SZ_TEST_SUPPORT=1`, `SZ_DISABLE_ANIMATIONS=1` and an `SZ_STATE_DIR` of the
 test class's own (`TestShard.environment(for:)`), so animations cost nothing and two shards never
@@ -180,7 +179,7 @@ final class ExtractDialogTests: SevenZipUITestCase {
         let panel = sevenZip.panel(0)
         XCTAssertTrue(panel.waitForRow(named: "test.7z"))
         panel.select("test.7z")
-        XCTAssertTrue(sevenZip.selectMenuItem("File", "Extract..."))
+        sevenZip.toolbarButton("Extract").click()
         guard let dialog = sevenZip.waitForDialog(title: "Extract") else {
             return XCTFail("no Extract dialog")
         }
@@ -270,7 +269,7 @@ englishArguments                 // -AppleLanguages (en) -AppleLocale en_US: App
                                  // number formats in English whatever the Mac's language; launch
                                  // adds them unless argv[1] is a 7zG command word (parsed whole)
 relaunch()                       // graceful quit + launch(seed: .keep): asserts persistence
-quit() -> Bool                   // "7-Zip > Quit 7-Zip", waits for exit (state is saved)
+quit() -> Bool                   // "Zipwerk > Quit Zipwerk", waits for exit (state is saved)
 terminate()                      // SIGKILL, no state saved
 isRunning
 lastPreparation                  // .reset(generation:) / .relaunched / .failed(why)
@@ -282,7 +281,7 @@ owner                            // the test class; SZ_STATE_DIR is derived from
 resetGeneration                  // the main window's AX value as an Int, nil when unimplemented
 testSupportIsImplemented         // a pure read: safe to ask of an app without the affordances
 reset(_ options: ResetOptions, seed:timeout:) -> ResetOutcome
-open(_ url: URL, aimedOnly:) -> Bool   // a zipwerk:// URL to *this shard's* instance (see below)
+open(_ url: URL, timeout:) -> Bool     // a zipwerk:// URL to *this shard's* instance (see below)
 writeRequest(_ url: URL) -> Bool       // channel 1 on its own, with its delivery receipt
 
 // which app this shard drives (TestShard, Mac/Tests/UIDriver/TestSupport.swift)
@@ -292,7 +291,7 @@ TestShard.stateDirectory(for:)   // SZ_STATE_DIR, per shard and per test class
 TestShard.environment(for:)      // SZ_TEST_SUPPORT / SZ_DISABLE_ANIMATIONS / SZ_STATE_DIR
 
 // window and panels
-window, windowTitle              // title = focused panel path, "7-Zip" when empty
+window, windowTitle              // title = name of the focused panel's folder or archive, else "Zipwerk"
 panelCount                       // 1 or 2
 panel(0), panel(1)               // left, right
 panelsAreOrderedLeftToRight
@@ -324,9 +323,10 @@ dumpTree("after-open")                      // whole accessibility tree -> a tex
 
 ```swift
 let p = sevenZip.panel(0)
-p.table, p.addressBar, p.upButton, p.statusText        // raw elements, always of *this* panel
+p.table, p.addressBar, p.statusText                    // raw elements, always of *this* panel
 p.path                       // address bar text ("" = root folder)
-p.status                     // "1 / 7 object(s) selected    838    ..."
+p.status                     // "1 of 7 selected · 838 bytes · 182 GB available" (in an archive without the
+                             // free space); p.selection is its "1 / 7"
 p.rowCount, p.columnTitles   // ["Name", "Size", "Modified", "Created"]
 p.names                      // Name column top to bottom (short listings; see below)
 p.row(named: "test.7z")      // TableRow element
@@ -335,7 +335,7 @@ p.hasRow(named:), p.waitForRow(named:timeout:), p.waitForPath(_:timeout:)
 p.cellText(row: "test.7z", column: 1)
 p.select("test.7z")          // click (scrolls into view first)
 p.open("test.7z")            // double click: enter a folder / open an archive
-p.goUp()                     // "Up One Level"
+p.goUp()                     // Up One Level: Backspace in the list
 p.clickColumnHeader("Size")  // sort; size and time columns start descending
 p.navigate(to: TestPaths.fixtures)   // type into the address bar + Return (-> Bool)
 p.focusList()                // so Enter / Backspace / "\" reach the list
@@ -343,14 +343,14 @@ p.openContextMenu(onRow: "test.7z")     // right-click the row -> the list conte
 p.menuItemTitles(of: menu)              // its item titles top to bottom ("" = separator)
 ```
 
-**Addressing one panel.** AppKit flattens each panel's container view away: the Up button, the
-folder icon, the address combo, the list's scroll view and the status label are all *siblings*
-inside the window's `SplitGroup`, panel 0's first and panel 1's after the `NSSplitView` divider (an
-AX element of type `.splitter`). `children(matching: .comboBox).element(boundBy: panelIndex)` is
+**Addressing one panel.** AppKit flattens each panel's container view away: the
+address combo (its cell draws the folder icon), the list's scroll view and the status label are all
+*siblings* inside the window's `SplitGroup`, panel 0's first and panel 1's after the `NSSplitView`
+divider (an AX element of type `.splitter`). `children(matching: .comboBox).element(boundBy: panelIndex)` is
 therefore only right while there is one panel — it is the index over *both* panels' combo boxes
 that matters once the second one exists, which is what stopped `testCopyBetweenPanels` navigating
 panel 1. `SevenZipPanel` now works that index out from one snapshot of the split group, sorted left
-to right and cut at the divider, so `addressBar`, `upButton` and `statusText` always belong to the
+to right and cut at the divider, so `addressBar` and `statusText` always belong to the
 panel you asked for.
 
 **The list context menu is a child of the table**, because it is the `NSTableView`'s own
@@ -386,8 +386,10 @@ TestPaths.isSandboxed
 ```
 
 Fixtures (from `Mac/scripts/make-fixtures.sh`): `test.7z`, `test.zip`, `test.tar.gz`,
-`test.tar.xz`, `secret.7z` and `secret.zip` (password `secret`), `nested.zip`. Each holds
-`readme.txt` (12 B), `notes.md` (21 B), `sub/big.txt` (3000 B), `sub/deep/inner.txt` (10 B).
+`test.tar.xz`, `secret.7z` and `secret.zip` (password `secret`) hold
+`readme.txt` (12 B), `notes.md` (21 B), `sub/big.txt` (3000 B), `sub/deep/inner.txt` (10 B) each.
+`nested.zip` holds two archives; the header of the script describes the others (`test.wim`, `test.xar`,
+`corrupt.7z`, `notarchive.zip` …).
 
 ## 7. Conventions for later waves
 
@@ -403,11 +405,10 @@ Fixtures (from `Mac/scripts/make-fixtures.sh`): `test.7z`, `test.zip`, `test.tar
 * **Put the assertion in the cheapest target that can hold it** (§0). A frame, a menu title, a
   localized string or a view-model answer belongs in `SevenZipAppTests`; only genuinely interactive
   behaviour belongs in an XCUITest shard, and only a test that clicks belongs in the input shard.
-* **Do not delete a directory the app under test is showing.** A panel whose folder vanishes refreshes,
-  fails, and — if that panel was closed at runtime, so its view has no window — puts up an *app-modal*
-  `NSAlert` attached to nothing, which wedges the app for every test after it
-  (`reports/fastui.md` §6.10). Reset the app to a stable folder first; `PanelTests.addSafeCleanup` is
-  the pattern.
+* **Do not delete a directory the app under test is showing.** The panel's own poll goes up to the
+  nearest folder that exists, but a reload that comes before it (in the next test's reset, for example)
+  fails and shows an error sheet. Reset the app to a stable folder first;
+  `PanelTests.addSafeCleanup` is the pattern.
 * Never write a fixed sleep. `waitFor(_:timeout:_:)` on the base class polls a condition, and the
   reset waits for the acknowledgement the contract defines.
 * Read values through the snapshot-based accessors (`names`, `columnTitles`, `itemTitles`,
@@ -487,8 +488,8 @@ result. The screenshot is evidence for a human; the assertion is the number.
 `NSWorkspace.open(URL)` hands a `zipwerk://` URL to whichever bundle Launch Services considers the
 scheme's handler. That is **not** the instance a test is driving: several worktrees build the same
 app, and the test-only copies used to claim the scheme too — which is how a probe copy came to answer
-another scope's URLs and break eleven of their tests. So `SevenZipApp.open(_:aimedOnly:)` tries three
-channels in order:
+another scope's URLs and break eleven of their tests. So `SevenZipApp.open(_:timeout:)` tries two
+channels in order, both aimed at the shard's own instance:
 
 1. **`<SZ_STATE_DIR>/reset-request`** — the app watches that file and treats its contents as the URL
    (`ai/api/resetcmd.md` §5). It belongs to one instance, so it is aimed by construction, and
@@ -499,9 +500,9 @@ channels in order:
    the receipt, cleans up and reports false when it does not come.
 2. `NSWorkspace.open(_:withApplicationAt:)` — aimed, but a sandboxed runner cannot always resolve a
    bundle URL outside its container.
-3. `NSWorkspace.open(URL)` — the unaimed form, **available only when `aimedOnly` is false**. A
-   read-only shard must pass `aimedOnly: true`: its app copy claims no scheme, so an unaimed open
-   cannot reach its instance and would assert against somebody else's app.
+
+There is no unaimed `NSWorkspace.open(URL)`: it reached whichever copy owns the scheme, on a developer's
+Mac the installed one.
 
 The three test-only app copies build from `Mac/Tests/AppVariants/Info.plist`, which is
 `Mac/App/Info.plist` without `CFBundleURLTypes`, `CFBundleDocumentTypes`,

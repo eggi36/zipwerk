@@ -11,10 +11,11 @@
 //   kOpenTypes                     ContextMenu.cpp:523-534
 //
 // Foundation only: this file is compiled into the app, into the Finder Sync extension, into the
-// Quick Action extensions and into the unit-test bundle. `SevenZipKitTests/ArchiveNaming.swift`
-// is a symlink to it, and `FinderCommandTests` cross-checks every function against the engine's
-// own `SZArchiveExtractor.subfolderName(forArchiveNamed:)` and
-// `SZUpdater.archiveBaseName(forItemPaths:isHash:baseName:)`.
+// Quick Action extensions and into the unit-test bundle (Mac/project.yml), where
+// `FinderCommandTests` compares `subfolderNameForExtract`, `createArchiveName` and
+// `correctFileSystemName` with the engine's own (`SZArchiveExtractor.subfolderName(forArchiveNamed:)`,
+// `SZUpdater.archiveBaseName(forItemPaths:isHash:baseName:)`, `SZArchiveExtractor.correctFileName(_:)`)
+// and the others with fixed values.
 
 import Foundation
 

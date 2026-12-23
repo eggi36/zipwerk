@@ -25,7 +25,7 @@ final class NativeDialogsTests: AppHostTestCase {
             let buttons = views.compactMap { $0 as? NSButton }
             XCTAssertFalse(buttons.contains { $0.title == "..." }, "page \(index) has a \"...\" button")
             // Every visible control lies inside the window.
-            // The page's content needs no more height than the page has (the 7-Zip page was
+            // The page's content needs no more height than the page has (the Zipwerk page was
             // squeezed until its rows overlapped).
             if let tab = views.compactMap({ $0 as? NSTabView }).first, let page = tab.selectedTabViewItem?.view,
                let form = page.subviews.first {

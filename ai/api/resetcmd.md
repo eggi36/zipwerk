@@ -102,8 +102,8 @@ Measured (section 8): 1.322 s against 1.756 s for the same dialog open-and-close
 Everything goes through **one** accessor, `SZSettings.temporaryDirectory`, which is in the bridge
 precisely so the ObjC++ side (`SZTempOpen.mm`, `SZArchiveOpener.mm`) and the Swift side use the same
 rule. `CommandURL.temporaryRoot` resolves the same rule independently because `CommandURL.swift` is
-Foundation-only (it is compiled into the two sandboxed appexes, which may not link `SevenZipKit`); a
-unit test asserts the two agree. Without a state directory both return `NSTemporaryDirectory()`
+Foundation-only (it is compiled into the sandboxed Finder Sync extension and Quick Actions, which may not
+link `SevenZipKit`); a unit test asserts the two agree. Without a state directory both return `NSTemporaryDirectory()`
 unchanged, so nothing moves for a normal launch.
 
 The redirection matters more than it looks: before it, the launch-time `7zE-` purge and Tools ▸
@@ -249,7 +249,8 @@ callback takes and whatever mode the nested loop spins in. Running a *blocking* 
 the watcher's callback therefore wedged the watcher for the whole command and made the reset that was
 supposed to cancel that command undeliverable. The watcher now handles a `test`-host URL inline (a
 reset never blocks: it arms its own timer and returns) and dispatches anything else with
-`DispatchQueue.main.async`.
+`MainRunLoop.perform` — not `DispatchQueue.main.async`, because a dialog must not start inside a block
+of the main dispatch queue (`docs/architecture.md`, Threading).
 
 ## 6. Several instances at once
 
@@ -260,7 +261,7 @@ reset never blocks: it arms its own timer and returns) and dispatches anything e
 | the extension settings snapshot's file name | the **running app's** bundle identifier (`SevenZipBundle.runningAppIdentifier`), so two copies write `…/<their id>.integration.plist` instead of one shared file. An appex derives the app's id by dropping the last component of its own, and falls back to the shipped name, so an extension configured by the original build keeps working. |
 | the Launch Services registration stamp | the bundle identifier: the default id keeps `FM.LaunchServicesStamp`, anything else gets `FM.LaunchServicesStamp.<id>`. Two copies at different paths used to ping-pong, each re-running `lsregister` on every launch. |
 | the internal pasteboard types (`…panel-items`, `…cut`) | the running bundle identifier, so one instance's Cut is not honoured as internal by another |
-| `lsregister -f` at launch | **skipped entirely under `SZ_TEST_SUPPORT`**: a throwaway build must not become the system's 7-Zip handler, and it costs a subprocess per launch |
+| `lsregister -f` at launch | **skipped entirely under `SZ_TEST_SUPPORT`**: a throwaway build must not become the system's Zipwerk handler, and it costs a subprocess per launch |
 
 There is no lock file, pid file, single-instance guard, distributed notification or mach service
 anywhere in the app, so nothing else had to be unpicked.
@@ -274,8 +275,8 @@ before, 22 after).
 
 **What cannot be isolated, and is not this scope's to fix.** These are per-user, single-winner system
 registrations: the `zipwerk` / `x-zipwerk` URL scheme, the five `NSServices` entries (one `NSPortName`,
-`7-Zip`), the document-type associations that Options ▸ System writes with
-`NSWorkspace.setDefaultApplication`, and the `pluginkit` state of the three appexes. Whichever copy
+`Zipwerk`), the document-type associations that Options ▸ System writes with
+`NSWorkspace.setDefaultApplication`, and the `pluginkit` state of the four extensions. Whichever copy
 Launch Services prefers wins them. The reset channel of section 5 exists because of the first of
 these.
 

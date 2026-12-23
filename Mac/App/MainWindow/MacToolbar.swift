@@ -2,7 +2,7 @@
 // commands as the Windows strip (FMToolbar.swift, App.cpp g_ArchiveButtons / g_StandardButtons:
 // Add, Extract, Test | Copy, Move, Delete, Info), sent down the same responder chain, as an
 // NSToolbar in the window's unified title bar with SF Symbols, plus the panel's Back / Forward
-// (the macOS addition already in View > Back / Forward) as navigational items next to the title.
+// (the macOS addition already in Go > Back / Forward) as navigational items next to the title.
 //
 // The toolbar is customizable (right-click on it > Customize Toolbar...):
 // besides the seven buttons it offers a few more 7zFM commands (Up, Refresh, Create Folder, Rename,

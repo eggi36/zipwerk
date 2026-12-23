@@ -106,7 +106,7 @@ enum Settings {
         case extraction     // Extraction.*
         case compression    // Compression.*
         case workDir        // Options.WorkDir* + TempRemovableOnly      (Options > Folders)
-        case contextMenu    // the other Options.*                      (Options > 7-Zip)
+        case contextMenu    // the other Options.*                      (Options > Zipwerk)
 
         var notificationName: Notification.Name { Notification.Name("SZSettings.\(rawValue)DidChange") }
     }
@@ -857,7 +857,7 @@ enum Settings {
         notify(Key.workDirType)
     }
 
-    // MARK: - 7-Zip page: shell / Finder integration (01b 4.13, 5.5; CContextMenuInfo)
+    // MARK: - Zipwerk page (7zFM's "7-Zip"): shell / Finder integration (01b 4.13, 5.5; CContextMenuInfo)
 
     /// Explorer/ContextMenuFlags.h. The Finder Sync extension uses the same bits (03 section 1.3).
     struct ContextMenuFlags: OptionSet {

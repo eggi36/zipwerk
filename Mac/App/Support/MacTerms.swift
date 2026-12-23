@@ -154,7 +154,7 @@ enum MacTerm: String, CaseIterable {
         case .showInFinder: return "Show in Finder"
         case .quickLook: return "Quick Look"
         case .saveAsType: return "Save as type:"
-        // the tool tips of Options > 7-Zip "Integrate 7-Zip to shell context menu" and Options >
+        // the tool tips of Options > Zipwerk "Integrate Zipwerk to shell context menu" and Options >
         // Settings "Quick Look preview" (FinderExtensionControl / QuickLookExtensionControl)
         case .finderExtNotEmbedded: return "This copy of \(SevenZipBundle.productName) has no Finder extension."
         case .finderExtNotRegistered: return "The Finder extension is not registered."

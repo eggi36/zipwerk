@@ -105,7 +105,7 @@ final class FinderSync: FIFinderSync {
         // Finder inserts the extension's items into its own menu, so the flat mode's leading
         // separator is already the one `:667-675` adds; keep it for the same visual grouping.
         // The cascaded "Zipwerk" item always shows the zipper, like the symbols on Finder's own
-        // items; "Icons in context menu" (Options > 7-Zip) puts it on every command as well.
+        // items; "Icons in context menu" (Options > Zipwerk) puts it on every command as well.
         let glyph = menuImage
         let menu = FinderMenuBuilder.menu(for: nodes, action: #selector(invoke(_:)),
                                           image: settings.menuIcons ? glyph : nil, rootImage: glyph)

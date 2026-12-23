@@ -11,8 +11,8 @@
 // "nothing happened" report can be diagnosed with
 // `log stream --predicate 'subsystem == "io.github.eggi36.zipwerk"'`. Paths stay private.
 //
-// Compiled into the app and the three appexes (AppKit only, no bridge). The app itself never
-// calls it.
+// Compiled into the app, the Finder Sync extension and the two Quick Actions (AppKit only, no
+// bridge). The app itself never calls it.
 
 import AppKit
 import os

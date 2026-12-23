@@ -1,5 +1,5 @@
 // OptionsCommands.swift -- Tools > Options (IDM_OPTIONS 900) and what 7zFM does after the
-// property sheet closes (OptionsDialog.cpp:31-50, 01b-fm-dialogs-settings.md section 4.22):
+// property sheet closes (OptionsDialog.cpp:66-86, 01b-fm-dialogs-settings.md section 4.22):
 //
 //   if (langPage.LangWasChanged) { MyLoadMenu(true); ReloadToolbars(); MoveSubWindows(); ReloadLangItems(); }
 //   g_App.SetListSettings();

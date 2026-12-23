@@ -35,7 +35,7 @@ extension MainWindowController: PanelContextCommands {
     /// in its own File Manager window, never in this panel (feel3, the user's finding 5). The
     /// port's equivalent of a new 7zFM process is a new window (MainWindows, newwindow.md), opened
     /// exactly as a Finder / command-line `7zFM <path>` is (`CommandExecutor.openInFileManager`).
-    /// Enter / File > Open (IDM_FILE_OPEN 540) and "Open Inside" (541) stay in the panel.
+    /// Enter / File > Open (IDM_OPEN 540) and "Open Inside" (541) stay in the panel.
     @objc func sevenZipOpenArchive(_ sender: Any?) {
         openArchiveInNewWindow(formatHint: nil)
     }
@@ -151,8 +151,7 @@ extension MainWindowController: PanelContextCommands {
 
 extension PanelViewController {
 
-    /// Get_ItemIndices_Selected as IDM_DIFF reads it. On macOS the focused row of a fresh folder is
-    /// also its selected row (api/panel.md §7.6), so the operated items are what the user sees
+    /// Get_ItemIndices_Selected as IDM_DIFF reads it: the operated items, which are what the user sees
     /// highlighted; ".." never counts.
     func diffSelectedRowIndices() -> [Int] {
         operatedRowIndices().filter { $0 < rows.count && !rows[$0].isParentRow }

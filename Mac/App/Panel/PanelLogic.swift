@@ -2,7 +2,7 @@
 // masks (Common/Wildcard.cpp), the "operated items" rule (PanelItems.cpp) and the column model
 // with its per-folder-type persistence (PanelItems.cpp InitColumns / ViewSettings.cpp
 // CListViewInfo). Foundation + SevenZipKit only, no AppKit: this file is also compiled into the
-// unit-test target (Mac/Tests/SevenZipKitTests/PanelLogic.swift is a symlink to it).
+// unit-test target (Mac/project.yml lists it there).
 //
 // Parity: 01-fm-feature-inventory.md §3.2, §3.3, §3.6; 01b-fm-dialogs-settings.md §5.3.
 
@@ -119,11 +119,12 @@ enum PanelSorting {
         rows.allSatisfy { $0.isParentRow || $0.engineIndex < itemCount }
     }
 
-    /// CompareItems2 (PanelSort.cpp:98-177). `folderCompare` is `IFolderCompare::CompareItems`
+    /// CompareItems (PanelSort.cpp:180-223). `folderCompare` is `IFolderCompare::CompareItems`
     /// when the folder implements it (archive folders do), else nil.
     ///
     /// Deviation worth knowing: ".." first and directories-before-files are *not* inverted by a
-    /// descending sort (that is what 7zFM shows on screen), only the property rounds are.
+    /// descending sort (that is what 7zFM shows on screen), only the property rounds are. Unsorted
+    /// mixes folders and files here, where 7zFM keeps the folders first (docs/parity.md).
     static func sorted(rows: [PanelRow], sortID: SZPropID, ascending: Bool, flatMode: Bool,
                        folderCompare: ((Int, Int, SZPropID) -> Int)? = nil) -> [PanelRow] {
         var rounds: [SZPropID] = []
@@ -147,7 +148,7 @@ enum PanelSorting {
         }
     }
 
-    /// One property round of CompareItems2.
+    /// One property round: CompareItems2 (PanelSort.cpp:98-177).
     static func compare(_ a: PanelRow, _ b: PanelRow, _ propID: SZPropID,
                         folderCompare: ((Int, Int, SZPropID) -> Int)? = nil) -> Int {
         switch propID {

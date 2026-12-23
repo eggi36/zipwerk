@@ -44,14 +44,9 @@ final class PanelTests: SevenZipUITestCase {
 
     /// Delete a scratch directory after the test -- but get the app out of it first.
     private func addSafeCleanup(of path: String, with manager: FileManager) {
-        // Move the app off this directory **before** it disappears. A panel whose folder vanishes
-        // refreshes, fails, and shows an error -- and when that panel has been closed at runtime
-        // (`ensurePanelCount(1)`), its view has no window, so `PanelViewController.showError` takes
-        // the `alert.runModal()` branch instead of `beginSheetModal(for:)` and puts up an
-        // **app-modal alert attached to nothing**. The app is then wedged: the next test's reset
-        // never settles, never acknowledges, and every accessibility query takes seconds. Measured
-        // with a stack sample; filed for `panel` and `resetcmd` in ai/requests.md. The test's
-        // own part of it is this: do not delete a directory the app under test is still showing.
+        // Move the app off this directory **before** it disappears. The panel's own poll goes up to the
+        // nearest folder that exists, but a reload that comes before it (in the next test's reset, for
+        // example) fails and shows an error sheet, which the next test then runs into.
         addTeardownBlock { [weak sevenZip] in
             if let app = sevenZip, app.isRunning, app.testSupportIsImplemented {
                 var options = SevenZipApp.ResetOptions()

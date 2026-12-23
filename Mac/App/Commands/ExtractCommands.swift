@@ -129,7 +129,8 @@ enum ExtractCommands {
         }
 
         let options = SZExtractOptions()
-        // CBoolPair: nil = "not defined", so the stored Extraction.ElimDup decides.
+        // CBoolPair: nil = "not defined". The box of the Extract dialog then starts from the stored
+        // Extraction.ElimDup; without the dialog it means no.
         options.eliminateDuplicateRoot = eliminateDuplicateRoot.map { NSNumber(value: $0) }
         applyZoneMode(options)
         // Not forced by the caller, so the stored Extraction.* values win (ZipRegistry.cpp:158-167).

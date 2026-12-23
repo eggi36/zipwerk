@@ -87,7 +87,7 @@ final class OpsGapsTests: AppHostTestCase {
         defer { ModalProbe.close(window) }
         let tabs = try XCTUnwrap(firstView(of: NSTabView.self, in: window.contentView))
         let help = try XCTUnwrap(button(titled: Lang.text(409, "Help"), in: window.contentView))
-        // OptionsDialog.cpp:13-20 order (no Plugins page since dlgfeel).
+        // OptionsDialog.cpp:44-50 order (no Plugins page since dlgfeel).
         // The theme rows are part of Settings now; there is no macOS tab.
         let expected = ["#system", "#sevenZip", "#folders", "#editor", "#settings", "#language"]
         XCTAssertEqual(tabs.numberOfTabViewItems, expected.count)

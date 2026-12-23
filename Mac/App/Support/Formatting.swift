@@ -53,7 +53,8 @@ enum Formatting {
     static let controlCharacterReplacement = ""
 
     /// Item name as the list shows it (PanelListNotify.cpp SetItemText): RLO replaced by "_",
-    /// 4+ consecutive spaces collapsed to "... ", a trailing space made visible as U+2423.
+    /// 4+ consecutive spaces (5+ in 7zFM, docs/parity.md) collapsed to "... ", a trailing space
+    /// made visible as U+2423.
     /// fix111: a control character (the CR of a Finder "Icon\r" file, an LF, ...) is passed to the
     /// list as it is on Windows, where the single-line label draws it as nothing; in an AppKit field
     /// it started a second line, which pushed the name up out of the row's centre. It is replaced
@@ -74,14 +75,5 @@ enum Formatting {
         }
         if s.hasSuffix(" ") { s.removeLast(); s.append("\u{2423}") }
         return s.isEmpty && !name.isEmpty ? "_" : s       // `if (dest == 0) text[dest++] = '_'`
-    }
-
-    /// Column alignment (GetColumnAlign): strings/times left, numbers/sizes right, booleans center.
-    static func alignment(for info: SZPropertyInfo) -> NSTextAlignment {
-        switch info.varType {
-        case .UI1, .UI2, .UI4, .UI8, .I2, .I4, .I8: return .right
-        case .bool: return .center
-        default: return .left
-        }
     }
 }

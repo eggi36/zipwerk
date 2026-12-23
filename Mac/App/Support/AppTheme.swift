@@ -13,7 +13,7 @@
 // 1.1.2-1.2.x made Light the default while the window copied Windows' (fix112); a user who kept
 // that default has no key and follows the system again from 1.3.0, one who picked Light keeps it.
 // Applied at launch (`applyAtLaunch`, before the first window) and whenever the key is written --
-// Apply / OK of the Options page, or a test reset that replaced the whole domain.
+// by the Settings page of Options, or by a test reset that replaced the whole domain.
 
 import AppKit
 
@@ -77,7 +77,7 @@ enum AppTheme: String, CaseIterable {
     private static var observer: NSObjectProtocol?
 
     /// Called from `applicationWillFinishLaunching`, before any window exists. Also follows later
-    /// writes of the key (the Options page's Apply) and a test reset (a keyless notification).
+    /// writes of the key (a choice in Options) and a test reset (a keyless notification).
     static func applyAtLaunch() {
         applyStored()
         guard observer == nil else { return }

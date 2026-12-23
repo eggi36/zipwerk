@@ -4,7 +4,7 @@
 // scripts (Mac/scripts/version.sh). Change it with Mac/scripts/bump-version.sh, not by hand.
 //
 // PORT_VERSION      the macOS port's own semantic version: CFBundleShortVersionString of the app
-//                   and every extension, the release tag v<PORT_VERSION>, the update check.
+//                   and every extension, the release tag v<PORT_VERSION>.
 // UPSTREAM_VERSION  the 7-Zip engine the port is built on (must equal MY_VERSION in C/7zVersion.h).
 //
 // User-visible name: "Zipwerk <PORT_VERSION>".

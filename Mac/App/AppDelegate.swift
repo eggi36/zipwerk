@@ -82,7 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 NSLog("7-Zip: codecs failed to load: %@", error.localizedDescription)
             }
         }
-        // Not Windows parity (01 §1.1: `DeleteOldTempFiles` has no caller): remove the `7zO*` /
+        // Not Windows parity (01 §1.1: `DeleteOldTempFiles` is commented out): remove the `7zO*` /
         // `7zE*` folders an earlier run left behind (`TempOpenJanitor.swift`).
         TempOpenJanitor.sweepAtLaunch()
 

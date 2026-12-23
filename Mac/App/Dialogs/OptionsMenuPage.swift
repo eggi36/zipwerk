@@ -1,13 +1,13 @@
-// OptionsMenuPage.swift -- Options > 7-Zip (IDD_MENU 2300, "7-Zip"): the shell-integration page.
+// OptionsMenuPage.swift -- Options > Zipwerk (IDD_MENU 2300, "7-Zip" on Windows): the integration page.
 // 01b-fm-dialogs-settings.md section 4.13, 03-shell-integration-inventory.md sections 1.3 / 6.2 /
 // 6.4 / 7, 01-fm-feature-inventory.md section 9 #2 and #23.
 //
 // On Windows the first checkbox registers 7-zip.dll as a context-menu handler. On macOS the
 // context menu comes from the Finder Sync extension: the checkbox shows whether Finder uses *this*
-// copy's extension and Apply switches it on or off through PlugInKit (`FinderExtensionControl`,
-// appfeel), as MenuPage.cpp's OnApply calls SetContextMenuHandler. Everything else is stored under the same Options.* keys Windows
-// uses, so the extension (the `finder` scope) reads them unchanged. The controls sit on the
-// IDD_MENU template's rects (dlgfeel); the context-menu list shows all 14 items without a
+// copy's extension, and a click switches it on or off through PlugInKit (`FinderExtensionControl`,
+// appfeel), as MenuPage.cpp's OnApply calls SetContextMenuHandler. Everything else is stored under the
+// same Options.* keys Windows uses, so the extension (the `finder` scope) reads them unchanged. The
+// controls are laid out the Mac way (`MacForm`); the context-menu list shows all 14 items without a
 // scroll bar, as on Windows.
 
 import Cocoa
@@ -74,7 +74,7 @@ final class OptionsMenuPage: OptionsPageBase, NSTableViewDataSource, NSTableView
     private var elimDupWasDefined = false
     /// The Finder extension's state as `pluginkit` last reported it (nil while checking).
     private(set) var finderExtensionState: FinderExtensionControl.State?
-    /// CShellDll::wasChanged: the box was clicked since the last Apply.
+    /// CShellDll::wasChanged: the box was clicked since the page was last applied.
     private var integrateChanged = false
     /// Counts the elections asked for; an answer from before the newest one is out of date.
     private var integrateRequests = 0
@@ -223,7 +223,7 @@ final class OptionsMenuPage: OptionsPageBase, NSTableViewDataSource, NSTableView
         integrateCheckbox.toolTip = FinderExtensionControl.describe(state)
     }
 
-    /// OnButtonClicked(IDX_SYSTEM_INTEGRATE_TO_MENU): only marks the page changed; Apply acts.
+    /// OnButtonClicked(IDX_SYSTEM_INTEGRATE_TO_MENU): marks the page changed; `applyPage` switches it.
     @objc private func integrateClicked(_ sender: Any?) {
         guard embeddedAppexPath != nil else { return }
         integrateChanged = true
@@ -244,7 +244,7 @@ final class OptionsMenuPage: OptionsPageBase, NSTableViewDataSource, NSTableView
             DispatchQueue.main.async {
                 let failed = state.isOn != wanted && state != .notEmbedded
                 guard let self else {
-                    // OK closed the window before PlugInKit answered: still offer the pane.
+                    // The page is gone before PlugInKit answered: still offer the pane.
                     if failed { FinderExtensionControl.showManagementInterface() }
                     completion?()
                     return
@@ -265,7 +265,7 @@ final class OptionsMenuPage: OptionsPageBase, NSTableViewDataSource, NSTableView
         }
     }
 
-    /// For the tests: Apply's PlugInKit half, with a completion.
+    /// For the tests: the PlugInKit half of `applyPage`, with a completion.
     func applyIntegrationForTesting(completion: @escaping () -> Void) {
         applyIntegration(completion: completion)
     }

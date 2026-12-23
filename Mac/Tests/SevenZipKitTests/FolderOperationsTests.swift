@@ -394,7 +394,7 @@ final class FolderOperationsTests: XCTestCase {
     }
 
     func testArchiveMoveIsNotImplemented() throws {
-        // CAgentFolder::CopyTo refuses moveMode (ArchiveFolder.cpp:56), like 7zFM.
+        // CAgentFolder::CopyTo refuses moveMode (ArchiveFolder.cpp:36), like 7zFM.
         let root = try archiveRoot("test.7z")
         let out = try tempDir("archive-move")
         do {

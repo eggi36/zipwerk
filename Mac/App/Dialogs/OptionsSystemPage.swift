@@ -198,7 +198,7 @@ final class OptionsSystemPage: OptionsPageBase, NSTableViewDataSource, NSTableVi
         return Self.displayName(url)
     }
 
-    /// Who would own the type after Apply.
+    /// Who owns the type once the row's change is applied.
     private func pendingOwner(_ row: Row) -> URL? {
         if associations.wantsOurs(row.typeID) { return Bundle.main.bundleURL }
         return associations.isOurs(row.typeID) ? releaseOwner(row) : associations.owner(row.typeID)

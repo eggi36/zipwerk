@@ -1,5 +1,5 @@
 // FinderExtensionControl.swift -- the state of *this* app copy's Finder Sync extension, and the
-// switch behind Options > 7-Zip > "Integrate 7-Zip to shell context menu" (IDX_SYSTEM_INTEGRATE_TO_MENU
+// switch behind Options > Zipwerk > "Integrate Zipwerk to shell context menu" (IDX_SYSTEM_INTEGRATE_TO_MENU
 // 2301; 01b §4.13, 03 §1.3 / §6.4 / §7).
 //
 // Windows: the checkbox is checked when *this* installation's 7-zip.dll is the registered context-
@@ -164,7 +164,7 @@ enum FinderExtensionControl {
         _ = runner(["-a", embeddedPath])
     }
 
-    /// Apply of IDX_SYSTEM_INTEGRATE_TO_MENU: claim and elect use, or elect ignore; then wait (up
+    /// The change of IDX_SYSTEM_INTEGRATE_TO_MENU: claim and elect use, or elect ignore; then wait (up
     /// to `timeout`, PlugInKit updates its database asynchronously) for the state to follow and
     /// return what it ended at. Blocking.
     @discardableResult

@@ -1,6 +1,6 @@
 // QuickLookPreviewTests.swift -- the Quick Look preview (quicklook scope) rendered in the host app,
 // which compiles Mac/QuickLook into the test copies of the app (project.yml, SevenZipTestApp), and
-// the app's side of it: Options > macOS > "Quick Look preview for archives", Reset All Settings,
+// the app's side of it: Options > Settings > "Quick Look preview for archives", Reset All Settings,
 // the launch-time election.
 //
 // The renders are written to Mac/build/screenshots/quicklook-*.png (light and dark) and attached to
@@ -248,7 +248,7 @@ final class QuickLookPreviewTests: AppHostTestCase {
         XCTAssertEqual(PreviewSettings(QuickLookPreferences()).timestampLevel, .min)
     }
 
-    // MARK: - Options > macOS > "Quick Look preview for archives"
+    // MARK: - Options > Settings > "Quick Look preview for archives"
 
     /// Records pluginkit calls; answers `-m` with `line` (nil: not registered).
     private func stubPluginKit(_ line: @escaping () -> String?) -> () -> [[String]] {

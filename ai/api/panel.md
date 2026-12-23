@@ -3,7 +3,7 @@
 What the two file panels and the main window expose to the other scopes: how a command scope gets
 the selection, how it triggers a refresh, which selectors the panel context menu sends, and the
 helpers a later wave can reuse. Sources: `Mac/App/Panel/*`, `Mac/App/MainWindow/*`,
-`Mac/App/Commands/PanelCommands.swift`, `Mac/App/Dialogs/{Combo,ListView,CopyMove,Browse,Properties,Comment}Dialog.swift`.
+`Mac/App/Commands/PanelCommands.swift`, `Mac/App/Dialogs/{Combo,ListView,CopyMove,Browse,Properties}Dialog.swift`.
 
 Parity references: `01-fm-feature-inventory.md` §1, §2.1, §2.8, §2.9, §3 (all of it), §9 #2, #12,
 #13, #14, #30; `01b-fm-dialogs-settings.md` §4.2, §4.4, §4.5, §4.6, §4.11, §4.18, §5.2, §5.3.
@@ -27,11 +27,17 @@ context.displayPath       // what the address bar shows, e.g. "/a/b.7z/dir/"
 context.isArchive / .isFileSystem
 context.otherPanelPath    // the other panel's path with two panels, else nil
 context.window            // present sheets on this
+context.items             // the rows themselves (PickedItems?), see below
 ```
 
-The operated items follow 7zFM's rule (`Get_ItemIndices_Operated`): the selected rows, or the
-focused row when nothing is selected, never `..`. `PanelOperatedItems.operatedSmart` is the
+The operated items follow 7zFM's rule (`Get_ItemIndices_Operated`): the selected rows; the focused row
+only in alternative selection mode, where the list has it selected; never `..`. In the normal mode
+nothing selected means nothing operated. `PanelOperatedItems.operatedSmart` is the
 `Get_ItemIndices_OperSmart` variant (an empty result means "the whole folder") if you need it.
+
+`context.indices` are right only for the listing they were read from. Work that starts later (behind a
+dialog, after another operation) finds the rows again by their paths:
+`PanelViewController.engineIndices(of:in:)`, called where the folder is used.
 
 **Threading.** `context.folder` is owned by that panel's serial queue. Never call an engine method
 on it from the main thread. Hand it to an off-main operation instead, exactly as
@@ -66,7 +72,7 @@ from the new lang file). `OptionsPostApply.settingsApplied(languageChanged:)` ke
 
 ## 3. The context menu's archive commands
 
-The panel builds the 7-Zip Explorer block of the list context menu (01 §2.9) for non-archive
+The panel builds 7-Zip's Explorer block of the list context menu (01 §2.9) for non-archive
 folders, filtered by `Settings.contextMenuFlags` and `kExtractExcludeExtensions`. The items send
 these selectors down the responder chain, so **AppKit disables the ones nobody implements**; a scope
 lights its items up simply by implementing the selector on a responder (its own
@@ -74,7 +80,7 @@ lights its items up simply by implementing the selector on a responder (its own
 
 | Menu item (lang ID) | Selector | Owner |
 |---|---|---|
-| Open archive (2322) | `sevenZipOpenArchive(_:)` | `panel` handles it itself if unimplemented is fine — it is the same as Enter |
+| Open archive (2322) | `sevenZipOpenArchive(_:)` | `panel`: opens the archive in a new window, as 7zFM starts a new process; Enter stays in the panel |
 | Open archive > `*` `#` `#:e` `7z` … | `sevenZipOpenArchiveAs(_:)` | `panel` / `extract` |
 | Extract files… (2323) | `sevenZipExtractFiles(_:)` | `extract` |
 | Extract Here (2326) | `sevenZipExtractHere(_:)` | `extract` |
@@ -106,11 +112,9 @@ Read it with `(sender as? NSMenuItem)?.representedObject as? PanelContextTarget`
 without a target).
 
 **Dropping files on the window background** is 7zFM's "Add to archive…" (`CompressDropFiles`,
-01 §3.15). The panel collects the names, stores a `PanelContextTarget` in
-`panel.pendingCompressTarget` (temp-folder names redirect the destination to the panel's folder, as
-upstream) and then sends `toolbarAddToArchive(_:)`. A `compress` implementation should read
-`pendingCompressTarget` first and clear it. While nothing implements the selector the drop reports
-"operation not supported" (lang 6008).
+01 §3.15): `compressDroppedFiles(info:)` calls
+`CompressCommands.addToArchive(context:email:)` with `panel.dropCompressContext(paths:)`, an
+`OperationContext` whose `paths` are the dropped files and whose `folderPath` is the destination folder.
 
 ## 4. Panel and window API worth knowing
 
@@ -164,11 +168,10 @@ TextViewerDialog.show(title:text:parent:)
 
 // IDD_COPY 96 -- the Copy / Move destination with its history and the item-info block
 CopyMoveDialog.run(move:value:history:info:parent:) -> String?
-PanelFormat.itemsInfo(rows:)                        // GetItemsInfoString, ≤ 11 lines
+PanelFormat.itemsInfo(rows:folderPrefix:)           // GetItemsInfoString, ≤ 11 lines
 
-// IDD_BROWSE 95 -- NSOpenPanel / NSSavePanel wrapper (folder result has a trailing "/")
+// IDD_BROWSE 95 -- NSOpenPanel wrapper (the result has a trailing "/")
 BrowseDialog.forFolder(title:initialPath:parent:) -> String?
-BrowseDialog.forFile(title:initialPath:allowedExtensions:save:parent:) -> String?
 
 // IDS_PROPERTIES 6600
 PropertiesDialog.show(lines:parent:)                // build the lines with PanelProperties.build
@@ -179,27 +182,27 @@ the folder); `PropertiesDialog.show` then runs on the main thread.
 
 ## 6. Logic helpers (Foundation only, unit-tested)
 
-`Mac/App/Panel/PanelLogic.swift` is symlinked into the test target, so these are safe to reuse from
-anywhere, including tests:
+`Mac/App/Panel/PanelLogic.swift` is also a source of the unit test target (`Mac/project.yml`), so these
+are safe to reuse from anywhere, including tests:
 
 ```swift
-PanelSorting.sorted(rows:sortID:ascending:flatMode:folderCompare:)   // CompareItems2
+PanelSorting.sorted(rows:sortID:ascending:flatMode:folderCompare:)   // CompareItems
 PanelSorting.nextSort(current:ascending:tapped:)                     // SortItemsWithPropID
-PanelMask.matches(mask:name:)                                        // DoesWildcardMatchName
-PanelMask.containsWildcard(_:) / maskForSelectByType(name:isDirectory:)
-PanelOperatedItems.operated(rows:selected:focused:) / operatedSmart(…)
+PanelMask.matches(mask:name:caseSensitive:)                          // DoesWildcardMatchName
+PanelMask.containsWildcard(_:) / selectByTypeRule(name:isDirectory:)
+PanelOperatedItems.operated(rows:selected:focused:focusedIsListSelected:) / operatedSmart(…)
 PanelColumnsModel(properties:folderType:isFileSystem:hiddenByDefault:layout:)  // InitColumns
 model.layout()                                                       // Settings.ColumnLayout (CListViewInfo)
 ```
 
 ## 7. Deliberate macOS differences (documented deviations)
 
-1. **Back / Forward** (`Cmd+[` / `Cmd+]`, View menu) are a macOS addition — 7zFM has no navigation
+1. **Back / Forward** (`Cmd+[` / `Cmd+]`, Go menu) are a macOS addition — 7zFM has no navigation
    stack. They are per panel and not persisted; the Windows *folder history* (`FM.FolderHistory`,
-   the address drop-down and View > Folders History…) is unchanged.
+   the address drop-down and Go > Folders History…) is unchanged.
 2. **Insert** does not exist on Apple keyboards: in AlternativeSelection mode **Space** is
-   `OnInsert` (toggle the focused item and move down); in the normal mode Space calculates the
-   focused folder's size (what F3 does there too). `Ctrl+Ins` / `Shift+Ins` are `Cmd+C` / `Cmd+V`.
+   `OnInsert` (toggle the focused item and move down); in the normal mode Space is Quick Look, as in
+   Finder, and F3 on a folder calculates its size. `Ctrl+Ins` / `Shift+Ins` are `Cmd+C` / `Cmd+V`.
 3. **Edit > Copy / Cut / Paste** were added to the menu bar (7zFM binds the keys only). Copy puts the
    item *names* as text **and** file URLs for file-system items; Cut marks the clipboard so Paste
    moves; Paste is `CopyFromNoAsk` of the pasteboard's file URLs (01 §3.16, §9 #13).
@@ -209,19 +212,16 @@ model.layout()                                                       // Settings
    claim the file), Show in Finder, Quick Look and Get Info, which opens this scope's Properties
    dialog (01 §9 #2, #10).
 6. **Focus vs. selection**: a Cocoa table has no focus separate from the selection, so the focused
-   row is tracked by the panel and the first row is selected after a folder change. The status bar
-   therefore reads `1 / N` in a fresh folder, exactly as 7zFM does with its focused-but-unselected
-   row.
+   row is tracked by the panel. After entering a folder the first row has the focus and nothing is
+   selected, as in 7zFM ("0 / N object(s) selected"); after going up, the folder just left has the
+   focus and is selected.
 7. **View modes** other than Details are an `NSCollectionView` laid over the table (the table stays
    in the hierarchy, so `window.tables.count` keeps counting panels for the UI-test helpers).
-   Large Icons uses 32 px icons (the Windows large-icon size), List flows into columns like
+   Large Icons shows 64 pt icons in 112 x 116 pt cells, as Finder does; List flows into columns like
    `LVS_LIST`.
-8. **Column widths** are the Windows defaults (Name 160, others 100 points). The system font is
-   larger than Windows' 8 pt UI font, so a date column shows a truncated value until it is widened;
-   the width is then persisted per folder type like any other.
-9. **Open Outside / View / Edit inside an archive** needs the temp-file extraction of the `extract`
-   scope (PROGRESS §2.4, §4.6). While that is missing, those commands report lang 6008 for archive
-   items; file-system items work (Viewer / Editor from Options > Editor, else the default app).
+8. **Column widths** start at the Windows defaults (Name 160, others 100 points), but a date column at
+   the width of a full date and a size column at that of 9 999 999 999 999
+   (`PanelColumnsModel.defaultWidth(for:)`); the width is then persisted per folder type.
 
 ---
 
@@ -239,7 +239,6 @@ panel's own `copyItems` call. Two consequences for this scope:
   `runFolderOperation` gives, which still applies to every other panel operation.
 
 Dragging file-system items (plain file URLs) and every drop path are untouched.
-`rememberedPassword` is no longer passed for the promise; see the open request in `requests.md`.
 
 ---
 
@@ -287,7 +286,7 @@ answers, and always raised by a gesture on the visible panel) were left alone; s
 
 ## Note — 2026-10-03 (`mac/panelgaps`)
 
-Supersedes parts of §3 and §7.9; the text above still describes what `mac/panel` shipped.
+Supersedes parts of §3.
 
 * **§3, the context verbs are implemented.** Every `PanelContextCommands` selector is implemented on
   `MainWindowController` (`Mac/App/Commands/PanelContextActions.swift`) and calls the File-menu /
@@ -296,11 +295,7 @@ Supersedes parts of §3 and §7.9; the text above still describes what `mac/pane
   `sevenZipChecksumCommand(_:)` (C12 / C13, `representedObject` is a `PanelChecksumCommand` wrapping
   the Finder extension's `FinderMenuCommand`). Building the menu (`makeItemContextMenu`) focuses the
   panel it belongs to, so `ActiveContext.current()` names that panel's operated items.
-* **§3, background drop.** `pendingCompressTarget` is no longer set. `compressDroppedFiles(info:)`
-  calls `CompressCommands.addToArchive(context:showDialog:email:)` with
-  `panel.dropCompressContext(paths:)` — an `OperationContext` whose `paths` are the dropped files and
-  whose `folderPath` is the destination folder.
-* **§7.9, Open Outside inside an archive works.** `panel.operationContext(rowIndices:)` builds the
+* **Open Outside inside an archive works.** `panel.operationContext(rowIndices:)` builds the
   frozen `OperationContext` for explicit rows; Open Outside (and Enter on a non-archive member) hands
   one per row to `ItemOpenCommands.openOutside(context:)`.
 * **Diff.** `MainWindowController.diffRequest()` is the two-panel rule of `CApp::DiffFiles`;
@@ -383,9 +378,10 @@ Supersedes parts of §3 and §7.9; the text above still describes what `mac/pane
   level is shown after entering. `panel.openLaunchArchive(_:formatHint:completion:)` and
   `MainWindowController.openStartupPath(_:formatHint:closesWindowOnFailure:)` are the command-line
   open (FM.cpp:975-1014).
-* **Window chrome.** Four status-bar parts (`statusBarTexts`, `PanelViewController.statusSectionEdges`
-  = 220/320/420); toolbar bitmaps `MainWindowController.toolbarBitmap(_:large:)`; the toolbar is
-  hidden when both toolbars are off; `PanelSplitView` (4 pt divider).
+* **Window chrome.** The status bar shows one sentence (`Panel/PanelStatusSentence.swift`); 7zFM's four
+  parts are its tooltip (`statusBarTexts`). The window has one customizable toolbar
+  (`MainWindow/MacToolbar.swift`): the `FM.Toolbars` mask decides what a new one starts with, and
+  View > Hide Toolbar hides it. `PanelSplitView` draws AppKit's thin divider (1 pt).
 * **Case.** `PanelSnapshot.isCaseSensitive` (file-system folders on a case-sensitive volume);
   `PanelMask.matches(mask:name:caseSensitive:)`.
 * **Ver\*.** `Commands/PanelVerCtrl.swift`: `VersionControl` (Foundation only) and the four
