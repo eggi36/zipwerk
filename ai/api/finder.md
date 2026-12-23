@@ -298,7 +298,7 @@ forces it.
   `com.apple.xar-archive`, `org.7-zip.7-zip-archive`); the other **23** get a
   `UTImportedTypeDeclarations` entry `org.7-zip.<ext>-archive` conforming to
   `public.data, public.archive`.
-* **one alternate-role viewer entry** with the 78 further extensions of the `REGISTER_ARC*` table
+* **one alternate-role viewer entry** with the 79 further extensions of the `REGISTER_ARC*` table
   (`03 section 3.2`: `jar xpi docx apk img qcow2 vmdk vdi msi chm exe …`) so "Open With" offers
   7-Zip for them without claiming them.
 * `CFBundleURLTypes` for `zipwerk` and `x-zipwerk`.

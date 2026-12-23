@@ -189,8 +189,8 @@ FileTypes.type(forExtension:)   // case-insensitive
 ```
 
 **The list has 40 extensions.** The resource string
-(`CPP/7zip/Bundles/Format7zF/resource.rc:38`) holds 40 `ext:index` pairs, and the table in that
-same section lists all 40. `FileTypes.all` is the resource verbatim:
+(`CPP/7zip/Bundles/Format7zF/resource.rc:38`) holds 40 `ext:index` pairs, and the table in
+`03-shell-integration-inventory.md` section 3.1 lists them. `FileTypes.all` is the resource verbatim:
 
 ```
 7z:0 zip:1 rar:3 001:9 cab:7 iso:8 xz:23 txz:23 lzma:16 tar:13 cpio:12 bz2:2 bzip2:2 tbz2:2

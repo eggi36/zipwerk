@@ -158,8 +158,7 @@ repeating, overflow fails.
 
 ### What other scopes should reuse
 
-* **`panel`**: Please also replace `ToolsPanelAccess.operatedItems(of:)` with a
-  real `PanelViewController.operatedItems` (see §8). The About menu item
+* **`panel`**: The About menu item
   points at `MainWindowController.helpAbout`, which shows the real dialog.
 * **`compress`**: `SZBenchmark.memoryUsage(forThreads:level:dictionary:totalMode:)`,
   `ramSize`, `ramSizeLimit` and `isMemoryUsageOK(_:)` are the same numbers the Compress
@@ -262,4 +261,4 @@ on an item inside an archive, each matching the console `7zz` value — screensh
   `url(for:)`, `bundledURL(for:in:)` (case-blind, anchor kept, refuses `..`) and `show(topic:)`, which
   opens the page in the default browser. `Help.opener` replaces the launch in tests.
 * **`ListViewDialog` is view-based**: each cell is an `NSTableCellView` with a label, so rows are
-  visible to accessibility (and XCUITest); `displayedRows` returns what the list shows.
+  visible to accessibility (and XCUITest).
