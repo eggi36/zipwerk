@@ -371,7 +371,7 @@ extension PanelIconView: NSCollectionViewDataSource, NSCollectionViewDelegate {
 
     func collectionView(_ collectionView: NSCollectionView, draggingSession session: NSDraggingSession,
                         endedAt screenPoint: NSPoint, dragOperation operation: NSDragOperation) {
-        panel?.dragSessionEnded(operation: operation)
+        panel?.dragSessionEnded(session, operation: operation)
     }
 
     // MARK: Drop target (CDropTarget) -- a folder item is the target, anything else the panel

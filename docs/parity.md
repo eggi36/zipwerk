@@ -99,6 +99,7 @@ come from a mistake in the first inventory; none of them is a decision of the ma
 - Only 28 of the 92 upstream translations are complete, and 44 lack more than a hundred of the 444
   texts; what is missing falls back to English.
 - A drag into Finder, a drop from Finder and a drop on the Dock icon are tested up to the macOS boundary
-  at most, a key held down during a drop not at all: no test makes the gesture itself.
+  at most, a key held down during such a drop not at all: only drags between and within the panels are
+  made with the mouse in a test.
 - The Windows-only parts — NTFS streams, drive imaging, the 32-bit limits, `.chm` help (replaced by
   the bundled HTML pages) — are not ported.

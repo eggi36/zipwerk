@@ -368,6 +368,8 @@ extension PanelViewController {
     /// Within one archive file a move is refused: the adding rewrites the file, and deleting through
     /// this panel's older view of it would write the archive again without what was just added.
     func transferItems(_ items: PickedItems, to destination: PanelViewController, move: Bool) -> Bool {
+        // Before anything is added: the originals could not be deleted afterwards.
+        if move, !checkBeforeUpdate() { return false }
         if move, let from = snapshot?.archivePath, let to = destination.snapshot?.archivePath,
            MainWindowController.samePath(from, to) {
             showUnsupportedOperation()

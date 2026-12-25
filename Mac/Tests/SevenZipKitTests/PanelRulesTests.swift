@@ -32,6 +32,19 @@ final class PanelRulesTests: XCTestCase {
                        "inside an archive a drop goes to the open folder")
     }
 
+    func testWhatADropCanMove() {
+        func can(_ from: String?, _ to: String?, readOnly: Bool = false) -> Bool {
+            PanelRules.canMoveDrop(fromArchive: from != nil, sourceIsReadOnly: readOnly, toArchive: to != nil,
+                                   sameArchive: from == to)
+        }
+        XCTAssertTrue(can(nil, nil))
+        XCTAssertTrue(can(nil, "/a.zip"))
+        XCTAssertTrue(can("/a.zip", "/b.zip"))
+        XCTAssertFalse(can("/a.zip", nil), "the engine cannot move an item to disk")
+        XCTAssertFalse(can("/a.zip", "/a.zip"))
+        XCTAssertFalse(can("/a.xar", "/b.zip", readOnly: true), "the originals could not be deleted")
+    }
+
     func testRenameWithoutAChange() {
         XCTAssertNil(PanelRules.newName(typed: " notes.txt", old: " notes.txt"))
         XCTAssertNil(PanelRules.newName(typed: "Icon\r", old: "Icon\r"))

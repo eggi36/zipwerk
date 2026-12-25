@@ -105,6 +105,56 @@ final class GapsInputTests: SevenZipUITestCase {
         XCTAssertTrue(sevenZip.waitForNoDialog(timeout: 5), "the drop left a dialog up")
     }
 
+    /// Two panels, an archive on the left and a folder on the right: an item dragged across with the
+    /// mouse is extracted into the folder. Only a real drag shows that AppKit offers it to the panel.
+    func testDragFromAnArchiveToTheOtherPanel() throws {
+        let scratch = try makeScratch("panels")
+        launch(seed: .typed([SettingsDomain.Key.numPanels: 2,
+                             SettingsDomain.Key.panelPath0: scratch,
+                             SettingsDomain.Key.panelPath1: scratch + "/dir"]))
+        let archive = sevenZip.panel(0), folder = sevenZip.panel(1)
+        XCTAssertTrue(archive.waitForRow(named: "arc.zip"))
+        archive.open("arc.zip")
+        XCTAssertTrue(archive.waitForRow(named: "readme.txt"), "not in the archive: \(archive.names)")
+        XCTAssertTrue(folder.waitForPath(scratch + "/dir"))
+
+        archive.nameCell(named: "readme.txt").click(forDuration: 0.6, thenDragTo: folder.table)
+
+        XCTAssertTrue(waitForFile(scratch + "/dir/readme.txt"), "nothing arrived in the other panel's folder")
+        XCTAssertTrue(folder.waitForRow(named: "readme.txt"), "the panel does not show it: \(folder.names)")
+        XCTAssertTrue(sevenZip.waitForNoDialog(timeout: 5), "the drop left a dialog up")
+    }
+
+    /// The keys held during a drag from one panel to the other. Option copies where the default is a
+    /// move. A drag with Command arrives at all: AppKit could refuse it before the panel is asked. What
+    /// it does is the default here too (a move within the volume, a copy out of an archive).
+    func testKeysHeldDuringADragBetweenPanels() throws {
+        let scratch = try makeScratch("keys")
+        launch(seed: .typed([SettingsDomain.Key.numPanels: 2,
+                             SettingsDomain.Key.panelPath0: scratch,
+                             SettingsDomain.Key.panelPath1: scratch + "/dir"]))
+        let source = sevenZip.panel(0), folder = sevenZip.panel(1)
+        func drag(_ name: String, holding key: XCUIElement.KeyModifierFlags) {
+            XCTAssertTrue(source.waitForRow(named: name), "\(name) is not in \(source.names)")
+            let cell = source.nameCell(named: name)
+            XCUIElement.perform(withKeyModifiers: key) { cell.click(forDuration: 0.6, thenDragTo: folder.table) }
+        }
+        let exists = FileManager.default.fileExists(atPath:)
+
+        drag("beta.txt", holding: .option)
+        XCTAssertTrue(waitForFile(scratch + "/dir/beta.txt"), "Option: nothing arrived")
+        XCTAssertTrue(exists(scratch + "/beta.txt"), "Option moved the file")
+
+        drag("alpha.txt", holding: .command)
+        XCTAssertTrue(waitForFile(scratch + "/dir/alpha.txt", timeout: 10), "Command: nothing arrived")
+        XCTAssertTrue(waitFor("alpha.txt to be gone", timeout: 10) { !exists(scratch + "/alpha.txt") }, "Command copied the file")
+
+        source.open("arc.zip")
+        drag("readme.txt", holding: .command)
+        XCTAssertTrue(waitForFile(scratch + "/dir/readme.txt", timeout: 10), "Command, from the archive: nothing arrived")
+        XCTAssertTrue(sevenZip.waitForNoDialog(timeout: 5), "the drop left a dialog up")
+    }
+
     // MARK: - navgaps: cancelling an open (01 §6.7, PROGRESS 153)
 
     /// Double-click an archive with encrypted headers: the "Opening" progress (IDS_OPENNING 3303)

@@ -54,9 +54,15 @@ private final class AlertAnswerer {
     }
 }
 
-/// A drop with nothing on the pasteboard: the in-process drag session names the source.
-private final class EmptyDraggingInfo: NSObject, NSDraggingInfo {
+/// A drag with what the source panel writes for its rows on the pasteboard; the in-process drag
+/// session names the source.
+private final class PanelDraggingInfo: NSObject, NSDraggingInfo {
     private let pasteboard = NSPasteboard(name: NSPasteboard.Name("archgaps-\(UUID().uuidString)"))
+    init(_ writers: [NSPasteboardWriting]) {
+        pasteboard.clearContents()
+        pasteboard.writeObjects(writers)
+        super.init()
+    }
     deinit { pasteboard.releaseGlobally() }
     var draggingDestinationWindow: NSWindow? { nil }
     var draggingSourceOperationMask: NSDragOperation { [.copy] }
@@ -435,10 +441,64 @@ final class ArchGapsTests: AppHostTestCase {
         PanelDragDrop.current = PanelDragDrop.Session(panel: source, items: source.pick([index]),
                                                      isArchiveSource: true, tempDirectory: nil)
         defer { PanelDragDrop.current = nil }
-        XCTAssertTrue(target.acceptListDrop(info: EmptyDraggingInfo(), proposedRow: -1))
+        let info = PanelDraggingInfo([try XCTUnwrap(source.dragPasteboardWriter(forRow: index))])
+        XCTAssertEqual(target.validateListDrop(info: info, proposedRow: -1).effect, .copy)
+        XCTAssertTrue(target.acceptListDrop(info: info, proposedRow: -1))
         let outer = try SZFolder.folder(forPath: scratch + "/nested.zip", passwordDelegate: nil)
         let names = (0..<outer.itemCount).map { outer.nameOfItem(at: $0) }
         XCTAssertTrue(names.contains("readme.txt"), "\(names)")
         XCTAssertTrue(names.contains("test.7z"))
+    }
+
+    /// Items dragged from an archive onto a panel that shows a folder. AppKit asks a view about a
+    /// drag only when the pasteboard has a type the view is registered for, and a file promise alone
+    /// has none: the drop code worked, but the drag never reached it.
+    func testDropFromAnArchiveOntoAFolderPanel() throws {
+        let destination = scratch + "/out"
+        try FileManager.default.createDirectory(atPath: destination, withIntermediateDirectories: true)
+        let controller = makeWindow(panels: 2)
+        let source = controller.panels[0], target = controller.panels[1]
+        navigate(source, to: scratch + "/test.xar")
+        navigate(target, to: destination)
+        let index = try XCTUnwrap(source.rows.firstIndex { $0.name == "readme.txt" })
+        let info = PanelDraggingInfo([try XCTUnwrap(source.dragPasteboardWriter(forRow: index))])
+
+        let types = try XCTUnwrap(info.draggingPasteboard.types)
+        XCTAssertFalse(target.tableView.registeredDraggedTypes.filter(types.contains).isEmpty,
+                       "the list is not registered for any of \(types)")
+        target.setListViewMode(0)
+        XCTAssertFalse(target.iconView.collectionView.registeredDraggedTypes.filter(types.contains).isEmpty,
+                       "the icon view is not registered for any of \(types)")
+        target.setListViewMode(3)
+        XCTAssertTrue(info.draggingPasteboard.canReadObject(forClasses: [NSFilePromiseReceiver.self]),
+                      "Finder no longer sees the promise")
+
+        // The same pasteboard from another running copy of the app: nothing here could extract it.
+        XCTAssertEqual(target.validateListDrop(info: info, proposedRow: -1).effect, [])
+
+        PanelDragDrop.current = PanelDragDrop.Session(panel: source, items: source.pick([index]),
+                                                     isArchiveSource: true, tempDirectory: nil)
+        defer { PanelDragDrop.current = nil }
+        XCTAssertEqual(target.validateListDrop(info: info, proposedRow: -1).effect, .copy)
+        XCTAssertTrue(target.acceptListDrop(info: info, proposedRow: -1))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: destination + "/readme.txt"))
+
+        // AppKit has not ended the drag yet: the next one is not taken for it.
+        XCTAssertNil(PanelDragDrop.inFlight)
+        XCTAssertEqual(target.validateListDrop(info: info, proposedRow: -1).effect, [])
+    }
+
+    /// A move out of an archive that cannot be changed is refused before anything is added.
+    func testMoveFromAReadOnlyArchiveAddsNothing() throws {
+        let controller = makeWindow(panels: 2)
+        let source = controller.panels[0], target = controller.panels[1]
+        answer { _ in Lang.text(401, "OK") }
+        navigate(source, to: scratch + "/test.xar")
+        navigate(target, to: scratch + "/nested.zip")
+        XCTAssertTrue(try XCTUnwrap(source.snapshot).chainIsReadOnly)
+        let before = try Data(contentsOf: URL(fileURLWithPath: scratch + "/nested.zip"))
+        let index = try XCTUnwrap(source.rows.firstIndex { $0.name == "readme.txt" })
+        XCTAssertFalse(source.transferItems(source.pick([index]), to: target, move: true))
+        XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: scratch + "/nested.zip")), before)
     }
 }

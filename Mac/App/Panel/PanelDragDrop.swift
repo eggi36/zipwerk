@@ -37,7 +37,8 @@ enum PanelDropChoice {
 enum PanelDragDrop {
 
     /// Private type that identifies a drag started in one of our own panels
-    /// ("7-Zip::SetTransfer" equivalent).
+    /// ("7-Zip::SetTransfer" equivalent). `PanelItemPromise` writes it: an item inside an archive has
+    /// no file URL, so without it AppKit offers the drag to no panel.
     ///
     /// Named after the **running** bundle identifier, not a literal: the general pasteboard is
     /// system-wide, so two copies of the app built with different identifiers would otherwise
@@ -70,6 +71,16 @@ enum PanelDragDrop {
 
     static var current: Session?
 
+    /// The session a drop now belongs to. Not `current` once it was dropped: its operation may still
+    /// run, in a modal loop inside the drop, while files from Finder are dropped on another window.
+    static var inFlight: Session? { current?.wasDroppedOnPanel == true ? nil : current }
+
+    /// Whether a panel can take this drag: one of our own panels started it, or it brings files. An
+    /// item from an archive in another running copy of the app has `internalType` but neither.
+    static func canTake(_ info: NSDraggingInfo) -> Bool {
+        inFlight != nil || info.draggingPasteboard.availableType(from: [.fileURL]) != nil
+    }
+
     static func pasteboardHasFileURLs() -> Bool {
         NSPasteboard.general.canReadObject(forClasses: [NSURL.self],
                                           options: [.urlReadingFileURLsOnly: true])
@@ -90,6 +101,26 @@ enum PanelDragDrop {
     }
 }
 
+/// The promise of an archive item: Finder and other apps see the file promise, our own panels
+/// `PanelDragDrop.internalType`, the type they are registered for. They do not take promises in
+/// general: one of another app (a Mail attachment) is nothing `performDrop` could use.
+final class PanelItemPromise: NSFilePromiseProvider {
+
+    override func writableTypes(for pasteboard: NSPasteboard) -> [NSPasteboard.PasteboardType] {
+        super.writableTypes(for: pasteboard) + [PanelDragDrop.internalType]
+    }
+
+    override func writingOptions(forType type: NSPasteboard.PasteboardType,
+                                 pasteboard: NSPasteboard) -> NSPasteboard.WritingOptions {
+        type == PanelDragDrop.internalType ? [] : super.writingOptions(forType: type, pasteboard: pasteboard)
+    }
+
+    /// The type says it all: the items are in `PanelDragDrop.current`.
+    override func pasteboardPropertyList(forType type: NSPasteboard.PasteboardType) -> Any? {
+        type == PanelDragDrop.internalType ? "" : super.pasteboardPropertyList(forType: type)
+    }
+}
+
 // MARK: - Drag source and drop target
 
 extension PanelViewController {
@@ -107,7 +138,7 @@ extension PanelViewController {
 
     @objc func tableView(_ tableView: NSTableView, draggingSession session: NSDraggingSession,
                          endedAt screenPoint: NSPoint, operation: NSDragOperation) {
-        dragSessionEnded(operation: operation)
+        dragSessionEnded(session, operation: operation)
     }
 
     /// CDropTarget::DragOver + GetEffect (PanelDrag.cpp:1927, :2066): a folder row under the
@@ -143,7 +174,7 @@ extension PanelViewController {
         let type: UTType = item.isDirectory
             ? .folder
             : (UTType(filenameExtension: item.pathExtension) ?? .data)
-        let provider = NSFilePromiseProvider(fileType: type.identifier, delegate: self)
+        let provider = PanelItemPromise(fileType: type.identifier, delegate: self)
         if let promise = promisedItem(row: row) {
             provider.userInfo = promise
             promisedItems.add(promise)
@@ -153,15 +184,21 @@ extension PanelViewController {
 
     func dragSessionWillBegin(_ session: NSDraggingSession, rowIndexes: IndexSet) {
         let indices = rowIndexes.filter { $0 < rows.count && !rows[$0].isParentRow }
-        PanelDragDrop.current = PanelDragDrop.Session(panel: self, items: pick(Array(indices)),
-                                                     isArchiveSource: snapshot?.isArchive ?? false,
-                                                     tempDirectory: nil)
+        let started = PanelDragDrop.Session(panel: self, items: pick(Array(indices)),
+                                            isArchiveSource: snapshot?.isArchive ?? false,
+                                            tempDirectory: nil)
+        dragSessions[session.draggingSequenceNumber] = started
+        promisedItems.dragBegan(session.draggingSequenceNumber)
+        PanelDragDrop.current = started
         session.draggingFormation = .list
     }
 
-    func dragSessionEnded(operation: NSDragOperation) {
-        promisedItems.dragEnded(mayBeAskedFor: !operation.isEmpty && PanelDragDrop.current?.wasDroppedOnPanel != true)
-        PanelDragDrop.current = nil
+    func dragSessionEnded(_ session: NSDraggingSession, operation: NSDragOperation) {
+        let ended = dragSessions.removeValue(forKey: session.draggingSequenceNumber)
+        assert(ended != nil, "a drag ended under another number than it began with")
+        promisedItems.dragEnded(session.draggingSequenceNumber,
+                                mayBeAskedFor: !operation.isEmpty && ended?.wasDroppedOnPanel != true)
+        if PanelDragDrop.current === ended { PanelDragDrop.current = nil }
         if operation == .move { refreshAfterOperation() }
     }
 
@@ -172,20 +209,23 @@ extension PanelViewController {
         // it (OperationRunner.isBlocked; the window-modal loop filters events, not drags).
         guard !OperationRunner.isBlocked(view.window), !isOperating else { return (-1, []) }
         guard let snap = snapshot, snap.supportsOperations, !snap.chainIsReadOnly else { return (-1, []) }
+        guard PanelDragDrop.canTake(info) else { return (-1, []) }
         let targetRow = dropTargetRow(proposedRow)
-        if targetRow < 0, let session = PanelDragDrop.current, session.panel === self { return (-1, []) }
-        return (targetRow, dropEffect(info: info, targetPath: dropTargetPath(row: targetRow)))
+        let session = PanelDragDrop.inFlight
+        if targetRow < 0, let session, session.panel === self { return (-1, []) }
+        return (targetRow, dropEffect(info: info, session: session, targetPath: dropTargetPath(row: targetRow)))
     }
 
     /// CDropTarget::Drop for a drop on the list.
     func acceptListDrop(info: NSDraggingInfo, proposedRow: Int) -> Bool {
-        PanelDragDrop.current?.wasDroppedOnPanel = true
+        let session = PanelDragDrop.inFlight
+        session?.wasDroppedOnPanel = true
         guard !OperationRunner.isBlocked(view.window) else { return false }   // see validateListDrop
         let targetRow = dropTargetRow(proposedRow)
         let target = dropTargetPath(row: targetRow)
-        let effect = dropEffect(info: info, targetPath: target)
+        let effect = dropEffect(info: info, session: session, targetPath: target)
         let move = effect.contains(.move) && !(snapshot?.isArchive ?? false)
-        return performDrop(info: info, targetRow: targetRow, targetPath: target, move: move)
+        return performDrop(info: info, session: session, targetRow: targetRow, targetPath: target, move: move)
     }
 
     private func dropTargetRow(_ row: Int) -> Int {
@@ -202,14 +242,16 @@ extension PanelViewController {
         return snap.fullPath
     }
 
-    private func dropEffect(info: NSDraggingInfo, targetPath: String) -> NSDragOperation {
+    private func dropEffect(info: NSDraggingInfo, session: PanelDragDrop.Session?,
+                            targetPath: String) -> NSDragOperation {
         guard let snap = snapshot else { return [] }
         let mods = NSEvent.modifierFlags.intersection(.deviceIndependentFlagsMask)
         if snap.isArchive { return .copy }                      // forced copy into an archive
         if mods.contains(.option) { return .copy }
+        if !canMoveDrop(of: session) { return .copy }
         if mods.contains(.command) { return .move }
         // default: move inside one volume, copy across volumes (IsItSameDrive)
-        if let session = PanelDragDrop.current, let source = session.panel {
+        if let source = session?.panel {
             if source === self { return .move }
             if let a = source.snapshot, a.isFileSystem, snap.isFileSystem,
                volumeIdentifier(of: a.fullPath) == volumeIdentifier(of: targetPath) {
@@ -226,6 +268,13 @@ extension PanelViewController {
         return .copy
     }
 
+    private func canMoveDrop(of session: PanelDragDrop.Session?) -> Bool {
+        guard let from = session?.panel?.snapshot, let to = snapshot else { return true }
+        return PanelRules.canMoveDrop(fromArchive: from.isArchive, sourceIsReadOnly: from.chainIsReadOnly,
+                                      toArchive: to.isArchive,
+                                      sameArchive: MainWindowController.samePath(from.archivePath, to.archivePath))
+    }
+
     private func volumeIdentifier(of path: String) -> String {
         let url = URL(fileURLWithPath: path)
         if let values = try? url.resourceValues(forKeys: [.volumeIdentifierKey]),
@@ -236,8 +285,9 @@ extension PanelViewController {
     }
 
     /// NDragMenu (PanelDrag.cpp:340-385): the right-button drag menu. macOS drags have no right
-    /// button, so it is offered on a Control-drag (01 §9 #12).
-    private func askDragMenu(isArchiveTarget: Bool) -> PanelDropChoice {
+    /// button, so it is offered on a Control-drag (01 §9 #12). It has only what the dragged items
+    /// allow: those of an archive are no files to be added to a new one.
+    private func askDragMenu(isArchiveTarget: Bool, canMove: Bool, areFiles: Bool) -> PanelDropChoice {
         let menu = NSMenu()
         func add(_ title: String, _ choice: PanelDropChoice) {
             let item = NSMenuItem(title: title, action: #selector(dragMenuChoice(_:)), keyEquivalent: "")
@@ -246,9 +296,9 @@ extension PanelViewController {
             menu.addItem(item)
         }
         add(Lang.text(6000, "Copy"), .copy)                              // k_Copy_Base
-        add(Lang.text(6001, "Move"), .move)
+        if canMove { add(Lang.text(6001, "Move"), .move) }
         if isArchiveTarget { add(Lang.text(6002, "Copy to"), .copy) }    // k_Copy_ToArc
-        add(Lang.text(2324, "Add to archive..."), .addToArchive)         // IDS_CONTEXT_COMPRESS
+        if areFiles { add(Lang.text(2324, "Add to archive..."), .addToArchive) }    // IDS_CONTEXT_COMPRESS
         menu.addItem(.separator())
         add(Lang.text(402, "Cancel"), .cancel)                           // k_Cancel
         dragMenuTag = PanelDropChoice.cancel.tag
@@ -262,11 +312,13 @@ extension PanelViewController {
     }
 
     /// CDropTarget::Drop (PanelDrag.cpp:2400+).
-    private func performDrop(info: NSDraggingInfo, targetRow: Int, targetPath: String, move: Bool) -> Bool {
+    private func performDrop(info: NSDraggingInfo, session: PanelDragDrop.Session?, targetRow: Int,
+                             targetPath: String, move: Bool) -> Bool {
         guard let snap = snapshot else { return false }
         var move = move
         if NSEvent.modifierFlags.contains(.control) {
-            switch askDragMenu(isArchiveTarget: snap.isArchive) {
+            switch askDragMenu(isArchiveTarget: snap.isArchive, canMove: canMoveDrop(of: session),
+                               areFiles: info.draggingPasteboard.availableType(from: [.fileURL]) != nil) {
             case .copy: move = false
             case .move: move = true
             case .addToArchive:
@@ -276,7 +328,7 @@ extension PanelViewController {
         }
         // A drop from one of our panels: the source does the work, because only it can extract
         // from its archive and show the progress (SendToSource_TargetPath_enable).
-        if let session = PanelDragDrop.current, let source = session.panel, source !== self || targetRow >= 0 {
+        if let session, let source = session.panel, source !== self || targetRow >= 0 {
             if snap.isArchive {
                 // into an archive: confirm, then CopyFrom on this panel
                 guard confirmCopyToArchive(move: move) else { return false }
