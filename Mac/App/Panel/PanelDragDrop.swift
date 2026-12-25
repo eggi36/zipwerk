@@ -195,6 +195,7 @@ extension PanelViewController {
 
     func dragSessionEnded(_ session: NSDraggingSession, operation: NSDragOperation) {
         let ended = dragSessions.removeValue(forKey: session.draggingSequenceNumber)
+        assert(ended != nil, "a drag ended under another number than it began with")
         promisedItems.dragEnded(session.draggingSequenceNumber,
                                 mayBeAskedFor: !operation.isEmpty && ended?.wasDroppedOnPanel != true)
         if PanelDragDrop.current === ended { PanelDragDrop.current = nil }
