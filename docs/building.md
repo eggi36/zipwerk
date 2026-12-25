@@ -27,8 +27,8 @@ Mac/scripts/run.sh                 # build, then open the app
 Mac/scripts/test.sh                # unit tests (see testing.md for the other suites)
 Mac/scripts/test.sh -A x86_64      # the same tests on the Intel slice, under Rosetta 2
 Mac/scripts/verify.sh              # clean build + every suite, summary in Mac/build/verify-latest.md
-Mac/scripts/package.sh             # the universal disk image, Mac/build/Zipwerk-2.2.0.dmg
-Mac/scripts/version.sh             # the version: Zipwerk 2.2.0, build number, DMG name
+Mac/scripts/package.sh             # the universal disk image, Mac/build/Zipwerk-2.2.1.dmg
+Mac/scripts/version.sh             # the version: Zipwerk 2.2.1, build number, DMG name
 Mac/scripts/bump-version.sh minor  # raise the port version (major|minor|patch|X.Y.Z)
 ```
 
@@ -90,7 +90,7 @@ Mac/scripts/test.sh -A x86_64 -H     # the app-hosted tests too
 One file holds the version: `Mac/VERSION`.
 
 ```
-PORT_VERSION = 2.2.0         the port's own semantic version
+PORT_VERSION = 2.2.1         the port's own semantic version
 UPSTREAM_VERSION = 26.06     the 7-Zip engine (must equal MY_VERSION in C/7zVersion.h)
 ```
 
@@ -100,10 +100,10 @@ UPSTREAM_VERSION = 26.06     the 7-Zip engine (must equal MY_VERSION in C/7zVers
 - `CFBundleVersion` is the **build number**: `$BUILD_NUMBER` when set (CI), else the commit count of
   `HEAD`. `build.sh` and `test.sh` write it to `Mac/build/BuildNumber.xcconfig`, which the xcconfig
   includes optionally; a build straight from Xcode gets the number of the last script run, or `1`.
-- The user-visible name is **Zipwerk 2.2.0**: the About box (which also names the engine,
-  "Based on 7-Zip 26.06"), the disk image `Zipwerk-2.2.0.dmg` and its volume name. `Mac/scripts/version.sh` prints
+- The user-visible name is **Zipwerk 2.2.1**: the About box (which also names the engine,
+  "Based on 7-Zip 26.06"), the disk image `Zipwerk-2.2.1.dmg` and its volume name. `Mac/scripts/version.sh` prints
   each form.
-- Releases are tagged `v<PORT_VERSION>` (`v2.2.0`) at
+- Releases are tagged `v<PORT_VERSION>` (`v2.2.1`) at
   <https://github.com/eggi36/zipwerk/releases>.
 
 To release a new version:
@@ -148,8 +148,8 @@ security find-identity -v -p codesigning
 xcrun notarytool store-credentials 7zip-notary --apple-id you@example.com --team-id TEAMID
 # every release:
 Mac/scripts/package.sh -i "Developer ID Application: Your Name (TEAMID)" -T TEAMID -p 7zip-notary
-spctl --assess --type open --context context:primary-signature -v Mac/build/Zipwerk-2.2.0.dmg
-xcrun stapler validate Mac/build/Zipwerk-2.2.0.dmg
+spctl --assess --type open --context context:primary-signature -v Mac/build/Zipwerk-2.2.1.dmg
+xcrun stapler validate Mac/build/Zipwerk-2.2.1.dmg
 ```
 
 The app needs one hardened-runtime entitlement, `com.apple.security.automation.apple-events`

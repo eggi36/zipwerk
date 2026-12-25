@@ -7,6 +7,10 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
 ## [Unreleased]
 
+## [2.2.1] — 2026-12-25
+
+Zipwerk 2.2.1, based on 7-Zip 26.06.
+
 ### Fixed
 
 - Items dragged from an open archive onto the other panel, or onto a panel of another window, were not
@@ -801,6 +805,7 @@ First public release: a native macOS port of the 7-Zip File Manager on the 7-Zip
   behaves correctly on macOS; Windows behaviour is unchanged. See
   [Mac/docs/upstream-patches.md](Mac/docs/upstream-patches.md).
 
+[2.2.1]: https://github.com/eggi36/zipwerk/releases/tag/v2.2.1
 [2.2.0]: https://github.com/eggi36/zipwerk/releases/tag/v2.2.0
 [2.1.2]: https://github.com/eggi36/zipwerk/releases/tag/v2.1.2
 [2.1.1]: https://github.com/eggi36/zipwerk/releases/tag/v2.1.1
