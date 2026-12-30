@@ -431,6 +431,20 @@ HRESULT CInArchive::ReadDir(CDir &d, const unsigned level)
     ReadDirRecord(subItem, len);
     if (firstItem && level == 0)
       IsSusp = subItem.CheckSusp(SuspSkipSize);
+    #ifdef __APPLE__
+    /* SUSP records do not mean that the names are there too: the images macOS makes
+       ("hdiutil makehybrid") have SUSP without Rock Ridge names (NM), and the full names only
+       in Joliet. So the first real item tells: without NM the volume is not "Rock Ridge". */
+    if (IsSusp_DetectMode && IsSusp)
+    {
+      firstItem = false;
+      if (subItem.IsSystemItem())
+        continue;
+      unsigned nameLen;
+      IsSusp = (subItem.FindSuspRecord(SuspSkipSize, 'N', 'M', nameLen) != NULL);
+      return S_OK;
+    }
+    #endif
       
     if (!subItem.IsSystemItem())
     {

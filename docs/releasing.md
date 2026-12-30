@@ -111,23 +111,23 @@ after adding the secrets and check the log for `signing: Developer ID Applicatio
 
 ## Upstream: merging a new 7-Zip release
 
-When upstream publishes, say, 7-Zip 26.07 after Zipwerk 2.2.0:
+When upstream publishes, say, 7-Zip 26.08 after Zipwerk 2.3.0:
 
 1. Merge it as [upstream.md](upstream.md) describes (`main` fast-forwards to upstream, a branch
    from `macos` merges `main`, conflicts only in the files the port changed).
 2. Raise both versions in one go:
 
    ```sh
-   Mac/scripts/bump-version.sh minor --upstream 26.07    # Zipwerk 2.3.0, based on 7-Zip 26.07
+   Mac/scripts/bump-version.sh minor --upstream 26.08    # Zipwerk 2.4.0, based on 7-Zip 26.08
    ```
 
    A new engine is a minor release of the port at least; `VersionTests` and `check-hygiene.sh` fail
    until `UPSTREAM_VERSION` equals `MY_VERSION` in `C/7zVersion.h`.
 3. Re-fetch the bundled assets for the new release (`Mac/scripts/fetch-assets.sh` with the new tag
    and hashes), regenerate `Mac/docs/upstream-patches.diff`, and note "Updated the engine to 7-Zip
-   26.07" under *Changed* in the new CHANGELOG section.
+   26.08" under *Changed* in the new CHANGELOG section.
 4. Open a pull request into `macos`; when CI is green, merge it and cut the release as above. The
-   image is then `Zipwerk-2.3.0.dmg`.
+   image is then `Zipwerk-2.4.0.dmg`.
 
 ## Pinned actions and tools
 

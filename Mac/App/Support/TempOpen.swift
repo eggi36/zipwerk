@@ -156,11 +156,40 @@ enum SuspiciousName {
     static let executableExtensions = ["exe", "bat", "ps1", "com", "lnk",
                                        "app", "command", "sh", "pkg", "dmg"]
 
+    /// The characters IsVirus_Message counts as spaces (7-Zip 26.07): everything that shows as
+    /// blank or as nothing, so that five in a row can push the real extension out of sight.
+    private static let blankScalars: Set<UInt32> = Set(
+        [0x0009, 0x0020, 0x00A0, 0x115F, 0x1160, 0x202F, 0x205F, 0x2800, 0x3000, 0x3164, 0xFFA0,  // visible blanks
+         0x0085, 0x2028, 0x2029,                                                                  // line breaks
+         0xFEFF, 0x061C, 0x00AD, 0x034F, 0x180E]                                                  // invisible ones
+        + Array(0x000A...0x000D)        // LF, VT, FF, CR
+        + Array(0x2000...0x200A)        // En Quad ... Hair Space
+        + Array(0x200B...0x200F)        // zero-width space and joiners, LRM, RLM
+        + Array(0x202A...0x202E)        // bidirectional embeddings and overrides
+        + Array(0x2060...0x2064)        // word joiner, invisible operators
+        + Array(0x2066...0x2069))       // bidirectional isolates
+
+    /// IsVirus_Message's loop: `name` with "[RLO]" for each right-to-left override and with only the
+    /// first of the blanks in a row, and whether five or more stood in a row. It goes by scalar: a
+    /// joiner after a space is one Character with it.
+    private static func collapsingBlanks(_ name: String) -> (text: String, isSpaceError: Bool) {
+        var out = String.UnicodeScalarView()
+        var blanks = 0
+        var isSpaceError = false
+        for scalar in name.replacingOccurrences(of: "\u{202E}", with: "[RLO]").unicodeScalars {
+            blanks = blankScalars.contains(scalar.value) ? blanks + 1 : 0
+            if blanks <= 1 { out.append(scalar) }
+            if blanks >= 5 { isSpaceError = true }
+        }
+        return (String(out), isSpaceError)
+    }
+
     /// True when the name hides its real extension behind many spaces, a right-to-left override,
     /// or trailing dots/spaces. The caller then shows IDS_VIRUS 3012 and does not open the file.
     static func looksDangerous(_ name: String) -> Bool {
-        if name.contains("\u{202E}") || name.contains("\u{202D}") || name.contains("\u{202B}") || name.contains("\u{202A}") { return true }
-        if name.contains("     ") { return true }               // 5+ consecutive spaces
+        // By scalar: such a character can be part of a Character with its neighbour.
+        if name.unicodeScalars.contains(where: { [0x202A, 0x202B, 0x202D, 0x202E].contains($0.value) }) { return true }
+        if collapsingBlanks(name).isSpaceError { return true }
         var trimmed = name
         while let last = trimmed.last, last == "." || last == " " { trimmed.removeLast() }
         if trimmed != name {
@@ -170,7 +199,7 @@ enum SuspiciousName {
         return false
     }
 
-    /// IsVirus_Message (PanelItemOpen.cpp:944-967): 7zFM 26.03 does not ask -- it shows IDS_VIRUS
+    /// IsVirus_Message (PanelItemOpen.cpp:991-1021): 7zFM does not ask -- it shows IDS_VIRUS
     /// 3012 with MessageBox_Error ("7-Zip", MB_ICONSTOP), the cleaned-up name and the name, and
     /// does not open the file. Always false (the caller stops); kept as "confirm" for its callers.
     static func confirm(_ name: String, parent: NSWindow?) -> Bool {
@@ -179,27 +208,20 @@ enum SuspiciousName {
     }
 
     /// The text of that box: without the "(...)" reason unless the name has 5+ spaces in a row,
-    /// then name2 (runs of spaces cut to one, RLO shown as "[RLO]", trailing dots and spaces as
+    /// then name2 (runs of blanks cut to one, RLO shown as "[RLO]", trailing dots and spaces as
     /// "_") and the name itself.
     static func message(for name: String) -> String {
         var s = Lang.text(3012, "The file looks like a virus (the file name contains long spaces in name).")
-        let isSpaceError = name.contains("     ")
+        let (collapsed, isSpaceError) = collapsingBlanks(name)
         if !isSpaceError, let open = s.firstIndex(of: "("), let close = s[open...].firstIndex(of: ")") {
             var start = open
             if start > s.startIndex, s[s.index(before: start)] == " " { start = s.index(before: start) }
             s.removeSubrange(start...close)
         }
-        var name2 = ""
-        var spaces = 0
-        for c in name {
-            spaces = c == " " ? spaces + 1 : 0
-            if spaces <= 1 { name2.append(c) }
-        }
-        name2 = name2.replacingOccurrences(of: "\u{202E}", with: "[RLO]")
-        var chars = Array(name2)
+        var chars = Array(collapsed)
         var i = chars.count
         while i > 0, chars[i - 1] == "." || chars[i - 1] == " " { i -= 1; chars[i] = "_" }
-        name2 = String(chars)
+        let name2 = String(chars)
         let name3 = name.replacingOccurrences(of: "\n", with: "_")
         return s + "\n" + name2.replacingOccurrences(of: "\n", with: "_") + "\n" + name3
     }

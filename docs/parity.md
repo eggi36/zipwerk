@@ -19,7 +19,7 @@ pages.
 
 | Windows | macOS |
 |---|---|
-| The name 7-Zip in titles, menus and messages | **Zipwerk**, the product's own name (`SevenZipBundle.productName`, substituted in the lang texts by `SZLang.productName`); texts that name the engine (About: "7-Zip is free software", "Based on 7-Zip 26.06 by Igor Pavlov") keep 7-Zip |
+| The name 7-Zip in titles, menus and messages | **Zipwerk**, the product's own name (`SevenZipBundle.productName`, substituted in the lang texts by `SZLang.productName`); texts that name the engine (About: "7-Zip is free software", "Based on 7-Zip 26.07 by Igor Pavlov") keep 7-Zip |
 | Explorer context menu (shell DLL) | a Finder Sync extension (the Zipwerk submenu), two Quick Actions and five Services |
 | `7zG.exe`, a separate process | the same app in command mode (`Zipwerk.app/Contents/MacOS/Zipwerk a archive.7z files…`) |
 | Registry `HKCU\Software\7-Zip` | `UserDefaults`, under the same value names |
@@ -31,6 +31,7 @@ pages.
 | Alternate data streams, NT security | hidden; POSIX mode, owner, group and link target shown instead |
 | One `7zFM.exe` per window | one app, one window per launch; File ▸ New Window; a Dock click shows the open windows |
 | Names in archives compared without case | compared with case, so `Foo` and `foo` are two items ([DECISIONS.md](DECISIONS.md#names)) |
+| An ISO image made by macOS shows its short names (`HELLO.TXT`), since 7-Zip 26.07 | shows its full names |
 | Options: OK, Cancel and Apply | a Settings window without them: every change, the language too, applies at once |
 
 ## Smaller differences, not decided

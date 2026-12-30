@@ -3,7 +3,8 @@
 //   * the IID_* GUID definitions (MyInitGuid.h, exactly once per binary),
 //   * CompareFileNames_ForFolderList (FileManager/PanelSort.cpp:14-51 verbatim),
 //   * SetExtractErrorMessage (FileManager/ExtractCallback.cpp:277-373, lang IDs),
-//   * NWindows::MyLoadString(UINT) (Windows/ResourceString.cpp) -> SZLang hook.
+//   * NWindows::MyLoadString(UINT) (Windows/ResourceString.cpp) -> SZLang hook,
+// and set how the engine compares names (g_CaseSensitive).
 
 #include "../../../CPP/Common/Common.h"
 
@@ -28,6 +29,17 @@
 #include "PlatformHooks.h"
 
 SZ_LoadStringFunc g_SZ_LoadStringHook = NULL;
+
+// ---- Common/Wildcard.cpp ------------------------------------------------------
+// Names in archives are compared with case (docs/DECISIONS.md, "Names"). Upstream's default for
+// macOS is false since 26.07. The variable is initialized at compile time, so this runs after it.
+
+extern bool g_CaseSensitive;
+
+static const struct CNamesWithCase
+{
+  CNamesWithCase() { g_CaseSensitive = true; }
+} g_NamesWithCase;
 
 // ---- Windows/ResourceString.cpp replacement ----------------------------------
 

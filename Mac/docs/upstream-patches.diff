@@ -1,3 +1,28 @@
+diff --git a/CPP/7zip/Archive/Iso/IsoIn.cpp b/CPP/7zip/Archive/Iso/IsoIn.cpp
+index 88583ee..275f42d 100644
+--- a/CPP/7zip/Archive/Iso/IsoIn.cpp
++++ b/CPP/7zip/Archive/Iso/IsoIn.cpp
+@@ -431,6 +431,20 @@ HRESULT CInArchive::ReadDir(CDir &d, const unsigned level)
+     ReadDirRecord(subItem, len);
+     if (firstItem && level == 0)
+       IsSusp = subItem.CheckSusp(SuspSkipSize);
++    #ifdef __APPLE__
++    /* SUSP records do not mean that the names are there too: the images macOS makes
++       ("hdiutil makehybrid") have SUSP without Rock Ridge names (NM), and the full names only
++       in Joliet. So the first real item tells: without NM the volume is not "Rock Ridge". */
++    if (IsSusp_DetectMode && IsSusp)
++    {
++      firstItem = false;
++      if (subItem.IsSystemItem())
++        continue;
++      unsigned nameLen;
++      IsSusp = (subItem.FindSuspRecord(SuspSkipSize, 'N', 'M', nameLen) != NULL);
++      return S_OK;
++    }
++    #endif
+       
+     if (!subItem.IsSystemItem())
+     {
 diff --git a/CPP/7zip/UI/Agent/Agent.cpp b/CPP/7zip/UI/Agent/Agent.cpp
 index 47fc89a..2874171 100644
 --- a/CPP/7zip/UI/Agent/Agent.cpp
@@ -394,7 +419,7 @@ index 8299902..42ebd40 100644
    if (Callback)
      return Callback->SetCompleted(completeValue);
 diff --git a/CPP/7zip/UI/Common/ArchiveExtractCallback.cpp b/CPP/7zip/UI/Common/ArchiveExtractCallback.cpp
-index d901b15..be7f555 100644
+index a5bc7aa..78558ba 100644
 --- a/CPP/7zip/UI/Common/ArchiveExtractCallback.cpp
 +++ b/CPP/7zip/UI/Common/ArchiveExtractCallback.cpp
 @@ -28,6 +28,18 @@
@@ -527,7 +552,7 @@ index d901b15..be7f555 100644
          // printf("\n mkdir OK\n");
          // need_SetAttrib = false;
        }
-@@ -1395,6 +1472,25 @@ HRESULT CArchiveExtractCallback::GetExtractStream(CMyComPtr<ISequentialOutStream
+@@ -1423,6 +1500,25 @@ HRESULT CArchiveExtractCallback::GetExtractStream(CMyComPtr<ISequentialOutStream
    CorrectPathParts();
    UString processedPath (MakePathFromParts(_item.PathParts));
    
@@ -553,7 +578,7 @@ index d901b15..be7f555 100644
    if (!isAnti)
    {
      // 21.04: CreateFolders doesn't change (_item.PathParts)
-@@ -2074,7 +2170,7 @@ HRESULT CArchiveExtractCallback::CloseFile()
+@@ -2105,7 +2201,7 @@ HRESULT CArchiveExtractCallback::CloseFile()
    _curSize = processedSize;
    _curSize_Defined = true;
  
@@ -562,7 +587,7 @@ index d901b15..be7f555 100644
    if (ZoneBuf.Size() != 0
        && !_item.IsAltStream)
    {
-@@ -2155,6 +2251,8 @@ HRESULT CArchiveExtractCallback::CloseFile()
+@@ -2186,6 +2282,8 @@ HRESULT CArchiveExtractCallback::CloseFile()
  
  #ifdef SUPPORT_LINKS
  
@@ -571,7 +596,7 @@ index d901b15..be7f555 100644
  static bool CheckLinkPath_in_FS_for_pathParts(const FString &path, const UStringVector &v)
  {
    FString path2 = path;
-@@ -2199,12 +2297,269 @@ static bool CheckLinkPath_in_FS(
+@@ -2230,12 +2328,269 @@ static bool CheckLinkPath_in_FS(
    return CheckLinkPath_in_FS_for_pathParts(path, v);
  }
  
@@ -841,7 +866,7 @@ index d901b15..be7f555 100644
    if (_ntOptions.SymLinks_DangerousLevel <= k_DangLevel_MAX_for_Link_over_Link)
    {
      NFind::CFileInfo fi;
-@@ -2362,8 +2717,13 @@ static HRESULT SetLink2(const CArchiveExtractCallback &callback,
+@@ -2401,8 +2756,13 @@ static HRESULT SetLink2(const CArchiveExtractCallback &callback,
      if (isDang)
        message = "Dangerous link path was ignored";
      else if (level <= k_DangLevel_MAX_for_Link_over_Link
@@ -855,7 +880,7 @@ index d901b15..be7f555 100644
        message = "Dangerous link via another link was ignored";
      if (message)
         return callback.SendMessageError2(0, // errorCode
-@@ -3125,6 +3485,9 @@ bool CFiTimesCAM::SetLinkFileTime_to_FS(CFSTR path) const
+@@ -3185,6 +3545,9 @@ bool CFiTimesCAM::SetLinkFileTime_to_FS(CFSTR path) const
  
  HRESULT CArchiveExtractCallback::SetPostLinks() const
  {
@@ -865,7 +890,7 @@ index d901b15..be7f555 100644
    FOR_VECTOR (i, _postLinks)
    {
      const CPostLink &link = _postLinks[i];
-@@ -3132,6 +3495,9 @@ HRESULT CArchiveExtractCallback::SetPostLinks() const
+@@ -3192,6 +3555,9 @@ HRESULT CArchiveExtractCallback::SetPostLinks() const
      RINOK(SetLink2(*this, link, linkWasSet))
      if (linkWasSet)
      {
@@ -876,7 +901,7 @@ index d901b15..be7f555 100644
        // because windows doesn't set timestamps, if file has read-only attribute
        CFiTimesCAM pt;
 diff --git a/CPP/7zip/UI/Common/ArchiveExtractCallback.h b/CPP/7zip/UI/Common/ArchiveExtractCallback.h
-index 0bfd582..7351b66 100644
+index c982f36..dd55f7e 100644
 --- a/CPP/7zip/UI/Common/ArchiveExtractCallback.h
 +++ b/CPP/7zip/UI/Common/ArchiveExtractCallback.h
 @@ -69,6 +69,19 @@ struct CExtractNtOptions

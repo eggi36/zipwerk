@@ -1051,12 +1051,14 @@ static bool SZHasDotComponent(const UString &path)
                 || SZHasDotComponent(path))
                 others.Add(path);
             else
-                censor.AddItem(NWildcard::k_AbsPath, true, UString(path.Ptr(prefix.Len())), props);
+                censor.AddPreItem(true, UString(path.Ptr(prefix.Len())), props);
         }
+        censor.AddPathsToCensor(NWildcard::k_AbsPath);
         if (!censor.Pairs.IsEmpty())
             censor.Pairs[0].Prefix = prefix;
         FOR_VECTOR (i, others)
-            censor.AddItem(NWildcard::k_RelatPath, true, others[i], props);
+            censor.AddPreItem(true, others[i], props);
+        censor.AddPathsToCensor(NWildcard::k_RelatPath);
 
         CHashOptions options;
         for (NSString *m in methods)

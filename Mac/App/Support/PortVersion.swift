@@ -3,7 +3,7 @@
 // Two numbers: the 7-Zip engine the app is built on (upstream, "26.03", C/7zVersion.h) and the
 // macOS port's own semantic version ("1.0.0", Mac/VERSION -> MARKETING_VERSION ->
 // CFBundleShortVersionString). The product is Zipwerk, so the name the user sees is "Zipwerk 2.0.0"
-// (About box, disk image, release); the engine's version appears on its own, as "7-Zip 26.06".
+// (About box, disk image, release); the engine's version appears on its own, as "7-Zip 26.07".
 
 import Foundation
 import SevenZipKit
@@ -40,7 +40,7 @@ enum PortVersion {
         "\(SevenZipBundle.productName) \(port)"
     }
 
-    /// The engine the app is built on, "7-Zip 26.06".
+    /// The engine the app is built on, "7-Zip 26.07".
     static func engineName(upstream: String = upstream) -> String {
         "7-Zip \(upstream)"
     }
