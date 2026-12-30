@@ -34,7 +34,8 @@ corrections to the inventories are in [`ai/requests.md`](../ai/requests.md).
 
 - **A window whose folder is gone starts in the home folder, without a message** (2026-12-30), for
   example when the folder was on a USB stick that was unplugged since (`NewWindowTests`). It is where a
-  window with no remembered folder starts too. A path typed or opened by the user still gives the error.
+  window with no remembered folder starts too. The request was about the stick; a deleted folder is
+  treated the same. A path typed or opened by the user still gives the error.
 
 ## Dialogs and settings
 

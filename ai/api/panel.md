@@ -128,7 +128,9 @@ window.switchOnOffOnePanel()      // F9 / IDM_VIEW_TWO_PANELS
 window.setFocusedPanel(_:)
 
 // PanelViewController
-panel.navigate(to:formatHint:fallbackToRoot:select:focusListOnSuccess:completion:)  // BindToPathAndRefresh
+panel.navigate(to:formatHint:fallbackToRoot:select:focusListOnSuccess:reportErrors:homeIfMissing:history:completion:)
+                                  // BindToPathAndRefresh
+panel.openRememberedFolder()      // PanelPath<N>; the home folder when nothing is stored or it is gone
 panel.goUp() / goRoot() / openDrivesFolder() / goBack() / goForward()
 panel.currentPath                 // _currentFolderPrefix (address bar text)
 panel.pathToPersist               // what PanelPath<N> stores
@@ -310,8 +312,7 @@ Supersedes parts of §3.
 * **File-menu rules on the window:** `MainWindowController.fileMenuRule(_:)`.
 * **Test hygiene for app-hosted tests:** a `MainWindowController` saves `PanelPath0/1` when its window
   closes. A test that points panels at scratch folders and deletes them must restore those two keys,
-  or the next class's window greets its test with a bind-error sheet that queues every later sheet
-  (it made `PanelWindowlessErrorTests` fail after `PanelGapsTests` until restored).
+  or the next class's window starts in the home folder instead of where that class expects it.
 
 ## Note — 2026-10-03 (`mac/optgaps`)
 

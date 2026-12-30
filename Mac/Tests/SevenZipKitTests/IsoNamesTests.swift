@@ -30,6 +30,9 @@ final class IsoNamesTests: UpdaterTestCase {
         try image(rockRidgeName: nil).write(to: URL(fileURLWithPath: dir + "/joliet.iso"))
         XCTAssertEqual(try archiveEntryNames(dir + "/rock.iso"), ["from-rock-ridge.txt"])
         XCTAssertEqual(try archiveEntryNames(dir + "/joliet.iso"), ["joliet.txt"])
+        // A primary folder without any file says nothing about its names.
+        try image(rockRidgeName: nil, emptyPrimary: true).write(to: URL(fileURLWithPath: dir + "/empty.iso"))
+        XCTAssertEqual(try archiveEntryNames(dir + "/empty.iso"), ["joliet.txt"])
     }
 
     // MARK: - a small image
@@ -38,7 +41,7 @@ final class IsoNamesTests: UpdaterTestCase {
 
     /// Sector 16 the primary volume, 17 the Joliet one, 18 the end mark, 19 and 20 their root
     /// folders, 21 the one file. The primary root always starts with a SUSP record ("SP").
-    private func image(rockRidgeName: String?) -> Data {
+    private func image(rockRidgeName: String?, emptyPrimary: Bool = false) -> Data {
         let sp: [UInt8] = [0x53, 0x50, 7, 1, 0xBE, 0xEF, 0]
         let nm = rockRidgeName.map { [0x4E, 0x4D, UInt8(5 + $0.utf8.count), 1, 0] + Array($0.utf8) }
         let joliet = "joliet.txt".utf16.flatMap { [UInt8($0 >> 8), UInt8($0 & 0xFF)] }
@@ -47,7 +50,7 @@ final class IsoNamesTests: UpdaterTestCase {
         out += volume(type: 2, root: 20, escape: [0x25, 0x2F, 0x45])
         out += padded([255] + Array("CD001".utf8) + [1])
         out += padded(record([0], 19, 2048, folder: true, sp) + record([1], 19, 2048, folder: true)
-                      + record(Array("SHORT.TXT".utf8), 21, 2, folder: false, nm ?? []))
+                      + (emptyPrimary ? [] : record(Array("SHORT.TXT".utf8), 21, 2, folder: false, nm ?? [])))
         out += padded(record([0], 20, 2048, folder: true) + record([1], 20, 2048, folder: true)
                       + record(joliet, 21, 2, folder: false))
         out += padded(Array("x\n".utf8))

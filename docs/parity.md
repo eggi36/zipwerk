@@ -32,7 +32,7 @@ pages.
 | One `7zFM.exe` per window | one app, one window per launch; File ▸ New Window; a Dock click shows the open windows |
 | Names in archives compared without case | compared with case, so `Foo` and `foo` are two items ([DECISIONS.md](DECISIONS.md#names)) |
 | An ISO image made by macOS shows its short names (`HELLO.TXT`), since 7-Zip 26.07 | shows its full names |
-| A window whose folder is gone starts in the root folder | starts in the home folder ([DECISIONS.md](DECISIONS.md#main-window)) |
+| A window whose folder is gone starts in the nearest folder above it that is still there, without its drive in the root folder | starts in the home folder ([DECISIONS.md](DECISIONS.md#main-window)) |
 | Options: OK, Cancel and Apply | a Settings window without them: every change, the language too, applies at once |
 
 ## Smaller differences, not decided

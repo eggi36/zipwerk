@@ -12,7 +12,7 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 Zipwerk 2.3.0, based on 7-Zip 26.07.
 
 **This is a security release; updating is recommended for everyone.** 7-Zip 26.07 fixes bugs and
-vulnerabilities in the engine, among them the handling of crafted 7z archives.
+vulnerabilities in the engine; upstream does not say which.
 
 ### Changed
 
@@ -23,7 +23,7 @@ vulnerabilities in the engine, among them the handling of crafted 7z archives.
   `HELLO.TXT`.
 - The warning about file names that hide their real extension behind spaces now also counts the other
   characters that show as blank or as nothing, as 7-Zip 26.07 does.
-- Two or more slashes in a row in a typed path of files to add, to hash or to open count as one.
+- Two or more slashes in a row inside a typed path of files to add, to hash or to open count as one.
 - Names in archives are still compared with case. 7-Zip 26.07 no longer does that on macOS, but `Foo` and
   `foo` are two items, and deleting one must not delete the other.
 

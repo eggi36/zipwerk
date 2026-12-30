@@ -1,5 +1,5 @@
 diff --git a/CPP/7zip/Archive/Iso/IsoIn.cpp b/CPP/7zip/Archive/Iso/IsoIn.cpp
-index 88583ee..275f42d 100644
+index 88583ee..c967559 100644
 --- a/CPP/7zip/Archive/Iso/IsoIn.cpp
 +++ b/CPP/7zip/Archive/Iso/IsoIn.cpp
 @@ -431,6 +431,20 @@ HRESULT CInArchive::ReadDir(CDir &d, const unsigned level)
@@ -23,6 +23,17 @@ index 88583ee..275f42d 100644
        
      if (!subItem.IsSystemItem())
      {
+@@ -446,6 +460,10 @@ HRESULT CInArchive::ReadDir(CDir &d, const unsigned level)
+     if (IsSusp_DetectMode)
+       return S_OK;
+   }
++  #ifdef __APPLE__
++  if (IsSusp_DetectMode)
++    IsSusp = false; // no real item: nothing says that the names are Rock Ridge
++  #endif
+   if (IsSusp_DetectMode)
+     return S_OK;
+   FOR_VECTOR (i, d._subItems)
 diff --git a/CPP/7zip/UI/Agent/Agent.cpp b/CPP/7zip/UI/Agent/Agent.cpp
 index 47fc89a..2874171 100644
 --- a/CPP/7zip/UI/Agent/Agent.cpp

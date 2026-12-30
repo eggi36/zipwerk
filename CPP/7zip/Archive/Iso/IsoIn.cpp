@@ -460,6 +460,10 @@ HRESULT CInArchive::ReadDir(CDir &d, const unsigned level)
     if (IsSusp_DetectMode)
       return S_OK;
   }
+  #ifdef __APPLE__
+  if (IsSusp_DetectMode)
+    IsSusp = false; // no real item: nothing says that the names are Rock Ridge
+  #endif
   if (IsSusp_DetectMode)
     return S_OK;
   FOR_VECTOR (i, d._subItems)

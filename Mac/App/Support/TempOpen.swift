@@ -189,10 +189,11 @@ enum SuspiciousName {
     static func looksDangerous(_ name: String) -> Bool {
         // By scalar: such a character can be part of a Character with its neighbour.
         if name.unicodeScalars.contains(where: { [0x202A, 0x202B, 0x202D, 0x202E].contains($0.value) }) { return true }
-        if collapsingBlanks(name).isSpaceError { return true }
-        var trimmed = name
+        let (collapsed, isSpaceError) = collapsingBlanks(name)
+        if isSpaceError { return true }
+        var trimmed = collapsed
         while let last = trimmed.last, last == "." || last == " " { trimmed.removeLast() }
-        if trimmed != name {
+        if trimmed != collapsed {
             let ext = (trimmed as NSString).pathExtension.lowercased()
             if executableExtensions.contains(ext) { return true }
         }

@@ -108,7 +108,7 @@ final class NewWindowTests: AppHostTestCase {
     }
 
     /// The folders of a window can be gone when the next one opens (a USB stick was unplugged): each
-    /// panel starts in the home folder then, without the "Path not found" sheet.
+    /// panel starts in the home folder then, without the "Path not found" box.
     func testAWindowWhoseFoldersAreGoneStartsInTheHomeFolder() throws {
         Settings.numPanels = 2
         Settings.setPanelPath("/Volumes/newwindow-\(UUID().uuidString)/photos/", 0)
@@ -120,7 +120,8 @@ final class NewWindowTests: AppHostTestCase {
             XCTAssertTrue(wait(for: "the home folder") { panel.currentPath == home },
                           "panel \(panel.panelIndex) shows \(panel.currentPath)")
         }
-        XCTAssertNil(controller.window?.attachedSheet)
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.2))        // a box is shown a turn later
+        XCTAssertEqual(recordedBoxes.map(\.text), [])
     }
 
     /// Only the remembered folder does that: a path the user asks for still gives the error.
@@ -129,7 +130,8 @@ final class NewWindowTests: AppHostTestCase {
         let panel = controller.focusedPanel
         navigate(panel, to: scratch + "/a")
         panel.navigate(to: scratch + "/gone", fallbackToRoot: false)
-        XCTAssertTrue(wait(for: "the error") { controller.window?.attachedSheet != nil })
+        XCTAssertTrue(wait(for: "the error") { self.boxText(ownedBy: controller.window) != nil })
+        XCTAssertTrue(boxText(ownedBy: controller.window)?.contains("Path not found") ?? false)
         XCTAssertEqual(panel.currentPath, scratch + "/a/")
     }
 
