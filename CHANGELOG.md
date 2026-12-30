@@ -7,6 +7,31 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
 ## [Unreleased]
 
+## [2.3.0] — unreleased
+
+Zipwerk 2.3.0, based on 7-Zip 26.07.
+
+**This is a security release; updating is recommended for everyone.** 7-Zip 26.07 fixes bugs and
+vulnerabilities in the engine; upstream does not say which vulnerabilities.
+
+### Changed
+
+- Updated the engine to 7-Zip 26.07: better support for ISO, CRAMFS and CPIO archives, and the fixes
+  above. The language files, the help and the modules for self-extracting archives are from 26.07 too.
+- ISO images with both kinds of long names now show the Rock Ridge ones, as 7-Zip 26.07 does, but not for
+  images made by macOS itself: those hold their full names only as Joliet, and 26.07 shows them as
+  `HELLO.TXT`.
+- The warning about file names that hide their real extension behind spaces now also counts the other
+  characters that show as blank or as nothing, as 7-Zip 26.07 does.
+- Two or more slashes in a row inside a typed path of files to add, to hash or to open count as one.
+- Names in archives are still compared with case. 7-Zip 26.07 no longer does that on macOS, but `Foo` and
+  `foo` are two items, and deleting one must not delete the other.
+
+### Fixed
+
+- A window whose folder was on a disk that is no longer connected, or was deleted, opened with the error
+  "Path not found". It starts in the home folder now, without a message.
+
 ## [2.2.1] — 2026-12-25
 
 Zipwerk 2.2.1, based on 7-Zip 26.06.
@@ -805,6 +830,7 @@ First public release: a native macOS port of the 7-Zip File Manager on the 7-Zip
   behaves correctly on macOS; Windows behaviour is unchanged. See
   [Mac/docs/upstream-patches.md](Mac/docs/upstream-patches.md).
 
+[2.3.0]: https://github.com/eggi36/zipwerk/releases/tag/v2.3.0
 [2.2.1]: https://github.com/eggi36/zipwerk/releases/tag/v2.2.1
 [2.2.0]: https://github.com/eggi36/zipwerk/releases/tag/v2.2.0
 [2.1.2]: https://github.com/eggi36/zipwerk/releases/tag/v2.1.2

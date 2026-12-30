@@ -32,6 +32,11 @@ corrections to the inventories are in [`ai/requests.md`](../ai/requests.md).
   ([`ai/reports/sffont.md`](../ai/reports/sffont.md)). `FM.ListFont` overrides it.
 - **Option-Space toggles the selection of the focused item**, because Ctrl-Space belongs to macOS.
 
+- **A window whose folder is gone starts in the home folder, without a message** (2026-12-30), for
+  example when the folder was on a USB stick that was unplugged since (`NewWindowTests`). It is where a
+  window with no remembered folder starts too. The request was about the stick; a deleted folder is
+  treated the same. A path typed or opened by the user still gives the error.
+
 ## Dialogs and settings
 
 - **Options ▸ Settings: each pop-up sits right after its own label** (2026-11-13, `FeedbackTests`),
@@ -87,11 +92,12 @@ corrections to the inventories are in [`ai/requests.md`](../ai/requests.md).
 ## Names
 
 - **Names in archives are compared with case, unlike Windows** (2026-12-22). `g_CaseSensitive` is
-  true in our build, because clang predefines `TARGET_OS_IPHONE` as 0 and upstream tests it with
-  `#ifdef`. Setting it to false was tried and dropped: with folders such as `Foo` and `foo`,
-  *delete files after compression* deleted a file that was not chosen, and Delete and Rename in a
-  panel changed both. Masks typed in a panel ignore case, except in a file-system folder on a
-  case-sensitive volume.
+  true in our build. Up to 7-Zip 26.06 that was upstream's value for macOS, by a mistake in its test
+  for iOS; 26.07 corrected the test and compares without case, so the port sets the value itself
+  (`Mac/Core/Platform/SevenZipCoreMac.cpp`, `EngineNamesTests`). Comparing without case was tried and
+  dropped: with folders such as `Foo` and `foo`, *delete files after compression* deleted a file that
+  was not chosen, and Delete and Rename in a panel changed both. Masks typed in a panel ignore case,
+  except in a file-system folder on a case-sensitive volume.
 
 ## Original port
 

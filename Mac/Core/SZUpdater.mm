@@ -39,9 +39,10 @@ NSErrorUserInfoKey const SZPathExceptionUserInfoKey = @"SZPathException";
 
 static NSError *SZUpdaterError(HRESULT hr, NSString *engineMessage);
 
-/// `SZRunCatching` plus the one distinction an HRESULT cannot carry: `CMessagePathException` derives
-/// from `UString`, so the generic handler flattens it into E_FAIL, while `WinMain` maps it to exit
-/// code 7 (GUI.cpp:452-456). Catching it first and flagging the error keeps that arm reachable.
+/// `SZRunCatching` plus the one distinction an HRESULT cannot carry: the generic handler flattens a
+/// `CMessagePathException` into E_FAIL, while `WinMain` maps it to exit code 7 and shows its message
+/// and path on two lines (GUI.cpp:459-469). Catching it first and flagging the error keeps that arm
+/// reachable.
 /// `engineMessageInOut` may already hold a message the lambda produced (`CUpdateErrorInfo::Message`);
 /// it wins over the one the catch handler derives.
 /// (`__strong`: with the default `__autoreleasing` it would point to a copy the lambda never sets.)
@@ -57,7 +58,13 @@ static NSError *SZRunCatchingPathException(NSString * __strong _Nullable * _Null
   }
   catch (const CMessagePathException &e)
   {
-    pathMessage = SZStringFromUString(e);
+    UString s (e.Message);
+    if (!e.Path.IsEmpty())
+    {
+      s.Add_LF();
+      s += e.Path;
+    }
+    pathMessage = SZStringFromUString(s);
     hr = E_FAIL;
   }
   catch (...)
@@ -912,6 +919,8 @@ static BOOL SZLooksLikeSFXStub(NSString *path)
   NSMutableArray<NSString *> *out = [NSMutableArray array];
   NSError *failure = SZRunCatchingPathException(NULL, [&]() -> HRESULT {
     NWildcard::CCensor censor;
+    // ArchiveCommandLine.cpp:1503-1516, :1675: archive lists and the items of `a`, `u` and `h`.
+    censor.RemoveDuplicateSeparators = true;
     for (SZPathSpec *spec in specs)
       SZAddSpecToCensor(censor, spec);
     // ArchiveCommandLine.cpp:1695-1701, then GUI.cpp:285-304 / Update.cpp:1159-1161.
@@ -1171,13 +1180,25 @@ static HRESULT SZFindFormatOfArchive(CCodecs *codecs, SZUpdateOptions *options,
     // ---- the item list: one censor pre-item per spec, wildcards and all. `UpdateArchive` then
     // calls AddPathsToCensor + ExtendExclude itself (Update.cpp:1159-1161) and the engine's
     // EnumerateItems walk is what expands a wildcard (03 section 2.2, `-i`/`-x`). ----
+    // "Leave out Mac files when compressing" gets the include entries as the censor keeps them,
+    // without duplicate separators.
     NWildcard::CCensor censor;
+    censor.RemoveDuplicateSeparators = true;   // ArchiveCommandLine.cpp:1503-1516 (`a`, `u`)
+    CObjectVector<CMacMetadataIncludeSpec> macSpecs;
     BOOL thereIsInclude = NO;
     for (SZPathSpec *spec in pathSpecs)
     {
       SZAddSpecToCensor(censor, spec);
-      if (spec.include)
-        thereIsInclude = YES;
+      if (!spec.include)
+        continue;
+      thereIsInclude = YES;
+      if (options.excludeMacMetadata)
+      {
+        CMacMetadataIncludeSpec &macSpec = macSpecs.AddNew();
+        macSpec.Path = censor.CensorPaths.Back().Path;
+        macSpec.Recursive = SZSpecIsRecursive(spec, macSpec.Path);
+        macSpec.WildcardMatching = spec.wildcardMatching ? true : false;
+      }
     }
     if (!thereIsInclude)
       censor.AddPreItem_Wildcard();
@@ -1185,19 +1206,9 @@ static HRESULT SZFindFormatOfArchive(CCodecs *codecs, SZUpdateOptions *options,
     CObjectVector<COpenType> types;
     types.Add(uo.MethodMode.Type);
 
-    // "Leave out Mac files when compressing": the include entries as the censor gets them; the
-    // items they name are added whole, only what lies inside them is filtered, and a move removes
-    // the folders it empties (MacMetadataFiles.cpp).
-    CObjectVector<CMacMetadataIncludeSpec> macSpecs;
-    if (options.excludeMacMetadata)
-      for (SZPathSpec *spec in pathSpecs)
-        if (spec.include)
-        {
-          CMacMetadataIncludeSpec &macSpec = macSpecs.AddNew();
-          macSpec.Path = SZUStringFromNSString(spec.path);
-          macSpec.Recursive = SZSpecIsRecursive(spec, macSpec.Path);
-          macSpec.WildcardMatching = spec.wildcardMatching ? true : false;
-        }
+    // "Leave out Mac files when compressing": the items the include entries name are added whole,
+    // only what lies inside them is filtered, and a move removes the folders it empties
+    // (MacMetadataFiles.cpp).
     if (options.excludeMacMetadata && !thereIsInclude)
     {
       // The `*` added above for no entries: judged below the current directory like any other.

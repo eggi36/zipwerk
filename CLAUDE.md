@@ -1,6 +1,6 @@
 # Zipwerk — rules for AI agents
 
-Zipwerk (called 7-Zip for macOS up to 1.3.2) is upstream 7-Zip 26.06 (`C/`, `CPP/`, `Asm/`, `DOC/`)
+Zipwerk (called 7-Zip for macOS up to 1.3.2) is upstream 7-Zip 26.07 (`C/`, `CPP/`, `Asm/`, `DOC/`)
 plus a native macOS app under `Mac/`. The product name is `SevenZipBundle.productName`; the Xcode
 project, targets and schemes keep their old internal names (`7-Zip.xcodeproj`, scheme `7-Zip`). The default branch is `macos`; `main` mirrors upstream `ip7z/7zip` in a local clone (it is not on
 GitHub, `docs/upstream.md`) and is never changed here.

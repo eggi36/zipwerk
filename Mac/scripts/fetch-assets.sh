@@ -18,13 +18,13 @@
 #                KEEP_WORK=1 (keep the temp dir), JOBS (make -j, default 8).
 set -euo pipefail
 
-VERSION_TAG="2606"                                  # 7-Zip 26.06
+VERSION_TAG="2607"                                  # 7-Zip 26.07
 INSTALLER_NAME="7z${VERSION_TAG}-x64.exe"
 URL="https://7-zip.org/a/${INSTALLER_NAME}"
-INSTALLER_SHA256="9b697f65ecc2d9b0152f5ee96d72dde522a7827690349d9307935dacf40f42ec"
-SFX_SHA256="73af2700392aa92bc9342ae63844dfeed157d8d68bd356326a9bddb5e9e312d7"
-SFXCON_SHA256="0aee2fc9478ca520068fc758d6b21854fd9993034a045364a8991e068080706c"
-CHM_SHA256="ead6f6a6b36c7bc39563d9eec1ea76f08c03c3e654e41c5e8804cbda35253b95"
+INSTALLER_SHA256="8e060d5a418d7f546bfe731676c8eccf7955f529f17b15a33bf4059200c37e49"
+SFX_SHA256="c6ee9af00f177a5c43fdf113d75f7e9c022210c6330c2a7de3d2580ae0b66c96"
+SFXCON_SHA256="c34f365db4dd207db6853e328c733adc837ce37afd0ce7bfb528ef2a9113c20e"
+CHM_SHA256="aabce90d5a51af661c42ed287bbbfab2c7ff18c3824bcac77fc39a2f5a5e51a3"
 EXPECTED_HELP_FILES=78                              # *.htm + *.css inside 7-zip.chm
 EXPECTED_LANG_TXT=92                                # + en.ttt = 93 files
 LANG_SIGNATURE=';!@Lang2@!UTF-8!'

@@ -302,6 +302,20 @@ final class NavGapsTests: AppHostTestCase {
         XCTAssertTrue(servedInTime())
     }
 
+    /// IsVirus_Message (7-Zip 26.07): every character that shows as blank or as nothing counts as a
+    /// space, also mixed; four in a row are no reason to refuse a file.
+    func testBlankCharactersCountAsSpacesInASuspiciousName() {
+        for blanks in ["     ", "\u{00A0}\u{2003} \u{3000}\u{2800}", " \u{200B}\u{200D}\u{2060}\u{FEFF}"] {
+            XCTAssertTrue(SuspiciousName.looksDangerous("a.txt" + blanks + ".exe"), blanks.debugDescription)
+        }
+        // Dots and blanks at the end hide it too; they are cut off after the blanks were reduced.
+        XCTAssertTrue(SuspiciousName.looksDangerous("setup.exe \u{200B}"))
+        for name in ["a.txt", "a    b.txt", "a \u{00A0} \u{2003}b.txt", "Familie 👨‍👩‍👧‍👦 im Schnee.jpg"] {
+            XCTAssertFalse(SuspiciousName.looksDangerous(name), name)
+        }
+        XCTAssertTrue(SuspiciousName.message(for: "a.txt \u{200B}\u{2003}\u{3000} .exe").contains("\na.txt .exe\n"))
+    }
+
     func testFilesOpenedTogetherStartOneAfterAnother() throws {
         try checkItemsStartOneAfterAnother(inArchive: false)
     }

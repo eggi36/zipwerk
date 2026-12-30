@@ -24,9 +24,12 @@ extension PanelViewController {
     /// SZFolder.folder(forPath:)).
     /// - Parameter reportErrors: false logs a failed bind instead of showing it. Used by
     ///   `resetForTest`, which must not leave a sheet up after the reset has closed everything.
+    /// - Parameter homeIfMissing: a `path` that is not there opens the home folder, without a
+    ///   message (`openRememberedFolder`).
     func navigate(to path: String, formatHint: String? = nil, fallbackToRoot: Bool = true,
                   select name: String? = nil, focusListOnSuccess: Bool = false,
-                  reportErrors: Bool = true, history: PanelHistory.Move = .visit,
+                  reportErrors: Bool = true, homeIfMissing: Bool = false,
+                  history: PanelHistory.Move = .visit,
                   completion: ((Bool) -> Void)? = nil) {
         var target = path
         let mask = PanelMask.selectionMask(inPath: path)
@@ -35,8 +38,11 @@ extension PanelViewController {
             if target.isEmpty { target = "/" }
         }
         setPendingFocus(name: name, selectionMask: mask)
-        let expanded = (target as NSString).expandingTildeInPath
+        let wanted = (target as NSString).expandingTildeInPath
         runOnQueue { [self] in
+            // Looked up here, not on the main thread: a network volume can take its time to answer.
+            let missing = homeIfMissing && !wanted.isEmpty && !FileManager.default.fileExists(atPath: wanted)
+            let expanded = missing ? NSHomeDirectory() : wanted
             // BindToPath starts with CloseOpenFolders: every nested level is closed -- and a
             // modified one written back into its parent -- before the new chain is opened, so the
             // new chain sees the updated parent (PanelNestedArchives.swift, 01 §3.8).
@@ -119,6 +125,15 @@ extension PanelViewController {
                 completion?(failure == nil)
             }
         }
+    }
+
+    /// The folder this panel starts in: the one it showed when its window was last closed
+    /// (ReadPanelPath, 01 §1.4). 7zFM starts in the root folder when nothing is stored; on macOS
+    /// the home folder is the natural first view (the root is one "Up" away). The maintainer's
+    /// decision: it is also where a panel starts, without a message, when its folder is gone, such
+    /// as one on a USB stick that was unplugged (docs/DECISIONS.md, Main window).
+    func openRememberedFolder() {
+        navigate(to: Settings.panelPath(panelIndex) ?? NSHomeDirectory(), homeIfMissing: true)
     }
 
     /// The path of an item inside an archive ("/a.zip/b.7z"): some ancestor is a file.

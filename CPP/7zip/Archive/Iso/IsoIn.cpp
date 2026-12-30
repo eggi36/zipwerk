@@ -187,7 +187,15 @@ unsigned CInArchive::ReadDigits(unsigned numDigits)
     {
       // what exact cases are possible here?
       if (b != 0 && b != ' ')
-        throw CHeaderErrorException();
+      {
+        // some real old ISO file contains incorrect value "-1" in "hour" field.
+        // IncorrectTimeStamp = true;
+        IncorrectTimeStamp_Local = true;
+        res = 0;
+        mode = 2;
+        continue;
+        // throw CHeaderErrorException();
+      }
       if (mode == 1)
         mode = 2;
     }
@@ -203,6 +211,7 @@ unsigned CInArchive::ReadDigits(unsigned numDigits)
 
 void CInArchive::ReadDateTime(CDateTime &d)
 {
+  IncorrectTimeStamp_Local = false;
   d.Year = (UInt16)ReadDigits(4);
   d.Month = (Byte)ReadDigits(2);
   d.Day = (Byte)ReadDigits(2);
@@ -211,6 +220,7 @@ void CInArchive::ReadDateTime(CDateTime &d)
   d.Second = (Byte)ReadDigits(2);
   d.Hundredths = (Byte)ReadDigits(2);
   d.GmtOffset = (signed char)ReadByte();
+  d.Error = IncorrectTimeStamp_Local;
 }
 
 void CInArchive::ReadBootRecordDescriptor(CBootRecordDescriptor &d)
@@ -278,11 +288,11 @@ void CInArchive::ReadVolumeDescriptor(CVolumeDescriptor &d)
   d.VolumeSetSize = ReadUInt16();
   d.VolumeSequenceNumber = ReadUInt16();
   d.LogicalBlockSize = ReadUInt16();
-  d.PathTableSize = ReadUInt32();
-  d.LPathTableLocation = ReadUInt32Le();
-  d.LOptionalPathTableLocation = ReadUInt32Le();
-  d.MPathTableLocation = ReadUInt32Be();
-  d.MOptionalPathTableLocation = ReadUInt32Be();
+  /* d.PathTableSize = */ ReadUInt32();
+  /* d.LPathTableLocation = */ ReadUInt32Le();
+  /* d.LOptionalPathTableLocation = */ ReadUInt32Le();
+  /* d.MPathTableLocation = */ ReadUInt32Be();
+  /* d.MOptionalPathTableLocation = */ ReadUInt32Be();
   {
     unsigned len;
     /* len = */ ReadByte();
@@ -421,6 +431,20 @@ HRESULT CInArchive::ReadDir(CDir &d, const unsigned level)
     ReadDirRecord(subItem, len);
     if (firstItem && level == 0)
       IsSusp = subItem.CheckSusp(SuspSkipSize);
+    #ifdef __APPLE__
+    /* SUSP records do not mean that the names are there too: the images macOS makes
+       ("hdiutil makehybrid") have SUSP without Rock Ridge names (NM), and the full names only
+       in Joliet. So the first real item tells: without NM the volume is not "Rock Ridge". */
+    if (IsSusp_DetectMode && IsSusp)
+    {
+      firstItem = false;
+      if (subItem.IsSystemItem())
+        continue;
+      unsigned nameLen;
+      IsSusp = (subItem.FindSuspRecord(SuspSkipSize, 'N', 'M', nameLen) != NULL);
+      return S_OK;
+    }
+    #endif
       
     if (!subItem.IsSystemItem())
     {
@@ -433,7 +457,15 @@ HRESULT CInArchive::ReadDir(CDir &d, const unsigned level)
       _numFiles++;
     }
     firstItem = false;
+    if (IsSusp_DetectMode)
+      return S_OK;
   }
+  #ifdef __APPLE__
+  if (IsSusp_DetectMode)
+    IsSusp = false; // no real item: nothing says that the names are Rock Ridge
+  #endif
+  if (IsSusp_DetectMode)
+    return S_OK;
   FOR_VECTOR (i, d._subItems)
   {
     RINOK(ReadDir(d._subItems[i], level + 1))
@@ -655,12 +687,32 @@ HRESULT CInArchive::Open2()
   
   if (VolDescs.IsEmpty())
     return S_FALSE;
-  for (MainVolDescIndex = (int)VolDescs.Size() - 1; MainVolDescIndex > 0; MainVolDescIndex--)
-    if (VolDescs[MainVolDescIndex].IsJoliet())
-      break;
-  /* FIXME: some volume can contain Rock Ridge, that is better than
-     Joliet volume. So we need some way to detect such case */
-  // MainVolDescIndex = 0; // to read primary volume
+
+  if (VolDescs.Size() > 1)
+  {
+    for (MainVolDescIndex = 0;; MainVolDescIndex++)
+    {
+      if ((unsigned)MainVolDescIndex >= VolDescs.Size())
+      {
+        MainVolDescIndex = 0;
+        break;
+      }
+      CVolumeDescriptor &vd = VolDescs[MainVolDescIndex];
+      if (vd.IsJoliet())
+        break;
+      IsSusp_DetectMode = true; // we must parse only rootDir here
+      CDir rootDir;
+      (CDirRecord &)rootDir = vd.RootDirRecord;
+      RINOK(ReadDir(rootDir, 0))
+      vd.IsSuspRock = IsSusp;
+      Clear_DirParsingState();
+      if (vd.IsSuspRock)
+        break;
+    }
+  }
+  if (MainVolDescIndex < 0)
+      MainVolDescIndex = 0;
+
   const CVolumeDescriptor &vd = VolDescs[MainVolDescIndex];
   if (vd.LogicalBlockSize != kBlockSize)
     return S_FALSE;
@@ -747,25 +799,33 @@ HRESULT CInArchive::Open(IInStream *inStream, IArchiveOpenCallback *openCallback
   catch(CEndianErrorException &) { IncorrectBigEndian = true; return S_FALSE; }
 }
 
-void CInArchive::Clear()
+void CInArchive::Clear_DirParsingState()
 {
-  IsArc = false;
-  UnexpectedEnd = false;
-  HeadersError = false;
+  // HeadersError = false;
   IncorrectBigEndian = false;
   TooDeepDirs = false;
   TooBigMetadata = false;
   SelfLinkedDirs = false;
-
   UniqStartLocations.Clear();
+  SuspSkipSize = 0;
+  IsSusp = false;
+  IsSusp_DetectMode = false;
+}
+
+void CInArchive::Clear()
+{
+  MainVolDescIndex = -1;
+  IsArc = false;
+  UnexpectedEnd = false;
+  HeadersError = false;
 
   Refs.Clear();
   _rootDir.Clear();
   VolDescs.Clear();
   _bootIsDefined = false;
   BootEntries.Clear();
-  SuspSkipSize = 0;
-  IsSusp = false;
+
+  Clear_DirParsingState();
 
   _expand_BootEntries_index = -1;
 }

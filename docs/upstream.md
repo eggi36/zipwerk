@@ -19,7 +19,7 @@ reason in [`Mac/docs/upstream-patches.md`](../Mac/docs/upstream-patches.md), and
 
 ```sh
 git remote add upstream https://github.com/ip7z/7zip.git && git fetch upstream --tags
-git branch main 26.06
+git branch main 26.07
 git diff main macos -- C CPP Asm DOC
 ```
 

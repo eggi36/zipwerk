@@ -107,6 +107,34 @@ final class NewWindowTests: AppHostTestCase {
         XCTAssertEqual(added.count, 2)
     }
 
+    /// The folders of a window can be gone when the next one opens (a USB stick was unplugged): each
+    /// panel starts in the home folder then, without the "Path not found" box.
+    func testAWindowWhoseFoldersAreGoneStartsInTheHomeFolder() throws {
+        Settings.numPanels = 2
+        Settings.setPanelPath("/Volumes/newwindow-\(UUID().uuidString)/photos/", 0)
+        Settings.setPanelPath(scratch + "/gone/", 1)
+        let controller = delegate.openNewWindow()
+        let home = NSHomeDirectory() + "/"
+        XCTAssertEqual(controller.panels.count, 2)
+        for panel in controller.panels {
+            XCTAssertTrue(wait(for: "the home folder") { panel.currentPath == home },
+                          "panel \(panel.panelIndex) shows \(panel.currentPath)")
+        }
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.2))        // a box is shown a turn later
+        XCTAssertEqual(recordedBoxes.map(\.text), [])
+    }
+
+    /// Only the remembered folder does that: a path the user asks for still gives the error.
+    func testAPathTheUserAsksForStillGivesTheError() throws {
+        let controller = delegate.openNewWindow()
+        let panel = controller.focusedPanel
+        navigate(panel, to: scratch + "/a")
+        panel.navigate(to: scratch + "/gone", fallbackToRoot: false)
+        XCTAssertTrue(wait(for: "the error") { self.boxText(ownedBy: controller.window) != nil })
+        XCTAssertTrue(boxText(ownedBy: controller.window)?.contains("Path not found") ?? false)
+        XCTAssertEqual(panel.currentPath, scratch + "/a/")
+    }
+
     /// The frame saved with a zoomed window is the zoomed one, and `zoom(_:)` is a toggle: a new
     /// window has that frame, not the one before zooming.
     func testAWindowSavedZoomedOpensZoomed() throws {

@@ -18,7 +18,7 @@ final class AboutDialog: NSObject {
     /// who made the Mac app, from the first port to Zipwerk.
     static let macCredit = "macOS port by yrambler2001 \u{00B7} Zipwerk by eggi36"
 
-    /// Where the engine comes from: "Based on 7-Zip 26.06 by Igor Pavlov".
+    /// Where the engine comes from: "Based on 7-Zip 26.07 by Igor Pavlov".
     static var engineLine: String { "Based on \(PortVersion.engineName()) by Igor Pavlov" }
 
     private init(parent: NSWindow?) {
