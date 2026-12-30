@@ -168,11 +168,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSSplitV
         focusedPanelIndex = min(Settings.currentPanel, numPanels - 1)
         splitterRatio = Settings.splitterPos
         if numPanels == 2 { showSecondPanel() }
-        for (i, panel) in panels.enumerated() {
-            // 7zFM starts in the root folder when nothing is stored; on macOS the home
-            // directory is the natural first view (the root is one "Up" away).
-            panel.navigate(to: Settings.panelPath(i) ?? NSHomeDirectory())
-        }
+        panels[0].openRememberedFolder()            // showSecondPanel() did it for the second one
         panels[0].isActive = focusedPanelIndex == 0
         if panels.count > 1 { panels[1].isActive = focusedPanelIndex == 1 }
         // `zoom(_:)` goes through setFrame(_:display:animate:), whose duration is NSWindowResizeTime.
@@ -351,7 +347,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSSplitV
         if panels.count < 2 {
             let panel = makePanel(1)
             panels.append(panel)
-            panel.navigate(to: Settings.panelPath(1) ?? NSHomeDirectory())
+            panel.openRememberedFolder()
         }
         // Either panel may be the one that was closed last time, so both views are put back in
         // their index order (SwitchOnOffOnePanel only ever hides the non-focused one).

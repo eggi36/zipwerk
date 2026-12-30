@@ -32,6 +32,10 @@ corrections to the inventories are in [`ai/requests.md`](../ai/requests.md).
   ([`ai/reports/sffont.md`](../ai/reports/sffont.md)). `FM.ListFont` overrides it.
 - **Option-Space toggles the selection of the focused item**, because Ctrl-Space belongs to macOS.
 
+- **A window whose folder is gone starts in the home folder, without a message** (2026-12-30), for
+  example when the folder was on a USB stick that was unplugged since (`NewWindowTests`). It is where a
+  window with no remembered folder starts too. A path typed or opened by the user still gives the error.
+
 ## Dialogs and settings
 
 - **Options ▸ Settings: each pop-up sits right after its own label** (2026-11-13, `FeedbackTests`),

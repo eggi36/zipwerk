@@ -27,6 +27,11 @@ vulnerabilities in the engine, among them the handling of crafted 7z archives.
 - Names in archives are still compared with case. 7-Zip 26.07 no longer does that on macOS, but `Foo` and
   `foo` are two items, and deleting one must not delete the other.
 
+### Fixed
+
+- A window whose folder was on a disk that is no longer connected, or was deleted, opened with the error
+  "Path not found". It starts in the home folder now, without a message.
+
 ## [2.2.1] — 2026-12-25
 
 Zipwerk 2.2.1, based on 7-Zip 26.06.
