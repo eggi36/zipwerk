@@ -12,7 +12,7 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 Zipwerk 2.3.0, based on 7-Zip 26.07.
 
 **This is a security release; updating is recommended for everyone.** 7-Zip 26.07 fixes bugs and
-vulnerabilities in the engine; upstream does not say which.
+vulnerabilities in the engine; upstream does not say which vulnerabilities.
 
 ### Changed
 
