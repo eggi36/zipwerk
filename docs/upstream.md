@@ -11,7 +11,7 @@ mirror by Igor Pavlov.
 ## What the port changes upstream
 
 The port lives in its own directories. Inside upstream's tree (`C/`, `CPP/`, `Asm/`, `DOC/`) it
-only adds guarded hunks to 17 files — `#ifdef _WIN32` / `#ifndef _WIN32` splits, `__APPLE__`
+only adds guarded hunks to 18 files — `#ifdef _WIN32` / `#ifndef _WIN32` splits, `__APPLE__`
 branches and Windows-typedef fixes — so Windows builds are unaffected. Every one is listed with its
 reason in [`Mac/docs/upstream-patches.md`](../Mac/docs/upstream-patches.md), and the exact diff is
 [`Mac/docs/upstream-patches.diff`](../Mac/docs/upstream-patches.diff). To see the current state (the first two lines once per clone; the tag is the `UPSTREAM_VERSION` in
