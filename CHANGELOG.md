@@ -7,7 +7,7 @@ is upstream 7-Zip's (for example *Zipwerk 2.0.0, based on 7-Zip 26.06*).
 
 ## [Unreleased]
 
-## [2.3.0] — unreleased
+## [2.3.0] — 2026-12-30
 
 Zipwerk 2.3.0, based on 7-Zip 26.07.
 
